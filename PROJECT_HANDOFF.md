@@ -76,7 +76,7 @@ admin-dashboard/
 └─ src/
    ├─ middleware.ts           # auth gate; excludes _next, icons, /brand/, robots.txt, /api/health, **/verify/** (public letter verification)
    ├─ app/
-   │  ├─ layout.tsx           # <html lang="ar" dir="rtl">, IBM Plex Sans Arabic (--font-plex) + Noto Kufi Arabic (--font-kufi), metadata from BRAND, robots noindex
+   │  ├─ layout.tsx           # <html lang="ar" dir="rtl">, IBM Plex Sans Arabic (--font-plex) + Noto Kufi Arabic (--font-kufi), metadata from BRAND, robots noindex; fonts self-hosted via @fontsource CSS imports (see §8)
    │  ├─ globals.css          # Tailwind v4 @theme (navy/gold/brand/chart palette), dark-shell variable inversion, component classes, print rules
    │  ├─ icon.png / apple-icon.png  # favicon / touch icon (generated from red logo)
    │  ├─ login/               # page.tsx (skyline photo background + glass card + welcome side), actions.ts (login/logout)
@@ -556,6 +556,7 @@ Commits of session 2 (oldest → newest): `4ba521a` السدو الرقمي iden
 - **Docker image** = node:22-alpine **without extra apk packages** (Alpine ships libssl3; Prisma target pinned). Standalone Next output + full node_modules copied (needed for `prisma migrate deploy` and `tsx` seed at start).
 - **Idempotent seed** with AppMeta guards instead of data migrations in SQL. **Catalog sync** never deletes (deactivates).
 - **Permissions** replaced role/department model (migration `permissions-v1`). **Positions** as a separate tree.
+- **Fonts are self-hosted (session 4):** a server `update.sh` failed once with `next/font` «Cannot read properties of null (reading '1')» because Google Fonts returned a bad response during the Docker build. `next/font/google` was replaced by the exact-pinned npm packages **`@fontsource/ibm-plex-sans-arabic@5.3.0`** and **`@fontsource/noto-kufi-arabic@5.3.0`** (arabic + latin subsets, weights 400–700 / 500–800) imported as CSS in `app/layout.tsx`; `globals.css` sets `--font-sans: "IBM Plex Sans Arabic"` and `--font-display: "Noto Kufi Arabic"` directly. The build no longer contacts Google and pages make no external font requests. Same look.
 - **Design-system mechanism:** dark shell by CSS-variable inversion (§5) instead of touching every page; charts are hand-written SVG server components (no chart library); fonts via `next/font/google`.
 - **Formal Arabic** is a product requirement; keep new text in MSA.
 - **ZATCA e-invoicing (for the future Accounts module):** owner chose **native** issuance. Requirements to implement: UBL 2.1 XML, invoice hash chain (PIH), ICV counter, UUID, ECDSA cryptographic stamp, QR (TLV), CSR → compliance CSID → compliance checks → production CSID onboarding using an OTP from the Fatoora portal (owner action); **clearance API** for B2B standard invoices, **reporting API** (≤24h) for B2C simplified. Develop/test against the ZATCA developer-portal sandbox first. Private key/certificate must live only on the server (never in git/chat). The cloud dev environment may need its network allowlist extended to reach ZATCA sandbox hosts. Wave 25 threshold SAR 187,500 (2022–2025 revenue), integration deadline 2027-02-01. References: ZATCA *E-invoicing Detailed Technical Guideline*, *Developer Portal Manual*, *Fatoora Portal User Manual*.

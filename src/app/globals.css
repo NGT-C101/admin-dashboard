@@ -2,8 +2,8 @@
 
 /* هوية NGT: كحلي ليلي + ذهبي + أحمر الشعار */
 @theme {
-  --font-sans: var(--font-plex), system-ui, sans-serif; /* خط الواجهة والجداول */
-  --font-display: var(--font-kufi), var(--font-plex), sans-serif; /* خط العناوين والأرقام الكبيرة */
+  --font-sans: "IBM Plex Sans Arabic", system-ui, sans-serif; /* خط الواجهة والجداول (محفوظ داخل المنصة) */
+  --font-display: "Noto Kufi Arabic", "IBM Plex Sans Arabic", sans-serif; /* خط العناوين والأرقام الكبيرة */
 
   /* ألوان هوية NGT (مأخوذة من البروفايل) */
   --color-brand-50: #fdf3f3;

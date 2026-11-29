@@ -1,16 +1,24 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Sans_Arabic, Noto_Kufi_Arabic } from "next/font/google";
+// الخطوط محفوظة داخل المنصة (حزم @fontsource) بدل تنزيلها من Google أثناء البناء،
+// حتى لا يتعطل تحديث السيرفر إذا تعذّر الوصول إلى Google Fonts
+// خط الواجهة: IBM Plex Sans Arabic — واضح في الجداول والأحجام الصغيرة
+import "@fontsource/ibm-plex-sans-arabic/arabic-400.css";
+import "@fontsource/ibm-plex-sans-arabic/arabic-500.css";
+import "@fontsource/ibm-plex-sans-arabic/arabic-600.css";
+import "@fontsource/ibm-plex-sans-arabic/arabic-700.css";
+import "@fontsource/ibm-plex-sans-arabic/latin-400.css";
+import "@fontsource/ibm-plex-sans-arabic/latin-500.css";
+import "@fontsource/ibm-plex-sans-arabic/latin-600.css";
+import "@fontsource/ibm-plex-sans-arabic/latin-700.css";
+// خط العناوين: Noto Kufi Arabic — كوفي هندسي حديث
+import "@fontsource/noto-kufi-arabic/arabic-500.css";
+import "@fontsource/noto-kufi-arabic/arabic-700.css";
+import "@fontsource/noto-kufi-arabic/arabic-800.css";
+import "@fontsource/noto-kufi-arabic/latin-500.css";
+import "@fontsource/noto-kufi-arabic/latin-700.css";
+import "@fontsource/noto-kufi-arabic/latin-800.css";
 import "./globals.css";
 import { BRAND } from "@/lib/brand";
-
-// خط الواجهة: واضح في الجداول والأحجام الصغيرة
-const plex = IBM_Plex_Sans_Arabic({
-  subsets: ["arabic", "latin"], weight: ["400", "500", "600", "700"], variable: "--font-plex", display: "swap",
-});
-// خط العناوين: كوفي هندسي حديث
-const kufi = Noto_Kufi_Arabic({
-  subsets: ["arabic", "latin"], weight: ["500", "700", "800"], variable: "--font-kufi", display: "swap",
-});
 
 export const metadata: Metadata = {
   title: BRAND.name,
@@ -20,7 +28,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ar" dir="rtl" className={`${plex.variable} ${kufi.variable}`}>
+    <html lang="ar" dir="rtl">
       <body className="font-sans antialiased">{children}</body>
     </html>
   );
