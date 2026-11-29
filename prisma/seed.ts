@@ -42,6 +42,10 @@ async function seedAdmin() {
 async function main() {
   await seedAdmin();
 
+  // تنظيف: حذف الإشعارات المقروءة الأقدم من 180 يوماً (بيانات تنبيه مؤقتة، ليست سجلات عمل)
+  const old = await prisma.notification.deleteMany({ where: { readAt: { not: null }, createdAt: { lt: new Date(Date.now() - 180 * 86_400_000) } } });
+  if (old.count) console.log(`✔ حذف ${old.count} إشعاراً مقروءاً قديماً`);
+
   if ((await prisma.stage.count()) === 0) {
     await prisma.stage.createMany({ data: STAGES.map(([name, kind], order) => ({ name, kind, order })) });
     console.log("✔ مراحل المعاملات");

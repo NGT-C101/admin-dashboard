@@ -1,0 +1,144 @@
+// البحث الشامل: يبحث في أقسام المنصة التي يملك المستخدم صلاحية عليها فقط
+import "server-only";
+import type { Prisma } from "@prisma/client";
+import { type CurrentUser, can } from "./auth";
+import { assetNumber } from "./assets";
+import { db } from "./db";
+import { txNumber } from "./format";
+import { SECTION as AA, letterNumber } from "./letters";
+import { purchaseNumber } from "./purchases";
+import { quoteNumber } from "./quotes";
+import { visibleTxWhere } from "./transactions";
+
+export type SearchHit = { id: string; title: string; sub?: string | null; href: string; tag?: string | null };
+export type SearchGroup = { key: string; label: string; hits: SearchHit[]; more: string };
+
+export const MIN_QUERY = 2;
+const i = (q: string) => ({ contains: q, mode: "insensitive" as const });
+
+// «TR-0042» أو «42» أو «PUR 7» → رقم ونوع اختياري
+function parseNumber(q: string) {
+  const m = q.match(/^([a-z]{2,3})?[\s-]*0*(\d{1,7})$/i);
+  return m ? { prefix: m[1]?.toUpperCase() ?? null, n: Number(m[2]) } : null;
+}
+// «ص-2026-0003» / «و-2026-12»
+function parseLetter(q: string) {
+  const m = q.match(/^(ص|و)[\s-]*(\d{4})[\s-]*0*(\d{1,6})$/);
+  return m ? { direction: m[1] === "ص" ? "OUTGOING" as const : "INCOMING" as const, year: Number(m[2]), seq: Number(m[3]) } : null;
+}
+
+export async function globalSearch(user: CurrentUser, raw: string, take = 5): Promise<SearchGroup[]> {
+  const q = raw.trim().slice(0, 100);
+  if (q.length < MIN_QUERY) return [];
+  const num = parseNumber(q);
+  const numFor = (prefix: string) => (num && (!num.prefix || num.prefix === prefix) ? num.n : null);
+  const letter = parseLetter(q);
+  const enc = encodeURIComponent(q);
+  const jobs: Promise<SearchGroup | null>[] = [];
+
+  if (can(user, "clients")) {
+    jobs.push(db.client.findMany({
+      where: { OR: [{ name: i(q) }, { nationalId: { contains: q } }, { phone: { contains: q } }, { phone2: { contains: q } }, { email: i(q) }] },
+      orderBy: [{ archivedAt: { sort: "asc", nulls: "first" } }, { vip: "desc" }, { createdAt: "desc" }], take,
+      select: { id: true, name: true, phone: true, city: true, archivedAt: true },
+    }).then((r) => ({
+      key: "clients", label: "العملاء", more: `/clients/directory?q=${enc}`,
+      hits: r.map((c) => ({ id: c.id, title: c.name, sub: [c.phone, c.city].filter(Boolean).join(" · "), href: `/clients/directory/${c.id}`, tag: c.archivedAt ? "مؤرشف" : null })),
+    })));
+    jobs.push(db.company.findMany({
+      where: { OR: [{ name: i(q) }, { crNumber: { contains: q } }, { unifiedNumber: { contains: q } }, { vatNumber: { contains: q } }] },
+      orderBy: { createdAt: "desc" }, take,
+      select: { id: true, name: true, crNumber: true, client: { select: { name: true } } },
+    }).then((r) => ({
+      key: "companies", label: "الشركات", more: `/clients/companies?q=${enc}`,
+      hits: r.map((c) => ({ id: c.id, title: c.name, sub: [c.client.name, c.crNumber && `س.ت ${c.crNumber}`].filter(Boolean).join(" · "), href: `/clients/companies/${c.id}` })),
+    })));
+  }
+
+  if (can(user, "requests")) {
+    const n = numFor("TR");
+    const or: Prisma.TransactionWhereInput[] = [
+      { title: i(q) }, { platformRef: { contains: q } }, { company: { name: i(q) } }, { company: { client: { name: i(q) } } },
+    ];
+    if (n) or.push({ number: n });
+    jobs.push(db.transaction.findMany({
+      where: { AND: [visibleTxWhere(user), { OR: or }] }, orderBy: { createdAt: "desc" }, take,
+      select: { id: true, number: true, title: true, company: { select: { name: true } }, stage: { select: { name: true } } },
+    }).then((r) => ({
+      key: "transactions", label: "المعاملات", more: `/requests/all?status=all&q=${enc}`,
+      hits: r.map((t) => ({ id: t.id, title: `${txNumber(t.number)} — ${t.title}`, sub: t.company.name, href: `/requests/all/${t.id}`, tag: t.stage.name })),
+    })));
+
+    const qn = numFor("QT");
+    const qor: Prisma.QuoteWhereInput[] = [{ title: i(q) }, { client: { name: i(q) } }, { company: { name: i(q) } }];
+    if (qn) qor.push({ number: qn });
+    jobs.push(db.quote.findMany({
+      where: { OR: qor }, orderBy: { createdAt: "desc" }, take,
+      select: { id: true, number: true, title: true, client: { select: { name: true } } },
+    }).then((r) => ({
+      key: "quotes", label: "عروض الأسعار", more: `/requests/quotes?q=${enc}`,
+      hits: r.map((x) => ({ id: x.id, title: `${quoteNumber(x.number)} — ${x.title}`, sub: x.client.name, href: `/requests/quotes/${x.id}` })),
+    })));
+  }
+
+  if (can(user, "employees")) {
+    const en = numFor("EMP");
+    const eor: Prisma.EmployeeWhereInput[] = [{ fullName: i(q) }, { fullNameEn: i(q) }, { jobTitle: i(q) }, { orgDepartment: i(q) }, { phone: { contains: q } }];
+    if (can(user, "employees", "MANAGE")) eor.push({ nationalId: { contains: q } });
+    if (en) eor.push({ number: en });
+    jobs.push(db.employee.findMany({
+      where: { OR: eor }, orderBy: [{ status: "asc" }, { fullName: "asc" }], take,
+      select: { id: true, fullName: true, jobTitle: true, orgDepartment: true, status: true },
+    }).then((r) => ({
+      key: "employees", label: "الموظفون", more: `/employees/profiles?q=${enc}`,
+      hits: r.map((e) => ({
+        id: e.id, title: e.fullName, sub: [e.jobTitle, e.orgDepartment].filter(Boolean).join(" · "), href: `/employees/profiles/${e.id}`,
+        tag: e.status === "TERMINATED" ? "منتهية خدمته" : null,
+      })),
+    })));
+  }
+
+  if (can(user, AA)) {
+    const lor: Prisma.LetterWhereInput[] = [{ subject: i(q) }, { party: i(q) }, { partyRef: { contains: q } }];
+    if (letter) lor.push({ direction: letter.direction, year: letter.year, seq: letter.seq });
+    jobs.push(db.letter.findMany({
+      where: { OR: lor }, orderBy: { createdAt: "desc" }, take,
+      select: { id: true, direction: true, year: true, seq: true, subject: true, party: true },
+    }).then((r) => ({
+      key: "letters", label: "الصادر والوارد", more: `/admin-affairs/correspondence?q=${enc}`,
+      hits: r.map((l) => ({
+        id: l.id, title: l.subject, sub: `${l.direction === "OUTGOING" ? "إلى" : "من"} ${l.party}`, href: `/admin-affairs/correspondence/${l.id}`,
+        tag: letterNumber(l) ?? "مسودة",
+      })),
+    })));
+
+    const an = numFor("AST");
+    const aor: Prisma.AssetWhereInput[] = [{ name: i(q) }, { brand: i(q) }, { serialNumber: i(q) }];
+    if (an) aor.push({ number: an });
+    jobs.push(db.asset.findMany({
+      where: { OR: aor }, orderBy: { createdAt: "desc" }, take,
+      select: { id: true, number: true, name: true, brand: true, serialNumber: true },
+    }).then((r) => ({
+      key: "assets", label: "الأصول", more: `/admin-affairs/assets?q=${enc}`,
+      hits: r.map((a) => ({ id: a.id, title: `${assetNumber(a.number)} — ${a.name}`, sub: [a.brand, a.serialNumber].filter(Boolean).join(" · "), href: `/admin-affairs/assets/${a.id}` })),
+    })));
+  }
+
+  // طلبات الشراء: للشؤون الإدارية كلها، ولغيرهم طلباتهم فقط
+  {
+    const pn = numFor("PUR");
+    const por: Prisma.PurchaseRequestWhereInput[] = [{ title: i(q) }, { items: { some: { description: i(q) } } }];
+    if (pn) por.push({ number: pn });
+    const all = can(user, AA);
+    jobs.push(db.purchaseRequest.findMany({
+      where: { AND: [all ? {} : { requestedById: user.id }, { OR: por }] }, orderBy: { createdAt: "desc" }, take,
+      select: { id: true, number: true, title: true, requestedBy: { select: { name: true } } },
+    }).then((r) => ({
+      key: "purchases", label: "طلبات الشراء", more: all ? `/admin-affairs/procurement?q=${enc}` : "/admin-affairs/procurement/mine",
+      hits: r.map((p) => ({ id: p.id, title: `${purchaseNumber(p.number)} — ${p.title}`, sub: p.requestedBy.name, href: `/admin-affairs/procurement/${p.id}` })),
+    })));
+  }
+
+  const groups = await Promise.all(jobs);
+  return groups.filter((g): g is SearchGroup => !!g && g.hits.length > 0);
+}

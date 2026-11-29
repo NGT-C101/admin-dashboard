@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { KeyRound, LogOut } from "lucide-react";
+import GlobalSearch from "@/components/GlobalSearch";
+import NotificationBell from "@/components/NotificationBell";
 import Sidebar from "@/components/Sidebar";
 import { canAccess, requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -23,22 +25,25 @@ export default async function DashboardLayout({ children }: { children: React.Re
     <div className="app-shell min-h-screen print:bg-white">
       <Sidebar sections={sections} isAdmin={user.isAdmin} hasEmployee={!!user.employeeId} pendingApprovals={pendingApprovals} teamLead={teamLead} />
       <div className="lg:mr-64 print:mr-0">
-        <header className="print:hidden h-16 bg-navy-950/40 backdrop-blur border-b border-white/10 flex items-center justify-end gap-2 px-4 lg:px-8">
+        <header className="print:hidden relative z-30 h-16 bg-navy-950/40 backdrop-blur border-b border-white/10 flex items-center gap-2 pr-16 pl-4 lg:px-8">
+          <GlobalSearch />
+          <div className="flex-1" />
+          <NotificationBell />
           <div className="flex items-center gap-2.5 ml-2">
             <span className="size-10 rounded-full bg-navy-700 ring-2 ring-gold-500 text-gold-200 text-sm font-bold flex items-center justify-center" aria-hidden="true">
               {initials(user.name)}
             </span>
-            <div>
+            <div className="hidden sm:block">
               <div className="text-sm font-semibold">{user.name}</div>
               <div className="text-xs text-neutral-500">{user.isAdmin ? "مدير النظام" : employee?.jobTitle ?? "مستخدم"}</div>
             </div>
           </div>
-          <Link href="/account" className="flex items-center gap-1 rounded-xl px-3 py-2 text-sm text-neutral-600 hover:bg-neutral-100">
-            <KeyRound size={16} /> حسابي
+          <Link href="/account" aria-label="حسابي" className="flex items-center gap-1 rounded-xl px-3 py-2 text-sm text-neutral-600 hover:bg-neutral-100">
+            <KeyRound size={16} /> <span className="hidden sm:inline">حسابي</span>
           </Link>
           <form action={logout}>
-            <button className="flex items-center gap-1 rounded-xl px-3 py-2 text-sm text-neutral-600 hover:bg-neutral-100">
-              <LogOut size={16} /> خروج
+            <button aria-label="خروج" className="flex items-center gap-1 rounded-xl px-3 py-2 text-sm text-neutral-600 hover:bg-neutral-100">
+              <LogOut size={16} /> <span className="hidden sm:inline">خروج</span>
             </button>
           </form>
         </header>

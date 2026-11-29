@@ -1,0 +1,167 @@
+"use client";
+
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { Search, X } from "lucide-react";
+
+type Hit = { id: string; title: string; sub?: string | null; href: string; tag?: string | null };
+type Group = { key: string; label: string; hits: Hit[]; more: string };
+
+const MIN = 2;
+
+// البحث الشامل في الشريط العلوي: نتائج فورية مقسّمة، وEnter يفتح صفحة النتائج الكاملة
+export default function GlobalSearch() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const listId = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const [q, setQ] = useState("");
+  const [groups, setGroups] = useState<Group[] | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [open, setOpen] = useState(false); // قائمة النتائج
+  const [mobile, setMobile] = useState(false); // نافذة البحث على الجوال
+  const [active, setActive] = useState(-1);
+  const [mac, setMac] = useState(false);
+
+  const flat = useMemo(() => (groups ?? []).flatMap((g) => g.hits), [groups]);
+
+  useEffect(() => { setMac(/Mac|iPhone|iPad/.test(navigator.platform)); }, []);
+
+  // Ctrl+K / ⌘K للانتقال إلى البحث من أي صفحة
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setMobile(true);
+        requestAnimationFrame(() => { input.current?.focus(); input.current?.select(); });
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+
+  // إغلاق عند التنقل أو النقر خارج البحث
+  useEffect(() => { setOpen(false); setMobile(false); }, [pathname]);
+  useEffect(() => {
+    const onDown = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) { setOpen(false); setMobile(false); } };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, []);
+
+  // جلب النتائج بعد توقف الكتابة
+  useEffect(() => {
+    const term = q.trim();
+    if (term.length < MIN) { setGroups(null); setLoading(false); return; }
+    const ctrl = new AbortController();
+    setLoading(true);
+    const t = setTimeout(async () => {
+      try {
+        const r = await fetch(`/api/search?q=${encodeURIComponent(term)}`, { signal: ctrl.signal, cache: "no-store" });
+        if (r.ok) { setGroups((await r.json()).groups); setActive(-1); }
+      } catch { /* أُلغي الطلب أو الشبكة غير متاحة */ }
+      if (!ctrl.signal.aborted) setLoading(false);
+    }, 220);
+    return () => { clearTimeout(t); ctrl.abort(); };
+  }, [q]);
+
+  function go(href: string) {
+    setOpen(false);
+    setMobile(false);
+    input.current?.blur();
+    router.push(href);
+  }
+  function submitAll() {
+    const term = q.trim();
+    if (term.length >= MIN) go(`/search?q=${encodeURIComponent(term)}`);
+  }
+
+  function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "ArrowDown" && flat.length) { e.preventDefault(); setOpen(true); setActive((a) => (a + 1) % flat.length); }
+    else if (e.key === "ArrowUp" && flat.length) { e.preventDefault(); setActive((a) => (a <= 0 ? flat.length - 1 : a - 1)); }
+    else if (e.key === "Enter") { e.preventDefault(); if (open && active >= 0 && flat[active]) go(flat[active].href); else submitAll(); }
+    else if (e.key === "Escape") { e.preventDefault(); if (open && q.trim().length >= MIN) setOpen(false); else { setOpen(false); setMobile(false); input.current?.blur(); } }
+  }
+
+  const showList = open && q.trim().length >= MIN;
+  let idx = -1;
+
+  return (
+    <>
+      <button type="button" onClick={() => { setMobile(true); requestAnimationFrame(() => input.current?.focus()); }}
+        className="sm:hidden flex items-center justify-center size-10 rounded-xl text-neutral-600 hover:bg-neutral-100" aria-label="البحث في المنصة">
+        <Search size={19} />
+      </button>
+
+      <div ref={box} className={mobile
+        ? "fixed inset-x-0 top-0 z-50 p-3 pr-16 bg-navy-950 border-b border-white/10 sm:relative sm:z-auto sm:p-0 sm:pr-0 sm:bg-transparent sm:border-0 sm:flex-1 sm:max-w-md"
+        : "hidden sm:block relative flex-1 max-w-md"}>
+        <div className="relative">
+          <Search size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400" aria-hidden="true" />
+          <input
+            ref={input}
+            type="search"
+            value={q}
+            onChange={(e) => { setQ(e.target.value); setOpen(true); }}
+            onFocus={() => setOpen(true)}
+            onKeyDown={onKeyDown}
+            placeholder="ابحث عن عميل، معاملة، موظف، خطاب…"
+            aria-label="البحث في المنصة"
+            role="combobox"
+            aria-expanded={showList}
+            aria-controls={listId}
+            aria-autocomplete="list"
+            aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
+            autoComplete="off"
+            spellCheck={false}
+            className="input pr-9 pl-16 py-2 [&::-webkit-search-cancel-button]:hidden"
+          />
+          {q ? (
+            <button type="button" onClick={() => { setQ(""); input.current?.focus(); }} aria-label="مسح البحث"
+              className="absolute left-2 top-1/2 -translate-y-1/2 rounded-lg p-1 text-neutral-400 hover:text-neutral-700">
+              <X size={15} />
+            </button>
+          ) : (
+            <kbd className="hidden sm:block pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 rounded-md border border-neutral-200 bg-white px-1.5 text-[11px] text-neutral-500 font-sans" dir="ltr">
+              {mac ? "⌘K" : "Ctrl K"}
+            </kbd>
+          )}
+        </div>
+
+        {showList && (
+          <div id={listId} role="listbox" aria-label="نتائج البحث"
+            className="bg-white absolute inset-x-3 sm:inset-x-0 top-full mt-2 z-50 rounded-2xl shadow-2xl shadow-navy-950/40 ring-1 ring-black/5 overflow-hidden text-neutral-800">
+            <div className="max-h-[min(30rem,70vh)] overflow-y-auto py-1">
+              {loading && !groups && <div className="px-4 py-6 text-sm text-neutral-500 text-center">جارٍ البحث…</div>}
+              {groups && groups.length === 0 && <div className="px-4 py-6 text-sm text-neutral-500 text-center">لا توجد نتائج مطابقة</div>}
+              {groups?.map((g) => (
+                <div key={g.key} role="group" aria-label={g.label} className="py-1">
+                  <div className="px-4 pt-2 pb-1 text-xs font-semibold text-neutral-500">{g.label}</div>
+                  {g.hits.map((h) => {
+                    idx++;
+                    const i = idx;
+                    return (
+                      <div key={h.id} id={`${listId}-${i}`} role="option" aria-selected={active === i}
+                        onMouseEnter={() => setActive(i)} onMouseDown={(e) => e.preventDefault()} onClick={() => go(h.href)}
+                        className={`mx-1.5 flex items-center gap-2 rounded-xl px-3 py-2 cursor-pointer ${active === i ? "bg-neutral-100" : ""}`}>
+                        <span className="flex-1 min-w-0">
+                          <span className="block truncate text-sm font-medium text-navy-900">{h.title}</span>
+                          {h.sub && <span className="block truncate text-xs text-neutral-500">{h.sub}</span>}
+                        </span>
+                        {h.tag && <span className="shrink-0 rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] text-neutral-600">{h.tag}</span>}
+                      </div>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+            <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={submitAll}
+              className="block w-full border-t border-neutral-100 py-2.5 text-center text-sm font-semibold text-brand-700 hover:bg-neutral-50">
+              عرض كل النتائج عن «{q.trim()}»
+            </button>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}

@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { formatDate, txNumber } from "@/lib/format";
 import { type FormState, firstError, optionalText } from "@/lib/forms";
 import { parseDateKey, riyadhToday } from "@/lib/time";
+import { approversOf, notify } from "@/lib/notifications";
 import { awaitingAcceptance, canAssign, canSeeTx, isManagerOf, pledgeText } from "@/lib/transactions";
 
 const dateKeySchema = (msg: string) => z.string().regex(/^\d{4}-\d{2}-\d{2}$/, msg).transform((v) => parseDateKey(v));
@@ -17,6 +18,7 @@ async function loadTx(id: string) {
     include: { stage: { select: { kind: true } }, assignee: { select: { id: true, name: true } } },
   });
 }
+const txHref = (id: string) => `/requests/all/${id}`;
 const refresh = (id: string) => {
   revalidatePath(`/requests/all/${id}`);
   revalidatePath("/");
@@ -43,6 +45,10 @@ export async function assignTransaction(_prev: FormState, fd: FormData): Promise
       },
     }),
   ]);
+  await notify({
+    to: [to.id], actorId: user.id, kind: "TRANSACTION", href: txHref(tx.id),
+    title: `أُسندت إليك المعاملة ${txNumber(tx.number)} — بانتظار استلامك`, body: note ? `${tx.title} — ${note}` : tx.title,
+  });
   refresh(tx.id);
   return { success: `تم إسناد المعاملة إلى ${to.name}` };
 }
@@ -75,6 +81,13 @@ export async function acceptTransaction(_prev: FormState, fd: FormData): Promise
       data: { transactionId: tx.id, userId: user.id, type: "ACCEPT", note: `استلم المعاملة بتعهد، وموعد الإنجاز ${formatDate(committedDue)}` },
     }),
   ]);
+  const lastAssign = await db.transactionEvent.findFirst({
+    where: { transactionId: tx.id, type: "ASSIGN" }, orderBy: { createdAt: "desc" }, select: { userId: true },
+  });
+  await notify({
+    to: [lastAssign?.userId ?? tx.createdById], actorId: user.id, kind: "TRANSACTION", href: txHref(tx.id),
+    title: `استلم ${user.name} المعاملة ${txNumber(tx.number)} بتعهد`, body: `موعد الإنجاز ${formatDate(committedDue)} — ${tx.title}`,
+  });
   refresh(tx.id);
   return { success: "تم استلام المعاملة" };
 }
@@ -111,6 +124,10 @@ export async function requestExtension(_prev: FormState, fd: FormData): Promise<
       },
     }),
   ]);
+  await notify({
+    to: await approversOf(user.id, "requests", { adminsOnly: tx.confidential }), actorId: user.id, kind: "TRANSACTION", href: txHref(tx.id),
+    title: `طلب تأجيل المعاملة ${txNumber(tx.number)} بانتظار قرارك`, body: `${user.name} يطلب التأجيل إلى ${formatDate(requestedDue)}: ${reason}`,
+  });
   refresh(tx.id);
   return { success: "تم إرسال طلب التأجيل" };
 }
@@ -138,6 +155,13 @@ export async function decideExtension(_prev: FormState, fd: FormData): Promise<F
       },
     }),
   ]);
+  await notify({
+    to: [req.requestedById], actorId: user.id, kind: "TRANSACTION", href: txHref(req.transactionId),
+    title: approve
+      ? `تمت الموافقة على تأجيل المعاملة ${txNumber(req.transaction.number)} إلى ${formatDate(req.requestedDue)}`
+      : `رُفض طلب تأجيل المعاملة ${txNumber(req.transaction.number)}`,
+    body: note ?? req.transaction.title,
+  });
   refresh(req.transactionId);
   revalidatePath("/requests/all");
   return { success: approve ? "تمت الموافقة على التأجيل" : "تم رفض الطلب" };
@@ -155,6 +179,10 @@ export async function warnAssignee(_prev: FormState, fd: FormData): Promise<Form
 
   await db.transactionEvent.create({
     data: { transactionId: tx.id, userId: user.id, type: "WARNING", targetUserId: tx.assigneeId, note: `لفت نظر إلى ${tx.assignee!.name}: ${note}` },
+  });
+  await notify({
+    to: [tx.assigneeId], actorId: user.id, kind: "TRANSACTION", href: txHref(tx.id),
+    title: `لفت نظر على المعاملة ${txNumber(tx.number)}`, body: note,
   });
   refresh(tx.id);
   return { success: "تم تسجيل لفت النظر" };

@@ -8,6 +8,7 @@ import { can, requireSection } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { type FormState, firstError, optionalText } from "@/lib/forms";
 import { SECTION, canApprove, canEditLetter, canReview, letterNumber, nextSeq } from "@/lib/letters";
+import { approversOf, notify, sectionUsers } from "@/lib/notifications";
 import { dateKey, parseDateKey, riyadhToday } from "@/lib/time";
 
 const path = (id: string) => `/admin-affairs/correspondence/${id}`;
@@ -63,6 +64,10 @@ export async function submitLetter(_prev: FormState, fd: FormData): Promise<Form
     where: { id: l.id },
     data: { status: "IN_REVIEW", events: { create: { userId: user.id, note: "أُرسل الخطاب للمراجعة" } } },
   });
+  await notify({
+    to: await approversOf(l.createdById, SECTION), actorId: user.id, kind: "LETTER", href: path(l.id),
+    title: `خطاب صادر من ${user.name} بانتظار مراجعتك`, body: `${l.subject} — إلى ${l.party}`,
+  });
   refresh(l.id);
   return { success: "تم الإرسال للمراجعة" };
 }
@@ -81,6 +86,12 @@ export async function reviewLetter(_prev: FormState, fd: FormData): Promise<Form
       ? { status: "REVIEWED", reviewedById: user.id, reviewedAt: new Date(), events: { create: { userId: user.id, note: `تمت مراجعة الخطاب وتصديقه${note ? `\n${note}` : ""}` } } }
       : { status: "RETURNED", events: { create: { userId: user.id, note: `أُعيد الخطاب للتعديل في مرحلة المراجعة\n${note}` } } },
   });
+  await notify(ok
+    ? {
+      to: (await sectionUsers(SECTION, "MANAGE")).filter((id) => id !== l.createdById), actorId: user.id, kind: "LETTER", href: path(l.id),
+      title: "خطاب صادر بانتظار اعتمادك", body: `${l.subject} — إلى ${l.party}`,
+    }
+    : { to: [l.createdById], actorId: user.id, kind: "LETTER", href: path(l.id), title: `أعاد ${user.name} خطابك للتعديل`, body: `${l.subject}: ${note}` });
   refresh(l.id);
   return { success: ok ? "تم التصديق، والخطاب بانتظار الاعتماد" : "تمت إعادة الخطاب للتعديل" };
 }
@@ -98,6 +109,7 @@ export async function approveLetter(_prev: FormState, fd: FormData): Promise<For
       where: { id: l.id },
       data: { status: "RETURNED", events: { create: { userId: user.id, note: `أُعيد الخطاب للتعديل في مرحلة الاعتماد\n${note}` } } },
     });
+    await notify({ to: [l.createdById], actorId: user.id, kind: "LETTER", href: path(l.id), title: `أعاد ${user.name} خطابك للتعديل`, body: `${l.subject}: ${note}` });
     refresh(l.id);
     return { success: "تمت إعادة الخطاب للتعديل" };
   }
@@ -119,6 +131,7 @@ export async function approveLetter(_prev: FormState, fd: FormData): Promise<For
         await tx.letterEvent.create({ data: { letterId: l.id, userId: user.id, note: `اعتُمد الخطاب برقم صادر ${n}${note ? `\n${note}` : ""}` } });
         return n;
       });
+      await notify({ to: [l.createdById], actorId: user.id, kind: "LETTER", href: path(l.id), title: `اعتُمد خطابك برقم صادر ${num}`, body: l.subject });
       refresh(l.id);
       return { success: `تم اعتماد الخطاب برقم ${num}` };
     } catch (e) {
@@ -186,6 +199,13 @@ export async function registerIncoming(_prev: FormState, fd: FormData): Promise<
       if (!(typeof e === "object" && e && "code" in e && (e as { code: string }).code === "P2002") || attempt === 2) throw e;
     }
   }
+  if (assignee) {
+    const l = await db.letter.findUnique({ where: { id }, select: { direction: true, year: true, seq: true } });
+    await notify({
+      to: [d.assigneeId], actorId: user.id, kind: "LETTER", href: path(id),
+      title: `أُحيل إليك الخطاب الوارد ${l ? letterNumber(l) : ""}`, body: `${d.subject} — من ${d.party}`,
+    });
+  }
   redirect(path(id));
 }
 
@@ -209,6 +229,10 @@ export async function updateIncoming(_prev: FormState, fd: FormData): Promise<Fo
   await db.letter.update({
     where: { id: l.id },
     data: { assigneeId: to.id, actionDone: false, events: { create: { userId: user.id, note: `أُحيل الخطاب إلى ${to.name}${note ? `\n${note}` : ""}` } } },
+  });
+  await notify({
+    to: [to.id], actorId: user.id, kind: "LETTER", href: path(l.id),
+    title: `أُحيل إليك الخطاب الوارد ${letterNumber(l) ?? ""}`, body: note ? `${l.subject} — ${note}` : `${l.subject} — من ${l.party}`,
   });
   refresh(l.id);
   return { success: `تمت الإحالة إلى ${to.name}` };

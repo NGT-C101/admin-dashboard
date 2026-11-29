@@ -34,7 +34,7 @@ export default function Sidebar({ sections, isAdmin, hasEmployee, pendingApprova
     <>
       <button
         onClick={() => setMobileOpen(true)}
-        className="print:hidden lg:hidden fixed top-3 right-3 z-30 rounded-xl border border-gold-500/40 bg-navy-900 p-2 text-gold-300"
+        className="print:hidden lg:hidden fixed top-3 right-3 z-40 rounded-xl border border-gold-500/40 bg-navy-900 p-2 text-gold-300"
         aria-label="فتح القائمة"
       >
         <Menu size={20} />

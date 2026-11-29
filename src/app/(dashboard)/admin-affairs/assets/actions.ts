@@ -7,6 +7,7 @@ import { can, requireSection, requireUser } from "@/lib/auth";
 import { OPEN_CUSTODY, SECTION, assetNumber, custodyPledge } from "@/lib/assets";
 import { db } from "@/lib/db";
 import { type FormState, firstError, optionalMoney, optionalText } from "@/lib/forms";
+import { notify } from "@/lib/notifications";
 import { parseDateKey } from "@/lib/time";
 
 const day = optionalText.refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), { message: "تاريخ غير صحيح" })
@@ -74,7 +75,7 @@ export async function assignCustody(_prev: FormState, fd: FormData): Promise<For
   const a = await db.asset.findUnique({ where: { id: String(fd.get("assetId")) } });
   if (!a) return { error: "الأصل غير موجود" };
   if (a.status !== "AVAILABLE") return { error: "لا يمكن تسليم الأصل إلا إذا كانت حالته «متاح»" };
-  const emp = await db.employee.findUnique({ where: { id: String(fd.get("employeeId") ?? "") }, select: { id: true, status: true } });
+  const emp = await db.employee.findUnique({ where: { id: String(fd.get("employeeId") ?? "") }, select: { id: true, status: true, userId: true } });
   if (!emp) return { error: "يرجى اختيار الموظف" };
   if (emp.status === "TERMINATED") return { error: "لا يمكن تسليم عهدة لموظف منتهية خدمته" };
   const conditionOut = String(fd.get("conditionOut") ?? "").trim() || null;
@@ -83,6 +84,10 @@ export async function assignCustody(_prev: FormState, fd: FormData): Promise<For
     db.custody.create({ data: { assetId: a.id, employeeId: emp.id, assignedById: user.id, conditionOut, note } }),
     db.asset.update({ where: { id: a.id }, data: { status: "IN_CUSTODY" } }),
   ]);
+  await notify({
+    to: [emp.userId], actorId: user.id, kind: "CUSTODY", href: "/me",
+    title: `عهدة جديدة بانتظار إقرارك بالاستلام: ${a.name}`, body: `${assetNumber(a.number)}${a.serialNumber ? ` — الرقم التسلسلي ${a.serialNumber}` : ""}`,
+  });
   refresh(a.id);
   return { success: "تم تسليم الأصل، وبانتظار إقرار الموظف بالاستلام" };
 }
@@ -107,6 +112,12 @@ export async function acknowledgeCustody(_prev: FormState, fd: FormData): Promis
       ackText: custodyPledge({ employee: c.employee.fullName, asset: c.asset.name, number: assetNumber(c.asset.number), serial: c.asset.serialNumber, condition: c.conditionOut }),
     },
   });
+  if (!paper) {
+    await notify({
+      to: [c.assignedById], actorId: user.id, kind: "CUSTODY", href: `/admin-affairs/assets/${c.assetId}`,
+      title: `أقرّ ${c.employee.fullName} باستلام العهدة: ${c.asset.name}`, body: assetNumber(c.asset.number),
+    });
+  }
   refresh(c.assetId);
   return { success: paper ? "تم تسجيل النموذج الموقّع" : "تم الإقرار باستلام العهدة" };
 }

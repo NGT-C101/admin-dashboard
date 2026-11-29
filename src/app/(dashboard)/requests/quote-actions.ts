@@ -6,6 +6,8 @@ import { z } from "zod";
 import { requireSection } from "@/lib/auth";
 import { getCompanyProfile } from "@/lib/company";
 import { db } from "@/lib/db";
+import { txNumber } from "@/lib/format";
+import { notify } from "@/lib/notifications";
 import { pickAssignee } from "@/lib/transactions";
 import { type FormState, firstError, optionalMoney, optionalText } from "@/lib/forms";
 import { isEditable, lineTotal, quoteNumber, quoteTotals } from "@/lib/quotes";
@@ -157,6 +159,12 @@ export async function convertQuoteToTransaction(_prev: FormState, fd: FormData):
     },
   });
   await db.quote.update({ where: { id }, data: { transactionId: tx.id, companyId } });
+  if (assignee) {
+    await notify({
+      to: [assignee.id], actorId: user.id, kind: "TRANSACTION", href: `/requests/all/${tx.id}`,
+      title: `أُسندت إليك المعاملة ${txNumber(tx.number)} — بانتظار استلامك`, body: tx.title,
+    });
+  }
   redirect(`/requests/all/${tx.id}`);
 }
 

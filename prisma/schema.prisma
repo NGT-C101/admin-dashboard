@@ -76,6 +76,8 @@ model User {
   purchaseApprovals    PurchaseRequest[]   @relation("PurchaseApprover")
   purchaseReceipts     PurchaseRequest[]   @relation("PurchaseReceiver")
   purchaseEvents       PurchaseEvent[]
+  notifications        Notification[]      @relation("NotificationRecipient")
+  notificationsSent    Notification[]      @relation("NotificationActor")
 }
 
 // ======================= العملاء والشركات =======================
@@ -1082,4 +1084,30 @@ model PurchaseEvent {
   createdAt  DateTime        @default(now())
 
   @@index([purchaseId])
+}
+
+// ===== الإشعارات داخل المنصة (جرس الإشعارات) =====
+enum NotificationKind {
+  TRANSACTION // المعاملات
+  LETTER // الصادر والوارد
+  PURCHASE // المشتريات
+  CUSTODY // العُهد
+  LEAVE // الإجازات والأذونات
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  user      User             @relation("NotificationRecipient", fields: [userId], references: [id], onDelete: Cascade)
+  userId    String // المستلم
+  actor     User?            @relation("NotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
+  actorId   String? // من قام بالإجراء
+  kind      NotificationKind
+  title     String
+  body      String?
+  href      String // الصفحة التي يفتحها الإشعار
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  @@index([userId, readAt])
+  @@index([userId, createdAt])
 }

@@ -11,6 +11,7 @@ import { isValidSaudiIban, normalizeIban } from "@/lib/hr";
 import {
   MAX_ASSET_UNITS, MAX_ITEMS, SECTION, canApprovePurchase, canManagerDecide, firstStatus, purchaseNumber,
 } from "@/lib/purchases";
+import { managerUserOf, notify, sectionUsers } from "@/lib/notifications";
 import { parseDateKey, riyadhToday } from "@/lib/time";
 
 const path = (id: string) => `/admin-affairs/procurement/${id}`;
@@ -69,6 +70,11 @@ export async function createPurchase(_prev: FormState, fd: FormData): Promise<Fo
       events: { create: { userId: user.id, note: status === "PENDING_MANAGER" ? "قُدّم الطلب وأُحيل للمدير المباشر" : "قُدّم الطلب وأُحيل لاعتماد الشؤون الإدارية" } },
     },
   });
+  await notify({
+    to: status === "PENDING_MANAGER" ? [await managerUserOf(user.id)] : await sectionUsers(SECTION, "MANAGE"),
+    actorId: user.id, kind: "PURCHASE", href: path(p.id),
+    title: `طلب الشراء ${purchaseNumber(p.number)} من ${user.name} ${status === "PENDING_MANAGER" ? "بانتظار موافقتك" : "بانتظار اعتمادك"}`, body: p.title,
+  });
   redirect(path(p.id));
 }
 
@@ -90,6 +96,12 @@ export async function managerDecision(_prev: FormState, fd: FormData): Promise<F
       ? { status: "PENDING_APPROVAL", managerById: user.id, managerAt: new Date(), events: { create: { userId: user.id, note: `وافق المدير المباشر وأُحيل الطلب لاعتماد الشؤون الإدارية${note ? `\n${note}` : ""}` } } }
       : { status: "REJECTED", managerById: user.id, managerAt: new Date(), rejectReason: note, events: { create: { userId: user.id, note: `رفض المدير المباشر الطلب\nالسبب: ${note}` } } },
   });
+  await notify(ok
+    ? {
+      to: (await sectionUsers(SECTION, "MANAGE")).filter((id) => id !== p.requestedById), actorId: user.id, kind: "PURCHASE", href: path(p.id),
+      title: `طلب الشراء ${purchaseNumber(p.number)} بانتظار اعتمادك`, body: `${p.title} — وافق عليه ${user.name}`,
+    }
+    : { to: [p.requestedById], actorId: user.id, kind: "PURCHASE", href: path(p.id), title: `رفض مديرك طلب الشراء ${purchaseNumber(p.number)}`, body: note });
   refresh(p.id);
   return { success: ok ? "تمت الموافقة" : "تم رفض الطلب" };
 }
@@ -108,6 +120,16 @@ export async function approvalDecision(_prev: FormState, fd: FormData): Promise<
       ? { status: "APPROVED", approvedById: user.id, approvedAt: new Date(), events: { create: { userId: user.id, note: `اعتُمد الطلب للشراء${note ? `\n${note}` : ""}` } } }
       : { status: "REJECTED", approvedById: user.id, approvedAt: new Date(), rejectReason: note, events: { create: { userId: user.id, note: `رُفض الطلب في الاعتماد\nالسبب: ${note}` } } },
   });
+  await notify({
+    to: [p.requestedById], actorId: user.id, kind: "PURCHASE", href: path(p.id),
+    title: ok ? `اعتُمد طلب الشراء ${purchaseNumber(p.number)}` : `رُفض طلب الشراء ${purchaseNumber(p.number)}`, body: ok ? p.title : note,
+  });
+  if (ok) {
+    await notify({
+      to: (await sectionUsers(SECTION, "EDIT")).filter((id) => id !== p.requestedById), actorId: user.id, kind: "PURCHASE", href: path(p.id),
+      title: `طلب الشراء ${purchaseNumber(p.number)} معتمد وجاهز للشراء`, body: p.title,
+    });
+  }
   refresh(p.id);
   return { success: ok ? "تم اعتماد الطلب" : "تم رفض الطلب" };
 }
@@ -198,6 +220,10 @@ export async function receivePurchase(_prev: FormState, fd: FormData): Promise<F
       },
     })),
   ]);
+  await notify({
+    to: [p.requestedById], actorId: user.id, kind: "PURCHASE", href: path(p.id),
+    title: `تم شراء طلبك ${purchaseNumber(p.number)} واستلامه`, body: `${p.title} — من ${sup.name}`,
+  });
   refresh(p.id);
   return { success: assetRows.length ? `تم تسجيل الاستلام وإضافة ${assetRows.length} أصل لسجل الأصول` : "تم تسجيل الاستلام" };
 }
