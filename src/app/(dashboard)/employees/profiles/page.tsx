@@ -1,15 +1,16 @@
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
-import { BellRing, KeyRound, Phone, Plus, UserCheck, Users, Plane } from "lucide-react";
-import AccessSummary from "@/components/AccessSummary";
-import EmployeeAvatar from "@/components/EmployeeAvatar";
+import { BellRing, BookUser, FileBadge, Plane, Plus, Sparkles, UserCheck } from "lucide-react";
+import EmployeeCard from "@/components/EmployeeCard";
+import OccasionsStrip from "@/components/OccasionsStrip";
 import HrAlertsList from "@/components/HrAlertsList";
-import Badge from "@/components/ui/Badge";
+import Kpi from "@/components/ui/Kpi";
 import PageHeader from "@/components/ui/PageHeader";
 import SearchBox from "@/components/ui/SearchBox";
 import { can, requireSection } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { EMPLOYEE_STATUS_LABELS, EMPLOYEE_STATUS_STYLES, serviceText } from "@/lib/hr";
+import { EMPLOYEE_STATUS_LABELS } from "@/lib/hr";
+import { getOccasions } from "@/lib/occasions";
 import { getHrAlerts } from "@/lib/hr-alerts";
 
 type SP = { q?: string; dept?: string; status?: string };
@@ -30,36 +31,47 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
   if (status === "current") and.push({ status: { not: "TERMINATED" } });
   else if (status !== "all") and.push({ status: status as never });
 
-  const [employees, depts, counts, alerts] = await Promise.all([
+  const [employees, depts, counts, alerts, occasions, newHires, openRequests, checklists] = await Promise.all([
     db.employee.findMany({
       where: { AND: and }, orderBy: [{ status: "asc" }, { fullName: "asc" }],
-      include: { user: { select: { role: true, active: true, permissions: true } }, manager: { select: { fullName: true } }, position: { select: { title: true } } },
+      include: { user: { select: { id: true } }, manager: { select: { fullName: true } }, position: { select: { title: true } } },
     }),
     db.employee.findMany({ where: { orgDepartment: { not: null } }, select: { orgDepartment: true }, distinct: ["orgDepartment"] }),
     db.employee.groupBy({ by: ["status"], _count: true }),
     getHrAlerts(),
+    getOccasions(),
+    db.employee.count({ where: { status: { not: "TERMINATED" }, hireDate: { gte: new Date(Date.now() - 90 * 86400000) } } }),
+    db.hrRequest.count({ where: { status: { in: ["PENDING", "IN_PROGRESS"] } } }),
+    db.employeeTask.groupBy({ by: ["employeeId"], where: { done: false }, _count: true }),
   ]);
   const count = (s: string) => counts.find((c) => c.status === s)?._count ?? 0;
-  const stats = [
-    { label: "على رأس العمل", value: count("ACTIVE"), icon: UserCheck },
-    { label: "في إجازة", value: count("ON_LEAVE"), icon: Plane },
-    { label: "إجمالي الموظفين الحاليين", value: count("ACTIVE") + count("ON_LEAVE") + count("SUSPENDED"), icon: Users },
-    { label: "تنبيهات خلال 60 يوماً", value: alerts.length, icon: BellRing, alert: alerts.length > 0 },
+  const current = count("ACTIVE") + count("ON_LEAVE") + count("SUSPENDED");
+  const alertsBy = new Map<string, number>();
+  for (const a of alerts) alertsBy.set(a.employeeId, (alertsBy.get(a.employeeId) ?? 0) + 1);
+  const openTasks = new Map(checklists.map((c) => [c.employeeId, c._count]));
+  const chips: [string, string, number][] = [
+    ["current", "الحاليون", current], ["ACTIVE", EMPLOYEE_STATUS_LABELS.ACTIVE, count("ACTIVE")], ["ON_LEAVE", EMPLOYEE_STATUS_LABELS.ON_LEAVE, count("ON_LEAVE")],
+    ["SUSPENDED", EMPLOYEE_STATUS_LABELS.SUSPENDED, count("SUSPENDED")], ["TERMINATED", EMPLOYEE_STATUS_LABELS.TERMINATED, count("TERMINATED")], ["all", "الكل", current + count("TERMINATED")],
   ];
+  const chipHref = (k: string) => `/employees/profiles?${new URLSearchParams({ ...(sp.q ? { q: sp.q } : {}), ...(sp.dept ? { dept: sp.dept } : {}), ...(k !== "current" ? { status: k } : {}) })}`;
 
   return (
     <div className="space-y-6">
       <PageHeader title="سجل الموظفين" crumbs={[{ label: "الموظفين" }]}
-        actions={can(user, "employees", "EDIT") && <Link href="/employees/profiles/new" className="btn-primary"><Plus size={16} /> إضافة موظف</Link>} />
+        actions={<div className="flex flex-wrap gap-2">
+          <Link href="/directory" className="btn-secondary"><BookUser size={16} /> دليل الموظفين</Link>
+          <Link href="/employees/requests" className="btn-secondary"><FileBadge size={16} /> طلبات الموظفين{openRequests ? ` (${openRequests})` : ""}</Link>
+          {can(user, "employees", "EDIT") && <Link href="/employees/profiles/new" className="btn-primary"><Plus size={16} /> إضافة موظف</Link>}
+        </div>} />
 
-      <div className="grid gap-4 grid-cols-2 xl:grid-cols-4">
-        {stats.map(({ label, value, icon: Icon, alert }) => (
-          <div key={label} className="card p-5 flex items-center gap-4">
-            <div className={`w-11 h-11 rounded-lg flex items-center justify-center ${alert ? "bg-amber-50 text-amber-600" : "bg-brand-50 text-brand-700"}`}><Icon size={22} /></div>
-            <div><div className="text-2xl font-bold">{value}</div><div className="text-sm text-neutral-500">{label}</div></div>
-          </div>
-        ))}
+      <div className="grid gap-3 grid-cols-2 xl:grid-cols-4">
+        <Kpi label="على رأس العمل" value={count("ACTIVE")} tone="text-emerald-300" icon={UserCheck} />
+        <Kpi label="في إجازة" value={count("ON_LEAVE")} tone="text-sky-300" icon={Plane} />
+        <Kpi label="انضموا خلال 90 يوماً" value={newHires} tone="text-gold-300" icon={Sparkles} hint={`من ${current} موظفاً حالياً`} />
+        <Kpi label="تنبيهات خلال 60 يوماً" value={alerts.length} tone={alerts.length ? "text-amber-300" : "text-white"} icon={BellRing} />
       </div>
+
+      <OccasionsStrip items={occasions} />
 
       {alerts.length > 0 && (
         <details className="card" open={alerts.length <= 5}>
@@ -71,49 +83,31 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
       )}
 
       <SearchBox placeholder="الاسم، المسمى الوظيفي، الجوال، الرقم الوظيفي" defaultValue={sp.q}>
-        <select name="dept" defaultValue={sp.dept ?? ""} className="input w-auto">
+        {status !== "current" && <input type="hidden" name="status" value={status} />}
+        <select name="dept" defaultValue={sp.dept ?? ""} className="input w-auto" aria-label="الإدارة">
           <option value="">جميع الإدارات</option>
           {depts.map((d) => <option key={d.orgDepartment} value={d.orgDepartment!}>{d.orgDepartment}</option>)}
         </select>
-        <select name="status" defaultValue={status} className="input w-auto">
-          <option value="current">الموظفون الحاليون</option>
-          {Object.entries(EMPLOYEE_STATUS_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          <option value="all">الكل</option>
-        </select>
       </SearchBox>
+
+      <div className="flex flex-wrap gap-2">
+        {chips.map(([k, label, n]) => (
+          <Link key={k} href={chipHref(k)} className={`rounded-full px-3 py-1.5 text-sm border ${status === k ? "bg-gold-500 border-gold-500 text-navy-950 font-semibold" : "border-white/20 text-navy-100 hover:bg-white/10"}`}>
+            {label} <span className="tabular-nums opacity-70">({n})</span>
+          </Link>
+        ))}
+      </div>
 
       {employees.length === 0 ? (
         <div className="card p-12 text-center text-neutral-500">
           {sp.q || sp.dept ? "لا توجد نتائج مطابقة" : "لا يوجد موظفون مسجّلون بعد — ابدأ بإضافة أول موظف"}
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
           {employees.map((e) => (
-            <Link key={e.id} href={`/employees/profiles/${e.id}`}
-              className={`card p-5 flex flex-col gap-4 hover:ring-2 hover:ring-brand-600/20 transition ${e.status === "TERMINATED" ? "opacity-60" : ""}`}>
-              <div className="flex items-start gap-3">
-                <EmployeeAvatar name={e.fullName} />
-                <div className="flex-1 min-w-0">
-                  <div className="font-semibold truncate">{e.fullName}</div>
-                  <div className="text-sm text-neutral-600 truncate">{e.jobTitle}</div>
-                  {e.orgDepartment && <div className="text-xs text-neutral-500 truncate">{e.orgDepartment}</div>}
-                  {e.position && <div className="mt-1 inline-block rounded-full bg-brand-700 px-2 py-0.5 text-[11px] text-white">{e.position.title}</div>}
-                </div>
-                <Badge className={EMPLOYEE_STATUS_STYLES[e.status]}>{EMPLOYEE_STATUS_LABELS[e.status]}</Badge>
-              </div>
-              <div className="grid grid-cols-2 gap-2 text-xs text-neutral-600 border-t border-neutral-100 pt-3">
-                <div><span className="text-neutral-400">الرقم الوظيفي </span><span dir="ltr">EMP-{String(e.number).padStart(4, "0")}</span></div>
-                <div><span className="text-neutral-400">مدة الخدمة </span>{serviceText(e.hireDate, e.terminationDate ?? undefined)}</div>
-                {e.phone && <div className="flex items-center gap-1"><Phone size={12} /><span dir="ltr">{e.phone}</span></div>}
-                {e.manager && <div className="truncate"><span className="text-neutral-400">المدير </span>{e.manager.fullName}</div>}
-              </div>
-              <div className="flex items-center gap-2 text-xs">
-                <KeyRound size={13} className="text-neutral-400 shrink-0" />
-                {!e.user ? <span className="text-neutral-400">بدون حساب دخول</span>
-                  : !e.user.active ? <span className="text-neutral-500">حساب الدخول موقوف</span>
-                  : <AccessSummary isAdmin={e.user.role === "ADMIN"} perms={e.user.permissions} />}
-              </div>
-            </Link>
+            <EmployeeCard key={e.id} href={`/employees/profiles/${e.id}`} alerts={alertsBy.get(e.id) ?? 0}
+              e={{ ...e, hasLogin: !!e.user }}
+              extra={openTasks.get(e.id) ? <span className="mt-1 text-[11px] text-amber-200">مهام تهيئة / إنهاء خدمة مفتوحة: {openTasks.get(e.id)}</span> : null} />
           ))}
         </div>
       )}

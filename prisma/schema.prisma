@@ -92,6 +92,9 @@ model User {
   overtimeRequests     OvertimeRequest[]      @relation("OvertimeCreator")
   overtimeDecisions    OvertimeRequest[]      @relation("OvertimeDecider")
   attendanceImports    AttendanceImport[]
+  hrRequestsCreated    HrRequest[]            @relation("HrRequestCreator")
+  hrRequestsHandled    HrRequest[]            @relation("HrRequestHandler")
+  employeeTasksDone    EmployeeTask[]
 }
 
 // ======================= العملاء والشركات =======================
@@ -506,6 +509,11 @@ model Employee {
   custodies Custody[]
 
   attendanceCode        String?                @unique // رقم الموظف في جهاز البصمة
+  photoKey              String? // صورة الموظف (ملف في uploads)
+  photoUpdatedAt        DateTime?
+  cardToken             String?                @unique // رمز التحقق من بطاقة الموظف (QR)
+  hrRequests            HrRequest[]
+  lifecycleTasks        EmployeeTask[]
   attendanceCorrections AttendanceCorrection[]
   attendanceMissions    AttendanceMission[]
   overtimeRequests      OvertimeRequest[]
@@ -1124,6 +1132,7 @@ enum NotificationKind {
   CUSTODY // العُهد
   LEAVE // الإجازات والأذونات
   ATTENDANCE // الحضور والانصراف
+  HR // طلبات الموارد البشرية
 }
 
 model Notification {
@@ -1303,4 +1312,68 @@ model AttendanceImport {
   createdBy   User     @relation(fields: [createdById], references: [id])
   createdById String
   createdAt   DateTime @default(now())
+}
+
+// ===== طلبات الموارد البشرية (خدمة ذاتية) =====
+enum HrRequestType {
+  SALARY_CERT // تعريف بالراتب
+  EMPLOYMENT_CERT // تعريف بدون راتب
+  EXPERIENCE_CERT // شهادة خبرة
+  SALARY_ADVANCE // سلفة على الراتب
+  DATA_UPDATE // تحديث بيانات
+  OTHER // طلب آخر
+}
+
+enum HrRequestStatus {
+  PENDING // جديد
+  IN_PROGRESS // قيد التنفيذ
+  COMPLETED // مكتمل
+  REJECTED // مرفوض
+  CANCELLED // ألغاه الموظف
+}
+
+model HrRequest {
+  id           String          @id @default(cuid())
+  number       Int             @unique @default(autoincrement())
+  employee     Employee        @relation(fields: [employeeId], references: [id])
+  employeeId   String
+  type         HrRequestType
+  addressee    String? // الجهة الموجّه إليها الخطاب
+  amount       Decimal?        @db.Decimal(12, 2) // مبلغ السلفة
+  installments Int? // عدد أقساط السلفة
+  details      String?
+  status       HrRequestStatus @default(PENDING)
+  createdBy    User            @relation("HrRequestCreator", fields: [createdById], references: [id])
+  createdById  String
+  handledBy    User?           @relation("HrRequestHandler", fields: [handledById], references: [id])
+  handledById  String?
+  handledAt    DateTime?
+  note         String? // رد الموارد البشرية
+  issuedAt     DateTime? // تاريخ إصدار الخطاب
+  createdAt    DateTime        @default(now())
+
+  @@index([employeeId])
+  @@index([status])
+}
+
+// ===== مهام التعيين وإنهاء الخدمة (Onboarding / Offboarding) =====
+enum LifecycleKind {
+  ONBOARDING // تهيئة موظف جديد
+  OFFBOARDING // إنهاء خدمة
+}
+
+model EmployeeTask {
+  id         String        @id @default(cuid())
+  employee   Employee      @relation(fields: [employeeId], references: [id])
+  employeeId String
+  kind       LifecycleKind
+  title      String
+  order      Int           @default(0)
+  done       Boolean       @default(false)
+  doneAt     DateTime?
+  doneBy     User?         @relation(fields: [doneById], references: [id])
+  doneById   String?
+  createdAt  DateTime      @default(now())
+
+  @@index([employeeId, kind])
 }

@@ -1,10 +1,14 @@
 import DateField, { MonthField } from "@/components/ui/DateField";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Briefcase, CalendarDays, Hash, Mail, MessageCircle, Phone, UserRound } from "lucide-react";
+import { IdCard, Mail, MessageCircle, Phone } from "lucide-react";
 import AccessSummary from "@/components/AccessSummary";
 import DocumentsSection from "@/components/DocumentsSection";
-import EmployeeAvatar from "@/components/EmployeeAvatar";
+import EmployeeAvatar, { photoUrl } from "@/components/EmployeeAvatar";
+import PhotoUploader from "@/components/PhotoUploader";
+import { HrRequestForm, HrRequestRow, LifecycleCard } from "@/components/hr/HrParts";
+import { attendanceData, commitmentRate, monthSummary } from "@/lib/attendance";
+import { annualBalance } from "@/lib/leave";
 import HrAlertsList from "@/components/HrAlertsList";
 import LoginFields from "@/components/LoginFields";
 import PermissionMatrix from "@/components/PermissionMatrix";
@@ -22,7 +26,7 @@ import CustodyList, { CUSTODY_INCLUDE } from "@/components/CustodyList";
 import { dateInputValue, formatDate, formatSAR } from "@/lib/format";
 import {
   EMPLOYEE_STATUS_LABELS, EMPLOYEE_STATUS_STYLES, EMPLOYMENT_TYPE_LABELS, GENDER_LABELS, TERMINATION_REASONS,
-  endOfServiceBenefit, formatIban, serviceParts, serviceText, totalWage, type TerminationReason,
+  endOfServiceBenefit, formatIban, initials, serviceParts, serviceText, totalWage, type TerminationReason,
 } from "@/lib/hr";
 import { getHrAlerts } from "@/lib/hr-alerts";
 import { loadLeaders } from "@/lib/leaders";
@@ -30,9 +34,10 @@ import { PERMISSION_SECTIONS } from "@/lib/permissions";
 import LeaveBalanceCard from "@/components/LeaveBalanceCard";
 import MonthAttendance from "@/components/MonthAttendance";
 import RequestsTable, { REQUEST_INCLUDE } from "@/components/RequestsTable";
-import { currentMonthKey } from "@/lib/time";
+import { DAY_MS, currentMonthKey, monthBounds } from "@/lib/time";
 import { REVIEW_STATUS_LABELS, currentPeriod, periodLabel, rating } from "@/lib/performance";
 import { updateAccess } from "@/app/(dashboard)/settings/users/actions";
+import { removeEmployeePhoto } from "../../hr-actions";
 import { grantLogin, reinstateEmployee, setEmployeeStatus, terminateEmployee, updateEmployee, updateSalary } from "../../actions";
 import { ContactFields, IdentityFields, JobFields, PersonalFields, SalaryFields } from "../../fields";
 
@@ -86,52 +91,79 @@ export default async function EmployeePage({ params, searchParams }: {
     ...(canEdit ? [{ key: "leave", label: "الإجازات والحضور" }, { key: "performance", label: "الأداء" }] : []),
     ...(canManage ? [{ key: "salary", label: "الراتب ومستحقات الخدمة" }, { key: "documents", label: "المستندات", count: e._count.documents }] : []),
     ...(canEdit || seeAssets ? [{ key: "custody", label: "العُهد", count: openCustody }] : []),
+    ...(canEdit ? [{ key: "lifecycle", label: "التهيئة وإنهاء الخدمة" }, { key: "hr", label: "طلبات الموارد البشرية" }] : []),
     ...(user.isAdmin ? [{ key: "access", label: "حساب الدخول والصلاحيات" }] : []),
   ];
   const tab = tabs.some((t) => t.key === sp.tab) ? sp.tab! : "overview";
   const base = `/employees/profiles/${id}`;
   const wa = whatsappLink(e.phone);
   const alerts = (await getHrAlerts()).filter((a) => a.employeeId === id);
+  const photo = photoUrl(e);
+  const month = currentMonthKey();
+  const [balance, commitment, lastReview] = canEdit ? await Promise.all([
+    annualBalance(e),
+    (async () => {
+      const { start, end } = monthBounds(month);
+      const last = new Date(end.getTime() - DAY_MS);
+      return commitmentRate(monthSummary(e, start, last, await attendanceData([e.id], start, last)));
+    })(),
+    db.performanceReview.findFirst({ where: { employeeId: e.id, status: { not: "DRAFT" } }, orderBy: { periodEnd: "desc" }, select: { overall: true, period: true } }),
+  ]) : [null, null, null];
 
   return (
     <div className="space-y-6">
       <PageHeader title="ملف الموظف" crumbs={[{ label: "سجل الموظفين", href: "/employees/profiles" }, { label: e.fullName }]} />
 
-      {/* بطاقة الموظف */}
-      <div className="card overflow-hidden">
-        <div className="h-20 bg-gradient-to-l from-navy-950 via-navy-800 to-navy-600" />
-        <div className="px-6 pb-5 -mt-10 flex flex-wrap items-end gap-5">
-          <div className="rounded-full ring-4 ring-white"><EmployeeAvatar name={e.fullName} size="lg" /></div>
-          <div className="flex-1 min-w-56 pt-12">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-bold">{e.fullName}</h1>
-              <Badge className={EMPLOYEE_STATUS_STYLES[e.status]}>{EMPLOYEE_STATUS_LABELS[e.status]}</Badge>
-              {e.position && <Badge className="bg-brand-700 text-white ring-brand-700">{e.position.title}</Badge>}
-            </div>
-            {e.fullNameEn && <p className="text-sm text-neutral-500" dir="ltr">{e.fullNameEn}</p>}
-            <p className="text-neutral-700">{e.jobTitle}{e.orgDepartment && <span className="text-neutral-500"> — {e.orgDepartment}</span>}</p>
-          </div>
-          <div className="flex gap-2">
-            {wa && <a href={wa} target="_blank" rel="noopener" className="btn-secondary"><MessageCircle size={16} className="text-emerald-600" /> واتساب</a>}
-          </div>
-        </div>
-        <div className="grid gap-px bg-neutral-100 border-t border-neutral-100 sm:grid-cols-2 lg:grid-cols-4">
-          {[
-            [Hash, "الرقم الوظيفي", <span key="n" dir="ltr">{empNo(e.number)}</span>],
-            [CalendarDays, "تاريخ الالتحاق", `${formatDate(e.hireDate)}`],
-            [Briefcase, "مدة الخدمة", serviceText(e.hireDate, e.terminationDate ?? undefined)],
-            [UserRound, "المدير المباشر", e.manager ? <Link key="m" href={`/employees/profiles/${e.manager.id}`} className="link">{e.manager.fullName}</Link> : "—"],
-          ].map(([Icon, label, value], i) => {
-            const I = Icon as typeof Hash;
-            return (
-              <div key={i} className="bg-white p-4 flex items-center gap-3">
-                <I size={18} className="text-brand-700 shrink-0" />
-                <div><div className="text-xs text-neutral-500">{label as string}</div><div className="font-medium text-sm">{value as React.ReactNode}</div></div>
+      {/* رأس الملف: «البطاقة الفاخرة» بالصورة والرقم الوظيفي */}
+      <section className="overflow-hidden rounded-3xl border border-gold-500/35 bg-gradient-to-br from-navy-900 via-navy-800 to-[#1B3268] text-white shadow-2xl shadow-black/40">
+        <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:p-6">
+          <div className="relative mx-auto shrink-0 sm:mx-0">
+            {photo ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={photo} alt={e.fullName} className="size-36 rounded-3xl object-cover ring-4 ring-gold-500/70 shadow-xl" />
+            ) : (
+              <div className="flex size-36 items-center justify-center rounded-3xl bg-gradient-to-br from-[#c9b38a] to-[#8a6d3b] font-display text-5xl font-extrabold ring-4 ring-gold-500/70" aria-hidden="true">{initials(e.fullName)}</div>
+            )}
+            {canEdit && (
+              <div className="absolute -bottom-3 inset-x-0 flex justify-center gap-1">
+                <PhotoUploader employeeId={e.id} hasPhoto={!!photo} />
+                {photo && <form action={removeEmployeePhoto}><input type="hidden" name="id" value={e.id} /><button className="rounded-lg bg-white/90 px-2 py-1 text-xs text-rose-600 shadow hover:bg-white" aria-label="حذف الصورة">حذف</button></form>}
               </div>
-            );
-          })}
+            )}
+          </div>
+          <div className="min-w-0 flex-1 space-y-1.5 text-center sm:text-right">
+            <span dir="ltr" className="inline-block rounded-lg bg-gradient-to-br from-[#F8EBC8] to-gold-500 px-2.5 py-0.5 font-display text-sm font-extrabold tracking-wide text-navy-950">{empNo(e.number)}</span>
+            <h1 className="!text-white text-3xl font-bold">{e.fullName}</h1>
+            {e.fullNameEn && <p className="text-sm text-navy-200" dir="ltr">{e.fullNameEn}</p>}
+            <p className="text-navy-100">{e.jobTitle}{e.orgDepartment && <span className="text-navy-200"> — {e.orgDepartment}</span>}</p>
+            <div className="flex flex-wrap justify-center gap-2 sm:justify-start">
+              <Badge className={EMPLOYEE_STATUS_STYLES[e.status]}>{EMPLOYEE_STATUS_LABELS[e.status]}</Badge>
+              {e.position && <Badge className="bg-brand-600 text-white ring-brand-600">{e.position.title}</Badge>}
+              {e.manager && <Link href={`/employees/profiles/${e.manager.id}`} className="text-xs text-gold-300 hover:underline">المدير المباشر: {e.manager.fullName}</Link>}
+            </div>
+          </div>
+          <div className="flex flex-wrap justify-center gap-2 sm:flex-col">
+            {wa && <a href={wa} target="_blank" rel="noopener" className="btn-secondary"><MessageCircle size={16} className="text-emerald-600" /> واتساب</a>}
+            {canEdit && <Link href={`${base}/card`} className="btn-gold"><IdCard size={16} /> بطاقة الموظف</Link>}
+          </div>
         </div>
-      </div>
+        <div className="grid grid-cols-2 gap-px border-t border-white/10 bg-white/10 lg:grid-cols-5">
+          {[
+            ["تاريخ الالتحاق", formatDate(e.hireDate)],
+            ["مدة الخدمة", serviceText(e.hireDate, e.terminationDate ?? undefined)],
+            ...(canEdit ? [
+              ["رصيد الإجازة السنوية", balance ? daysText(balance.remaining) : "—"],
+              ["الالتزام بالحضور (الشهر)", commitment === null ? "—" : `${commitment}%`],
+              ["آخر تقييم أداء", lastReview ? `${lastReview.overall.toFixed(1)} / 5 · ${periodLabel(lastReview.period)}` : "—"],
+            ] : []),
+          ].map(([label, value]) => (
+            <div key={label} className="bg-navy-900/60 p-4">
+              <div className="text-[11px] text-navy-200">{label}</div>
+              <div className="font-semibold text-white">{value}</div>
+            </div>
+          ))}
+        </div>
+      </section>
 
       {alerts.length > 0 && (
         <div className="card border-amber-200"><HrAlertsList alerts={alerts} hideName /></div>
@@ -195,8 +227,36 @@ export default async function EmployeePage({ params, searchParams }: {
       {tab === "documents" && canManage && <DocumentsTab />}
       {tab === "access" && user.isAdmin && <AccessTab />}
       {tab === "custody" && (canEdit || seeAssets) && <CustodyTab />}
+      {tab === "lifecycle" && canEdit && <LifecycleTab />}
+      {tab === "hr" && canEdit && <HrTab />}
     </div>
   );
+
+  async function LifecycleTab() {
+    const tasks = await db.employeeTask.findMany({ where: { employeeId: id }, orderBy: [{ kind: "asc" }, { order: "asc" }], include: { doneBy: { select: { name: true } } } });
+    return (
+      <div className="grid gap-5 lg:grid-cols-2 [&>*]:min-w-0">
+        <LifecycleCard employeeId={id} kind="ONBOARDING" tasks={tasks.filter((t) => t.kind === "ONBOARDING")} canEdit={canEdit} />
+        <LifecycleCard employeeId={id} kind="OFFBOARDING" tasks={tasks.filter((t) => t.kind === "OFFBOARDING")} canEdit={canEdit} />
+      </div>
+    );
+  }
+
+  async function HrTab() {
+    const reqs = await db.hrRequest.findMany({
+      where: { employeeId: id }, orderBy: { createdAt: "desc" },
+      include: { employee: { select: { id: true, fullName: true } }, handledBy: { select: { name: true } } },
+    });
+    return (
+      <div className="space-y-5">
+        <Collapsible label="طلب جديد نيابةً عن الموظف"><HrRequestForm employees={[{ id, fullName: e!.fullName }]} /></Collapsible>
+        <div className="card">
+          {reqs.length === 0 ? <p className="p-6 text-center text-neutral-500">لا توجد طلبات</p>
+            : <ul className="divide-y divide-neutral-100">{reqs.map((r) => <HrRequestRow key={r.id} r={r} manage showEmployee={false} />)}</ul>}
+        </div>
+      </div>
+    );
+  }
 
   // حقول مخفية: باقي بيانات الموظف عشان فورم التعديل الجزئي يحفظها زي ما هي
   function EditHidden({ except = "" }: { except?: string }) {

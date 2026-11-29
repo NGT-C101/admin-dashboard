@@ -6,6 +6,8 @@ import {
 import { getClientAlerts } from "@/lib/client-alerts";
 import { getHrAlerts } from "@/lib/hr-alerts";
 import AttendanceWidget from "@/components/AttendanceWidget";
+import OccasionsStrip from "@/components/OccasionsStrip";
+import { getOccasions } from "@/lib/occasions";
 import MonthlyChart, { type MonthPoint } from "@/components/MonthlyChart";
 import Image from "next/image";
 import StageBadge from "@/components/ui/StageBadge";
@@ -47,6 +49,7 @@ const monthOf = (d: Date) => dateKey(riyadhToday(d)).slice(0, 7);
 
 export default async function HomePage() {
   const user = await requireUser();
+  const occasions = await getOccasions(14);
   const open = { stage: { kind: "OPEN" as const } };
   const today = riyadhToday();
   const seeRequests = can(user, "requests");
@@ -207,6 +210,7 @@ export default async function HomePage() {
       </section>
 
       {user.employeeId && me && me.status !== "TERMINATED" && <AttendanceWidget employeeId={user.employeeId} />}
+      <OccasionsStrip items={occasions} linkTo={canAccess(user, SECTIONS.find((s) => s.slug === "employees")!) ? "profile" : "none"} />
 
       {stats.length > 0 && <div className="grid gap-3 sm:gap-4 grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         {stats.map(({ label, value, icon: Icon, href, alert, tile }) => (

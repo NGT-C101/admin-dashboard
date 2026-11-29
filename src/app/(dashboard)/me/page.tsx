@@ -1,5 +1,7 @@
 import { redirect } from "next/navigation";
 import AttendanceWidget from "@/components/AttendanceWidget";
+import { HrRequestForm, HrRequestRow } from "@/components/hr/HrParts";
+import Collapsible from "@/components/ui/Collapsible";
 import LeaveBalanceCard from "@/components/LeaveBalanceCard";
 import MonthAttendance from "@/components/MonthAttendance";
 import RequestForm from "@/components/RequestForm";
@@ -25,6 +27,10 @@ export default async function MyServicesPage() {
   if (!user.employeeId) redirect("/");
   const e = await db.employee.findUnique({ where: { id: user.employeeId } });
   if (!e) redirect("/");
+  const hrReqs = await db.hrRequest.findMany({
+    where: { employeeId: e.id }, orderBy: { createdAt: "desc" }, take: 20,
+    include: { employee: { select: { id: true, fullName: true } }, handledBy: { select: { name: true } } },
+  });
   const [requests, slips, reviews, custodies, purchases] = await Promise.all([
     db.leaveRequest.findMany({ where: { employeeId: e.id }, include: REQUEST_INCLUDE, orderBy: { createdAt: "desc" }, take: 30 }),
     db.payslip.findMany({ where: { employeeId: e.id, run: { status: { not: "DRAFT" } } }, include: { run: { select: { month: true } } }, orderBy: { run: { month: "desc" } }, take: 12 }),
@@ -59,6 +65,13 @@ export default async function MyServicesPage() {
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">طلباتي</h2>
         <RequestsTable rows={requests} user={user} showEmployee={false} />
+      </section>
+      <section className="space-y-3">
+        <h2 className="text-lg font-semibold">طلبات الموارد البشرية</h2>
+        <Collapsible label="طلب تعريف بالراتب / شهادة خبرة / سلفة / تحديث بيانات"><HrRequestForm /></Collapsible>
+        {hrReqs.length > 0 && (
+          <div className="card"><ul className="divide-y divide-neutral-100">{hrReqs.map((r) => <HrRequestRow key={r.id} r={r} mine showEmployee={false} />)}</ul></div>
+        )}
       </section>
       {slips.length > 0 && (
         <section className="space-y-3">
