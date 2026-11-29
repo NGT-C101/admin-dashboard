@@ -1,10 +1,12 @@
 import { CheckCircle2, Clock, LogIn, LogOut } from "lucide-react";
 import { checkIn, checkOut } from "@/app/(dashboard)/attendance/actions";
+import QuickRequestButtons from "@/components/QuickRequestButtons";
+import { LEAVE_TYPE_LABELS } from "@/lib/leave";
 import { lateMinutes } from "@/lib/attendance";
 import { db } from "@/lib/db";
 import { formatDate } from "@/lib/format";
 import { getSchedule } from "@/lib/schedule";
-import { isWeekend, minutesText, riyadhHM, riyadhToday } from "@/lib/time";
+import { dateKey, isWeekend, minutesText, riyadhHM, riyadhToday } from "@/lib/time";
 
 // بطاقة تسجيل الحضور والانصراف للموظف
 export default async function AttendanceWidget({ employeeId }: { employeeId: string }) {
@@ -40,13 +42,16 @@ export default async function AttendanceWidget({ employeeId }: { employeeId: str
           </span>
         </div>
       )}
-      {!r?.checkIn ? (
-        <form action={checkIn}><button className="btn-primary !px-6 min-h-12 text-base"><LogIn size={18} /> تسجيل الحضور</button></form>
-      ) : !r.checkOut ? (
-        <form action={checkOut}><button className="inline-flex items-center gap-2 rounded-xl bg-navy-800 px-6 min-h-12 text-base font-semibold text-white hover:bg-navy-700"><LogOut size={18} /> تسجيل الانصراف</button></form>
-      ) : (
-        <span className="inline-flex items-center gap-1.5 text-sm text-emerald-800 font-semibold"><CheckCircle2 size={18} /> تم تسجيل الحضور والانصراف</span>
-      )}
+      <div className="grid w-full grid-cols-2 items-center gap-2 sm:flex sm:w-auto sm:flex-wrap">
+        {!r?.checkIn ? (
+          <form action={checkIn} className="col-span-2 flex"><button className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-6 min-h-12 text-base font-semibold text-white shadow-sm hover:bg-emerald-700"><LogIn size={18} /> تسجيل الحضور</button></form>
+        ) : !r.checkOut ? (
+          <form action={checkOut} className="col-span-2 flex"><button className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-6 min-h-12 text-base font-semibold text-white shadow-sm hover:bg-brand-700"><LogOut size={18} /> تسجيل الانصراف</button></form>
+        ) : (
+          <span className="col-span-2 inline-flex items-center gap-1.5 text-sm text-emerald-800 font-semibold"><CheckCircle2 size={18} /> تم تسجيل الحضور والانصراف</span>
+        )}
+        <QuickRequestButtons leaveTypes={Object.entries(LEAVE_TYPE_LABELS)} today={dateKey(today)} />
+      </div>
     </div>
   );
 }

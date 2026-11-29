@@ -7,12 +7,14 @@ import ActionForm from "@/components/ui/ActionForm";
 import { Field, FieldGrid } from "@/components/ui/Field";
 import { submitRequest } from "@/app/(dashboard)/employees/leave-actions";
 
-export default function RequestForm({ leaveTypes, employees, today }: {
+export default function RequestForm({ leaveTypes, employees, today, initialKind = "LEAVE", onDone }: {
   leaveTypes: [string, string][];
+  initialKind?: "LEAVE" | "PERMISSION";
+  onDone?: () => void; // بعد النجاح (لإغلاق النافذة)
   employees?: { id: string; fullName: string }[]; // لتقديم طلب نيابةً عن موظف
   today: string;
 }) {
-  const [kind, setKind] = useState<"LEAVE" | "PERMISSION">("LEAVE");
+  const [kind, setKind] = useState<"LEAVE" | "PERMISSION">(initialKind);
   return (
     <div className="space-y-4">
       <div className="inline-flex rounded-lg bg-neutral-100 p-1 text-sm">
@@ -21,7 +23,7 @@ export default function RequestForm({ leaveTypes, employees, today }: {
             className={`rounded-md px-4 py-1.5 ${kind === v ? "bg-white shadow-sm font-semibold text-brand-800" : "text-neutral-600"}`}>{l}</button>
         ))}
       </div>
-      <ActionForm key={kind} action={submitRequest} submitLabel="تقديم الطلب">
+      <ActionForm key={kind} action={submitRequest} submitLabel="تقديم الطلب" onSuccess={onDone}>
         <input type="hidden" name="kind" value={kind} />
         <FieldGrid>
           {employees && (
