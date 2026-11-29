@@ -78,6 +78,12 @@ model User {
   purchaseEvents       PurchaseEvent[]
   notifications        Notification[]      @relation("NotificationRecipient")
   notificationsSent    Notification[]      @relation("NotificationActor")
+  txParticipations     TxParticipant[]     @relation("TxParticipant")
+  txSharesAdded        TxParticipant[]     @relation("TxShareAdder")
+  txRatingsReceived    TxRating[]          @relation("TxRated")
+  txRatingsGiven       TxRating[]          @relation("TxRater")
+  txExternalsCreated   TxExternal[]        @relation("TxExternalCreator")
+  txExternalsClosed    TxExternal[]        @relation("TxExternalCloser")
 }
 
 // ======================= العملاء والشركات =======================
@@ -224,6 +230,9 @@ model Transaction {
   quote             Quote?
   documents         Document[]
   deliveries        Delivery[]
+  participants      TxParticipant[]
+  ratings           TxRating[]
+  externals         TxExternal[]
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt
 
@@ -246,6 +255,7 @@ model TransactionEvent {
   note          String?
   user          User        @relation(fields: [userId], references: [id])
   userId        String
+  attachments   Document[] // مرفقات التعليق
   createdAt     DateTime    @default(now())
 
   @@index([transactionId])
@@ -279,34 +289,36 @@ enum DocType {
 
 // مستند مرفوع لعميل أو لشركة (واحد منهم بس)
 model Document {
-  id            String           @id @default(cuid())
-  client        Client?          @relation(fields: [clientId], references: [id])
+  id            String            @id @default(cuid())
+  client        Client?           @relation(fields: [clientId], references: [id])
   clientId      String?
-  company       Company?         @relation(fields: [companyId], references: [id])
+  company       Company?          @relation(fields: [companyId], references: [id])
   companyId     String?
-  contract      Contract?        @relation(fields: [contractId], references: [id])
+  contract      Contract?         @relation(fields: [contractId], references: [id])
   contractId    String?
-  employee      Employee?        @relation(fields: [employeeId], references: [id])
+  employee      Employee?         @relation(fields: [employeeId], references: [id])
   employeeId    String?
-  transaction   Transaction?     @relation(fields: [transactionId], references: [id])
+  transaction   Transaction?      @relation(fields: [transactionId], references: [id])
   transactionId String? // مخرجات المعاملة
-  letter        Letter?          @relation(fields: [letterId], references: [id])
+  letter        Letter?           @relation(fields: [letterId], references: [id])
   letterId      String? // مرفقات خطاب صادر أو صورة خطاب وارد
-  asset         Asset?           @relation(fields: [assetId], references: [id])
+  asset         Asset?            @relation(fields: [assetId], references: [id])
   assetId       String? // فاتورة الأصل أو ضمانه أو صوره
-  purchase      PurchaseRequest? @relation(fields: [purchaseId], references: [id])
+  purchase      PurchaseRequest?  @relation(fields: [purchaseId], references: [id])
   purchaseId    String? // عروض الموردين وفاتورة الشراء
-  deliveries    Delivery[]       @relation("DeliveryDocuments")
+  event         TransactionEvent? @relation(fields: [eventId], references: [id])
+  eventId       String? // مرفق تعليق في سجل متابعة المعاملة
+  deliveries    Delivery[]        @relation("DeliveryDocuments")
   type          DocType
   title         String? // وصف إضافي (مثلاً: رخصة الدفاع المدني)
   expiresAt     DateTime? // تاريخ الانتهاء
   fileName      String // اسم الملف الأصلي
   mimeType      String
   size          Int
-  storageKey    String           @unique // اسم الملف على السيرفر
-  uploadedBy    User             @relation(fields: [uploadedById], references: [id])
+  storageKey    String            @unique // اسم الملف على السيرفر
+  uploadedBy    User              @relation(fields: [uploadedById], references: [id])
   uploadedById  String
-  createdAt     DateTime         @default(now())
+  createdAt     DateTime          @default(now())
 
   @@index([clientId])
   @@index([companyId])
@@ -316,6 +328,7 @@ model Document {
   @@index([letterId])
   @@index([assetId])
   @@index([purchaseId])
+  @@index([eventId])
 }
 
 // ======================= العقود =======================
@@ -782,6 +795,9 @@ enum TxEventType {
   EXTENSION // طلب تأجيل أو قرار عليه
   WARNING // لفت نظر
   DELIVERY // تسليم المخرجات
+  SHARE // مشاركة مع زميل أو إلغاؤها
+  EXTERNAL // إسناد خارجي أو نتيجته
+  RATING // تقييم الموظف
 }
 
 // إقرار الموظف باستلام المعاملة ومستنداتها وتعهده بموعد الإنجاز
@@ -1110,4 +1126,67 @@ model Notification {
 
   @@index([userId, readAt])
   @@index([userId, createdAt])
+}
+
+// ===== المعاملات: المشاركة، التقييم، والإسناد الخارجي =====
+// زملاء مشاركون في المعاملة (يرونها ولو كانت سرية، وتصلهم إشعاراتها) مع بقاء مسؤول واحد
+model TxParticipant {
+  id            String      @id @default(cuid())
+  transaction   Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  transactionId String
+  user          User        @relation("TxParticipant", fields: [userId], references: [id])
+  userId        String
+  addedBy       User        @relation("TxShareAdder", fields: [addedById], references: [id])
+  addedById     String
+  createdAt     DateTime    @default(now())
+
+  @@unique([transactionId, userId])
+  @@index([userId])
+}
+
+// تقييم المدير للموظف المسؤول بعد إنجاز المعاملة (1 إلى 5)
+model TxRating {
+  id            String      @id @default(cuid())
+  transaction   Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  transactionId String
+  user          User        @relation("TxRated", fields: [userId], references: [id])
+  userId        String // الموظف المقيَّم
+  ratedBy       User        @relation("TxRater", fields: [ratedById], references: [id])
+  ratedById     String
+  score         Int
+  note          String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@unique([transactionId, userId])
+  @@index([userId])
+}
+
+enum ExternalStatus {
+  OPEN // بانتظار رد الجهة
+  DONE // أنجزته الجهة
+  CANCELLED // أُلغي
+}
+
+// إسناد جزء من المعاملة لجهة أو مكتب خارجي (معقّب، مكتب شريك، محامٍ…)
+model TxExternal {
+  id            String         @id @default(cuid())
+  transaction   Transaction    @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  transactionId String
+  party         String // الجهة أو المكتب
+  contact       String? // الشخص أو رقم التواصل
+  task          String // المطلوب منهم
+  cost          Decimal?       @db.Decimal(12, 2) // التكلفة المتفق عليها
+  dueDate       DateTime?      @db.Date // موعد الرد المتوقع
+  status        ExternalStatus @default(OPEN)
+  result        String? // النتيجة أو سبب الإلغاء
+  createdBy     User           @relation("TxExternalCreator", fields: [createdById], references: [id])
+  createdById   String
+  closedBy      User?          @relation("TxExternalCloser", fields: [closedById], references: [id])
+  closedById    String?
+  closedAt      DateTime?
+  createdAt     DateTime       @default(now())
+
+  @@index([transactionId])
+  @@index([status])
 }

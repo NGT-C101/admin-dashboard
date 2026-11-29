@@ -56,13 +56,14 @@ export function currentPeriod() {
 export type Metrics = {
   completed: number; onTime: number; openNow: number; overdueNow: number;
   workdays: number; present: number; absent: number; leave: number; lateCount: number; lateMinutes: number; commitment: number | null;
+  txRatingAvg?: number | null; txRatingCount?: number; warnings?: number; // اختيارية: التقييمات المحفوظة قبل إضافتها لا تحويها
 };
 
 // مؤشرات تلقائية من المنصة للموظف خلال الفترة
 export async function computeMetrics(e: { id: string; hireDate: Date; userId: string | null }, start: Date, end: Date): Promise<Metrics> {
   const today = riyadhToday();
   const to = end < today ? end : today;
-  let completed = 0, onTime = 0, openNow = 0, overdueNow = 0;
+  let completed = 0, onTime = 0, openNow = 0, overdueNow = 0, txRatingAvg: number | null = null, txRatingCount = 0, warnings = 0;
   if (e.userId) {
     const done = await db.transaction.findMany({
       where: { assigneeId: e.userId, events: { some: { createdAt: { gte: start, lt: new Date(end.getTime() + DAY_MS) }, stage: { kind: "DONE" } } } },
@@ -74,11 +75,19 @@ export async function computeMetrics(e: { id: string; hireDate: Date; userId: st
       db.transaction.count({ where: { assigneeId: e.userId, stage: { kind: "OPEN" } } }),
       db.transaction.count({ where: { assigneeId: e.userId, stage: { kind: "OPEN" }, dueDate: { lt: new Date() } } }),
     ]);
+    const range = { gte: start, lt: new Date(end.getTime() + DAY_MS) };
+    const [r, w] = await Promise.all([
+      db.txRating.aggregate({ where: { userId: e.userId, updatedAt: range }, _avg: { score: true }, _count: true }),
+      db.transactionEvent.count({ where: { type: "WARNING", targetUserId: e.userId, createdAt: range } }),
+    ]);
+    txRatingAvg = r._avg.score === null ? null : Math.round(r._avg.score * 10) / 10;
+    txRatingCount = r._count;
+    warnings = w;
   }
   let att = { workdays: 0, present: 0, absent: 0, leave: 0, lateCount: 0, lateMinutes: 0 };
   if (to >= start) att = monthSummary(e, start, to, await attendanceData([e.id], start, to));
   const commitment = att.workdays ? Math.round(((att.present + att.leave) / att.workdays) * 100) : null;
-  return { completed, onTime, openNow, overdueNow, ...att, commitment };
+  return { completed, onTime, openNow, overdueNow, ...att, commitment, txRatingAvg, txRatingCount, warnings };
 }
 
 // مين يقيّم: المدير المباشر، أو صاحب صلاحية التعديل على الموظفين — ومش نفسه

@@ -8,7 +8,10 @@ import { db } from "@/lib/db";
 import { type FormState, firstError, optionalDate, optionalMoney, optionalText } from "@/lib/forms";
 import { txNumber } from "@/lib/format";
 import { notify } from "@/lib/notifications";
-import { awaitingAcceptance, canSeeTx, pickAssignee } from "@/lib/transactions";
+import { MAX_FILE_BYTES, deleteStoredFile, detectType, saveFile } from "@/lib/storage";
+import { awaitingAcceptance, canSeeTx, isParticipant, pickAssignee } from "@/lib/transactions";
+
+const MAX_COMMENT_FILES = 3;
 
 const txSchema = z.object({
   companyId: z.string().min(1, "يرجى اختيار الشركة"),
@@ -75,7 +78,7 @@ export async function updateTransaction(_prev: FormState, formData: FormData): P
   const id = String(formData.get("id"));
   const parsed = txSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: firstError(parsed.error) };
-  const tx = await db.transaction.findUnique({ where: { id }, select: { confidential: true, assigneeId: true } });
+  const tx = await db.transaction.findUnique({ where: { id }, select: { confidential: true, assigneeId: true, participants: { select: { userId: true } } } });
   if (!tx || !canSeeTx(user, tx)) return { error: "المعاملة غير موجودة" };
   // الموعد المستهدف يتغيّر بطلب تأجيل، إلا لصاحب الإدارة الكاملة
   const { dueDate, ...data } = parsed.data;
@@ -84,38 +87,72 @@ export async function updateTransaction(_prev: FormState, formData: FormData): P
   return { success: "تم حفظ التعديلات" };
 }
 
-// تغيير المرحلة و/أو إضافة تعليق (داخلي أو خارجي للعميل) في سجل المتابعة
+// تغيير المرحلة و/أو إضافة تعليق (داخلي أو خارجي للعميل) مع مرفقات اختيارية في سجل المتابعة
+// التعليق متاح لصاحب صلاحية التعديل وللزملاء المشاركين في المعاملة، وتغيير المرحلة لصاحب صلاحية التعديل
 export async function addTransactionEvent(_prev: FormState, formData: FormData): Promise<FormState> {
-  const user = await requireSection("requests", "EDIT");
+  const user = await requireSection("requests");
   const id = String(formData.get("id"));
   const stageId = String(formData.get("stageId") ?? "");
   const note = String(formData.get("note") ?? "").trim();
   const external = formData.get("external") === "on";
 
-  const tx = await db.transaction.findUnique({ where: { id }, include: { stage: { select: { kind: true } } } });
-  const newStage = stageId ? await db.stage.findUnique({ where: { id: stageId }, select: { name: true } }) : null;
+  const tx = await db.transaction.findUnique({
+    where: { id },
+    include: { stage: { select: { kind: true } }, participants: { select: { userId: true } } },
+  });
   if (!tx || !canSeeTx(user, tx)) return { error: "المعاملة غير موجودة" };
-  const stageChanged = stageId !== "" && stageId !== tx.stageId;
-  if (!stageChanged && !note) return { error: "يرجى تغيير المرحلة أو كتابة تعليق" };
+  const edit = can(user, "requests", "EDIT");
+  if (!edit && !isParticipant(user.id, tx)) return { error: "ليست لديك صلاحية التعليق على هذه المعاملة" };
+  const stageChanged = edit && stageId !== "" && stageId !== tx.stageId;
+  const newStage = stageChanged ? await db.stage.findUnique({ where: { id: stageId }, select: { name: true } }) : null;
+
+  // المرفقات: حتى 3 ملفات PDF أو صور، بإجمالي 10 ميجابايت
+  const files = formData.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);
+  if (files.length > MAX_COMMENT_FILES) return { error: `الحد الأقصى ${MAX_COMMENT_FILES} مرفقات للتعليق الواحد` };
+  if (files.reduce((n, f) => n + f.size, 0) > MAX_FILE_BYTES) return { error: "إجمالي حجم المرفقات يتجاوز 10 ميجابايت" };
+  const uploads: { buf: Buffer; name: string; ext: string; mime: string }[] = [];
+  for (const f of files) {
+    const buf = Buffer.from(await f.arrayBuffer());
+    const kind = detectType(buf);
+    if (!kind) return { error: `نوع الملف «${f.name}» غير مدعوم. الأنواع المسموح بها: PDF أو صورة (JPG / PNG / WEBP)` };
+    uploads.push({ buf, name: f.name.slice(0, 200) || `attachment.${kind.ext}`, ext: kind.ext, mime: kind.mime });
+  }
+
+  if (!stageChanged && !note && uploads.length === 0) return { error: "يرجى تغيير المرحلة أو كتابة تعليق" };
   if (external && !note) return { error: "يرجى كتابة نص التعليق الموجّه للعميل" };
   if (stageChanged && awaitingAcceptance(tx)) {
     return { error: "لا يمكن تغيير المرحلة قبل أن يستلم الموظف المسؤول المعاملة بتعهد" };
   }
   if (stageChanged && !newStage) return { error: "مرحلة غير صحيحة" };
 
-  await db.$transaction([
-    ...(stageChanged ? [db.transaction.update({ where: { id }, data: { stageId } })] : []),
-    db.transactionEvent.create({
-      data: { transactionId: id, stageId: stageChanged ? stageId : null, note: note || null, external, userId: user.id },
-    }),
-  ]);
-  // إشعار المسؤول عن المعاملة عندما يحدّثها شخص آخر
+  const keys: string[] = [];
+  try {
+    for (const u of uploads) keys.push(await saveFile(u.buf, u.ext));
+    await db.$transaction([
+      ...(stageChanged ? [db.transaction.update({ where: { id }, data: { stageId } })] : []),
+      db.transactionEvent.create({
+        data: {
+          transactionId: id, stageId: stageChanged ? stageId : null, note: note || null, external, userId: user.id,
+          attachments: {
+            create: uploads.map((u, i) => ({
+              type: "OTHER" as const, fileName: u.name, mimeType: u.mime, size: u.buf.length, storageKey: keys[i], uploadedById: user.id,
+            })),
+          },
+        },
+      }),
+    ]);
+  } catch (e) {
+    await Promise.all(keys.map((k) => deleteStoredFile(k).catch(() => {})));
+    throw e;
+  }
+
+  // إشعار المسؤول والزملاء المشاركين عندما يحدّثها شخص آخر
   await notify({
-    to: [tx.assigneeId], actorId: user.id, kind: "TRANSACTION", href: `/requests/all/${id}`,
+    to: [tx.assigneeId, ...tx.participants.map((p) => p.userId)], actorId: user.id, kind: "TRANSACTION", href: `/requests/all/${id}`,
     title: stageChanged
       ? `نقل ${user.name} المعاملة ${txNumber(tx.number)} إلى مرحلة «${newStage!.name}»`
       : `${external ? "تعليق خارجي" : "تعليق"} جديد من ${user.name} على المعاملة ${txNumber(tx.number)}`,
-    body: note || tx.title,
+    body: note || (uploads.length ? `أرفق ${uploads.length === 1 ? "ملفاً" : `${uploads.length} ملفات`}` : tx.title),
   });
   revalidatePath(`/requests/all/${id}`);
   return { success: stageChanged ? "تم تحديث المرحلة" : external ? "تمت إضافة التعليق الخارجي" : "تمت إضافة التعليق" };

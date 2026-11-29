@@ -57,7 +57,7 @@ export async function uploadDocument(_prev: FormState, formData: FormData): Prom
   const owner = ownerType === "client" ? await db.client.findUnique({ where: { id: ownerId } })
     : ownerType === "company" ? await db.company.findUnique({ where: { id: ownerId } })
     : ownerType === "contract" ? await db.contract.findUnique({ where: { id: ownerId } })
-    : ownerType === "transaction" ? await db.transaction.findUnique({ where: { id: ownerId } })
+    : ownerType === "transaction" ? await db.transaction.findUnique({ where: { id: ownerId }, include: { participants: { select: { userId: true } } } })
     : ownerType === "letter" ? await db.letter.findUnique({ where: { id: ownerId } })
     : ownerType === "asset" ? await db.asset.findUnique({ where: { id: ownerId } })
     : ownerType === "purchase" ? await db.purchaseRequest.findUnique({ where: { id: ownerId } })

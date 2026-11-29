@@ -1,51 +1,37 @@
 import Link from "next/link";
-import type { Prisma } from "@prisma/client";
-import { Plus } from "lucide-react";
+import { ArrowLeftRight, FileDown, Plus, UserSearch } from "lucide-react";
+import DateField from "@/components/ui/DateField";
+import PrintButton from "@/components/PrintButton";
 import PageHeader from "@/components/ui/PageHeader";
 import SearchBox from "@/components/ui/SearchBox";
 import TransactionsTable, { TX_INCLUDE } from "@/components/TransactionsTable";
 import { can, requireSection } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { PRIORITY_LABELS, awaitingAcceptanceWhere, decidableExtensionsWhere, visibleTxWhere } from "@/lib/transactions";
+import { PRIORITY_LABELS } from "@/lib/transactions";
+import { STATUS_OPTIONS, type TxListParams, txListQuery, txListWhere } from "@/lib/tx-list";
 
-type SP = { q?: string; stage?: string; entity?: string; service?: string; assignee?: string; status?: string; priority?: string };
+type SP = TxListParams;
 
 export default async function TransactionsPage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requireSection("requests");
   const sp = await searchParams;
   const status = sp.status ?? "open";
 
-  const and: Prisma.TransactionWhereInput[] = [visibleTxWhere(user)];
-  if (sp.q) {
-    const n = Number(sp.q.replace(/\D/g, ""));
-    and.push({ OR: [
-      { title: { contains: sp.q, mode: "insensitive" } },
-      { platformRef: { contains: sp.q } },
-      { company: { name: { contains: sp.q, mode: "insensitive" } } },
-      { company: { crNumber: { contains: sp.q } } },
-      { company: { client: { name: { contains: sp.q, mode: "insensitive" } } } },
-      ...(n ? [{ number: n }] : []),
-    ] });
-  }
-  if (sp.stage) and.push({ stageId: sp.stage });
-  if (sp.entity) and.push({ govEntityId: sp.entity });
-  if (sp.service) and.push({ serviceTypeId: sp.service });
-  if (sp.assignee === "me") and.push({ assigneeId: user.id });
-  else if (sp.assignee) and.push({ assigneeId: sp.assignee });
-  if (status === "open") and.push({ stage: { kind: "OPEN" } });
-  if (status === "closed") and.push({ stage: { kind: { not: "OPEN" } } });
-  if (status === "overdue") and.push({ stage: { kind: "OPEN" }, dueDate: { lt: new Date() } });
-  if (status === "accept") and.push(awaitingAcceptanceWhere(user.id));
-  if (status === "extension") and.push({ extensionRequests: { some: decidableExtensionsWhere(user) } });
-  if (sp.priority === "NORMAL" || sp.priority === "HIGH" || sp.priority === "URGENT") and.push({ priority: sp.priority });
-
-  const [transactions, stages, entities, services, users] = await Promise.all([
-    db.transaction.findMany({ where: { AND: and }, include: TX_INCLUDE, orderBy: { createdAt: "desc" }, take: 300 }),
+  const [transactions, stages, entities, services, users, clients] = await Promise.all([
+    db.transaction.findMany({ where: txListWhere(user, sp), include: TX_INCLUDE, orderBy: { createdAt: "desc" }, take: 300 }),
     db.stage.findMany({ orderBy: { order: "asc" } }),
     db.govEntity.findMany({ orderBy: { order: "asc" } }),
     db.serviceType.findMany({ orderBy: [{ govEntity: { order: "asc" } }, { order: "asc" }], include: { govEntity: { select: { name: true } } } }),
     db.user.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    db.client.findMany({ where: { archivedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
   ]);
+  // «جديدة»: معاملات لها إشعارات غير مقروءة عند المستخدم (تختفي الشارة عند فتحها)
+  const unread = await db.notification.findMany({
+    where: { userId: user.id, readAt: null, href: { in: transactions.map((t) => `/requests/all/${t.id}`) } },
+    select: { href: true },
+  });
+  const newIds = new Set(unread.map((n) => n.href.split("/").pop()!));
+  const qs = txListQuery({ ...sp, status });
 
   const sel = (name: keyof SP, label: string, opts: { id: string; name: string }[], extra?: React.ReactNode) => (
     <select name={name} defaultValue={sp[name] ?? ""} className="input w-auto">
@@ -64,13 +50,8 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
       />
 
       <SearchBox placeholder="رقم المعاملة، العنوان، الشركة، العميل، السجل، رقم المنصة" defaultValue={sp.q}>
-        <select name="status" defaultValue={status} className="input w-auto">
-          <option value="open">الجارية</option>
-          <option value="overdue">المتأخرة</option>
-          <option value="accept">بانتظار استلامي</option>
-          <option value="extension">طلبات تأجيل بانتظار قراري</option>
-          <option value="closed">المنتهية / الملغاة</option>
-          <option value="all">الكل</option>
+        <select name="status" defaultValue={status} className="input w-auto" aria-label="الحالة">
+          {STATUS_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
         {sel("stage", "كل المراحل", stages)}
         {sel("entity", "كل الجهات", entities)}
@@ -82,12 +63,25 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
             </optgroup>
           ))}
         </select>
-        {sel("assignee", "كل الموظفين", users, <option value="me">معاملاتي</option>)}
+        {sel("assignee", "كل الموظفين", users, <><option value="me">معاملاتي</option><option value="none">بدون مسؤول</option></>)}
+        {sel("client", "كل العملاء", clients)}
         {sel("priority", "كل الأولويات", Object.entries(PRIORITY_LABELS).map(([id, name]) => ({ id, name })))}
+        <div className="flex flex-wrap items-center gap-2 text-sm text-neutral-600">
+          <span>من تاريخ</span><DateField name="from" defaultValue={sp.from} ariaLabel="من تاريخ" />
+          <span>إلى</span><DateField name="to" defaultValue={sp.to} ariaLabel="إلى تاريخ" />
+        </div>
       </SearchBox>
 
-      <p className="text-sm text-neutral-500">{transactions.length} معاملة</p>
-      <TransactionsTable transactions={transactions} showCompany />
+      <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
+        <p className="text-sm text-neutral-500">{transactions.length === 300 ? "أول 300 معاملة — استخدم الفلاتر أو التصدير للكل" : `${transactions.length} معاملة`}</p>
+        <div className="flex flex-wrap gap-2">
+          {can(user, "requests", "MANAGE") && <Link href="/requests/transfer" className="btn-secondary"><ArrowLeftRight size={16} /> نقل معاملات موظف</Link>}
+          <Link href="/requests/review" className="btn-secondary"><UserSearch size={16} /> مراجعة معاملات الموظفين</Link>
+          <a href={`/api/export/transactions?${qs}`} className="btn-secondary"><FileDown size={16} /> تصدير Excel</a>
+          <PrintButton />
+        </div>
+      </div>
+      <TransactionsTable transactions={transactions} showCompany newIds={newIds} />
     </div>
   );
 }

@@ -9,6 +9,10 @@ export default function MetricsPanel({ m }: { m: Metrics }) {
     ["معاملات جارية حالياً", m.openNow], ["متأخرة حالياً", m.overdueNow, m.overdueNow ? "text-rose-600" : ""],
     ["الالتزام بالحضور", m.commitment === null ? "—" : `${m.commitment}%`, m.commitment !== null && m.commitment < 90 ? "text-amber-600" : ""],
     ["أيام الغياب", m.absent, m.absent ? "text-rose-600" : ""], ["مرات التأخير", `${m.lateCount} (${minutesText(m.lateMinutes)})`], ["أيام الإجازة", m.leave],
+    ...(m.txRatingCount !== undefined ? [
+      ["تقييم المعاملات", m.txRatingAvg ? `${m.txRatingAvg} / 5 (${m.txRatingCount})` : "—"] as [string, string],
+      ["لفت نظر", m.warnings ?? 0, m.warnings ? "text-rose-600" : ""] as [string, number, string],
+    ] : []),
   ];
   return (
     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">

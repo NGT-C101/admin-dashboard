@@ -11,13 +11,23 @@ export const PRIORITY_STYLES: Record<TxPriority, string> = {
   URGENT: "bg-rose-50 text-rose-700 ring-rose-200",
 };
 
-// المعاملة السرية: للمسؤول عنها ومدير النظام فقط
+// المعاملة السرية: للمسؤول عنها والزملاء المشاركين فيها ومدير النظام فقط
 export function visibleTxWhere(user: CurrentUser): Prisma.TransactionWhereInput {
-  return user.isAdmin ? {} : { OR: [{ confidential: false }, { assigneeId: user.id }] };
+  return user.isAdmin ? {} : { OR: [{ confidential: false }, { assigneeId: user.id }, { participants: { some: { userId: user.id } } }] };
 }
-export function canSeeTx(user: CurrentUser, tx: { confidential: boolean; assigneeId: string | null }) {
-  return user.isAdmin || !tx.confidential || tx.assigneeId === user.id;
+// participants: يُمرَّر عند الحاجة لفتح المعاملة السرية للزملاء المشاركين (بدونه تبقى للمسؤول والمدير فقط)
+export function canSeeTx(user: CurrentUser, tx: { confidential: boolean; assigneeId: string | null; participants?: { userId: string }[] }) {
+  return user.isAdmin || !tx.confidential || tx.assigneeId === user.id || !!tx.participants?.some((p) => p.userId === user.id);
 }
+export const isParticipant = (userId: string, tx: { participants?: { userId: string }[] }) => !!tx.participants?.some((p) => p.userId === userId);
+
+export const EXTERNAL_STATUS_LABELS = { OPEN: "بانتظار الجهة", DONE: "أُنجز", CANCELLED: "أُلغي" } as const;
+export const EXTERNAL_STATUS_STYLES = {
+  OPEN: "bg-amber-50 text-amber-800 ring-amber-200",
+  DONE: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  CANCELLED: "bg-neutral-100 text-neutral-600 ring-neutral-200",
+} as const;
+export const RATING_LABELS = ["", "ضعيف", "مقبول", "جيد", "جيد جداً", "ممتاز"];
 
 // بانتظار استلام المسؤول بتعهد (المعاملة الجارية فقط)
 export function awaitingAcceptance(tx: { assigneeId: string | null; acceptedAt: Date | null; stage: { kind: string } }) {

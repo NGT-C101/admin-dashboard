@@ -20,7 +20,7 @@ export function isOverdue(t: Pick<TxRow, "dueDate" | "stage">) {
   return !!t.dueDate && t.stage.kind === "OPEN" && t.dueDate < new Date();
 }
 
-export default function TransactionsTable({ transactions, showCompany }: { transactions: TxRow[]; showCompany?: boolean }) {
+export default function TransactionsTable({ transactions, showCompany, newIds }: { transactions: TxRow[]; showCompany?: boolean; newIds?: Set<string> }) {
   return (
     <div className="card overflow-x-auto">
       <table className="table">
@@ -37,6 +37,7 @@ export default function TransactionsTable({ transactions, showCompany }: { trans
                 <Link href={`/requests/all/${t.id}`} className="link">{txNumber(t.number)}</Link>
               </td>
               <td>
+                {newIds?.has(t.id) && <span className="ml-1.5 rounded-full bg-brand-600 px-1.5 py-0.5 text-[10px] font-bold text-white align-middle">جديد</span>}
                 <Link href={`/requests/all/${t.id}`} className="hover:underline">{t.title}</Link>
                 {t.confidential && <Lock size={12} className="mr-1 inline text-gold-600" aria-label="سرية" />}
                 {t.priority !== "NORMAL" && <> <Badge className={PRIORITY_STYLES[t.priority]}>{PRIORITY_LABELS[t.priority]}</Badge></>}
