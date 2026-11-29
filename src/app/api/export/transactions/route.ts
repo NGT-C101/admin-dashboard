@@ -4,7 +4,8 @@ import { can, getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { ExcelJS, addSheet, xlsxResponse } from "@/lib/excel";
 import { txNumber } from "@/lib/format";
-import { type TxListParams, txListWhere } from "@/lib/tx-list";
+import { arLookup } from "@/lib/ar-search";
+import { TX_AR_TABLES, type TxListParams, txListWhere } from "@/lib/tx-list";
 import { PRIORITY_LABELS } from "@/lib/transactions";
 
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
@@ -14,7 +15,7 @@ export async function GET(req: NextRequest) {
   if (!user || !can(user, "requests")) return new Response("غير مسموح", { status: 403 });
   const sp = Object.fromEntries(req.nextUrl.searchParams) as TxListParams;
   const rows = await db.transaction.findMany({
-    where: txListWhere(user, sp), orderBy: { createdAt: "desc" }, take: 5000,
+    where: txListWhere(user, sp, await arLookup(sp.q, TX_AR_TABLES)), orderBy: { createdAt: "desc" }, take: 5000,
     include: {
       company: { select: { name: true, crNumber: true, client: { select: { name: true, phone: true } } } },
       stage: { select: { name: true, kind: true } }, serviceType: { select: { name: true } }, govEntity: { select: { name: true } },

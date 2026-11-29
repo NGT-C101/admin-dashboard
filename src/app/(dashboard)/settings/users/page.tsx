@@ -16,6 +16,7 @@ export default async function UsersPage() {
     orderBy: [{ active: "desc" }, { name: "asc" }],
     include: { permissions: true, employee: { select: { id: true, jobTitle: true } } },
   });
+  const now = new Date();
 
   return (
     <div className="space-y-6">
@@ -42,6 +43,7 @@ export default async function UsersPage() {
                 <td>
                   {u.active ? <span className="text-xs text-emerald-700">نشط</span> : <span className="text-xs text-neutral-500">موقوف</span>}
                   {u.autoAssign && <div className="text-xs text-sky-700">مدرج في التوزيع</div>}
+                  {u.lockedUntil && u.lockedUntil > now && <div className="text-xs font-medium text-red-700">مقفل مؤقتاً</div>}
                 </td>
               </tr>
             ))}

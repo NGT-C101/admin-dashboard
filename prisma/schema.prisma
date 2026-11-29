@@ -95,6 +95,12 @@ model User {
   hrRequestsCreated    HrRequest[]            @relation("HrRequestCreator")
   hrRequestsHandled    HrRequest[]            @relation("HrRequestHandler")
   employeeTasksDone    EmployeeTask[]
+  // حماية الدخول
+  failedLogins         Int                    @default(0) // محاولات خاطئة متتالية
+  lockedUntil          DateTime? // مقفل مؤقتاً حتى
+  lastLoginAt          DateTime?
+  sessionVersion       Int                    @default(0) // يزيد عند تغيير كلمة المرور → تنتهي الجلسات الأخرى
+  auditLogs            AuditLog[]
 }
 
 // ======================= العملاء والشركات =======================
@@ -1139,6 +1145,7 @@ enum NotificationKind {
   LEAVE // الإجازات والأذونات
   ATTENDANCE // الحضور والانصراف
   HR // طلبات الموارد البشرية
+  CLIENT // العملاء (متابعات، مستندات، عقود)
 }
 
 model Notification {
@@ -1382,4 +1389,32 @@ model EmployeeTask {
   createdAt  DateTime      @default(now())
 
   @@index([employeeId, kind])
+}
+
+// ======================= سجل التدقيق والتذكيرات =======================
+
+// سجل التدقيق: من أضاف أو عدّل أو حذف ماذا ومتى، ومحاولات الدخول
+model AuditLog {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  userId    String?
+  userName  String? // اسم المستخدم وقت العملية (يبقى لو حُذف الحساب)
+  action    String // CREATE | UPDATE | DELETE | LOGIN | LOGIN_FAILED | LOCKED | LOGOUT | ...
+  model     String? // اسم الجدول (Client، Transaction…)
+  recordId  String?
+  fields    String[] // الحقول التي تغيّرت
+  count     Int? // عدد السجلات في العمليات الجماعية
+  ip        String?
+  note      String?
+
+  @@index([createdAt])
+  @@index([model, recordId])
+  @@index([userId, createdAt])
+}
+
+// تذكير أُرسل مرة واحدة لعنصر معيّن (حتى لا يتكرر كل يوم)
+model ReminderLog {
+  key       String   @id
+  createdAt DateTime @default(now())
 }

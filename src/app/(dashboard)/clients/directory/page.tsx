@@ -13,6 +13,7 @@ import PageHeader from "@/components/ui/PageHeader";
 import SearchBox from "@/components/ui/SearchBox";
 import { can, requireSection } from "@/lib/auth";
 import { CLIENT_STATUS_LABELS, CLIENT_STATUS_STYLES, whatsappLink } from "@/lib/clients";
+import { arIn, arLookup } from "@/lib/ar-search";
 import { db } from "@/lib/db";
 import { formatDate, formatSAR } from "@/lib/format";
 import { createClient } from "../actions";
@@ -23,6 +24,7 @@ type SP = { q?: string; status?: string; manager?: string; vip?: string; archive
 export default async function ClientsPage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requireSection("clients");
   const sp = await searchParams;
+  const ar = await arLookup(sp.q, ["Client", "Company"]);
 
   const and: Prisma.ClientWhereInput[] = [];
   if (sp.q) and.push({ OR: [
@@ -31,6 +33,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
     { phone: { contains: sp.q } },
     { phone2: { contains: sp.q } },
     { city: { contains: sp.q, mode: "insensitive" } },
+    ...arIn(ar, "Client"), ...arIn(ar, "Company").map((some) => ({ companies: { some } })),
     ...(/^\s*(cl)?[\s-]*\d+\s*$/i.test(sp.q) ? [{ number: Number(sp.q.replace(/\D/g, "")) }] : []),
     { companies: { some: { OR: [
       { name: { contains: sp.q, mode: "insensitive" } }, { crNumber: { contains: sp.q } },

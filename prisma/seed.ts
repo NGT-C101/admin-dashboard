@@ -45,6 +45,10 @@ async function main() {
   // تنظيف: حذف الإشعارات المقروءة الأقدم من 180 يوماً (بيانات تنبيه مؤقتة، ليست سجلات عمل)
   const old = await prisma.notification.deleteMany({ where: { readAt: { not: null }, createdAt: { lt: new Date(Date.now() - 180 * 86_400_000) } } });
   if (old.count) console.log(`✔ حذف ${old.count} إشعاراً مقروءاً قديماً`);
+  // سجل التدقيق يُحتفظ به سنتين، وسجل التذكيرات المرسلة 400 يوم
+  const oldAudit = await prisma.auditLog.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - 730 * 86_400_000) } } });
+  if (oldAudit.count) console.log(`✔ حذف ${oldAudit.count} من سجل التدقيق الأقدم من سنتين`);
+  await prisma.reminderLog.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - 400 * 86_400_000) } } });
 
   if ((await prisma.stage.count()) === 0) {
     await prisma.stage.createMany({ data: STAGES.map(([name, kind], order) => ({ name, kind, order })) });

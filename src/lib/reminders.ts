@@ -1,0 +1,271 @@
+// التذكيرات اليومية التلقائية في جرس الإشعارات (تعمل مرة واحدة يومياً بعد الساعة 8 صباحاً بتوقيت الرياض)
+import "server-only";
+import type { NotificationKind } from "@prisma/client";
+import { baseDb, db } from "./db";
+import { formatDate, txNumber } from "./format";
+import { managerUserOf, notify, sectionUsers } from "./notifications";
+import { quoteNumber } from "./quotes";
+import { DAY_MS, dateKey, riyadhToday } from "./time";
+import { DOC_TYPE_LABELS } from "./documents";
+
+export const REMINDER_HOUR = 8; // الساعة 8 صباحاً
+export const SOON_DAYS = 30; // المستندات والسجلات والعقود والإقامات: قبل 30 يوماً
+const LAST_RUN_KEY = "reminders-last-run";
+
+type Item = { key: string; title: string; href: string };
+// المستلم ← العناصر الجديدة (تُجمع في إشعار واحد إذا كانت أكثر من عنصر)
+class Inbox {
+  private m = new Map<string, Item[]>();
+  add(userIds: (string | null | undefined)[], item: Item) {
+    for (const id of new Set(userIds.filter((x): x is string => !!x))) {
+      const list = this.m.get(id) ?? [];
+      if (!list.some((i) => i.key === item.key)) list.push(item);
+      this.m.set(id, list);
+    }
+  }
+  entries() { return [...this.m.entries()]; }
+}
+
+const plural = (n: number, [one, two, few, many]: [string, string, string, string]) =>
+  n === 1 ? one : n === 2 ? two : n <= 10 ? `${n} ${few}` : `${n} ${many}`;
+
+// يُرسل إشعاراً واحداً لكل مستلم: عنصر واحد بعنوانه، أو ملخصاً بعدد العناصر مع أول ثلاثة
+async function deliver(inbox: Inbox, kind: NotificationKind, summary: (n: number) => string, listHref: string) {
+  let sent = 0;
+  for (const [userId, items] of inbox.entries()) {
+    if (items.length === 1) await notify({ to: [userId], kind, title: items[0].title, href: items[0].href });
+    else {
+      const more = items.length > 3 ? `\n… و${items.length - 3} غيرها` : "";
+      await notify({ to: [userId], kind, title: summary(items.length), body: items.slice(0, 3).map((i) => `• ${i.title}`).join("\n") + more, href: listHref });
+    }
+    sent++;
+  }
+  return sent;
+}
+
+// تذكير لمرة واحدة: يعيد true أول مرة فقط لهذا المفتاح
+async function once(key: string) {
+  try {
+    await baseDb.reminderLog.create({ data: { key } });
+    return true;
+  } catch {
+    return false; // أُرسل من قبل
+  }
+}
+
+// —————————————————— المعاملات ——————————————————
+async function transactions(today: Date) {
+  const tomorrow = new Date(today.getTime() + DAY_MS);
+  const open = { stage: { kind: "OPEN" as const }, assigneeId: { not: null } };
+  const select = { id: true, number: true, title: true, dueDate: true, assigneeId: true, confidential: true, assignee: { select: { name: true } } };
+  const [overdue, dueTomorrow, notAccepted, readyWaiting] = await Promise.all([
+    db.transaction.findMany({ where: { ...open, dueDate: { lt: today } }, select, orderBy: { dueDate: "asc" } }),
+    db.transaction.findMany({ where: { ...open, dueDate: { gte: tomorrow, lt: new Date(tomorrow.getTime() + DAY_MS) } }, select }),
+    db.transaction.findMany({ where: { ...open, acceptedAt: null, updatedAt: { lt: new Date(Date.now() - DAY_MS) } }, select }),
+    db.transaction.findMany({
+      where: { assigneeId: { not: null }, stage: { readyForDelivery: true, kind: { not: "CANCELLED" } }, updatedAt: { lt: new Date(Date.now() - 3 * DAY_MS) } },
+      select,
+    }),
+  ]);
+  const days = (d: Date) => Math.round((today.getTime() - d.getTime()) / DAY_MS);
+  const late = new Inbox(), soon = new Inbox(), accept = new Inbox(), deliverBox = new Inbox(), team = new Inbox();
+  const href = (id: string) => `/requests/all/${id}`;
+
+  for (const t of overdue) {
+    const d = days(t.dueDate!);
+    late.add([t.assigneeId], { key: t.id, title: `${txNumber(t.number)} — ${t.title}: متأخرة ${d === 1 ? "يوماً واحداً" : d === 2 ? "يومين" : `${d} ${d <= 10 ? "أيام" : "يوماً"}`}`, href: href(t.id) });
+  }
+  for (const t of dueTomorrow) soon.add([t.assigneeId], { key: t.id, title: `${txNumber(t.number)} — ${t.title}: موعدها غداً`, href: href(t.id) });
+  for (const t of notAccepted) {
+    if (await once(`tx-accept:${t.id}:${t.assigneeId}`))
+      accept.add([t.assigneeId], { key: t.id, title: `${txNumber(t.number)} — ${t.title}: بانتظار استلامك بتعهد`, href: href(t.id) });
+  }
+  for (const t of readyWaiting) {
+    if (await once(`tx-deliver:${t.id}`))
+      deliverBox.add([t.assigneeId], { key: t.id, title: `${txNumber(t.number)} — ${t.title}: جاهزة ولم تُسلَّم للعميل منذ أكثر من 3 أيام`, href: href(t.id) });
+  }
+
+  // ملخص للمدير المباشر: المتأخرات غير السرية لفريقه (لمن لديه صلاحية عرض المعاملات)
+  const viewers = new Set(await sectionUsers("requests", "VIEW"));
+  const byAssignee = new Map<string, typeof overdue>();
+  for (const t of overdue) if (!t.confidential) byAssignee.set(t.assigneeId!, [...(byAssignee.get(t.assigneeId!) ?? []), t]);
+  for (const [assigneeId, list] of byAssignee) {
+    const mgr = await managerUserOf(assigneeId);
+    if (!mgr || !viewers.has(mgr)) continue;
+    team.add([mgr], { key: assigneeId, title: `${list[0].assignee?.name ?? "—"}: ${plural(list.length, ["معاملة متأخرة", "معاملتان متأخرتان", "معاملات متأخرة", "معاملة متأخرة"])}`, href: `/requests/all?status=overdue&assignee=${assigneeId}` });
+  }
+
+  return (
+    (await deliver(late, "TRANSACTION", (n) => `لديك ${plural(n, ["معاملة متأخرة", "معاملتان متأخرتان", "معاملات متأخرة", "معاملة متأخرة"])} عن موعدها`, "/requests/all?status=overdue&assignee=me")) +
+    (await deliver(soon, "TRANSACTION", (n) => `${plural(n, ["معاملة", "معاملتان", "معاملات", "معاملة"])} موعدها غداً`, "/requests/all?assignee=me")) +
+    (await deliver(accept, "TRANSACTION", (n) => `${plural(n, ["معاملة", "معاملتان", "معاملات", "معاملة"])} بانتظار استلامك بتعهد`, "/requests/all?status=accept")) +
+    (await deliver(deliverBox, "TRANSACTION", (n) => `${plural(n, ["معاملة جاهزة", "معاملتان جاهزتان", "معاملات جاهزة", "معاملة جاهزة"])} لم تُسلَّم للعميل بعد`, "/requests/deliverables?mine=1")) +
+    (await deliver(team, "TRANSACTION", () => "معاملات متأخرة لدى فريقك", "/requests/all?status=overdue"))
+  );
+}
+
+// —————————————————— العملاء ——————————————————
+// مرحلتان لكل عنصر: عند دخوله آخر 30 يوماً، وعند انتهائه فعلاً
+const stage = (d: Date, today: Date) => (d < today ? "expired" : "soon");
+// صياغة محايدة تصلح للمذكر والمؤنث (السجل، الإقامة، العقد…)
+const whenText = (d: Date, today: Date) => (d < today ? `تجاوز موعد الانتهاء (${formatDate(d)})` : `موعد الانتهاء ${formatDate(d)}`);
+
+async function clients(today: Date) {
+  const horizon = new Date(today.getTime() + (SOON_DAYS + 1) * DAY_MS);
+  const live = { archivedAt: null };
+  const [docs, crs, contracts, followUps, quotes, managers] = await Promise.all([
+    db.document.findMany({
+      where: { expiresAt: { not: null, lt: horizon, gte: new Date(today.getTime() - 7 * DAY_MS) }, OR: [{ client: live }, { company: { client: live } }] },
+      select: {
+        id: true, type: true, title: true, expiresAt: true,
+        client: { select: { id: true, name: true, accountManagerId: true } },
+        company: { select: { id: true, name: true, client: { select: { accountManagerId: true } } } },
+      },
+    }),
+    db.company.findMany({
+      where: { client: live, crExpiry: { not: null, lt: horizon, gte: new Date(today.getTime() - 7 * DAY_MS) } },
+      select: { id: true, name: true, crExpiry: true, client: { select: { accountManagerId: true } } },
+    }),
+    db.contract.findMany({
+      where: { client: live, cancelledAt: null, autoRenew: false, endDate: { not: null, lt: horizon, gte: new Date(today.getTime() - 7 * DAY_MS) } },
+      select: { id: true, number: true, title: true, endDate: true, client: { select: { id: true, name: true, accountManagerId: true } } },
+    }),
+    db.interaction.findMany({
+      where: { client: live, followUpDone: false, followUpAt: { gte: new Date(today.getTime() - 3 * 3600_000), lt: new Date(today.getTime() + DAY_MS - 3 * 3600_000) } },
+      select: { id: true, followUpNote: true, summary: true, assigneeId: true, createdById: true, client: { select: { id: true, name: true } } },
+    }),
+    db.quote.findMany({
+      where: { status: "SENT", validUntil: { gte: today, lt: new Date(today.getTime() + 2 * DAY_MS) } },
+      select: { id: true, number: true, title: true, createdById: true, client: { select: { name: true, accountManagerId: true } } },
+    }),
+    sectionUsers("clients", "MANAGE"),
+  ]);
+  // مدير الحساب، وإن لم يوجد: أصحاب الإدارة الكاملة على العملاء
+  const owners = (m: string | null | undefined) => (m ? [m] : managers);
+  const box = new Inbox(), fu = new Inbox(), qb = new Inbox();
+
+  for (const d of docs) {
+    const owner = d.client ?? d.company;
+    const mgr = d.client?.accountManagerId ?? d.company?.client.accountManagerId;
+    if (!owner || !(await once(`doc:${d.id}:${dateKey(d.expiresAt!)}:${stage(d.expiresAt!, today)}`))) continue;
+    const href = d.client ? `/clients/directory/${d.client.id}` : `/clients/companies/${d.company!.id}`;
+    box.add(owners(mgr), { key: `doc:${d.id}`, title: `${DOC_TYPE_LABELS[d.type]}${d.title ? ` (${d.title})` : ""} — ${owner.name}: ${whenText(d.expiresAt!, today)}`, href });
+  }
+  for (const c of crs) {
+    if (!(await once(`cr:${c.id}:${dateKey(c.crExpiry!)}:${stage(c.crExpiry!, today)}`))) continue;
+    box.add(owners(c.client.accountManagerId), { key: `cr:${c.id}`, title: `السجل التجاري — ${c.name}: ${whenText(c.crExpiry!, today)}`, href: `/clients/companies/${c.id}` });
+  }
+  for (const c of contracts) {
+    if (!(await once(`contract:${c.id}:${dateKey(c.endDate!)}:${stage(c.endDate!, today)}`))) continue;
+    box.add(owners(c.client.accountManagerId), { key: `contract:${c.id}`, title: `عقد «${c.title}» — ${c.client.name}: ${whenText(c.endDate!, today)}`, href: `/clients/directory/${c.client.id}?tab=contracts` });
+  }
+  for (const f of followUps) {
+    fu.add([f.assigneeId ?? f.createdById], { key: f.id, title: `متابعة ${f.client.name} اليوم${f.followUpNote ? `: ${f.followUpNote}` : ""}`, href: `/clients/directory/${f.client.id}?tab=communications` });
+  }
+  for (const q of quotes) {
+    if (!(await once(`quote-exp:${q.id}`))) continue;
+    qb.add([q.createdById, q.client.accountManagerId], { key: q.id, title: `عرض السعر ${quoteNumber(q.number)} — ${q.client.name}: تنتهي صلاحيته قريباً دون رد من العميل`, href: `/requests/quotes/${q.id}` });
+  }
+
+  return (
+    (await deliver(box, "CLIENT", (n) => `${plural(n, ["تنبيه واحد", "تنبيهان", "تنبيهات", "تنبيهاً"])} لعملائك: مستندات أو سجلات أو عقود قارب موعد انتهائها أو تجاوزته`, "/clients/alerts?mine=1")) +
+    (await deliver(fu, "CLIENT", (n) => `لديك ${plural(n, ["متابعة", "متابعتان", "متابعات", "متابعة"])} مع العملاء اليوم`, "/clients/communications")) +
+    (await deliver(qb, "CLIENT", (n) => `${plural(n, ["عرض سعر", "عرضا سعر", "عروض أسعار", "عرض سعر"])} تنتهي صلاحيتها دون رد`, "/requests/quotes"))
+  );
+}
+
+// —————————————————— الموارد البشرية ——————————————————
+async function hr(today: Date) {
+  const horizon = new Date(today.getTime() + (SOON_DAYS + 1) * DAY_MS);
+  const recent = new Date(today.getTime() - 7 * DAY_MS);
+  const range = { lt: horizon, gte: recent };
+  const current = { status: { not: "TERMINATED" as const } };
+  const [emps, docs, hrManagers] = await Promise.all([
+    db.employee.findMany({
+      where: { ...current, OR: [{ idExpiry: range }, { passportExpiry: range }, { contractEnd: range }] },
+      select: { id: true, fullName: true, nationality: true, idExpiry: true, passportExpiry: true, contractEnd: true },
+    }),
+    db.document.findMany({
+      where: { employee: current, expiresAt: { not: null, ...range } },
+      select: { id: true, type: true, title: true, expiresAt: true, employee: { select: { id: true, fullName: true } } },
+    }),
+    sectionUsers("employees", "MANAGE"),
+  ]);
+  const box = new Inbox();
+  const inRange = (d: Date | null): d is Date => !!d && d < horizon && d >= recent;
+  for (const e of emps) {
+    const isSaudi = (e.nationality ?? "").includes("سعودي");
+    const items: [string, Date | null, string][] = [
+      ["id", e.idExpiry, isSaudi ? "الهوية الوطنية" : "الإقامة"],
+      ["passport", e.passportExpiry, "جواز السفر"],
+      ["contract", e.contractEnd, "عقد العمل"],
+    ];
+    for (const [k, d, label] of items) {
+      if (!inRange(d) || !(await once(`hr-${k}:${e.id}:${dateKey(d)}:${stage(d, today)}`))) continue;
+      box.add(hrManagers, { key: `${k}:${e.id}`, title: `${label} — ${e.fullName}: ${whenText(d, today)}`, href: `/employees/profiles/${e.id}` });
+    }
+  }
+  for (const d of docs) {
+    if (!(await once(`hr-doc:${d.id}:${dateKey(d.expiresAt!)}:${stage(d.expiresAt!, today)}`))) continue;
+    box.add(hrManagers, { key: `doc:${d.id}`, title: `${DOC_TYPE_LABELS[d.type]}${d.title ? ` (${d.title})` : ""} — ${d.employee!.fullName}: ${whenText(d.expiresAt!, today)}`, href: `/employees/profiles/${d.employee!.id}` });
+  }
+  return deliver(box, "HR", (n) => `${plural(n, ["تنبيه واحد", "تنبيهان", "تنبيهات", "تنبيهاً"])} للموارد البشرية: إقامات أو هويات أو جوازات أو عقود قارب موعد انتهائها أو تجاوزته`, "/employees/profiles");
+}
+
+// —————————————————— الأصول والعُهد ——————————————————
+async function assets(today: Date) {
+  const horizon = new Date(today.getTime() + (SOON_DAYS + 1) * DAY_MS);
+  const [warranty, pending, managers] = await Promise.all([
+    db.asset.findMany({ where: { warrantyEnd: { gte: today, lt: horizon }, status: { notIn: ["RETIRED", "LOST"] } }, select: { id: true, name: true, warrantyEnd: true } }),
+    db.custody.findMany({
+      where: { status: "PENDING", assignedAt: { lt: new Date(Date.now() - 2 * DAY_MS) } },
+      select: { id: true, asset: { select: { name: true } }, employee: { select: { userId: true } } },
+    }),
+    sectionUsers("admin-affairs", "MANAGE"),
+  ]);
+  const wb = new Inbox(), cb = new Inbox();
+  for (const a of warranty) {
+    if (await once(`warranty:${a.id}:${dateKey(a.warrantyEnd!)}`))
+      wb.add(managers, { key: a.id, title: `ضمان «${a.name}»: موعد الانتهاء ${formatDate(a.warrantyEnd!)}`, href: `/admin-affairs/assets/${a.id}` });
+  }
+  for (const c of pending) {
+    if (c.employee.userId && (await once(`custody-ack:${c.id}`)))
+      cb.add([c.employee.userId], { key: c.id, title: `عهدة «${c.asset.name}» بانتظار إقرارك بالاستلام`, href: "/me" });
+  }
+  return (
+    (await deliver(wb, "CUSTODY", (n) => `ضمان ${plural(n, ["أصل", "أصلين", "أصول", "أصلاً"])} ينتهي خلال ${SOON_DAYS} يوماً`, "/admin-affairs/assets?status=warranty")) +
+    (await deliver(cb, "CUSTODY", (n) => `${plural(n, ["عهدة", "عهدتان", "عهد", "عهدة"])} بانتظار إقرارك بالاستلام`, "/me"))
+  );
+}
+
+let running = false;
+
+// يُشغَّل من المؤقت كل بضع دقائق: لا يعمل إلا مرة واحدة يومياً بعد الساعة 8 صباحاً بتوقيت الرياض
+export async function runDailyReminders(opts: { force?: boolean; now?: Date } = {}) {
+  const now = opts.now ?? new Date();
+  const today = riyadhToday(now);
+  const hour = new Date(now.getTime() + 3 * 3600_000).getUTCHours();
+  const key = dateKey(today);
+  if (!opts.force && hour < REMINDER_HOUR) return { skipped: "early" as const };
+  if (running) return { skipped: "running" as const };
+  running = true;
+  try {
+    if (!opts.force) {
+      const last = await baseDb.appMeta.findUnique({ where: { key: LAST_RUN_KEY } });
+      if (last?.value === key) return { skipped: "done" as const };
+    }
+    await baseDb.appMeta.upsert({ where: { key: LAST_RUN_KEY }, update: { value: key }, create: { key: LAST_RUN_KEY, value: key } });
+    const result = { transactions: 0, clients: 0, hr: 0, assets: 0 };
+    for (const [name, fn] of [["transactions", transactions], ["clients", clients], ["hr", hr], ["assets", assets]] as const) {
+      try {
+        result[name] = await fn(today);
+      } catch (e) {
+        console.error(`reminders/${name} failed`, e);
+      }
+    }
+    console.log(`⏰ التذكيرات اليومية ${key}:`, JSON.stringify(result));
+    return { ran: key, sent: result };
+  } finally {
+    running = false;
+  }
+}

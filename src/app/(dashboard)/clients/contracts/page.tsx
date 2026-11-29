@@ -6,6 +6,7 @@ import PageHeader from "@/components/ui/PageHeader";
 import SearchBox from "@/components/ui/SearchBox";
 import { can, requireSection } from "@/lib/auth";
 import { CONTRACT_TYPE_LABELS, inDays } from "@/lib/clients";
+import { arIn, arLookup } from "@/lib/ar-search";
 import { db } from "@/lib/db";
 import { formatSAR } from "@/lib/format";
 
@@ -14,6 +15,7 @@ type SP = { q?: string; status?: string; type?: string };
 export default async function ContractsPage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requireSection("clients");
   const sp = await searchParams;
+  const ar = await arLookup(sp.q, ["Contract", "Client", "Company"]);
   const status = sp.status ?? "active";
   const now = new Date();
   const live: Prisma.ContractWhereInput = { cancelledAt: null, startDate: { lte: now }, OR: [{ endDate: null }, { endDate: { gte: now } }] };
@@ -23,6 +25,7 @@ export default async function ContractsPage({ searchParams }: { searchParams: Pr
     { title: { contains: sp.q, mode: "insensitive" } },
     { client: { name: { contains: sp.q, mode: "insensitive" } } },
     { company: { name: { contains: sp.q, mode: "insensitive" } } },
+    ...arIn(ar, "Contract"), ...arIn(ar, "Client", "clientId"), ...arIn(ar, "Company", "companyId"),
   ] });
   if (sp.type) and.push({ type: sp.type as never });
   if (status === "active") and.push(live);

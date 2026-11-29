@@ -8,7 +8,8 @@ import TransactionsTable, { TX_INCLUDE } from "@/components/TransactionsTable";
 import { can, requireSection } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { PRIORITY_LABELS } from "@/lib/transactions";
-import { STATUS_OPTIONS, type TxListParams, txListQuery, txListWhere } from "@/lib/tx-list";
+import { arLookup } from "@/lib/ar-search";
+import { STATUS_OPTIONS, TX_AR_TABLES, type TxListParams, txListQuery, txListWhere } from "@/lib/tx-list";
 
 type SP = TxListParams;
 
@@ -16,9 +17,10 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
   const user = await requireSection("requests");
   const sp = await searchParams;
   const status = sp.status ?? "open";
+  const ar = await arLookup(sp.q, TX_AR_TABLES);
 
   const [transactions, stages, entities, services, users, clients] = await Promise.all([
-    db.transaction.findMany({ where: txListWhere(user, sp), include: TX_INCLUDE, orderBy: { createdAt: "desc" }, take: 300 }),
+    db.transaction.findMany({ where: txListWhere(user, sp, ar), include: TX_INCLUDE, orderBy: { createdAt: "desc" }, take: 300 }),
     db.stage.findMany({ orderBy: { order: "asc" } }),
     db.govEntity.findMany({ orderBy: { order: "asc" } }),
     db.serviceType.findMany({ orderBy: [{ govEntity: { order: "asc" } }, { order: "asc" }], include: { govEntity: { select: { name: true } } } }),

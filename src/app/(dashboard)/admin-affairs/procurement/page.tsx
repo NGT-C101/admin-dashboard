@@ -8,6 +8,7 @@ import PageHeader from "@/components/ui/PageHeader";
 import SearchBox from "@/components/ui/SearchBox";
 import Tabs from "@/components/ui/Tabs";
 import { can, requireSection } from "@/lib/auth";
+import { arIn, arLookup } from "@/lib/ar-search";
 import { db } from "@/lib/db";
 import { formatDate, formatSAR } from "@/lib/format";
 import { PURCHASE_STATUS_LABELS, PURCHASE_STATUS_STYLES, SECTION, estimateTotal, purchaseNumber, purchaseQueueWhere } from "@/lib/purchases";
@@ -22,6 +23,7 @@ export default async function ProcurementPage({ searchParams }: { searchParams: 
   const sp = await searchParams;
   const tab = sp.tab === "suppliers" || sp.tab === "queue" ? sp.tab : "requests";
   const q = sp.q?.trim();
+  const ar = await arLookup(q, ["PurchaseRequest", "PurchaseItem", "Supplier", "User"]);
   const n = q ? Number(q.replace(/\D/g, "")) : 0;
   const { start, end } = monthBounds(currentMonthKey());
 
@@ -32,6 +34,8 @@ export default async function ProcurementPage({ searchParams }: { searchParams: 
       { requestedBy: { name: { contains: q, mode: "insensitive" } } },
       { supplier: { name: { contains: q, mode: "insensitive" } } },
       { items: { some: { description: { contains: q, mode: "insensitive" } } } },
+      ...arIn(ar, "PurchaseRequest"), ...arIn(ar, "PurchaseItem").map((some) => ({ items: { some } })),
+      ...arIn(ar, "Supplier", "supplierId"), ...arIn(ar, "User", "requestedById"),
       ...(n ? [{ number: n }] : []),
     ] }),
   };
@@ -42,7 +46,7 @@ export default async function ProcurementPage({ searchParams }: { searchParams: 
       orderBy: { number: "desc" }, take: 300,
     }) : [],
     tab === "suppliers" ? db.supplier.findMany({
-      where: q ? { OR: [{ name: { contains: q, mode: "insensitive" } }, { category: { contains: q, mode: "insensitive" } }, { contactName: { contains: q, mode: "insensitive" } }] } : {},
+      where: q ? { OR: [{ name: { contains: q, mode: "insensitive" } }, { category: { contains: q, mode: "insensitive" } }, { contactName: { contains: q, mode: "insensitive" } }, ...arIn(ar, "Supplier")] } : {},
       include: { _count: { select: { purchases: true } }, purchases: { where: { status: "RECEIVED" }, select: { totalActual: true } } },
       orderBy: [{ active: "desc" }, { name: "asc" }],
     }) : [],

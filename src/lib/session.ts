@@ -4,7 +4,8 @@ import { SignJWT, jwtVerify } from "jose";
 export const SESSION_COOKIE = "session";
 const MAX_AGE_SECONDS = 60 * 60 * 8; // 8 ساعات
 
-export type SessionPayload = { userId: string };
+// v = إصدار الجلسة: يزيد عند تغيير كلمة المرور أو إنهاء الجلسات فتبطل الجلسات القديمة
+export type SessionPayload = { userId: string; v?: number };
 
 function key() {
   const secret = process.env.SESSION_SECRET;
@@ -26,7 +27,7 @@ export async function decryptSession(token?: string): Promise<SessionPayload | n
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, key(), { algorithms: ["HS256"] });
-    return typeof payload.userId === "string" ? { userId: payload.userId } : null;
+    return typeof payload.userId === "string" ? { userId: payload.userId, v: typeof payload.v === "number" ? payload.v : 0 } : null;
   } catch {
     return null;
   }

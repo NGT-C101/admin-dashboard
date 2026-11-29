@@ -10,11 +10,17 @@ export async function middleware(req: NextRequest) {
     return NextResponse.redirect(new URL("/login", req.url));
   }
   if (session && isLogin) {
+    // جلسة أُبطلت (تغيير كلمة المرور، إيقاف الحساب…): نحذف الكوكي ونعرض صفحة الدخول
+    if (req.nextUrl.searchParams.has("expired")) {
+      const res = NextResponse.next();
+      res.cookies.delete(SESSION_COOKIE);
+      return res;
+    }
     return NextResponse.redirect(new URL("/", req.url));
   }
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.png|apple-icon.png|brand/|robots.txt|api/health|verify/).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.png|apple-icon.png|brand/|robots.txt|api/health|api/cron/|verify/).*)"],
 };

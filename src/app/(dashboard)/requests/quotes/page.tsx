@@ -5,6 +5,7 @@ import Badge from "@/components/ui/Badge";
 import PageHeader from "@/components/ui/PageHeader";
 import SearchBox from "@/components/ui/SearchBox";
 import { can, requireSection } from "@/lib/auth";
+import { arIn, arLookup } from "@/lib/ar-search";
 import { db } from "@/lib/db";
 import { formatDate, formatSAR } from "@/lib/format";
 import { QUOTE_STATUS_LABELS, QUOTE_STATUS_STYLES, quoteNumber, quoteView } from "@/lib/quotes";
@@ -16,6 +17,7 @@ type SP = { q?: string; status?: string };
 export default async function QuotesPage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requireSection("requests");
   const sp = await searchParams;
+  const ar = await arLookup(sp.q, ["Quote", "Client", "Company"]);
   const status = sp.status ?? "open";
   const today = riyadhToday();
 
@@ -26,6 +28,7 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
       { title: { contains: sp.q, mode: "insensitive" } },
       { client: { name: { contains: sp.q, mode: "insensitive" } } },
       { company: { name: { contains: sp.q, mode: "insensitive" } } },
+      ...arIn(ar, "Quote"), ...arIn(ar, "Client", "clientId"), ...arIn(ar, "Company", "companyId"),
       ...(n ? [{ number: n }] : []),
     ] });
   }

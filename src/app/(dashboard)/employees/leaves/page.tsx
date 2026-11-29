@@ -9,6 +9,7 @@ import Collapsible from "@/components/ui/Collapsible";
 import PageHeader from "@/components/ui/PageHeader";
 import Tabs from "@/components/ui/Tabs";
 import { can, requireUser } from "@/lib/auth";
+import { arIn, arLookup } from "@/lib/ar-search";
 import { db } from "@/lib/db";
 import { formatDate } from "@/lib/format";
 import { LEAVE_TYPE_LABELS, REQUEST_STATUS_LABELS, annualBalance, pendingForWhere } from "@/lib/leave";
@@ -20,6 +21,7 @@ type SP = { tab?: string; status?: string; type?: string; q?: string };
 export default async function LeavesPage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requireUser();
   const sp = await searchParams;
+  const ar = await arLookup(sp.q, ["Employee"]);
   const canView = can(user, "employees", "VIEW");
   const canEdit = can(user, "employees", "EDIT");
   // المدير المباشر يدخل الصفحة دي حتى لو ملوش صلاحية على قسم الموظفين
@@ -64,7 +66,7 @@ export default async function LeavesPage({ searchParams }: { searchParams: Promi
       ...scope,
       ...(sp.status ? { status: sp.status as never } : {}),
       ...(sp.type === "PERMISSION" ? { kind: "PERMISSION" } : sp.type ? { type: sp.type as never } : {}),
-      ...(sp.q ? { employee: { ...(scope.employee as object), fullName: { contains: sp.q, mode: "insensitive" } } } : {}),
+      ...(sp.q ? { employee: { ...(scope.employee as object), OR: [{ fullName: { contains: sp.q, mode: "insensitive" } }, ...arIn(ar, "Employee")] } } : {}),
     };
     const rows = await db.leaveRequest.findMany({ where, include: REQUEST_INCLUDE, orderBy: { createdAt: "desc" }, take: 200 });
     return (

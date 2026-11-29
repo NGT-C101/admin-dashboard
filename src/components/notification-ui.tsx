@@ -1,4 +1,4 @@
-import { CalendarDays, ClipboardList, Clock, FileBadge, Mail, Package, ShoppingCart } from "lucide-react";
+import { CalendarDays, ClipboardList, Clock, FileBadge, Mail, Package, ShoppingCart, Users } from "lucide-react";
 
 // أيقونة ولون لكل نوع إشعار (تُستخدم في الجرس وصفحة الإشعارات)
 const KINDS: Record<string, { icon: typeof Mail; cls: string }> = {
@@ -9,6 +9,7 @@ const KINDS: Record<string, { icon: typeof Mail; cls: string }> = {
   LEAVE: { icon: CalendarDays, cls: "bg-rose-50 text-rose-700" },
   ATTENDANCE: { icon: Clock, cls: "bg-indigo-50 text-indigo-700" },
   HR: { icon: FileBadge, cls: "bg-teal-50 text-teal-700" },
+  CLIENT: { icon: Users, cls: "bg-cyan-50 text-cyan-700" },
 };
 
 export function KindIcon({ kind }: { kind: string }) {

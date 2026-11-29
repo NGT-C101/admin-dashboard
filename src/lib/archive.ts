@@ -1,5 +1,6 @@
 // الأرشيف: بحث موحّد في كل مستندات المنصة، كلٌّ حسب صلاحية القسم الذي يتبعه
 import type { DocType, Prisma } from "@prisma/client";
+import { type ArHits, type ArTable, arIn } from "@/lib/ar-search";
 import { type CurrentUser, can } from "@/lib/auth";
 import { DOC_TYPE_LABELS } from "@/lib/documents";
 import { txNumber } from "@/lib/format";
@@ -42,7 +43,10 @@ const OWNER_WHERE: Record<OwnerKind, Prisma.DocumentWhereInput> = {
   purchase: { purchaseId: { not: null } },
 };
 
-export function archiveWhere(user: CurrentUser, f: ArchiveFilters): Prisma.DocumentWhereInput {
+// الجداول التي يُبحث فيها بالتطبيع العربي (تُمرَّر نتيجتها من arLookup)
+export const ARCHIVE_AR_TABLES: ArTable[] = ["Document", "Client", "Company", "Contract", "Employee", "Transaction", "Letter", "Asset"];
+
+export function archiveWhere(user: CurrentUser, f: ArchiveFilters, ar: ArHits = {}): Prisma.DocumentWhereInput {
   const visible = visibleWhere(user);
   if (visible.length === 0) return { id: "__none__" };
   const and: Prisma.DocumentWhereInput[] = [{ OR: visible }];
@@ -69,6 +73,8 @@ export function archiveWhere(user: CurrentUser, f: ArchiveFilters): Prisma.Docum
       { letter: { party: { contains: q, mode: "insensitive" } } },
       { asset: { name: { contains: q, mode: "insensitive" } } },
       { asset: { serialNumber: { contains: q, mode: "insensitive" } } },
+      ...arIn(ar, "Document"), ...arIn(ar, "Client", "clientId"), ...arIn(ar, "Company", "companyId"), ...arIn(ar, "Contract", "contractId"),
+      ...arIn(ar, "Employee", "employeeId"), ...arIn(ar, "Transaction", "transactionId"), ...arIn(ar, "Letter", "letterId"), ...arIn(ar, "Asset", "assetId"),
       ...(n ? [{ transaction: { number: n } }, { contract: { number: n } }] : []),
     ] });
   }

@@ -1,5 +1,6 @@
 // فلاتر قائمة المعاملات (تُستخدم في الصفحة وفي تصدير Excel بالشروط نفسها)
 import type { Prisma } from "@prisma/client";
+import { type ArHits, type ArTable, arIn } from "./ar-search";
 import type { CurrentUser } from "./auth";
 import { DAY_MS, parseDateKey } from "./time";
 import { awaitingAcceptanceWhere, decidableExtensionsWhere, visibleTxWhere } from "./transactions";
@@ -23,7 +24,10 @@ export const STATUS_OPTIONS: [string, string][] = [
 
 const day = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? parseDateKey(v) : null);
 
-export function txListWhere(user: CurrentUser, sp: TxListParams): Prisma.TransactionWhereInput {
+// الجداول التي يُبحث فيها بالتطبيع العربي (تُمرَّر نتيجتها من arLookup)
+export const TX_AR_TABLES: ArTable[] = ["Transaction", "Company", "Client"];
+
+export function txListWhere(user: CurrentUser, sp: TxListParams, ar: ArHits = {}): Prisma.TransactionWhereInput {
   const status = sp.status ?? "open";
   const and: Prisma.TransactionWhereInput[] = [visibleTxWhere(user)];
   if (sp.q) {
@@ -34,6 +38,7 @@ export function txListWhere(user: CurrentUser, sp: TxListParams): Prisma.Transac
       { company: { name: { contains: sp.q, mode: "insensitive" } } },
       { company: { crNumber: { contains: sp.q } } },
       { company: { client: { name: { contains: sp.q, mode: "insensitive" } } } },
+      ...arIn(ar, "Transaction"), ...arIn(ar, "Company", "companyId"), ...arIn(ar, "Client", "clientId").map((company) => ({ company })),
       ...(n ? [{ number: n }] : []),
     ] });
   }

@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { startTransition, useActionState, useState } from "react";
+import { startTransition, useActionState, useEffect, useState } from "react";
 import { Eye, EyeOff, Handshake, Lock, LogIn, Rocket, ShieldCheck, TrendingUp, User } from "lucide-react";
 import { BRAND } from "@/lib/brand";
 import { login } from "./actions";
@@ -16,6 +16,9 @@ const FEATURES = [
 export default function LoginPage() {
   const [state, action, pending] = useActionState(login, undefined);
   const [show, setShow] = useState(false);
+  const [expired, setExpired] = useState(false);
+  // ‎?expired=1: انتهت الجلسة لأن كلمة المرور تغيّرت أو أُنهيت الجلسات من جهاز آخر
+  useEffect(() => { setExpired(new URLSearchParams(window.location.search).has("expired")); }, []);
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-navy-950 text-white">
@@ -64,7 +67,8 @@ export default function LoginPage() {
             </label>
           </div>
 
-          {state?.error && <p className="mt-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{state.error}</p>}
+          {state?.error ? <p role="alert" className="mt-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{state.error}</p>
+            : expired && <p role="status" className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">انتهت جلستك. يرجى تسجيل الدخول مرة أخرى.</p>}
 
           <button disabled={pending} className="btn-primary mt-6 min-h-13 w-full rounded-2xl text-base">
             <LogIn size={18} /> {pending ? "جارٍ الدخول..." : "دخول"}

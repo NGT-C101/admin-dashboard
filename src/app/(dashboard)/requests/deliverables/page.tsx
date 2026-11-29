@@ -7,6 +7,7 @@ import SearchBox from "@/components/ui/SearchBox";
 import Tabs from "@/components/ui/Tabs";
 import { requireSection } from "@/lib/auth";
 import { daysText } from "@/lib/clients";
+import { arIn, arLookup } from "@/lib/ar-search";
 import { db } from "@/lib/db";
 import {
   CHANNEL_LABELS, CHANNEL_STYLES, awaitingDeliveryWhere, deliveryNumber, deliveryWhatsapp, itemLines,
@@ -24,6 +25,7 @@ export default async function DeliverablesPage({ searchParams }: { searchParams:
   const tab = sp.tab === "log" ? "log" : "pending";
   const mine = sp.mine === "1";
   const q = sp.q?.trim();
+  const ar = await arLookup(q, ["Transaction", "Company", "Client"]);
   const n = q ? Number(q.replace(/\D/g, "")) : 0;
 
   const txWhere: Prisma.TransactionWhereInput = {
@@ -34,6 +36,7 @@ export default async function DeliverablesPage({ searchParams }: { searchParams:
       { title: { contains: q, mode: "insensitive" } },
       { company: { name: { contains: q, mode: "insensitive" } } },
       { company: { client: { name: { contains: q, mode: "insensitive" } } } },
+      ...arIn(ar, "Transaction"), ...arIn(ar, "Company", "companyId"), ...arIn(ar, "Client", "clientId").map((company) => ({ company })),
       ...(n ? [{ number: n }] : []),
     ] }),
   };
@@ -45,6 +48,7 @@ export default async function DeliverablesPage({ searchParams }: { searchParams:
       { transaction: { title: { contains: q, mode: "insensitive" } } },
       { transaction: { company: { name: { contains: q, mode: "insensitive" } } } },
       { transaction: { company: { client: { name: { contains: q, mode: "insensitive" } } } } },
+      ...arIn(ar, "Transaction", "transactionId"), ...arIn(ar, "Company", "companyId").map((transaction) => ({ transaction })),
       ...(n ? [{ number: n }, { transaction: { number: n } }] : []),
     ] }),
   };

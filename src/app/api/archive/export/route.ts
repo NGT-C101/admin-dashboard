@@ -1,5 +1,6 @@
 // تصدير نتائج الأرشيف إلى Excel بنفس فلاتر الصفحة وصلاحياتها
-import { ARCHIVE_INCLUDE, OWNER_LABELS, archiveWhere, ownerOf } from "@/lib/archive";
+import { arLookup } from "@/lib/ar-search";
+import { ARCHIVE_AR_TABLES, ARCHIVE_INCLUDE, OWNER_LABELS, archiveWhere, ownerOf } from "@/lib/archive";
 import { can, getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { DOC_TYPE_LABELS } from "@/lib/documents";
@@ -10,7 +11,7 @@ export async function GET(req: Request) {
   if (!user || !can(user, "admin-affairs")) return new Response("غير مسموح", { status: 403 });
   const sp = new URL(req.url).searchParams;
   const f = { q: sp.get("q") ?? undefined, type: sp.get("type") ?? undefined, owner: sp.get("owner") ?? undefined, expiry: sp.get("expiry") ?? undefined };
-  const docs = await db.document.findMany({ where: archiveWhere(user, f), include: ARCHIVE_INCLUDE, orderBy: { createdAt: "desc" }, take: 5000 });
+  const docs = await db.document.findMany({ where: archiveWhere(user, f, await arLookup(f.q, ARCHIVE_AR_TABLES)), include: ARCHIVE_INCLUDE, orderBy: { createdAt: "desc" }, take: 5000 });
 
   const wb = new ExcelJS.Workbook();
   wb.creator = "NGT";

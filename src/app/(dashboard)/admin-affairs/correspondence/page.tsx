@@ -9,6 +9,7 @@ import PageHeader from "@/components/ui/PageHeader";
 import SearchBox from "@/components/ui/SearchBox";
 import Tabs from "@/components/ui/Tabs";
 import { can, requireSection } from "@/lib/auth";
+import { arIn, arLookup } from "@/lib/ar-search";
 import { db } from "@/lib/db";
 import { formatDate } from "@/lib/format";
 import { SECTION, STATUS_LABELS, STATUS_STYLES, letterNumber, myQueueWhere } from "@/lib/letters";
@@ -25,12 +26,14 @@ export default async function CorrespondencePage({ searchParams }: { searchParam
   const tab = (TABS as readonly string[]).includes(sp.tab ?? "") && (sp.tab !== "templates" || manage) ? sp.tab! : "out";
   const year = Number(sp.year) || Number(dateKey(riyadhToday()).slice(0, 4));
   const q = sp.q?.trim();
+  const ar = await arLookup(q, ["Letter"]);
   const n = q ? Number(q.replace(/\D/g, "").slice(-4)) : 0;
 
   const search: Prisma.LetterWhereInput = q ? { OR: [
     { subject: { contains: q, mode: "insensitive" } },
     { party: { contains: q, mode: "insensitive" } },
     { partyRef: { contains: q, mode: "insensitive" } },
+    ...arIn(ar, "Letter"),
     ...(n ? [{ seq: n }] : []),
   ] } : {};
   const where: Prisma.LetterWhereInput =

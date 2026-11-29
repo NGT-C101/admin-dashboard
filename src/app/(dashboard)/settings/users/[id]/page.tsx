@@ -5,9 +5,10 @@ import ActionForm from "@/components/ui/ActionForm";
 import { Field } from "@/components/ui/Field";
 import PageHeader from "@/components/ui/PageHeader";
 import { requireAdmin } from "@/lib/auth";
+import { formatDateTime } from "@/lib/format";
 import { db } from "@/lib/db";
 import { PERMISSION_SECTIONS } from "@/lib/permissions";
-import { resetUserPassword, saveAutoAssign, toggleUserActive, updateAccess } from "../actions";
+import { resetUserPassword, revokeUserSessions, saveAutoAssign, toggleUserActive, unlockUser, updateAccess } from "../actions";
 
 export default async function UserAccessPage({ params }: { params: Promise<{ id: string }> }) {
   const me = await requireAdmin();
@@ -22,6 +23,7 @@ export default async function UserAccessPage({ params }: { params: Promise<{ id:
   ]);
   if (!u) notFound();
   const mine = new Set(u.assignableServices.map((s) => s.id));
+  const locked = !!u.lockedUntil && u.lockedUntil > new Date();
   const groups = Object.entries(Object.groupBy(services, (s) => s.govEntity?.name ?? "خدمات عامة"));
 
   return (
@@ -32,13 +34,34 @@ export default async function UserAccessPage({ params }: { params: Promise<{ id:
           <div dir="ltr" className="text-right">{u.email}</div>
           {u.employee && <Link href={`/employees/profiles/${u.employee.id}`} className="link">عرض ملف الموظف</Link>}
           {u.mustChangePassword && <div className="text-amber-700 text-xs">سيُطلب منه تغيير كلمة المرور عند الدخول</div>}
+          <div className="text-xs text-neutral-500">آخر دخول: {u.lastLoginAt ? formatDateTime(u.lastLoginAt) : "—"}</div>
+          {locked && (
+            <div className="text-xs font-medium text-red-700">
+              مقفل مؤقتاً حتى {formatDateTime(u.lockedUntil!)} بسبب محاولات دخول خاطئة متكررة
+            </div>
+          )}
         </div>
-        {u.id !== me.id && (
-          <form action={toggleUserActive}>
-            <input type="hidden" name="id" value={u.id} />
-            <button className="btn-secondary">{u.active ? "إيقاف الحساب" : "تفعيل الحساب"}</button>
-          </form>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {locked && (
+            <form action={unlockUser}>
+              <input type="hidden" name="id" value={u.id} />
+              <button className="btn-secondary">فك القفل</button>
+            </form>
+          )}
+          {u.id !== me.id && (
+            <form action={revokeUserSessions}>
+              <input type="hidden" name="id" value={u.id} />
+              <button className="btn-secondary" title="مثلاً عند فقد جهاز — سيُطلب منه الدخول من جديد">إنهاء جلساته المفتوحة</button>
+            </form>
+          )}
+          {u.id !== me.id && (
+            <form action={toggleUserActive}>
+              <input type="hidden" name="id" value={u.id} />
+              <button className="btn-secondary">{u.active ? "إيقاف الحساب" : "تفعيل الحساب"}</button>
+            </form>
+          )}
+          <Link href={`/settings/audit?user=${u.id}`} className="btn-secondary">سجل نشاطه</Link>
+        </div>
       </div>
 
       <section className="card p-5 space-y-4">

@@ -10,6 +10,7 @@ import Kpi from "@/components/ui/Kpi";
 import PageHeader from "@/components/ui/PageHeader";
 import SearchBox from "@/components/ui/SearchBox";
 import { can, requireSection } from "@/lib/auth";
+import { arIn, arLookup } from "@/lib/ar-search";
 import { db } from "@/lib/db";
 import { EMPLOYEE_STATUS_LABELS, initials, serviceText } from "@/lib/hr";
 import { getOccasions } from "@/lib/occasions";
@@ -22,12 +23,13 @@ const STATUS_DOT = { ACTIVE: "text-emerald-300", ON_LEAVE: "text-sky-300", SUSPE
 export default async function EmployeesPage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requireSection("employees");
   const sp = await searchParams;
+  const ar = await arLookup(sp.q, ["Employee"]);
   const status = sp.status ?? "current";
 
   const and: Prisma.EmployeeWhereInput[] = [];
   if (sp.q) and.push({ OR: [
     { fullName: { contains: sp.q, mode: "insensitive" } }, { fullNameEn: { contains: sp.q, mode: "insensitive" } },
-    { jobTitle: { contains: sp.q, mode: "insensitive" } }, { phone: { contains: sp.q } },
+    { jobTitle: { contains: sp.q, mode: "insensitive" } }, { phone: { contains: sp.q } }, ...arIn(ar, "Employee"),
     ...(can(user, "employees", "EDIT") ? [{ nationalId: { contains: sp.q } }] : []),
     ...(/\d/.test(sp.q) ? [{ number: Number(sp.q.replace(/\D/g, "")) || -1 }] : []),
   ] });

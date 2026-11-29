@@ -3,7 +3,8 @@ import { Download, Eye, FileSpreadsheet, FileText, Image as ImageIcon } from "lu
 import Badge from "@/components/ui/Badge";
 import PageHeader from "@/components/ui/PageHeader";
 import SearchBox from "@/components/ui/SearchBox";
-import { ARCHIVE_INCLUDE, type ArchiveFilters, EXPIRY_SOON_DAYS, OWNER_LABELS, archiveWhere, ownerOf } from "@/lib/archive";
+import { arLookup } from "@/lib/ar-search";
+import { ARCHIVE_AR_TABLES, ARCHIVE_INCLUDE, type ArchiveFilters, EXPIRY_SOON_DAYS, OWNER_LABELS, archiveWhere, ownerOf } from "@/lib/archive";
 import { requireSection } from "@/lib/auth";
 import { daysText } from "@/lib/clients";
 import { db } from "@/lib/db";
@@ -26,7 +27,7 @@ const OWNER_STYLES = {
 export default async function ArchivePage({ searchParams }: { searchParams: Promise<ArchiveFilters> }) {
   const user = await requireSection("admin-affairs");
   const f = await searchParams;
-  const where = archiveWhere(user, f);
+  const where = archiveWhere(user, f, await arLookup(f.q, ARCHIVE_AR_TABLES));
   const all = archiveWhere(user, {});
   const today = riyadhToday();
   const soonEnd = new Date(today.getTime() + EXPIRY_SOON_DAYS * DAY_MS);

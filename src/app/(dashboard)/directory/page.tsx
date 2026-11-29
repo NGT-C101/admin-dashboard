@@ -6,6 +6,7 @@ import SearchBox from "@/components/ui/SearchBox";
 import { can, requireUser } from "@/lib/auth";
 import { attendanceData } from "@/lib/attendance";
 import { whatsappLink } from "@/lib/clients";
+import { arIn, arLookup } from "@/lib/ar-search";
 import { db } from "@/lib/db";
 import { getOccasions } from "@/lib/occasions";
 
@@ -22,12 +23,13 @@ export default async function DirectoryPage({ searchParams }: { searchParams: Pr
   const user = await requireUser();
   const sp = await searchParams;
   const q = sp.q?.trim();
+  const ar = await arLookup(q, ["Employee"]);
   const [emps, depts, occasions] = await Promise.all([
     db.employee.findMany({
       where: {
         status: { not: "TERMINATED" },
         ...(sp.dept ? { orgDepartment: sp.dept } : {}),
-        ...(q ? { OR: [{ fullName: { contains: q, mode: "insensitive" } }, { jobTitle: { contains: q, mode: "insensitive" } }, { orgDepartment: { contains: q, mode: "insensitive" } }, { phone: { contains: q } }] } : {}),
+        ...(q ? { OR: [{ fullName: { contains: q, mode: "insensitive" } }, { jobTitle: { contains: q, mode: "insensitive" } }, { orgDepartment: { contains: q, mode: "insensitive" } }, { phone: { contains: q } }, ...arIn(ar, "Employee")] } : {}),
       },
       orderBy: [{ orgDepartment: "asc" }, { fullName: "asc" }],
       select: { id: true, number: true, fullName: true, jobTitle: true, orgDepartment: true, phone: true, hireDate: true, photoKey: true, photoUpdatedAt: true, user: { select: { email: true } } },

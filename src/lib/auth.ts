@@ -23,12 +23,13 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const user = await db.user.findUnique({
     where: { id: session.userId },
     select: {
-      id: true, name: true, email: true, role: true, active: true, mustChangePassword: true,
+      id: true, name: true, email: true, role: true, active: true, mustChangePassword: true, sessionVersion: true,
       permissions: { select: { section: true, level: true } },
       employee: { select: { id: true } },
     },
   });
-  if (!user || !user.active) return null;
+  // الحساب موقوف، أو الجلسة أُبطلت (تغيير كلمة المرور / إنهاء الجلسات)
+  if (!user || !user.active || (session.v ?? 0) !== user.sessionVersion) return null;
   return {
     id: user.id, name: user.name, email: user.email, role: user.role, mustChangePassword: user.mustChangePassword,
     isAdmin: user.role === "ADMIN",
@@ -40,7 +41,8 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
 // allowPasswordChange: صفحة "حسابي" مسموحة حتى لو لازم يغيّر كلمة المرور
 export async function requireUser(opts: { allowPasswordChange?: boolean } = {}) {
   const user = await getCurrentUser();
-  if (!user) redirect("/login");
+  // الكوكي سليم لكن الجلسة لم تعد صالحة → صفحة الدخول تحذفه (middleware)
+  if (!user) redirect("/login?expired=1");
   if (user.mustChangePassword && !opts.allowPasswordChange) redirect("/account?first=1");
   return user;
 }

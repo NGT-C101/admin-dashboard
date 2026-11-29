@@ -8,7 +8,7 @@ import { db } from "@/lib/db";
 import { formatDate } from "@/lib/format";
 import { PERM_LEVEL_LABELS, serviceText } from "@/lib/hr";
 import { DEPARTMENT_LABELS } from "@/lib/nav";
-import { changePassword } from "./actions";
+import { changePassword, logoutOtherDevices } from "./actions";
 
 export default async function AccountPage() {
   const user = await requireUser({ allowPasswordChange: true });
@@ -64,6 +64,13 @@ export default async function AccountPage() {
           </Field>
         </ActionForm>
       </div>
+      {!user.mustChangePassword && (
+        <div className="card p-5 space-y-3">
+          <h2 className="font-semibold">الأجهزة الأخرى</h2>
+          <p className="text-sm text-neutral-600">إذا دخلت من جهاز لا تملكه أو فقدت جهازك، سجّل الخروج من كل الأجهزة الأخرى. يبقى هذا الجهاز مسجّلاً.</p>
+          <ActionForm action={logoutOtherDevices} submitLabel="تسجيل الخروج من الأجهزة الأخرى" confirm="سيتم تسجيل الخروج من كل الأجهزة الأخرى. متابعة؟">{null}</ActionForm>
+        </div>
+      )}
       {!user.mustChangePassword && <Link href="/" className="text-sm link">← العودة إلى الرئيسية</Link>}
     </div>
   );

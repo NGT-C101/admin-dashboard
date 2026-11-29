@@ -11,6 +11,7 @@ import {
 } from "@/lib/assets";
 import { can, requireSection } from "@/lib/auth";
 import { daysText } from "@/lib/clients";
+import { arIn, arLookup } from "@/lib/ar-search";
 import { db } from "@/lib/db";
 import { formatDate, formatSAR } from "@/lib/format";
 import { DAY_MS, riyadhToday } from "@/lib/time";
@@ -24,6 +25,7 @@ export default async function AssetsPage({ searchParams }: { searchParams: Promi
   const manage = can(user, SECTION, "MANAGE");
   const tab = sp.tab === "custody" ? "custody" : sp.tab === "categories" && manage ? "categories" : "assets";
   const q = sp.q?.trim();
+  const ar = await arLookup(q, ["Asset", "Employee"]);
   const today = riyadhToday();
   const soonEnd = new Date(today.getTime() + WARRANTY_SOON_DAYS * DAY_MS);
 
@@ -34,6 +36,7 @@ export default async function AssetsPage({ searchParams }: { searchParams: Promi
       { serialNumber: { contains: q, mode: "insensitive" } },
       { location: { contains: q, mode: "insensitive" } },
       { custodies: { some: { ...OPEN_CUSTODY, employee: { fullName: { contains: q, mode: "insensitive" } } } } },
+      ...arIn(ar, "Asset"), ...arIn(ar, "Employee", "employeeId").map((e) => ({ custodies: { some: { ...OPEN_CUSTODY, ...e } } })),
       ...(Number(q.replace(/\D/g, "")) ? [{ number: Number(q.replace(/\D/g, "")) }] : []),
     ] }),
     ...(sp.status === "warranty" ? { warrantyEnd: { gte: today, lt: soonEnd }, status: { notIn: ["RETIRED", "LOST"] } }
@@ -47,6 +50,7 @@ export default async function AssetsPage({ searchParams }: { searchParams: Promi
       { employee: { fullName: { contains: q, mode: "insensitive" } } },
       { asset: { name: { contains: q, mode: "insensitive" } } },
       { asset: { serialNumber: { contains: q, mode: "insensitive" } } },
+      ...arIn(ar, "Employee", "employeeId"), ...arIn(ar, "Asset", "assetId"),
     ] }),
   };
 

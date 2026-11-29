@@ -5,6 +5,7 @@ import Collapsible from "@/components/ui/Collapsible";
 import PageHeader from "@/components/ui/PageHeader";
 import SearchBox from "@/components/ui/SearchBox";
 import { can, requireSection } from "@/lib/auth";
+import { arIn, arLookup } from "@/lib/ar-search";
 import { db } from "@/lib/db";
 import { formatDate } from "@/lib/format";
 import { AlertTriangle, Building2, CalendarClock, LayoutGrid, List, Users } from "lucide-react";
@@ -20,6 +21,7 @@ export default async function CompaniesPage({ searchParams }: { searchParams: Pr
   const user = await requireSection("clients");
   const { q, view, cr } = await searchParams;
   const tableView = view === "table";
+  const ar = await arLookup(q, ["Company", "Client"]);
 
   const where: Prisma.CompanyWhereInput = q
     ? { client: { archivedAt: null }, OR: [
@@ -27,6 +29,7 @@ export default async function CompaniesPage({ searchParams }: { searchParams: Pr
         { crNumber: { contains: q } },
         { unifiedNumber: { contains: q } },
         { client: { name: { contains: q, mode: "insensitive" } } },
+        ...arIn(ar, "Company"), ...arIn(ar, "Client", "clientId"),
         ...(/^\s*(co)?[\s-]*\d+\s*$/i.test(q) ? [{ number: Number(q.replace(/\D/g, "")) }] : []),
       ] }
     : { client: { archivedAt: null } };

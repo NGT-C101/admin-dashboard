@@ -2,6 +2,7 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
 import { type CurrentUser, can } from "./auth";
+import { type ArTable, arIn, arLookup, latinDigits } from "./ar-search";
 import { assetNumber } from "./assets";
 import { db } from "./db";
 import { txNumber } from "./format";
@@ -28,8 +29,13 @@ function parseLetter(q: string) {
 }
 
 export async function globalSearch(user: CurrentUser, raw: string, take = 5): Promise<SearchGroup[]> {
-  const q = raw.trim().slice(0, 100);
+  const q = latinDigits(raw.trim().slice(0, 100));
   if (q.length < MIN_QUERY) return [];
+  // البحث العربي المرن (أ/إ/ا، ة/ه، ى/ي، التشكيل): معرّفات مطابقة لكل جدول
+  const TABLES: ArTable[] = ["Client", "Company", "Transaction", "Quote", "Employee", "Letter", "Asset", "PurchaseRequest", "PurchaseItem"];
+  const A = await arLookup(q, TABLES);
+  const ids = (t: ArTable) => arIn(A, t);
+  const fk = <K extends string>(key: K, t: ArTable) => arIn(A, t, key);
   const num = parseNumber(q);
   const numFor = (prefix: string) => (num && (!num.prefix || num.prefix === prefix) ? num.n : null);
   const letter = parseLetter(q);
@@ -38,7 +44,7 @@ export async function globalSearch(user: CurrentUser, raw: string, take = 5): Pr
 
   if (can(user, "clients")) {
     jobs.push(db.client.findMany({
-      where: { OR: [{ name: i(q) }, { nationalId: { contains: q } }, { phone: { contains: q } }, { phone2: { contains: q } }, { email: i(q) }] },
+      where: { OR: [{ name: i(q) }, { nationalId: { contains: q } }, { phone: { contains: q } }, { phone2: { contains: q } }, { email: i(q) }, ...ids("Client")] },
       orderBy: [{ archivedAt: { sort: "asc", nulls: "first" } }, { vip: "desc" }, { createdAt: "desc" }], take,
       select: { id: true, name: true, phone: true, city: true, archivedAt: true },
     }).then((r) => ({
@@ -46,7 +52,7 @@ export async function globalSearch(user: CurrentUser, raw: string, take = 5): Pr
       hits: r.map((c) => ({ id: c.id, title: c.name, sub: [c.phone, c.city].filter(Boolean).join(" · "), href: `/clients/directory/${c.id}`, tag: c.archivedAt ? "مؤرشف" : null })),
     })));
     jobs.push(db.company.findMany({
-      where: { OR: [{ name: i(q) }, { crNumber: { contains: q } }, { unifiedNumber: { contains: q } }, { vatNumber: { contains: q } }] },
+      where: { OR: [{ name: i(q) }, { crNumber: { contains: q } }, { unifiedNumber: { contains: q } }, { vatNumber: { contains: q } }, ...ids("Company")] },
       orderBy: { createdAt: "desc" }, take,
       select: { id: true, name: true, crNumber: true, client: { select: { name: true } } },
     }).then((r) => ({
@@ -59,6 +65,7 @@ export async function globalSearch(user: CurrentUser, raw: string, take = 5): Pr
     const n = numFor("TR");
     const or: Prisma.TransactionWhereInput[] = [
       { title: i(q) }, { platformRef: { contains: q } }, { company: { name: i(q) } }, { company: { client: { name: i(q) } } },
+      ...ids("Transaction"), ...fk("companyId", "Company"), ...fk("clientId", "Client").map((company) => ({ company })),
     ];
     if (n) or.push({ number: n });
     jobs.push(db.transaction.findMany({
@@ -70,7 +77,9 @@ export async function globalSearch(user: CurrentUser, raw: string, take = 5): Pr
     })));
 
     const qn = numFor("QT");
-    const qor: Prisma.QuoteWhereInput[] = [{ title: i(q) }, { client: { name: i(q) } }, { company: { name: i(q) } }];
+    const qor: Prisma.QuoteWhereInput[] = [
+      { title: i(q) }, { client: { name: i(q) } }, { company: { name: i(q) } }, ...ids("Quote"), ...fk("clientId", "Client"), ...fk("companyId", "Company"),
+    ];
     if (qn) qor.push({ number: qn });
     jobs.push(db.quote.findMany({
       where: { OR: qor }, orderBy: { createdAt: "desc" }, take,
@@ -83,7 +92,7 @@ export async function globalSearch(user: CurrentUser, raw: string, take = 5): Pr
 
   if (can(user, "employees")) {
     const en = numFor("EMP");
-    const eor: Prisma.EmployeeWhereInput[] = [{ fullName: i(q) }, { fullNameEn: i(q) }, { jobTitle: i(q) }, { orgDepartment: i(q) }, { phone: { contains: q } }];
+    const eor: Prisma.EmployeeWhereInput[] = [{ fullName: i(q) }, { fullNameEn: i(q) }, { jobTitle: i(q) }, { orgDepartment: i(q) }, { phone: { contains: q } }, ...ids("Employee")];
     if (can(user, "employees", "MANAGE")) eor.push({ nationalId: { contains: q } });
     if (en) eor.push({ number: en });
     jobs.push(db.employee.findMany({
@@ -99,7 +108,7 @@ export async function globalSearch(user: CurrentUser, raw: string, take = 5): Pr
   }
 
   if (can(user, AA)) {
-    const lor: Prisma.LetterWhereInput[] = [{ subject: i(q) }, { party: i(q) }, { partyRef: { contains: q } }];
+    const lor: Prisma.LetterWhereInput[] = [{ subject: i(q) }, { party: i(q) }, { partyRef: { contains: q } }, ...ids("Letter")];
     if (letter) lor.push({ direction: letter.direction, year: letter.year, seq: letter.seq });
     jobs.push(db.letter.findMany({
       where: { OR: lor }, orderBy: { createdAt: "desc" }, take,
@@ -113,7 +122,7 @@ export async function globalSearch(user: CurrentUser, raw: string, take = 5): Pr
     })));
 
     const an = numFor("AST");
-    const aor: Prisma.AssetWhereInput[] = [{ name: i(q) }, { brand: i(q) }, { serialNumber: i(q) }];
+    const aor: Prisma.AssetWhereInput[] = [{ name: i(q) }, { brand: i(q) }, { serialNumber: i(q) }, ...ids("Asset")];
     if (an) aor.push({ number: an });
     jobs.push(db.asset.findMany({
       where: { OR: aor }, orderBy: { createdAt: "desc" }, take,
@@ -127,7 +136,10 @@ export async function globalSearch(user: CurrentUser, raw: string, take = 5): Pr
   // طلبات الشراء: للشؤون الإدارية كلها، ولغيرهم طلباتهم فقط
   {
     const pn = numFor("PUR");
-    const por: Prisma.PurchaseRequestWhereInput[] = [{ title: i(q) }, { items: { some: { description: i(q) } } }];
+    const por: Prisma.PurchaseRequestWhereInput[] = [
+      { title: i(q) }, { items: { some: { description: i(q) } } }, ...ids("PurchaseRequest"),
+      ...ids("PurchaseItem").map((some) => ({ items: { some } })),
+    ];
     if (pn) por.push({ number: pn });
     const all = can(user, AA);
     jobs.push(db.purchaseRequest.findMany({

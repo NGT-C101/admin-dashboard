@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
+import { audit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { type FormState, firstError } from "@/lib/forms";
 import { parsePermissions, savePermissions } from "@/lib/permissions";
@@ -66,9 +67,33 @@ export async function resetUserPassword(_prev: FormState, formData: FormData): P
   if (password.length < 10) return { error: "يجب ألا تقل كلمة المرور المؤقتة عن 10 أحرف" };
   await db.user.update({
     where: { id },
-    data: { passwordHash: await bcrypt.hash(password, 10), mustChangePassword: id !== admin.id },
+    // كلمة المرور الجديدة تُنهي كل جلساته المفتوحة وتفك أي قفل مؤقت
+    data: {
+      passwordHash: await bcrypt.hash(password, 10), mustChangePassword: id !== admin.id,
+      ...(id !== admin.id && { sessionVersion: { increment: 1 } }), failedLogins: 0, lockedUntil: null,
+    },
   });
   return { success: "تم تعيين كلمة المرور المؤقتة ✅ — سيُطلب من المستخدم تغييرها عند الدخول" };
+}
+
+// فك القفل المؤقت بعد محاولات الدخول الخاطئة
+export async function unlockUser(formData: FormData) {
+  await requireAdmin();
+  const id = String(formData.get("id"));
+  const u = await db.user.update({ where: { id }, data: { lockedUntil: null, failedLogins: 0 }, select: { name: true } });
+  await audit({ action: "UNLOCK", model: "User", recordId: id, note: u.name });
+  revalidatePath(`/settings/users/${id}`);
+  revalidatePath("/settings/users");
+}
+
+// إنهاء كل جلسات المستخدم (مثلاً عند فقد جهاز) — سيُطلب منه الدخول من جديد
+export async function revokeUserSessions(formData: FormData) {
+  const admin = await requireAdmin();
+  const id = String(formData.get("id"));
+  if (id === admin.id) return;
+  const u = await db.user.update({ where: { id }, data: { sessionVersion: { increment: 1 } }, select: { name: true } });
+  await audit({ action: "REVOKE", model: "User", recordId: id, note: u.name });
+  revalidatePath(`/settings/users/${id}`);
 }
 
 // إعدادات التوزيع التلقائي للمعاملات: الإدراج + الخدمات التي يتولاها (فارغة = كل الخدمات)

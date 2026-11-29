@@ -8,10 +8,11 @@ export const KIND_LABELS: Record<NotificationKind, string> = {
   TRANSACTION: "المعاملات",
   LETTER: "الصادر والوارد",
   PURCHASE: "المشتريات",
-  CUSTODY: "العُهد",
+  CUSTODY: "الأصول والعُهد",
   LEAVE: "الإجازات والأذونات",
   ATTENDANCE: "الحضور والانصراف",
-  HR: "طلبات الموارد البشرية",
+  HR: "الموارد البشرية",
+  CLIENT: "العملاء",
 };
 
 type Input = {
@@ -24,7 +25,8 @@ type Input = {
 };
 
 const clip = (s: string | null | undefined, n: number) => {
-  const t = (s ?? "").replace(/\s+/g, " ").trim();
+  // تُحفظ فواصل الأسطر (قوائم التذكيرات) وتُختصر المسافات الأخرى
+  const t = (s ?? "").replace(/[^\S\n]+/g, " ").replace(/\s*\n\s*/g, "\n").trim();
   return t ? (t.length > n ? `${t.slice(0, n - 1)}…` : t) : null;
 };
 
