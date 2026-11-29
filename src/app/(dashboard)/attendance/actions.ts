@@ -4,14 +4,15 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { can, requireSection, requireUser } from "@/lib/auth";
 import { SECTION, attApprovers, canDecideAtt } from "@/lib/attendance-requests";
-import { MISSION_LABELS } from "@/lib/attendance";
+import { MISSION_LABELS, quickLeaveDay } from "@/lib/attendance";
 import { db } from "@/lib/db";
 import { formatDate } from "@/lib/format";
 import { type FormState, firstError, optionalText } from "@/lib/forms";
 import { countText } from "@/lib/hr";
 import { notify } from "@/lib/notifications";
 import { getScheduleSettings, saveScheduleSettings } from "@/lib/schedule";
-import { dateKey, hmToMinutes, minutesText, parseDateKey, riyadhDateTime, riyadhToday } from "@/lib/time";
+import { annualBalance, leaveApprovers } from "@/lib/leave";
+import { dateKey, hmToMinutes, minutesText, parseDateKey, riyadhDateTime, riyadhHM, riyadhToday } from "@/lib/time";
 import { parsePunchFile } from "@/lib/punch-import";
 
 function revalidateAll() {
@@ -399,4 +400,76 @@ export async function importPunches(_prev: FormState, fd: FormData): Promise<For
     revalidatePath("/attendance/import");
   }
   return { success: lines.join("\n") };
+}
+
+// ===== أزرار الضغطة الواحدة في بطاقة الحضور =====
+async function quickEmployee() {
+  const user = await requireUser();
+  if (!user.employeeId) return { user, error: "لا يوجد ملف موظف مرتبط بحسابك" };
+  const e = await db.employee.findUnique({ where: { id: user.employeeId } });
+  if (!e || e.status === "TERMINATED") return { user, error: "انتهت خدمة الموظف" };
+  return { user, e };
+}
+const nowHM = () => riyadhHM(new Date());
+
+// خروج بإذن: يبدأ استئذاناً من الآن (يُكمَل عند العودة)
+export async function startPermission(_prev: FormState): Promise<FormState> {
+  const r = await quickEmployee();
+  if (!r.e) return { error: r.error };
+  const date = riyadhToday();
+  const att = await db.attendance.findUnique({ where: { employeeId_date: { employeeId: r.e.id, date } } });
+  if (!att?.checkIn) return { error: "يرجى تسجيل الحضور أولاً" };
+  if (att.checkOut) return { error: "تم تسجيل الانصراف اليوم" };
+  if (await db.leaveRequest.findFirst({ where: { employeeId: r.e.id, kind: "PERMISSION", startDate: date, endTime: null, status: "PENDING" } })) {
+    return { error: "أنت في إذن بالفعل" };
+  }
+  await db.leaveRequest.create({
+    data: { employeeId: r.e.id, kind: "PERMISSION", startDate: date, endDate: date, startTime: nowHM(), reason: "إذن مؤقت من بطاقة الحضور", createdById: r.user.id },
+  });
+  revalidateAll();
+  revalidatePath("/employees/leaves");
+  return { success: `بدأ الإذن الساعة ${nowHM()} — اضغط «عودة من الإذن» عند رجوعك` };
+}
+
+// عودة من الإذن: يُحسب المدة ويُرسل للمدير للاعتماد
+export async function endPermission(_prev: FormState): Promise<FormState> {
+  const r = await quickEmployee();
+  if (!r.e) return { error: r.error };
+  const date = riyadhToday();
+  const open = await db.leaveRequest.findFirst({ where: { employeeId: r.e.id, kind: "PERMISSION", startDate: date, endTime: null, status: "PENDING" } });
+  if (!open?.startTime) return { error: "لا يوجد إذن مفتوح" };
+  const end = nowHM();
+  const minutes = Math.max(1, hmToMinutes(end) - hmToMinutes(open.startTime));
+  await db.leaveRequest.update({ where: { id: open.id }, data: { endTime: end, minutes } });
+  await notify({
+    to: await leaveApprovers(r.e), actorId: r.user.id, kind: "LEAVE", href: "/employees/leaves",
+    title: `طلب استئذان من ${r.e.fullName} بانتظار قرارك`, body: `${formatDate(date)} من ${open.startTime} إلى ${end} (${minutesText(minutes)})`,
+  });
+  revalidateAll();
+  revalidatePath("/employees/leaves");
+  return { success: `تم تسجيل العودة: إذن ${minutesText(minutes)}، وأُرسل للاعتماد` };
+}
+
+// طلب إجازة سنوية ليوم واحد بضغطة واحدة
+export async function quickLeave(_prev: FormState): Promise<FormState> {
+  const r = await quickEmployee();
+  if (!r.e) return { error: r.error };
+  const day = await quickLeaveDay(r.e.id);
+  if (!day) return { error: "تعذر تحديد يوم العمل التالي" };
+  const overlap = await db.leaveRequest.findFirst({
+    where: { employeeId: r.e.id, kind: "LEAVE", status: { in: ["PENDING", "APPROVED"] }, startDate: { lte: day }, endDate: { gte: day } },
+  });
+  if (overlap) return { error: `لديك طلب إجازة يشمل ${formatDate(day)} بالفعل` };
+  const b = await annualBalance(r.e);
+  if (b.remaining - b.pending < 1) return { error: "لا يكفي رصيد الإجازة السنوية" };
+  await db.leaveRequest.create({
+    data: { employeeId: r.e.id, kind: "LEAVE", type: "ANNUAL", startDate: day, endDate: day, days: 1, reason: "طلب سريع من بطاقة الحضور", createdById: r.user.id },
+  });
+  await notify({
+    to: await leaveApprovers(r.e), actorId: r.user.id, kind: "LEAVE", href: "/employees/leaves",
+    title: `طلب إجازة سنوية من ${r.e.fullName} بانتظار قرارك`, body: `يوم واحد: ${formatDate(day)}`,
+  });
+  revalidateAll();
+  revalidatePath("/employees/leaves");
+  return { success: `أُرسل طلب إجازة سنوية ليوم ${formatDate(day)} للاعتماد` };
 }

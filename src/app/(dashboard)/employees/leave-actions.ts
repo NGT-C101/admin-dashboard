@@ -5,18 +5,11 @@ import { z } from "zod";
 import { can, requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { type FormState, firstError, optionalText } from "@/lib/forms";
-import { LEAVE_TYPE_LABELS, annualBalance, canDecide, holidaySet, workingDays } from "@/lib/leave";
+import { LEAVE_TYPE_LABELS, annualBalance, canDecide, holidaySet, leaveApprovers, workingDays } from "@/lib/leave";
 import { hmToMinutes, parseDateKey } from "@/lib/time";
 import { daysText } from "@/lib/clients";
 import { formatDate } from "@/lib/format";
-import { notify, sectionUsers } from "@/lib/notifications";
-
-// من يبت في طلب الموظف: مديره المباشر إن كان له حساب، وإلا أصحاب الإدارة الكاملة على الموظفين
-async function leaveApprovers(emp: { managerId: string | null; userId: string | null }) {
-  const mgr = emp.managerId ? await db.employee.findUnique({ where: { id: emp.managerId }, select: { userId: true } }) : null;
-  if (mgr?.userId && mgr.userId !== emp.userId) return [mgr.userId];
-  return (await sectionUsers("employees", "MANAGE")).filter((id) => id !== emp.userId);
-}
+import { notify } from "@/lib/notifications";
 
 const LEAVE_TYPES = ["ANNUAL", "SICK", "UNPAID", "MARRIAGE", "BEREAVEMENT", "PATERNITY", "MATERNITY", "HAJJ", "EXAM", "OTHER"] as const;
 const dateStr = (msg: string) => z.string().regex(/^\d{4}-\d{2}-\d{2}$/, msg).transform(parseDateKey);
@@ -115,6 +108,7 @@ export async function decideRequest(_prev: FormState, formData: FormData): Promi
   });
   if (!req || req.status !== "PENDING") return { error: "الطلب غير متاح للقرار" };
   if (!canDecide(user, req)) return { error: "ليست لديك صلاحية البت في هذا الطلب" };
+  if (req.kind === "PERMISSION" && !req.endTime) return { error: "الموظف لم يسجّل العودة من الإذن بعد" };
   const approve = formData.get("decision") === "approve";
   if (approve && req.kind === "LEAVE" && req.type === "ANNUAL") {
     const b = await annualBalance(req.employee);

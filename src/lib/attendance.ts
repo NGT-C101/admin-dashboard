@@ -155,3 +155,20 @@ export const STATE_STYLE: Record<string, string> = {
   weekend: "bg-neutral-100 text-neutral-500 ring-neutral-200", "not-yet": "bg-neutral-50 text-neutral-600 ring-neutral-200",
   future: "bg-neutral-50 text-neutral-400 ring-neutral-200", "before-hire": "bg-neutral-50 text-neutral-400 ring-neutral-200",
 };
+
+// اليوم الذي يُطلب له الإجازة بضغطة واحدة: اليوم إن لم يبدأ الموظف عمله وما زال الدوام قائماً، وإلا يوم العمل التالي
+export async function quickLeaveDay(employeeId: string) {
+  const today = riyadhToday();
+  const [att, s] = await Promise.all([
+    db.attendance.findUnique({ where: { employeeId_date: { employeeId, date: today } } }),
+    getScheduleSettings(),
+  ]);
+  const until = new Date(today.getTime() + 40 * 86400000);
+  const hol = await holidaySet(today, until);
+  const ok = (d: Date) => !isWeekend(d) && !hol.has(dateKey(d));
+  const endToday = hmToMinutes(scheduleOn(today, s).end);
+  if (ok(today) && !att?.checkIn && hmToMinutes(riyadhHM(new Date())) < endToday) return today;
+  for (let d = new Date(today.getTime() + 86400000); d <= until; d = new Date(d.getTime() + 86400000)) if (ok(d)) return d;
+  return null;
+}
+

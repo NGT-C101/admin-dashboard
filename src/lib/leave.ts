@@ -81,3 +81,11 @@ export function pendingForWhere(user: CurrentUser): Prisma.LeaveRequestWhereInpu
   const base: Prisma.LeaveRequestWhereInput = { status: "PENDING", ...(user.employeeId ? { employeeId: { not: user.employeeId } } : {}) };
   return can(user, "employees", "MANAGE") ? base : { ...base, employee: { manager: { userId: user.id } } };
 }
+
+// من يبت في طلب الموظف: مديره المباشر إن كان له حساب، وإلا أصحاب الإدارة الكاملة على الموظفين
+export async function leaveApprovers(emp: { managerId: string | null; userId: string | null }) {
+  const { sectionUsers } = await import("./notifications");
+  const mgr = emp.managerId ? await db.employee.findUnique({ where: { id: emp.managerId }, select: { userId: true } }) : null;
+  if (mgr?.userId && mgr.userId !== emp.userId) return [mgr.userId];
+  return (await sectionUsers("employees", "MANAGE")).filter((id) => id !== emp.userId);
+}

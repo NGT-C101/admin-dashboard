@@ -1,21 +1,27 @@
-import { CheckCircle2, Clock, LogIn, LogOut } from "lucide-react";
-import { checkIn, checkOut } from "@/app/(dashboard)/attendance/actions";
-import QuickRequestButtons from "@/components/QuickRequestButtons";
-import { LEAVE_TYPE_LABELS } from "@/lib/leave";
-import { lateMinutes } from "@/lib/attendance";
+import { CheckCircle2, Clock } from "lucide-react";
+import AttendanceButtons from "@/components/AttendanceButtons";
+import { lateMinutes, quickLeaveDay } from "@/lib/attendance";
 import { db } from "@/lib/db";
-import { formatDate } from "@/lib/format";
-import { getSchedule } from "@/lib/schedule";
-import { dateKey, isWeekend, minutesText, riyadhHM, riyadhToday } from "@/lib/time";
+import { formatDate, formatDateLong } from "@/lib/format";
+import { getScheduleSettings, scheduleOn } from "@/lib/schedule";
+import { isWeekend, minutesText, riyadhHM, riyadhToday } from "@/lib/time";
 
 // بطاقة تسجيل الحضور والانصراف للموظف
 export default async function AttendanceWidget({ employeeId }: { employeeId: string }) {
   const today = riyadhToday();
-  const [r, s] = await Promise.all([
+  const [r, settings] = await Promise.all([
     db.attendance.findUnique({ where: { employeeId_date: { employeeId, date: today } } }),
-    getSchedule(),
+    getScheduleSettings(),
   ]);
+  const s = scheduleOn(today, settings);
   const late = r?.checkIn ? lateMinutes(r.checkIn, s) : 0;
+  const [openPerm, leaveDay] = await Promise.all([
+    db.leaveRequest.findFirst({ where: { employeeId, kind: "PERMISSION", startDate: today, endTime: null, status: "PENDING" }, select: { startTime: true } }),
+    quickLeaveDay(employeeId),
+  ]);
+  const leaveReq = leaveDay ? await db.leaveRequest.findFirst({
+    where: { employeeId, kind: "LEAVE", status: { in: ["PENDING", "APPROVED"] }, startDate: { lte: leaveDay }, endDate: { gte: leaveDay } }, select: { id: true },
+  }) : null;
   return (
     <div className="card p-5 flex flex-wrap items-center gap-5">
       <div className="size-12 rounded-2xl bg-navy-800 text-gold-300 flex items-center justify-center" aria-hidden="true"><Clock size={24} /></div>
@@ -42,16 +48,13 @@ export default async function AttendanceWidget({ employeeId }: { employeeId: str
           </span>
         </div>
       )}
-      <div className="grid w-full grid-cols-2 items-center gap-2 sm:flex sm:w-auto sm:flex-wrap">
-        {!r?.checkIn ? (
-          <form action={checkIn} className="col-span-2 flex"><button className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-6 min-h-12 text-base font-semibold text-white shadow-sm hover:bg-emerald-700"><LogIn size={18} /> تسجيل الحضور</button></form>
-        ) : !r.checkOut ? (
-          <form action={checkOut} className="col-span-2 flex"><button className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-6 min-h-12 text-base font-semibold text-white shadow-sm hover:bg-brand-700"><LogOut size={18} /> تسجيل الانصراف</button></form>
-        ) : (
-          <span className="col-span-2 inline-flex items-center gap-1.5 text-sm text-emerald-800 font-semibold"><CheckCircle2 size={18} /> تم تسجيل الحضور والانصراف</span>
-        )}
-        <QuickRequestButtons leaveTypes={Object.entries(LEAVE_TYPE_LABELS)} today={dateKey(today)} />
-      </div>
+      {r?.checkOut && (
+        <span className="inline-flex items-center gap-1.5 text-sm text-emerald-800 font-semibold"><CheckCircle2 size={18} /> تم تسجيل الحضور والانصراف</span>
+      )}
+      <AttendanceButtons
+        checkedIn={!!r?.checkIn} checkedOut={!!r?.checkOut} permissionSince={openPerm?.startTime ?? null}
+        leaveDayLabel={leaveDay ? formatDateLong(leaveDay) : null} leaveRequested={!!leaveReq}
+      />
     </div>
   );
 }
