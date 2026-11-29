@@ -473,3 +473,29 @@ export async function quickLeave(_prev: FormState): Promise<FormState> {
   revalidatePath("/employees/leaves");
   return { success: `أُرسل طلب إجازة سنوية ليوم ${formatDate(day)} للاعتماد` };
 }
+
+// ===== ربط حساب مدير النظام بملف موظف (ليتمكن من تسجيل حضوره) =====
+const linkSchema = z.object({
+  employeeId: optionalText,
+  jobTitle: optionalText,
+  hireDate: optionalText,
+});
+export async function linkMyEmployee(_prev: FormState, fd: FormData): Promise<FormState> {
+  const user = await requireUser();
+  if (!user.isAdmin) return { error: "الربط لمدير النظام فقط" };
+  if (user.employeeId) return { error: "حسابك مربوط بملف موظف بالفعل" };
+  const p = linkSchema.safeParse(Object.fromEntries(fd));
+  if (!p.success) return { error: firstError(p.error) };
+  if (p.data.employeeId) {
+    const e = await db.employee.findUnique({ where: { id: p.data.employeeId }, select: { userId: true } });
+    if (!e) return { error: "الموظف غير موجود" };
+    if (e.userId) return { error: "هذا الموظف مربوط بحساب آخر" };
+    await db.employee.update({ where: { id: p.data.employeeId }, data: { userId: user.id } });
+  } else {
+    if (!p.data.jobTitle) return { error: "يرجى إدخال المسمى الوظيفي أو اختيار ملف موجود" };
+    const hire = p.data.hireDate && /^\d{4}-\d{2}-\d{2}$/.test(p.data.hireDate) ? parseDateKey(p.data.hireDate) : riyadhToday();
+    await db.employee.create({ data: { fullName: user.name, jobTitle: p.data.jobTitle, hireDate: hire, userId: user.id } });
+  }
+  revalidatePath("/", "layout");
+  return { success: "تم ربط حسابك بملف الموظف، ويمكنك الآن تسجيل الحضور" };
+}

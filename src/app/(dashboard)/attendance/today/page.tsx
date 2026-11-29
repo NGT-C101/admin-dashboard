@@ -5,13 +5,14 @@ import AutoRefresh from "@/components/attendance/AutoRefresh";
 import { ArrivalChart, Ring, SOURCE_LABELS, StateBadge, kpiTile } from "@/components/attendance/parts";
 import ActionForm from "@/components/ui/ActionForm";
 import DateField from "@/components/ui/DateField";
+import { Field } from "@/components/ui/Field";
 import PageHeader from "@/components/ui/PageHeader";
 import { can, requireSection } from "@/lib/auth";
 import { MISSION_LABELS, attendanceData } from "@/lib/attendance";
 import { db } from "@/lib/db";
 import { formatDateLong } from "@/lib/format";
 import { DAY_MS, dateKey, minutesText, parseDateKey, riyadhHM, riyadhToday } from "@/lib/time";
-import { saveAttendance } from "../actions";
+import { linkMyEmployee, saveAttendance } from "../actions";
 
 export const metadata = { title: "لوحة الحضور اليوم" };
 
@@ -51,12 +52,31 @@ export default async function AttendanceToday({ searchParams }: { searchParams: 
     leave: is("leave").length, absent: is("absent").length, "not-yet": is("not-yet").length, open: open.length,
   };
   const myEmp = user.employeeId ? emps.find((e) => e.id === user.employeeId) : null;
+  const unlinked = !user.employeeId && user.isAdmin ? await db.employee.findMany({ where: { userId: null, status: { not: "TERMINATED" } }, orderBy: { fullName: "asc" }, select: { id: true, fullName: true, jobTitle: true } }) : [];
 
   return (
     <div className="space-y-6">
       {isToday && <AutoRefresh />}
       <PageHeader title="لوحة الحضور" crumbs={[{ label: "الحضور والانصراف" }, { label: "لوحة اليوم" }]} />
       {myEmp && isToday && <AttendanceWidget employeeId={myEmp.id} />}
+      {!user.employeeId && isToday && (
+        <div className="card p-5 space-y-3">
+          <p className="font-semibold text-navy-900">أزرار الحضور والانصراف والإذن والإجازة تظهر هنا لمن له ملف موظف.</p>
+          <p className="text-sm text-neutral-600">حسابك «{user.name}» غير مربوط بملف موظف، لذلك لا يمكنه تسجيل الحضور.</p>
+          {user.isAdmin ? (
+            <ActionForm action={linkMyEmployee} submitLabel="ربط حسابي وإظهار الأزرار" className="grid gap-3 sm:grid-cols-3 sm:items-end">
+              <Field label="ملف موظف موجود (بدون حساب)">
+                <select name="employeeId" defaultValue="" className="input">
+                  <option value="">— إنشاء ملف جديد باسمي —</option>
+                  {unlinked.map((e) => <option key={e.id} value={e.id}>{e.fullName} — {e.jobTitle}</option>)}
+                </select>
+              </Field>
+              <Field label="المسمى الوظيفي (للملف الجديد)"><input name="jobTitle" placeholder="مثال: المدير العام" className="input" /></Field>
+              <Field label="تاريخ المباشرة (للملف الجديد)"><DateField name="hireDate" defaultValue={dateKey(today)} /></Field>
+            </ActionForm>
+          ) : <p className="text-sm text-neutral-600">يرجى التواصل مع مدير النظام لربط حسابك بملفك الوظيفي.</p>}
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-2">
         <Link href={nav(-1)} className="btn-secondary !py-1.5">→ اليوم السابق</Link>
