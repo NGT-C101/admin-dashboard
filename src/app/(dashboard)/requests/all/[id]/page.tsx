@@ -11,6 +11,7 @@ import PageHeader from "@/components/ui/PageHeader";
 import StageBadge from "@/components/ui/StageBadge";
 import { isOverdue } from "@/components/TransactionsTable";
 import DeliveriesSection, { DELIVERY_INCLUDE } from "@/components/DeliveriesSection";
+import DeleteCommentButton from "@/components/DeleteCommentButton";
 import DocumentsSection from "@/components/DocumentsSection";
 import { AcceptPanel, AcceptanceRecord, ActionsCard, PendingExtension } from "@/components/TxActions";
 import { ExternalCard, ParticipantsCard, RatingCard } from "@/components/TxExtras";
@@ -24,21 +25,24 @@ import { addTransactionEvent, updateTransaction } from "../../actions";
 import TransactionFields, { loadTxOptions } from "../../fields";
 
 // شكل كل نوع حدث في سجل المتابعة
-// كل نوع تعليق بخلفية بلون مختلف (card) ونقطة بنفس اللون على الخط الزمني
-const EVENT_STYLE: Record<TxEventType, { dot: string; label?: string; card: string }> = {
-  NOTE: { dot: "bg-sky-500", card: "bg-sky-50 border-sky-200" },
-  ASSIGN: { dot: "bg-violet-500", label: "إسناد", card: "bg-violet-50 border-violet-200" },
-  ACCEPT: { dot: "bg-teal-500", label: "استلام بتعهد", card: "bg-teal-50 border-teal-200" },
-  EXTENSION: { dot: "bg-amber-500", label: "تأجيل", card: "bg-amber-50 border-amber-200" },
-  WARNING: { dot: "bg-rose-600", label: "لفت نظر", card: "bg-rose-50 border-rose-300 text-rose-900" },
-  DELIVERY: { dot: "bg-green-600", label: "تسليم", card: "bg-green-50 border-green-200" },
-  SHARE: { dot: "bg-yellow-500", label: "مشاركة", card: "bg-yellow-50 border-yellow-200" },
-  EXTERNAL: { dot: "bg-orange-500", label: "إسناد خارجي", card: "bg-orange-50 border-orange-200" },
-  RATING: { dot: "bg-fuchsia-500", label: "تقييم", card: "bg-fuchsia-50 border-fuchsia-200" },
+// «بطاقات الهوية»: كل نوع تعليق ببطاقة بتدرّج من ألوان هوية NGT (اختيار المالك)
+type Tone = { bg: string; fg: string; muted: string; dot: string; dark: boolean };
+const tone = (from: string, to: string, fg: string, muted: string, dark: boolean): Tone => ({ bg: `linear-gradient(135deg, ${from}, ${to})`, fg, muted, dot: from, dark });
+const NAVY = tone("#0B1733", "#1B3268", "#FFFFFF", "#C9D3EA", true);
+const EVENT_STYLE: Record<TxEventType, { label?: string; tone: Tone }> = {
+  NOTE: { tone: NAVY },
+  ASSIGN: { label: "إسناد", tone: tone("#F7F3EE", "#E9E1D4", "#0B1733", "#5A5A5A", false) },
+  ACCEPT: { label: "استلام بتعهد", tone: tone("#0F3D3A", "#1F5E57", "#FFFFFF", "#CBE5E0", true) },
+  EXTENSION: { label: "تأجيل", tone: tone("#EFE6D6", "#DCC9A6", "#2A1F0A", "#6B5321", false) },
+  WARNING: { label: "لفت نظر", tone: tone("#B10302", "#D63A2F", "#FFFFFF", "#FFD9D6", true) },
+  DELIVERY: { label: "تسليم", tone: tone("#14532D", "#1F7A45", "#FFFFFF", "#CDEBD7", true) },
+  SHARE: { label: "مشاركة", tone: tone("#E3E8F3", "#C9D3EA", "#0B1733", "#4A5875", false) },
+  EXTERNAL: { label: "إسناد خارجي", tone: tone("#7A4A12", "#A8692A", "#FFFFFF", "#F3DDC0", true) },
+  RATING: { label: "تقييم", tone: tone("#8A6416", "#C0912F", "#FFFFFF", "#F8EBC8", true) },
 };
-// التعليق الخارجي للعميل وتغيير المرحلة لهما لونان خاصان
-const STAGE_CARD = { dot: "bg-indigo-500", card: "bg-indigo-50 border-indigo-200" };
-const EXTERNAL_CARD = { dot: "bg-emerald-500", card: "bg-emerald-50 border-emerald-300" };
+// التعليق الخارجي للعميل ذهبي، وتغيير المرحلة عنابي
+const STAGE_TONE = tone("#5E1414", "#8E2424", "#FFFFFF", "#F1CFCF", true);
+const EXTERNAL_TONE = tone("#F8EBC8", "#E4C27A", "#2A1F0A", "#6B5321", false);
 const sizeLabel = (n: number) => (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} ميجا` : `${Math.ceil(n / 1024)} ك.ب`);
 
 export default async function TransactionPage({ params }: { params: Promise<{ id: string }> }) {
@@ -179,35 +183,37 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
             <ol className="relative border-r-2 border-neutral-200 pr-5 space-y-4">
               {comments.map((e) => {
                 const st = EVENT_STYLE[e.type];
-                const tone = e.external ? EXTERNAL_CARD : e.type === "NOTE" && e.stage ? STAGE_CARD : st;
+                const t = e.external ? EXTERNAL_TONE : e.type === "NOTE" && e.stage ? STAGE_TONE : st.tone;
+                const chip = t.dark ? "bg-white/15 text-white ring-white/30" : "bg-navy-900/5 text-navy-900 ring-navy-900/15";
                 const wa = e.external && e.note ? externalCommentWhatsapp({
                   phone: tx.company.client.phone, clientName: tx.company.client.name, txTitle: tx.title, txNo: txNumber(tx.number), body: e.note,
                 }) : null;
                 return (
-                  <li key={e.id} className={`relative rounded-xl border p-3.5 ${tone.card}`}>
-                    <span className={`absolute -right-[33px] top-4 w-3 h-3 rounded-full ring-4 ring-white ${tone.dot}`} />
+                  <li key={e.id} className="relative rounded-2xl p-4 shadow-md shadow-navy-950/15" style={{ background: t.bg, color: t.fg }}>
+                    <span className="absolute -right-[33px] top-5 w-3 h-3 rounded-full ring-4 ring-white" style={{ background: t.dot }} />
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <b className="text-sm text-navy-900">{e.user.name}</b>
-                      <span className="text-xs text-neutral-500">{formatDateTime(e.createdAt)}</span>
+                      <b className="text-sm" style={{ color: t.muted }}>{e.user.name}</b>
+                      <span className="text-xs" style={{ color: t.muted }}>{formatDateTime(e.createdAt)}</span>
                       {e.stage && <StageBadge name={e.stage.name} kind={e.stage.kind} />}
-                      {st.label && <Badge className="bg-white/80 text-neutral-700 ring-neutral-200">{st.label}</Badge>}
+                      {st.label && <Badge className={chip}>{st.label}</Badge>}
                       {e.external
-                        ? <Badge className="bg-emerald-50 text-emerald-700 ring-emerald-200">تعليق خارجي للعميل</Badge>
-                        : e.type === "NOTE" && e.note && !e.stage && <Badge className="bg-white/80 text-neutral-600 ring-neutral-200">داخلي</Badge>}
+                        ? <Badge className={chip}>تعليق خارجي للعميل</Badge>
+                        : e.type === "NOTE" && e.note && !e.stage && <Badge className={chip}>داخلي</Badge>}
+                      {e.type === "NOTE" && !e.stageId && (e.userId === user.id || can(user, "requests", "MANAGE")) && <DeleteCommentButton eventId={e.id} />}
                     </div>
-                    {e.note && <p className="mt-2 text-[17px] font-bold leading-8 text-navy-900 whitespace-pre-line">{e.note}</p>}
+                    {e.note && <p className="mt-2 text-[17px] font-bold leading-8 whitespace-pre-line">{e.note}</p>}
                     {e.attachments.length > 0 && (
                       <ul className="mt-2 flex flex-wrap gap-2">
                         {e.attachments.map((a) => (
                           <li key={a.id}>
-                            <a href={`/api/files/${a.id}`} target="_blank" rel="noopener" className="inline-flex max-w-64 items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs hover:bg-neutral-50">
+                            <a href={`/api/files/${a.id}`} target="_blank" rel="noopener" className="inline-flex max-w-64 items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-xs text-navy-900 shadow-sm hover:bg-neutral-50">
                               <Paperclip size={13} className="shrink-0" /> <span className="truncate">{a.fileName}</span> <span className="shrink-0 text-neutral-400">{sizeLabel(a.size)}</span>
                             </a>
                           </li>
                         ))}
                       </ul>
                     )}
-                    {wa && <a href={wa} target="_blank" rel="noopener" className="mt-1.5 inline-flex items-center gap-1 text-xs text-emerald-700 hover:underline"><MessageCircle size={13} /> إرسال للعميل على واتساب</a>}
+                    {wa && <a href={wa} target="_blank" rel="noopener" className="mt-2 inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-emerald-700 shadow-sm hover:underline"><MessageCircle size={13} /> إرسال للعميل على واتساب</a>}
                   </li>
                 );
               })}

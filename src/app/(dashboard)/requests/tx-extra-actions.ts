@@ -8,6 +8,7 @@ import { formatDate, formatSAR, txNumber } from "@/lib/format";
 import { type FormState, firstError, optionalMoney, optionalText } from "@/lib/forms";
 import { countText } from "@/lib/hr";
 import { notify } from "@/lib/notifications";
+import { deleteStoredFile } from "@/lib/storage";
 import { parseDateKey } from "@/lib/time";
 import { RATING_LABELS, canSeeTx, isManagerOf, visibleTxWhere } from "@/lib/transactions";
 
@@ -213,4 +214,24 @@ export async function transferTransactions(_prev: FormState, fd: FormData): Prom
   revalidatePath("/requests/transfer");
   revalidatePath("/");
   return { success: `تم نقل ${txCount(txs.length)} إلى ${to.name}` };
+}
+
+// ===== حذف تعليق =====
+// يُحذف التعليق النصي فقط (لا أحداث النظام ولا تغيير المرحلة): لكاتبه أو لصاحب الإدارة الكاملة، مع مرفقاته
+export async function deleteComment(fd: FormData) {
+  const user = await requireSection("requests");
+  const ev = await db.transactionEvent.findUnique({
+    where: { id: String(fd.get("eventId")) },
+    include: { attachments: { select: { id: true, storageKey: true } } },
+  });
+  if (!ev || ev.type !== "NOTE" || ev.stageId) return;
+  const tx = await loadTx(ev.transactionId);
+  if (!tx || !canSeeTx(user, tx)) return;
+  if (ev.userId !== user.id && !can(user, "requests", "MANAGE")) return;
+  await db.$transaction([
+    db.document.deleteMany({ where: { eventId: ev.id } }),
+    db.transactionEvent.delete({ where: { id: ev.id } }),
+  ]);
+  await Promise.all(ev.attachments.map((a) => deleteStoredFile(a.storageKey).catch(() => {})));
+  refresh(tx.id);
 }
