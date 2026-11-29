@@ -24,17 +24,21 @@ import { addTransactionEvent, updateTransaction } from "../../actions";
 import TransactionFields, { loadTxOptions } from "../../fields";
 
 // شكل كل نوع حدث في سجل المتابعة
-const EVENT_STYLE: Record<TxEventType, { dot: string; label?: string; box?: string }> = {
-  NOTE: { dot: "bg-brand-600" },
-  ASSIGN: { dot: "bg-violet-500", label: "إسناد" },
-  ACCEPT: { dot: "bg-emerald-500", label: "استلام بتعهد" },
-  EXTENSION: { dot: "bg-sky-500", label: "تأجيل" },
-  WARNING: { dot: "bg-rose-600", label: "لفت نظر", box: "rounded-lg bg-rose-50 p-2 text-rose-800" },
-  DELIVERY: { dot: "bg-emerald-600", label: "تسليم" },
-  SHARE: { dot: "bg-gold-500", label: "مشاركة" },
-  EXTERNAL: { dot: "bg-orange-500", label: "إسناد خارجي" },
-  RATING: { dot: "bg-amber-400", label: "تقييم" },
+// كل نوع تعليق بخلفية بلون مختلف (card) ونقطة بنفس اللون على الخط الزمني
+const EVENT_STYLE: Record<TxEventType, { dot: string; label?: string; card: string }> = {
+  NOTE: { dot: "bg-sky-500", card: "bg-sky-50 border-sky-200" },
+  ASSIGN: { dot: "bg-violet-500", label: "إسناد", card: "bg-violet-50 border-violet-200" },
+  ACCEPT: { dot: "bg-teal-500", label: "استلام بتعهد", card: "bg-teal-50 border-teal-200" },
+  EXTENSION: { dot: "bg-amber-500", label: "تأجيل", card: "bg-amber-50 border-amber-200" },
+  WARNING: { dot: "bg-rose-600", label: "لفت نظر", card: "bg-rose-50 border-rose-300 text-rose-900" },
+  DELIVERY: { dot: "bg-green-600", label: "تسليم", card: "bg-green-50 border-green-200" },
+  SHARE: { dot: "bg-yellow-500", label: "مشاركة", card: "bg-yellow-50 border-yellow-200" },
+  EXTERNAL: { dot: "bg-orange-500", label: "إسناد خارجي", card: "bg-orange-50 border-orange-200" },
+  RATING: { dot: "bg-fuchsia-500", label: "تقييم", card: "bg-fuchsia-50 border-fuchsia-200" },
 };
+// التعليق الخارجي للعميل وتغيير المرحلة لهما لونان خاصان
+const STAGE_CARD = { dot: "bg-indigo-500", card: "bg-indigo-50 border-indigo-200" };
+const EXTERNAL_CARD = { dot: "bg-emerald-500", card: "bg-emerald-50 border-emerald-300" };
 const sizeLabel = (n: number) => (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} ميجا` : `${Math.ceil(n / 1024)} ك.ب`);
 
 export default async function TransactionPage({ params }: { params: Promise<{ id: string }> }) {
@@ -172,30 +176,31 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
           <div className="card p-5">
             <h2 className="font-semibold mb-4">التعليقات وسجل المتابعة <span className="mr-1 rounded-full bg-neutral-100 px-2 text-xs text-neutral-600 tabular-nums">{comments.length}</span></h2>
             {comments.length === 0 && <p className="text-sm text-neutral-500">لا توجد تعليقات بعد.</p>}
-            <ol className="relative border-r-2 border-neutral-200 pr-5 space-y-6">
+            <ol className="relative border-r-2 border-neutral-200 pr-5 space-y-4">
               {comments.map((e) => {
                 const st = EVENT_STYLE[e.type];
+                const tone = e.external ? EXTERNAL_CARD : e.type === "NOTE" && e.stage ? STAGE_CARD : st;
                 const wa = e.external && e.note ? externalCommentWhatsapp({
                   phone: tx.company.client.phone, clientName: tx.company.client.name, txTitle: tx.title, txNo: txNumber(tx.number), body: e.note,
                 }) : null;
                 return (
-                  <li key={e.id} className="relative">
-                    <span className={`absolute -right-[27px] top-1.5 w-3 h-3 rounded-full ring-4 ring-white ${st.dot}`} />
+                  <li key={e.id} className={`relative rounded-xl border p-3.5 ${tone.card}`}>
+                    <span className={`absolute -right-[33px] top-4 w-3 h-3 rounded-full ring-4 ring-white ${tone.dot}`} />
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <b className="text-sm text-navy-900">{e.user.name}</b>
                       <span className="text-xs text-neutral-500">{formatDateTime(e.createdAt)}</span>
                       {e.stage && <StageBadge name={e.stage.name} kind={e.stage.kind} />}
-                      {st.label && <Badge className="bg-neutral-100 text-neutral-700 ring-neutral-200">{st.label}</Badge>}
+                      {st.label && <Badge className="bg-white/80 text-neutral-700 ring-neutral-200">{st.label}</Badge>}
                       {e.external
                         ? <Badge className="bg-emerald-50 text-emerald-700 ring-emerald-200">تعليق خارجي للعميل</Badge>
-                        : e.type === "NOTE" && e.note && !e.stage && <Badge className="bg-neutral-50 text-neutral-500 ring-neutral-200">داخلي</Badge>}
+                        : e.type === "NOTE" && e.note && !e.stage && <Badge className="bg-white/80 text-neutral-600 ring-neutral-200">داخلي</Badge>}
                     </div>
-                    {e.note && <p className={`mt-1.5 text-[15px] leading-7 whitespace-pre-line ${st.box ?? ""}`}>{e.note}</p>}
+                    {e.note && <p className="mt-2 text-[17px] font-bold leading-8 text-navy-900 whitespace-pre-line">{e.note}</p>}
                     {e.attachments.length > 0 && (
                       <ul className="mt-2 flex flex-wrap gap-2">
                         {e.attachments.map((a) => (
                           <li key={a.id}>
-                            <a href={`/api/files/${a.id}`} target="_blank" rel="noopener" className="inline-flex max-w-64 items-center gap-1.5 rounded-lg border border-neutral-200 bg-neutral-50 px-2.5 py-1.5 text-xs hover:bg-neutral-100">
+                            <a href={`/api/files/${a.id}`} target="_blank" rel="noopener" className="inline-flex max-w-64 items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs hover:bg-neutral-50">
                               <Paperclip size={13} className="shrink-0" /> <span className="truncate">{a.fileName}</span> <span className="shrink-0 text-neutral-400">{sizeLabel(a.size)}</span>
                             </a>
                           </li>
