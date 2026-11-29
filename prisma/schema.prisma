@@ -108,6 +108,9 @@ enum ClientStatus {
 
 model Client {
   id               String        @id @default(cuid())
+  number           Int           @unique @default(autoincrement()) // رمز العميل CL-0001
+  logoKey          String? // شعار العميل أو صورته
+  logoUpdatedAt    DateTime?
   name             String
   nationalId       String?       @unique // رقم الهوية / الإقامة
   phone            String?
@@ -135,6 +138,9 @@ model Client {
 // شركة يملكها العميل
 model Company {
   id              String        @id @default(cuid())
+  number          Int           @unique @default(autoincrement()) // رمز الشركة CO-0001
+  logoKey         String? // شعار الشركة
+  logoUpdatedAt   DateTime?
   client          Client        @relation(fields: [clientId], references: [id])
   clientId        String
   name            String

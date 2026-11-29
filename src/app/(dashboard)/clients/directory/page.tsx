@@ -1,6 +1,11 @@
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
-import { FileDown, FileUp, MessageCircle, Star } from "lucide-react";
+import { FileDown, FileUp, Handshake, HeartPulse, LayoutGrid, List, MessageCircle, Sparkles, Star, Wallet } from "lucide-react";
+import OrgCard from "@/components/clients/OrgCard";
+import OrgTile from "@/components/clients/OrgTile";
+import Kpi from "@/components/ui/Kpi";
+import { HEALTH_COLORS, HEALTH_LABELS, clientCode, logoUrl } from "@/lib/crm";
+import { clientStats } from "@/lib/crm-data";
 import ActionForm from "@/components/ui/ActionForm";
 import Badge from "@/components/ui/Badge";
 import Collapsible from "@/components/ui/Collapsible";
@@ -9,11 +14,11 @@ import SearchBox from "@/components/ui/SearchBox";
 import { can, requireSection } from "@/lib/auth";
 import { CLIENT_STATUS_LABELS, CLIENT_STATUS_STYLES, whatsappLink } from "@/lib/clients";
 import { db } from "@/lib/db";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatSAR } from "@/lib/format";
 import { createClient } from "../actions";
 import { ClientFields } from "../fields";
 
-type SP = { q?: string; status?: string; manager?: string; vip?: string; archived?: string };
+type SP = { q?: string; status?: string; manager?: string; vip?: string; archived?: string; view?: string; health?: string };
 
 export default async function ClientsPage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requireSection("clients");
@@ -26,6 +31,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
     { phone: { contains: sp.q } },
     { phone2: { contains: sp.q } },
     { city: { contains: sp.q, mode: "insensitive" } },
+    ...(/^\s*(cl)?[\s-]*\d+\s*$/i.test(sp.q) ? [{ number: Number(sp.q.replace(/\D/g, "")) }] : []),
     { companies: { some: { OR: [
       { name: { contains: sp.q, mode: "insensitive" } }, { crNumber: { contains: sp.q } },
       { unifiedNumber: { contains: sp.q } }, { vatNumber: { contains: sp.q } },
@@ -54,6 +60,15 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
     db.client.groupBy({ by: ["status"], where: { archivedAt: null }, _count: true }),
   ]);
   const countOf = (s: string) => counts.find((c) => c.status === s)?._count ?? 0;
+  const stats = await clientStats(clients);
+  const shown = sp.health ? clients.filter((c) => {
+    const h = stats.get(c.id)?.health;
+    return sp.health === "risk" ? h && h.level !== "good" : true;
+  }) : clients;
+  const needs = clients.filter((c) => { const h = stats.get(c.id)?.health; return h && h.level !== "good"; }).length;
+  const totalFees = [...stats.values()].reduce((a, x) => a + x.fees, 0);
+  const tableView = sp.view === "table";
+  const qs = (o: Partial<SP>) => `?${new URLSearchParams(Object.entries({ ...sp, ...o }).filter(([, v]) => v) as [string, string][])}`;
 
   return (
     <div className="space-y-6">
@@ -66,13 +81,27 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
         </>
       } />
 
-      <div className="flex flex-wrap gap-2 text-sm">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <Kpi label="عملاء نشطون" value={countOf("ACTIVE")} tone="text-emerald-300" icon={Handshake} />
+        <Kpi label="عملاء محتملون" value={countOf("LEAD")} tone="text-sky-300" icon={Sparkles} />
+        <Kpi label="يحتاجون متابعة" value={needs} tone={needs ? "text-amber-300" : "text-white"} icon={HeartPulse} hint="مؤشر صحة العلاقة أقل من 75" />
+        <Kpi label="إجمالي الأتعاب (المعروضين)" value={formatSAR(totalFees)} tone="text-gold-300" icon={Wallet} />
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2 text-sm">
         {[["", "الكل", counts.reduce((a, c) => a + c._count, 0)], ["ACTIVE", "نشط", countOf("ACTIVE")], ["LEAD", "محتمل", countOf("LEAD")], ["INACTIVE", "متوقف", countOf("INACTIVE")]].map(([v, l, n]) => (
-          <Link key={v as string} href={v ? `?status=${v}` : "?"}
-            className={`rounded-full px-3 py-1 ring-1 ${(sp.status ?? "") === v ? "bg-brand-700 text-white ring-brand-700" : "bg-white ring-neutral-200 hover:bg-neutral-50"}`}>
-            {l} ({n})
+          <Link key={v as string} href={qs({ status: v as string })}
+            className={`rounded-full px-3 py-1.5 border ${(sp.status ?? "") === v ? "bg-gold-500 border-gold-500 text-navy-950 font-semibold" : "border-white/20 text-navy-100 hover:bg-white/10"}`}>
+            {l} <span className="opacity-70">({n})</span>
           </Link>
         ))}
+        <Link href={qs({ health: sp.health ? "" : "risk" })} className={`rounded-full px-3 py-1.5 border ${sp.health ? "bg-amber-400 border-amber-400 text-navy-950 font-semibold" : "border-white/20 text-navy-100 hover:bg-white/10"}`}>
+          يحتاجون متابعة ({needs})
+        </Link>
+        <span className="mr-auto inline-flex overflow-hidden rounded-full border border-white/20">
+          <Link href={qs({ view: "" })} className={`px-3 py-1.5 ${!tableView ? "bg-white/15 text-white" : "text-navy-100"}`} aria-label="عرض البطاقات"><LayoutGrid size={15} /></Link>
+          <Link href={qs({ view: "table" })} className={`px-3 py-1.5 ${tableView ? "bg-white/15 text-white" : "text-navy-100"}`} aria-label="عرض الجدول"><List size={15} /></Link>
+        </span>
       </div>
 
       {can(user, "clients", "EDIT") && (
@@ -99,21 +128,46 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
         </label>
       </SearchBox>
 
-      <p className="text-sm text-neutral-500">{clients.length} عميل</p>
-      <div className="card overflow-x-auto">
+      <p className="text-sm text-navy-100">{shown.length} عميل</p>
+      {!tableView && (
+        shown.length === 0 ? <p className="card p-10 text-center text-neutral-500">{sp.q || sp.status || sp.manager || sp.vip ? "لا توجد نتائج" : "لا يوجد عملاء بعد — ابدأ بإضافة أول عميل"}</p> : (
+          <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
+            {shown.map((c) => {
+              const st = stats.get(c.id)!;
+              const h = st.health;
+              return (
+                <OrgCard key={c.id} href={`/clients/directory/${c.id}`} name={c.name} code={clientCode(c.number)} logo={logoUrl("client", c)} muted={!!c.archivedAt}
+                  top={<>{c.vip && <Star size={15} className="fill-amber-400 text-amber-400" aria-label="مميز" />}{st.overdueTx > 0 && <span className="rounded-full bg-rose-500/25 px-2 py-0.5 text-[11px] text-rose-200">{st.overdueTx} متأخرة</span>}</>}
+                  lines={[
+                    [c.city, `${st.companies} ${st.companies === 1 ? "شركة" : "شركات"}`, st.openTx ? `${st.openTx} معاملة جارية` : null].filter(Boolean).join(" · "),
+                    c.accountManager ? `المسؤول: ${c.accountManager.name}` : null,
+                    c.phone ? <span dir="ltr">{c.phone}</span> : null,
+                  ]}
+                  footer={<>
+                    <span className={c.status === "ACTIVE" ? "text-emerald-300" : c.status === "LEAD" ? "text-sky-300" : "text-neutral-300"}>● {CLIENT_STATUS_LABELS[c.status]}</span>
+                    {h && <span style={{ color: HEALTH_COLORS[h.level] }} title={h.reasons.join("، ") || "لا ملاحظات"}>♥ {h.score} · {HEALTH_LABELS[h.level]}</span>}
+                    <span className="text-navy-200">· آخر تواصل {st.lastContact ? formatDate(st.lastContact) : "—"}</span>
+                  </>} />
+              );
+            })}
+          </div>
+        )
+      )}
+      {tableView && <div className="card overflow-x-auto">
         <table className="table">
           <thead>
             <tr><th>العميل</th><th>الحالة</th><th>الجوال</th><th>الشركات والسجل التجاري</th><th>المسؤول</th><th>آخر تواصل</th><th>المستندات</th></tr>
           </thead>
           <tbody>
-            {clients.map((c) => {
+            {shown.map((c) => {
               const wa = whatsappLink(c.phone);
               return (
                 <tr key={c.id}>
-                  <td>
-                    <Link href={`/clients/directory/${c.id}`} className="link">{c.name}</Link>
+                  <td><div className="flex items-center gap-2">
+                    <OrgTile name={c.name} logo={logoUrl("client", c)} size="sm" />
+                    <span><Link href={`/clients/directory/${c.id}`} className="link">{c.name}</Link>
                     {c.vip && <Star size={14} className="inline mr-1 text-amber-500 fill-amber-400" />}
-                    {c.city && <div className="text-xs text-neutral-500">{c.city}</div>}
+                    {c.city && <span className="block text-xs text-neutral-500">{c.city}</span>}</span></div>
                   </td>
                   <td><Badge className={CLIENT_STATUS_STYLES[c.status]}>{CLIENT_STATUS_LABELS[c.status]}</Badge></td>
                   <td className="whitespace-nowrap">
@@ -139,14 +193,14 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
                 </tr>
               );
             })}
-            {clients.length === 0 && (
+            {shown.length === 0 && (
               <tr><td colSpan={7} className="text-center text-neutral-500 py-10">
                 {sp.q || sp.status || sp.manager || sp.vip ? "لا توجد نتائج" : "لا يوجد عملاء بعد — ابدأ بإضافة أول عميل"}
               </td></tr>
             )}
           </tbody>
         </table>
-      </div>
+      </div>}
     </div>
   );
 }

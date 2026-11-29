@@ -2,6 +2,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FileSignature, Plus } from "lucide-react";
 import ContractsTable, { CONTRACT_INCLUDE } from "@/components/ContractsTable";
+import ImageUploader from "@/components/ImageUploader";
+import OrgTile from "@/components/clients/OrgTile";
+import { companyCode, logoUrl } from "@/lib/crm";
+import { removeCompanyLogo, uploadCompanyLogo } from "../../logo-actions";
 import DocumentsSection from "@/components/DocumentsSection";
 import { INTERACTION_INCLUDE, InteractionForm, InteractionList } from "@/components/InteractionsSection";
 import TransactionsTable, { TX_INCLUDE } from "@/components/TransactionsTable";
@@ -34,23 +38,69 @@ export default async function CompanyPage({ params, searchParams }: {
   });
   if (!company) notFound();
   const base = `/clients/companies/${id}`;
+  const logo = logoUrl("company", company);
+  const rate = saudizationRate(company.saudiCount, company.nonSaudiCount);
+  const crLeft = company.crExpiry ? daysUntil(company.crExpiry) : null;
+  const openTx = await db.transaction.count({ where: { companyId: id, stage: { kind: "OPEN" } } });
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={company.name}
-        crumbs={[
-          { label: "العملاء", href: "/clients/directory" },
-          { label: company.client.name, href: `/clients/directory/${company.client.id}` },
-          { label: company.name },
-        ]}
-        actions={
-          <>
-            {can(user, "clients", "EDIT") && <Link href={`/clients/contracts/new?clientId=${company.clientId}&companyId=${id}`} className="btn-secondary"><FileSignature size={16} /> عقد</Link>}
-            {can(user, "requests", "EDIT") && <Link href={`/requests/all/new?companyId=${id}`} className="btn-primary"><Plus size={16} /> معاملة جديدة</Link>}
-          </>
-        }
-      />
+      <PageHeader title="ملف الشركة" crumbs={[
+        { label: "العملاء", href: "/clients/directory" },
+        { label: company.client.name, href: `/clients/directory/${company.client.id}` },
+        { label: company.name },
+      ]} />
+      <section className="overflow-hidden rounded-3xl border border-gold-500/35 bg-gradient-to-br from-navy-900 via-navy-800 to-[#1B3268] text-white shadow-2xl shadow-black/40">
+        <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:p-6">
+          <div className="relative mx-auto shrink-0 sm:mx-0">
+            <OrgTile name={company.name} logo={logo} size="xl" ring />
+            {can(user, "clients", "EDIT") && (
+              <div className="absolute -bottom-3 inset-x-0 flex justify-center gap-1">
+                <ImageUploader action={uploadCompanyLogo} id={company.id} has={!!logo} mode="contain" labels={["إضافة الشعار", "تغيير الشعار"]} />
+                {logo && <form action={removeCompanyLogo}><input type="hidden" name="id" value={company.id} /><button className="rounded-lg bg-white/90 px-2 py-1 text-xs text-rose-600 shadow hover:bg-white">حذف</button></form>}
+              </div>
+            )}
+          </div>
+          <div className="min-w-0 flex-1 space-y-1.5 text-center sm:text-right">
+            <span dir="ltr" className="inline-block rounded-lg bg-gradient-to-br from-[#F8EBC8] to-gold-500 px-2.5 py-0.5 font-display text-sm font-extrabold tracking-wide text-navy-950">{companyCode(company.number)}</span>
+            <h1 className="!text-white text-3xl font-bold">{company.name}</h1>
+            <p className="text-navy-100">{[company.legalForm, company.city, company.activity].filter(Boolean).join(" · ")}</p>
+            <p className="text-sm">المالك: <Link href={`/clients/directory/${company.client.id}`} className="text-gold-300 hover:underline">{company.client.name}</Link></p>
+            <div className="flex flex-wrap justify-center gap-2 pt-2 sm:justify-start">
+              {can(user, "clients", "EDIT") && <Link href={`/clients/contracts/new?clientId=${company.clientId}&companyId=${id}`} className="btn-secondary !py-1.5"><FileSignature size={16} /> عقد</Link>}
+              {can(user, "requests", "EDIT") && <Link href={`/requests/all/new?companyId=${id}`} className="btn-primary !py-1.5"><Plus size={16} /> معاملة جديدة</Link>}
+            </div>
+          </div>
+          {rate !== null && (
+            <div className="mx-auto flex shrink-0 flex-col items-center gap-1 sm:mx-0">
+              <div className="relative size-24">
+                <svg viewBox="0 0 84 84" className="size-24 -rotate-90" aria-hidden="true">
+                  <circle cx="42" cy="42" r="34" fill="none" stroke="rgba(255,255,255,.12)" strokeWidth="8" />
+                  <circle cx="42" cy="42" r="34" fill="none" stroke="#10B981" strokeWidth="8" strokeLinecap="round" strokeDasharray={`${(rate / 100) * 213.6} 213.6`} />
+                </svg>
+                <span className="absolute inset-0 flex items-center justify-center stat-value text-2xl text-white">{rate}%</span>
+              </div>
+              <div className="text-xs font-semibold text-emerald-300">نسبة السعودة</div>
+              {company.nitaqat && <div className="text-[11px] text-gold-300">نطاق {company.nitaqat}</div>}
+            </div>
+          )}
+        </div>
+        <div className="grid grid-cols-2 gap-px border-t border-white/10 bg-white/10 lg:grid-cols-5">
+          {[
+            ["السجل التجاري", company.crNumber ? <span dir="ltr">{company.crNumber}</span> : "—"],
+            ["انتهاء السجل", company.crExpiry ? <span className={crLeft! < 0 ? "text-rose-300" : crLeft! <= 60 ? "text-amber-300" : ""}>{formatDate(company.crExpiry)}{crLeft! < 0 ? " (منتهٍ)" : crLeft! <= 60 ? ` (${daysText(crLeft!)})` : ""}</span> : "—"],
+            ["الرقم الموحد", company.unifiedNumber ? <span dir="ltr">{company.unifiedNumber}</span> : "—"],
+            ["المعاملات", `${openTx} جارية من ${company._count.transactions}`],
+            ["العقود والمستندات", `${company._count.contracts} عقد · ${company._count.documents} مستند`],
+          ].map(([label, value]) => (
+            <div key={label as string} className="bg-navy-900/60 p-4">
+              <div className="text-[11px] text-navy-200">{label}</div>
+              <div className="font-semibold text-white">{value}</div>
+            </div>
+          ))}
+        </div>
+      </section>
+
       <Tabs base={base} current={tab} tabs={[
         { key: "overview", label: "البيانات" },
         { key: "documents", label: "المستندات", count: company._count.documents },

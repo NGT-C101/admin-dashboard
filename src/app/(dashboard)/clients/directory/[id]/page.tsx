@@ -2,6 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Archive, ArchiveRestore, FileBarChart, FileSignature, FileText, MessageCircle, Plus, Star } from "lucide-react";
 import ClientAlertsView from "@/components/ClientAlertsView";
+import ImageUploader from "@/components/ImageUploader";
+import OrgTile from "@/components/clients/OrgTile";
+import { HEALTH_COLORS, HEALTH_LABELS, clientCode, companyCode, logoUrl } from "@/lib/crm";
+import { clientStats } from "@/lib/crm-data";
+import { removeClientLogo, uploadClientLogo } from "../../logo-actions";
 import ContractsTable, { CONTRACT_INCLUDE } from "@/components/ContractsTable";
 import DocumentsSection from "@/components/DocumentsSection";
 import { INTERACTION_INCLUDE, InteractionForm, InteractionList } from "@/components/InteractionsSection";
@@ -50,43 +55,83 @@ export default async function ClientPage({ params, searchParams }: {
     db.interaction.findFirst({ where: { clientId: id }, orderBy: { occurredAt: "desc" }, select: { occurredAt: true } }),
   ]);
   const wa = whatsappLink(client.phone);
+  const logo = logoUrl("client", client);
+  const health = (await clientStats([client])).get(client.id)!.health;
   const base = `/clients/directory/${id}`;
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={client.name}
-        crumbs={[{ label: "العملاء", href: "/clients/directory" }, { label: client.name }]}
-        actions={
-          <>
-            {wa && <a href={wa} target="_blank" rel="noopener" className="btn-secondary"><MessageCircle size={16} className="text-emerald-600" /> واتساب</a>}
-            {can(user, "clients", "EDIT") && <Link href={`/clients/contracts/new?clientId=${id}`} className="btn-secondary"><FileSignature size={16} /> عقد</Link>}
-            {can(user, "requests", "EDIT") && <Link href={`/requests/quotes/new?clientId=${id}`} className="btn-secondary"><FileText size={16} /> عرض سعر</Link>}
-            {can(user, "requests", "EDIT") && <Link href={`/requests/all/new?clientId=${id}`} className="btn-primary"><Plus size={16} /> معاملة جديدة</Link>}
-          </>
-        }
-      />
+      <PageHeader title="ملف العميل" crumbs={[{ label: "العملاء", href: "/clients/directory" }, { label: client.name }]} />
       {client.archivedAt && (
         <div className="rounded-lg bg-neutral-200 p-3 text-sm text-neutral-700">
-          📦 هذا العميل مؤرشف منذ {formatDate(client.archivedAt)}، ولا يظهر في القوائم والتنبيهات.
+          هذا العميل مؤرشف منذ {formatDate(client.archivedAt)}، ولا يظهر في القوائم والتنبيهات.
         </div>
       )}
-      <div className="flex flex-wrap items-center gap-2 -mt-3">
-        <Badge className={CLIENT_STATUS_STYLES[client.status]}>{CLIENT_STATUS_LABELS[client.status]}</Badge>
-        {client.vip && <Badge className="bg-amber-50 text-amber-700 ring-amber-200"><Star size={12} className="inline -mt-0.5" /> مميز</Badge>}
-        {client.accountManager && <span className="text-sm text-neutral-600">المسؤول: <b>{client.accountManager.name}</b></span>}
-        <div className="mr-auto flex gap-2">
-          <Link href={`/clients/directory/${id}/report`} className="btn-secondary !py-1.5"><FileBarChart size={15} /> التقرير الشهري</Link>
-          {can(user, "clients", "MANAGE") && (
-            <form action={toggleArchiveClient}>
-              <input type="hidden" name="id" value={id} />
-              <button className="btn-secondary !py-1.5">
-                {client.archivedAt ? <><ArchiveRestore size={15} /> إلغاء الأرشفة</> : <><Archive size={15} /> أرشفة</>}
-              </button>
-            </form>
+      <section className="overflow-hidden rounded-3xl border border-gold-500/35 bg-gradient-to-br from-navy-900 via-navy-800 to-[#1B3268] text-white shadow-2xl shadow-black/40">
+        <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:p-6">
+          <div className="relative mx-auto shrink-0 sm:mx-0">
+            <OrgTile name={client.name} logo={logo} size="xl" ring />
+            {can(user, "clients", "EDIT") && (
+              <div className="absolute -bottom-3 inset-x-0 flex justify-center gap-1">
+                <ImageUploader action={uploadClientLogo} id={client.id} has={!!logo} mode="contain" labels={["إضافة الشعار", "تغيير الشعار"]} />
+                {logo && <form action={removeClientLogo}><input type="hidden" name="id" value={client.id} /><button className="rounded-lg bg-white/90 px-2 py-1 text-xs text-rose-600 shadow hover:bg-white">حذف</button></form>}
+              </div>
+            )}
+          </div>
+          <div className="min-w-0 flex-1 space-y-1.5 text-center sm:text-right">
+            <span dir="ltr" className="inline-block rounded-lg bg-gradient-to-br from-[#F8EBC8] to-gold-500 px-2.5 py-0.5 font-display text-sm font-extrabold tracking-wide text-navy-950">{clientCode(client.number)}</span>
+            <h1 className="!text-white text-3xl font-bold">{client.name}{client.vip && <Star size={20} className="mr-2 inline fill-amber-400 text-amber-400" aria-label="مميز" />}</h1>
+            <p className="text-navy-100">{[client.city, client.nationality, client.source && `المصدر: ${client.source}`].filter(Boolean).join(" · ")}</p>
+            <div className="flex flex-wrap justify-center gap-2 sm:justify-start">
+              <Badge className={CLIENT_STATUS_STYLES[client.status]}>{CLIENT_STATUS_LABELS[client.status]}</Badge>
+              {client.accountManager && <span className="text-xs text-gold-300">المسؤول: {client.accountManager.name}</span>}
+            </div>
+            <div className="flex flex-wrap justify-center gap-2 pt-2 sm:justify-start">
+              {wa && <a href={wa} target="_blank" rel="noopener" className="btn-secondary !py-1.5"><MessageCircle size={16} className="text-emerald-600" /> واتساب</a>}
+              {can(user, "clients", "EDIT") && <Link href={`/clients/contracts/new?clientId=${id}`} className="btn-secondary !py-1.5"><FileSignature size={16} /> عقد</Link>}
+              {can(user, "requests", "EDIT") && <Link href={`/requests/quotes/new?clientId=${id}`} className="btn-secondary !py-1.5"><FileText size={16} /> عرض سعر</Link>}
+              <Link href={`/clients/directory/${id}/report`} className="btn-secondary !py-1.5"><FileBarChart size={15} /> التقرير الشهري</Link>
+              {can(user, "clients", "MANAGE") && (
+                <form action={toggleArchiveClient}>
+                  <input type="hidden" name="id" value={id} />
+                  <button className="btn-secondary !py-1.5">{client.archivedAt ? <><ArchiveRestore size={15} /> إلغاء الأرشفة</> : <><Archive size={15} /> أرشفة</>}</button>
+                </form>
+              )}
+              {can(user, "requests", "EDIT") && <Link href={`/requests/all/new?clientId=${id}`} className="btn-primary !py-1.5"><Plus size={16} /> معاملة جديدة</Link>}
+            </div>
+          </div>
+          {health && (
+            <div className="mx-auto flex shrink-0 flex-col items-center gap-1 sm:mx-0" title={health.reasons.join("، ") || "لا ملاحظات"}>
+              <div className="relative size-24">
+                <svg viewBox="0 0 84 84" className="size-24 -rotate-90" aria-hidden="true">
+                  <circle cx="42" cy="42" r="34" fill="none" stroke="rgba(255,255,255,.12)" strokeWidth="8" />
+                  <circle cx="42" cy="42" r="34" fill="none" stroke={HEALTH_COLORS[health.level]} strokeWidth="8" strokeLinecap="round" strokeDasharray={`${(health.score / 100) * 213.6} 213.6`} />
+                </svg>
+                <span className="absolute inset-0 flex items-center justify-center stat-value text-2xl text-white">{health.score}</span>
+              </div>
+              <div className="text-xs font-semibold" style={{ color: HEALTH_COLORS[health.level] }}>{HEALTH_LABELS[health.level]}</div>
+              <div className="text-[10px] text-navy-200">مؤشر صحة العلاقة</div>
+            </div>
           )}
         </div>
-      </div>
+        <div className="grid grid-cols-2 gap-px border-t border-white/10 bg-white/10 lg:grid-cols-5">
+          {[
+            ["الشركات", client.companies.length],
+            ["معاملات جارية", openTx],
+            ["كل المعاملات", txCount],
+            ["إجمالي الأتعاب", formatSAR(fees._sum.fee ?? 0)],
+            ["آخر تواصل", lastContact ? formatDateTime(lastContact.occurredAt) : "—"],
+          ].map(([label, value]) => (
+            <div key={label as string} className="bg-navy-900/60 p-4">
+              <div className="text-[11px] text-navy-200">{label}</div>
+              <div className="font-semibold text-white">{value}</div>
+            </div>
+          ))}
+        </div>
+        {health && health.reasons.length > 0 && (
+          <p className="border-t border-white/10 bg-navy-950/40 px-5 py-2 text-xs text-navy-100">ما يؤثر على المؤشر: {health.reasons.join(" · ")}</p>
+        )}
+      </section>
 
       <Tabs base={base} current={tab} tabs={[
         { key: "overview", label: "نظرة عامة" },
@@ -118,20 +163,8 @@ export default async function ClientPage({ params, searchParams }: {
       ["المصدر", client!.source],
       ["تاريخ التسجيل", formatDate(client!.createdAt)],
     ];
-    const stats = [
-      ["الشركات", client!.companies.length],
-      ["معاملات جارية", openTx],
-      ["كل المعاملات", txCount],
-      ["إجمالي الأتعاب", formatSAR(fees._sum.fee ?? 0)],
-      ["آخر تواصل", lastContact ? formatDateTime(lastContact.occurredAt) : "—"],
-    ];
     return (
       <div className="space-y-6">
-        <div className="grid gap-3 grid-cols-2 lg:grid-cols-5">
-          {stats.map(([l, v]) => (
-            <div key={l as string} className="card p-4"><div className="text-lg font-bold">{v}</div><div className="text-xs text-neutral-500">{l}</div></div>
-          ))}
-        </div>
         <div className="card p-5">
           <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {info.map(([l, v]) => <div key={l}><dt className="text-xs text-neutral-500">{l}</dt><dd className="font-medium">{v || "—"}</dd></div>)}
@@ -162,7 +195,7 @@ export default async function ClientPage({ params, searchParams }: {
                 const rate = saudizationRate(co.saudiCount, co.nonSaudiCount);
                 return (
                   <tr key={co.id}>
-                    <td><Link href={`/clients/companies/${co.id}`} className="link">{co.name}</Link><div className="text-xs text-neutral-500">{co.city}</div></td>
+                    <td><div className="flex items-center gap-2"><OrgTile name={co.name} logo={logoUrl("company", co)} size="sm" /><div><Link href={`/clients/companies/${co.id}`} className="link">{co.name}</Link><div className="text-xs text-neutral-500"><span dir="ltr">{companyCode(co.number)}</span>{co.city ? ` · ${co.city}` : ""}</div></div></div></td>
                     <td dir="ltr" className="text-right">{co.crNumber ?? "—"}</td>
                     <td>{formatDate(co.crExpiry)}</td>
                     <td>{co.nitaqat ?? "—"}</td>
