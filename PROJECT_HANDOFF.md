@@ -261,7 +261,7 @@ admin-dashboard/
 
 ### 2.14 Server disk (session 3, 2026-11-26)
 - Owner checked the server: disk 75 GB, **58 GB used (80%)**, but uploads only 4.3 MB and backups 56 MB. `docker system df` showed **Docker build cache = 55 GB (199 entries, 53 GB reclaimable)** accumulated by every `update.sh` (`docker compose up -d --build`); images 2.2 GB, volumes 68 MB. The owner ran `docker builder prune -af` (safe: never touches volumes/DB).
-- `scripts/update.sh` now runs `docker builder prune -af --filter "until=24h" || true` after each update and prints disk usage at the end. **Never** run `docker system prune --volumes` or `docker volume prune` on the server (db-data volume).
+- `scripts/update.sh` now runs `docker builder prune -af || true` after each update (session 5: the old `--filter "until=24h"` let several same-day updates pile up 38 GB again; the owner cleaned it on 2026-11-30 → 6.5 GB used / 66 GB free) and prints disk usage at the end. **Never** run `docker system prune --volumes` or `docker volume prune` on the server (db-data volume).
 - Storage outlook: data and files are tiny; object storage is not needed yet. Priority instead: **off-server backups** (backups still live on the same server) and, medium term, moving server + DB + files to a Saudi region (PDPL) — then use that provider's object storage for uploads (`lib/storage.ts` is the single place to change).
 
 ### 2.15 Global search + notifications bell (session 4, owner decisions 2026-11-29)
