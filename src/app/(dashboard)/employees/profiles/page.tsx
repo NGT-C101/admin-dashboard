@@ -1,7 +1,9 @@
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { BellRing, BookUser, FileBadge, Plane, Plus, Sparkles, UserCheck } from "lucide-react";
-import EmployeeCard from "@/components/EmployeeCard";
+import { photoUrl } from "@/components/EmployeeAvatar";
+import { empNo } from "@/components/EmployeeCard";
+import OrgSquare from "@/components/clients/OrgSquare";
 import OccasionsStrip from "@/components/OccasionsStrip";
 import HrAlertsList from "@/components/HrAlertsList";
 import Kpi from "@/components/ui/Kpi";
@@ -9,11 +11,13 @@ import PageHeader from "@/components/ui/PageHeader";
 import SearchBox from "@/components/ui/SearchBox";
 import { can, requireSection } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { EMPLOYEE_STATUS_LABELS } from "@/lib/hr";
+import { EMPLOYEE_STATUS_LABELS, initials, serviceText } from "@/lib/hr";
 import { getOccasions } from "@/lib/occasions";
 import { getHrAlerts } from "@/lib/hr-alerts";
 
 type SP = { q?: string; dept?: string; status?: string };
+
+const STATUS_DOT = { ACTIVE: "text-emerald-300", ON_LEAVE: "text-sky-300", SUSPENDED: "text-amber-300", TERMINATED: "text-rose-300" } as const;
 
 export default async function EmployeesPage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requireSection("employees");
@@ -103,11 +107,20 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
           {sp.q || sp.dept ? "لا توجد نتائج مطابقة" : "لا يوجد موظفون مسجّلون بعد — ابدأ بإضافة أول موظف"}
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-4">
           {employees.map((e) => (
-            <EmployeeCard key={e.id} href={`/employees/profiles/${e.id}`} alerts={alertsBy.get(e.id) ?? 0}
-              e={{ ...e, hasLogin: !!e.user }}
-              extra={openTasks.get(e.id) ? <span className="mt-1 text-[11px] text-amber-200">مهام تهيئة / إنهاء خدمة مفتوحة: {openTasks.get(e.id)}</span> : null} />
+            <OrgSquare key={e.id} href={`/employees/profiles/${e.id}`} name={e.fullName} code={empNo(e.number)} logo={photoUrl(e)} cover
+              initials={initials(e.fullName)} tile="from-[#c9b38a] to-[#8a6d3b]" muted={e.status === "TERMINATED"}
+              badge={<>
+                {e.position && <span className="rounded-full bg-brand-600 px-2 py-0.5 text-[11px] font-semibold">{e.position.title}</span>}
+                {(alertsBy.get(e.id) ?? 0) > 0 && <span className="inline-flex items-center gap-1 rounded-full bg-amber-500 px-2 py-0.5 text-[11px] font-semibold text-navy-950"><BellRing size={11} /> {alertsBy.get(e.id)}</span>}
+                {openTasks.get(e.id) ? <span className="rounded-full bg-navy-950/80 px-2 py-0.5 text-[11px] text-gold-300">مهام {openTasks.get(e.id)}</span> : null}
+              </>}
+              sub={[e.jobTitle, e.orgDepartment].filter(Boolean).join(" · ")}
+              footer={<>
+                <span className={STATUS_DOT[e.status]}>● {EMPLOYEE_STATUS_LABELS[e.status]}</span>
+                <span className="text-navy-200">· {serviceText(e.hireDate, e.terminationDate ?? undefined)}</span>
+              </>} />
           ))}
         </div>
       )}
