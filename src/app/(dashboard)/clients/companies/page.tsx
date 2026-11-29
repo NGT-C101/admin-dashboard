@@ -8,7 +8,7 @@ import { can, requireSection } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { formatDate } from "@/lib/format";
 import { AlertTriangle, Building2, CalendarClock, LayoutGrid, List, Users } from "lucide-react";
-import OrgCard from "@/components/clients/OrgCard";
+import OrgSquare from "@/components/clients/OrgSquare";
 import OrgTile from "@/components/clients/OrgTile";
 import Kpi from "@/components/ui/Kpi";
 import { saudizationRate } from "@/lib/clients";
@@ -85,22 +85,18 @@ export default async function CompaniesPage({ searchParams }: { searchParams: Pr
       </div>
 
       {!tableView && (shown.length === 0 ? <p className="card p-10 text-center text-neutral-500">{q ? "لا توجد نتائج" : "لا توجد شركات مسجّلة"}</p> : (
-        <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-4">
           {shown.map((co) => {
             const st = crState(co.crExpiry);
             const rate = saudizationRate(co.saudiCount, co.nonSaudiCount);
             return (
-              <OrgCard key={co.id} href={`/clients/companies/${co.id}`} name={co.name} code={companyCode(co.number)} logo={logoUrl("company", co)}
-                top={st && <span className={`rounded-full px-2 py-0.5 text-[11px] ${st[1]}`}>السجل {st[0]}</span>}
-                lines={[
-                  `المالك: ${co.client.name}`,
-                  [co.legalForm, co.city, co.activity].filter(Boolean).join(" · ") || null,
-                  co.crNumber ? <span>س.ت <span dir="ltr">{co.crNumber}</span>{co.crExpiry ? ` · ينتهي ${formatDate(co.crExpiry)}` : ""}</span> : null,
-                ]}
+              <OrgSquare key={co.id} href={`/clients/companies/${co.id}`} name={co.name} code={companyCode(co.number)} logo={logoUrl("company", co)}
+                badge={st && st[0] !== "ساري" ? <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${st[0] === "منتهٍ" ? "bg-rose-600" : "bg-amber-500 text-navy-950"}`}>السجل {st[0]}</span> : null}
+                sub={co.client.name}
                 footer={<>
-                  {co.nitaqat && <span className="text-gold-300">نطاق {co.nitaqat}</span>}
+                  {co.nitaqat && <span className="text-gold-300">{co.nitaqat}</span>}
                   {rate !== null && <span className="text-navy-100">· سعودة {rate}%</span>}
-                  <span className="text-navy-200">· {co._count.transactions} معاملة جارية</span>
+                  {co._count.transactions > 0 && <span className="text-navy-200">· {co._count.transactions} جارية</span>}
                 </>} />
             );
           })}

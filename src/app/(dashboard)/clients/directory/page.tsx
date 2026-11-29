@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { FileDown, FileUp, Handshake, HeartPulse, LayoutGrid, List, MessageCircle, Sparkles, Star, Wallet } from "lucide-react";
-import OrgCard from "@/components/clients/OrgCard";
+import OrgSquare from "@/components/clients/OrgSquare";
 import OrgTile from "@/components/clients/OrgTile";
 import Kpi from "@/components/ui/Kpi";
 import { HEALTH_COLORS, HEALTH_LABELS, clientCode, logoUrl } from "@/lib/crm";
@@ -131,22 +131,20 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
       <p className="text-sm text-navy-100">{shown.length} عميل</p>
       {!tableView && (
         shown.length === 0 ? <p className="card p-10 text-center text-neutral-500">{sp.q || sp.status || sp.manager || sp.vip ? "لا توجد نتائج" : "لا يوجد عملاء بعد — ابدأ بإضافة أول عميل"}</p> : (
-          <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-4">
             {shown.map((c) => {
               const st = stats.get(c.id)!;
               const h = st.health;
               return (
-                <OrgCard key={c.id} href={`/clients/directory/${c.id}`} name={c.name} code={clientCode(c.number)} logo={logoUrl("client", c)} muted={!!c.archivedAt}
-                  top={<>{c.vip && <Star size={15} className="fill-amber-400 text-amber-400" aria-label="مميز" />}{st.overdueTx > 0 && <span className="rounded-full bg-rose-500/25 px-2 py-0.5 text-[11px] text-rose-200">{st.overdueTx} متأخرة</span>}</>}
-                  lines={[
-                    [c.city, `${st.companies} ${st.companies === 1 ? "شركة" : "شركات"}`, st.openTx ? `${st.openTx} معاملة جارية` : null].filter(Boolean).join(" · "),
-                    c.accountManager ? `المسؤول: ${c.accountManager.name}` : null,
-                    c.phone ? <span dir="ltr">{c.phone}</span> : null,
-                  ]}
+                <OrgSquare key={c.id} href={`/clients/directory/${c.id}`} name={c.name} code={clientCode(c.number)} logo={logoUrl("client", c)} muted={!!c.archivedAt}
+                  badge={<>
+                    {c.vip && <span className="rounded-full bg-navy-950/70 p-1"><Star size={14} className="fill-amber-400 text-amber-400" aria-label="مميز" /></span>}
+                    {st.overdueTx > 0 && <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[11px] font-semibold">{st.overdueTx} متأخرة</span>}
+                  </>}
+                  sub={[c.city, `${st.companies} ${st.companies === 1 ? "شركة" : "شركات"}`, st.openTx ? `${st.openTx} جارية` : null].filter(Boolean).join(" · ")}
                   footer={<>
                     <span className={c.status === "ACTIVE" ? "text-emerald-300" : c.status === "LEAD" ? "text-sky-300" : "text-neutral-300"}>● {CLIENT_STATUS_LABELS[c.status]}</span>
-                    {h && <span style={{ color: HEALTH_COLORS[h.level] }} title={h.reasons.join("، ") || "لا ملاحظات"}>♥ {h.score} · {HEALTH_LABELS[h.level]}</span>}
-                    <span className="text-navy-200">· آخر تواصل {st.lastContact ? formatDate(st.lastContact) : "—"}</span>
+                    {h && <span style={{ color: HEALTH_COLORS[h.level] }} title={h.reasons.join("، ") || HEALTH_LABELS[h.level]}>♥ {h.score}</span>}
                   </>} />
               );
             })}
