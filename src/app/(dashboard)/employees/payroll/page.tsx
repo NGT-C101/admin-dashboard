@@ -60,6 +60,7 @@ export default async function PayrollPage() {
           </FieldGrid>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="deductAbsence" defaultChecked={s.deductAbsence} className="size-4 accent-brand-600" /> خصم أيام الغياب والإجازة بدون راتب (أجر يوم = إجمالي الراتب ÷ 30)</label>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="deductLate" defaultChecked={s.deductLate} className="size-4 accent-brand-600" /> خصم دقائق التأخير (بالتناسب مع ساعات الدوام)</label>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="payOvertime" defaultChecked={s.payOvertime} className="size-4 accent-brand-600" /> احتساب العمل الإضافي المعتمد من قسم الحضور (أجر الساعة + 50% من الأجر الأساسي — المادة 107)</label>
           <p className="text-xs text-amber-800 bg-amber-50 rounded-lg p-2">يُستقطع من الموظف المسجّل في التأمينات نسبة من (الأساسي + السكن). القيم الافتراضية استرشادية — يُرجى التحقق من النسب السارية لدى المؤسسة العامة للتأمينات الاجتماعية.</p>
         </ActionForm>
       </Collapsible>

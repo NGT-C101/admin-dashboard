@@ -1,4 +1,4 @@
-import { CalendarDays, ClipboardList, Mail, Package, ShoppingCart } from "lucide-react";
+import { CalendarDays, ClipboardList, Clock, Mail, Package, ShoppingCart } from "lucide-react";
 
 // أيقونة ولون لكل نوع إشعار (تُستخدم في الجرس وصفحة الإشعارات)
 const KINDS: Record<string, { icon: typeof Mail; cls: string }> = {
@@ -7,6 +7,7 @@ const KINDS: Record<string, { icon: typeof Mail; cls: string }> = {
   PURCHASE: { icon: ShoppingCart, cls: "bg-amber-50 text-amber-700" },
   CUSTODY: { icon: Package, cls: "bg-emerald-50 text-emerald-700" },
   LEAVE: { icon: CalendarDays, cls: "bg-rose-50 text-rose-700" },
+  ATTENDANCE: { icon: Clock, cls: "bg-indigo-50 text-indigo-700" },
 };
 
 export function KindIcon({ kind }: { kind: string }) {

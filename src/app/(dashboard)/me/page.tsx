@@ -109,7 +109,10 @@ export default async function MyServicesPage() {
         </section>
       )}
       <section className="space-y-3">
-        <h2 className="text-lg font-semibold">سجل حضوري هذا الشهر</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-semibold">سجل حضوري هذا الشهر</h2>
+          <Link href="/attendance/mine" className="btn-secondary !py-1.5">حضوري وطلبات التصحيح والمأموريات والعمل الإضافي</Link>
+        </div>
         <MonthAttendance employee={e} month={currentMonthKey()} />
       </section>
     </div>

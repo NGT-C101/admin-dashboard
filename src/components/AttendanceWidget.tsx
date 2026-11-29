@@ -1,5 +1,5 @@
 import { CheckCircle2, Clock, LogIn, LogOut } from "lucide-react";
-import { checkIn, checkOut } from "@/app/(dashboard)/employees/attendance-actions";
+import { checkIn, checkOut } from "@/app/(dashboard)/attendance/actions";
 import { lateMinutes } from "@/lib/attendance";
 import { db } from "@/lib/db";
 import { formatDate } from "@/lib/format";

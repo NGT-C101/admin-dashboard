@@ -12,8 +12,9 @@ export type PayrollSettings = {
   gosiCap: number;          // الحد الأعلى لأجر الاشتراك
   deductAbsence: boolean;   // خصم أيام الغياب والإجازة بدون راتب
   deductLate: boolean;      // خصم دقائق التأخير
+  payOvertime: boolean;     // احتساب العمل الإضافي المعتمد من قسم الحضور
 };
-export const DEFAULT_PAYROLL: PayrollSettings = { gosiSaudiRate: 9.75, gosiNonSaudiRate: 0, gosiCap: 45000, deductAbsence: true, deductLate: false };
+export const DEFAULT_PAYROLL: PayrollSettings = { gosiSaudiRate: 9.75, gosiNonSaudiRate: 0, gosiCap: 45000, deductAbsence: true, deductLate: false, payOvertime: true };
 const KEY = "payroll-settings";
 
 export async function getPayrollSettings(): Promise<PayrollSettings> {
@@ -66,6 +67,11 @@ export async function computeSlip(e: Employee, month: string, s: PayrollSettings
   const absenceDeduction = s.deductAbsence ? r2(absenceDays * dailyWage) : 0;
   const workMinutes = Math.max(60, hmToMinutes(schedule.end) - hmToMinutes(schedule.start));
   const lateDeduction = s.deductLate ? r2(sum.lateMinutes * (dailyWage / workMinutes)) : 0;
+  // العمل الإضافي المعتمد (المادة 107): أجر الساعة الفعلي + 50% من أجر الساعة الأساسي
+  const overtimeMinutes = sum.overtimeMinutes;
+  const hourly = fullWage / 30 / (workMinutes / 60);
+  const basicHourly = num(e.basicSalary) / 30 / (workMinutes / 60);
+  const overtime = s.payOvertime ? r2((overtimeMinutes / 60) * (hourly + 0.5 * basicHourly)) : 0;
 
   const rate = isSaudi(e.nationality) ? s.gosiSaudiRate : s.gosiNonSaudiRate;
   const gosiBase = Math.min(num(e.basicSalary) + num(e.housingAllowance), s.gosiCap) * f;
@@ -73,7 +79,7 @@ export async function computeSlip(e: Employee, month: string, s: PayrollSettings
 
   return {
     paidDays, basic, housing, transport, otherAllowances: other,
-    absenceDays, absenceDeduction, lateMinutes: sum.lateMinutes, lateDeduction, gosiDeduction,
+    absenceDays, absenceDeduction, lateMinutes: sum.lateMinutes, lateDeduction, gosiDeduction, overtimeMinutes, overtime,
     bankName: e.bankName, iban: e.iban,
   };
 }

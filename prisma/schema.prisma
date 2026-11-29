@@ -24,6 +24,7 @@ enum Department {
   ADMIN_AFFAIRS // الشؤون الإدارية
   ACCOUNTS // الحسابات
   PR // العلاقات العامة
+  ATTENDANCE // الحضور والانصراف
 }
 
 model User {
@@ -37,53 +38,60 @@ model User {
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
 
-  assignedTransactions Transaction[]       @relation("Assignee")
-  createdTransactions  Transaction[]       @relation("Creator")
+  assignedTransactions Transaction[]          @relation("Assignee")
+  createdTransactions  Transaction[]          @relation("Creator")
   transactionEvents    TransactionEvent[]
   uploadedDocuments    Document[]
   permissions          Permission[]
   employee             Employee?
-  mustChangePassword   Boolean             @default(false) // لازم يغيّر كلمة المرور أول دخول
-  managedClients       Client[]            @relation("ClientManager")
-  submittedRequests    LeaveRequest[]      @relation("RequestCreator")
-  decidedRequests      LeaveRequest[]      @relation("RequestDecider")
+  mustChangePassword   Boolean                @default(false) // لازم يغيّر كلمة المرور أول دخول
+  managedClients       Client[]               @relation("ClientManager")
+  submittedRequests    LeaveRequest[]         @relation("RequestCreator")
+  decidedRequests      LeaveRequest[]         @relation("RequestDecider")
   editedAttendance     Attendance[]
-  payrollRunsCreated   PayrollRun[]        @relation("RunCreator")
-  payrollRunsApproved  PayrollRun[]        @relation("RunApprover")
+  payrollRunsCreated   PayrollRun[]           @relation("RunCreator")
+  payrollRunsApproved  PayrollRun[]           @relation("RunApprover")
   reviewsGiven         PerformanceReview[]
   createdContracts     Contract[]
-  interactions         Interaction[]       @relation("InteractionCreator")
-  followUps            Interaction[]       @relation("FollowUpAssignee")
+  interactions         Interaction[]          @relation("InteractionCreator")
+  followUps            Interaction[]          @relation("FollowUpAssignee")
   createdQuotes        Quote[]
-  deliveries           Delivery[]          @relation("DeliveredBy")
+  deliveries           Delivery[]             @relation("DeliveredBy")
   // التوزيع التلقائي للمعاملات
-  autoAssign           Boolean             @default(false) // مدرج في التوزيع التلقائي
-  assignableServices   ServiceType[]       @relation("AssignableServices") // فارغة = كل الخدمات
+  autoAssign           Boolean                @default(false) // مدرج في التوزيع التلقائي
+  assignableServices   ServiceType[]          @relation("AssignableServices") // فارغة = كل الخدمات
   acceptances          TxAcceptance[]
-  eventTargets         TransactionEvent[]  @relation("EventTarget")
-  extensionRequests    ExtensionRequest[]  @relation("ExtensionRequester")
-  extensionDecisions   ExtensionRequest[]  @relation("ExtensionDecider")
-  lettersCreated       Letter[]            @relation("LetterCreator")
-  lettersReviewed      Letter[]            @relation("LetterReviewer")
-  lettersApproved      Letter[]            @relation("LetterApprover")
-  lettersAssigned      Letter[]            @relation("LetterAssignee")
+  eventTargets         TransactionEvent[]     @relation("EventTarget")
+  extensionRequests    ExtensionRequest[]     @relation("ExtensionRequester")
+  extensionDecisions   ExtensionRequest[]     @relation("ExtensionDecider")
+  lettersCreated       Letter[]               @relation("LetterCreator")
+  lettersReviewed      Letter[]               @relation("LetterReviewer")
+  lettersApproved      Letter[]               @relation("LetterApprover")
+  lettersAssigned      Letter[]               @relation("LetterAssignee")
   letterEvents         LetterEvent[]
-  assetsCreated        Asset[]             @relation("AssetCreator")
-  custodiesAssigned    Custody[]           @relation("CustodyAssigner")
-  custodiesReceived    Custody[]           @relation("CustodyReceiver")
-  purchaseRequests     PurchaseRequest[]   @relation("PurchaseRequester")
-  purchaseManagerOks   PurchaseRequest[]   @relation("PurchaseManager")
-  purchaseApprovals    PurchaseRequest[]   @relation("PurchaseApprover")
-  purchaseReceipts     PurchaseRequest[]   @relation("PurchaseReceiver")
+  assetsCreated        Asset[]                @relation("AssetCreator")
+  custodiesAssigned    Custody[]              @relation("CustodyAssigner")
+  custodiesReceived    Custody[]              @relation("CustodyReceiver")
+  purchaseRequests     PurchaseRequest[]      @relation("PurchaseRequester")
+  purchaseManagerOks   PurchaseRequest[]      @relation("PurchaseManager")
+  purchaseApprovals    PurchaseRequest[]      @relation("PurchaseApprover")
+  purchaseReceipts     PurchaseRequest[]      @relation("PurchaseReceiver")
   purchaseEvents       PurchaseEvent[]
-  notifications        Notification[]      @relation("NotificationRecipient")
-  notificationsSent    Notification[]      @relation("NotificationActor")
-  txParticipations     TxParticipant[]     @relation("TxParticipant")
-  txSharesAdded        TxParticipant[]     @relation("TxShareAdder")
-  txRatingsReceived    TxRating[]          @relation("TxRated")
-  txRatingsGiven       TxRating[]          @relation("TxRater")
-  txExternalsCreated   TxExternal[]        @relation("TxExternalCreator")
-  txExternalsClosed    TxExternal[]        @relation("TxExternalCloser")
+  notifications        Notification[]         @relation("NotificationRecipient")
+  notificationsSent    Notification[]         @relation("NotificationActor")
+  txParticipations     TxParticipant[]        @relation("TxParticipant")
+  txSharesAdded        TxParticipant[]        @relation("TxShareAdder")
+  txRatingsReceived    TxRating[]             @relation("TxRated")
+  txRatingsGiven       TxRating[]             @relation("TxRater")
+  txExternalsCreated   TxExternal[]           @relation("TxExternalCreator")
+  txExternalsClosed    TxExternal[]           @relation("TxExternalCloser")
+  attCorrections       AttendanceCorrection[] @relation("AttCorrectionCreator")
+  attCorrectionsDone   AttendanceCorrection[] @relation("AttCorrectionDecider")
+  attMissions          AttendanceMission[]    @relation("AttMissionCreator")
+  attMissionsDone      AttendanceMission[]    @relation("AttMissionDecider")
+  overtimeRequests     OvertimeRequest[]      @relation("OvertimeCreator")
+  overtimeDecisions    OvertimeRequest[]      @relation("OvertimeDecider")
+  attendanceImports    AttendanceImport[]
 }
 
 // ======================= العملاء والشركات =======================
@@ -497,6 +505,11 @@ model Employee {
 
   custodies Custody[]
 
+  attendanceCode        String?                @unique // رقم الموظف في جهاز البصمة
+  attendanceCorrections AttendanceCorrection[]
+  attendanceMissions    AttendanceMission[]
+  overtimeRequests      OvertimeRequest[]
+
   @@index([managerId])
   @@index([status])
 }
@@ -573,7 +586,7 @@ model Attendance {
   date       DateTime  @db.Date // اليوم بتوقيت السعودية
   checkIn    DateTime?
   checkOut   DateTime?
-  source     String    @default("SELF") // SELF = الموظف نفسه، MANUAL = تعديل يدوي
+  source     String    @default("SELF") // SELF = الموظف نفسه، MANUAL = تعديل يدوي، CORRECTION = طلب تصحيح معتمد، DEVICE = جهاز البصمة
   note       String?
   editedBy   User?     @relation(fields: [editedById], references: [id])
   editedById String?
@@ -640,7 +653,8 @@ model Payslip {
   housing            Decimal    @default(0) @db.Decimal(12, 2)
   transport          Decimal    @default(0) @db.Decimal(12, 2)
   otherAllowances    Decimal    @default(0) @db.Decimal(12, 2)
-  overtime           Decimal    @default(0) @db.Decimal(12, 2) // يدوي
+  overtime           Decimal    @default(0) @db.Decimal(12, 2) // من العمل الإضافي المعتمد (قابل للتعديل)
+  overtimeMinutes    Int        @default(0) // دقائق العمل الإضافي المعتمدة في الشهر
   bonus              Decimal    @default(0) @db.Decimal(12, 2) // يدوي
   absenceDays        Int        @default(0) // غياب + إجازة بدون راتب
   absenceDeduction   Decimal    @default(0) @db.Decimal(12, 2)
@@ -1109,6 +1123,7 @@ enum NotificationKind {
   PURCHASE // المشتريات
   CUSTODY // العُهد
   LEAVE // الإجازات والأذونات
+  ATTENDANCE // الحضور والانصراف
 }
 
 model Notification {
@@ -1189,4 +1204,103 @@ model TxExternal {
 
   @@index([transactionId])
   @@index([status])
+}
+
+// ===== الحضور والانصراف: الطلبات والاستيراد =====
+enum AttRequestStatus {
+  PENDING // بانتظار القرار
+  APPROVED // معتمد
+  REJECTED // مرفوض
+  CANCELLED // ألغاه الموظف
+}
+
+// طلب تصحيح بصمة (نسيان تسجيل الحضور أو الانصراف)
+model AttendanceCorrection {
+  id           String           @id @default(cuid())
+  number       Int              @unique @default(autoincrement())
+  employee     Employee         @relation(fields: [employeeId], references: [id])
+  employeeId   String
+  date         DateTime         @db.Date
+  checkIn      DateTime? // الوقت المطلوب للحضور
+  checkOut     DateTime? // الوقت المطلوب للانصراف
+  reason       String
+  status       AttRequestStatus @default(PENDING)
+  createdBy    User             @relation("AttCorrectionCreator", fields: [createdById], references: [id])
+  createdById  String
+  decidedBy    User?            @relation("AttCorrectionDecider", fields: [decidedById], references: [id])
+  decidedById  String?
+  decidedAt    DateTime?
+  decisionNote String?
+  createdAt    DateTime         @default(now())
+
+  @@index([employeeId])
+  @@index([status])
+}
+
+enum MissionKind {
+  MISSION // مأمورية / عمل ميداني
+  REMOTE // عمل عن بُعد
+}
+
+// مأمورية أو عمل عن بُعد: لا تُحتسب غياباً ولا تأخيراً
+model AttendanceMission {
+  id           String           @id @default(cuid())
+  number       Int              @unique @default(autoincrement())
+  employee     Employee         @relation(fields: [employeeId], references: [id])
+  employeeId   String
+  kind         MissionKind      @default(MISSION)
+  startDate    DateTime         @db.Date
+  endDate      DateTime         @db.Date
+  startTime    String? // لجزء من اليوم (HH:MM)
+  endTime      String?
+  place        String? // الجهة أو المكان
+  purpose      String
+  status       AttRequestStatus @default(PENDING)
+  createdBy    User             @relation("AttMissionCreator", fields: [createdById], references: [id])
+  createdById  String
+  decidedBy    User?            @relation("AttMissionDecider", fields: [decidedById], references: [id])
+  decidedById  String?
+  decidedAt    DateTime?
+  decisionNote String?
+  createdAt    DateTime         @default(now())
+
+  @@index([employeeId])
+  @@index([status])
+  @@index([startDate])
+}
+
+// عمل إضافي يُعتمد ثم يُحتسب في الرواتب (المادة 107 من نظام العمل)
+model OvertimeRequest {
+  id              String           @id @default(cuid())
+  number          Int              @unique @default(autoincrement())
+  employee        Employee         @relation(fields: [employeeId], references: [id])
+  employeeId      String
+  date            DateTime         @db.Date
+  minutes         Int // المطلوب
+  approvedMinutes Int? // المعتمد (قد يكون أقل)
+  reason          String
+  status          AttRequestStatus @default(PENDING)
+  createdBy       User             @relation("OvertimeCreator", fields: [createdById], references: [id])
+  createdById     String
+  decidedBy       User?            @relation("OvertimeDecider", fields: [decidedById], references: [id])
+  decidedById     String?
+  decidedAt       DateTime?
+  decisionNote    String?
+  createdAt       DateTime         @default(now())
+
+  @@index([employeeId])
+  @@index([status])
+  @@index([date])
+}
+
+// سجل عمليات استيراد ملفات جهاز البصمة
+model AttendanceImport {
+  id          String   @id @default(cuid())
+  fileName    String
+  punches     Int // عدد البصمات في الملف
+  days        Int // أيام حضور حُدِّثت
+  unmatched   String? // أرقام بصمة غير مربوطة بموظفين
+  createdBy   User     @relation(fields: [createdById], references: [id])
+  createdById String
+  createdAt   DateTime @default(now())
 }

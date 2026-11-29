@@ -5,15 +5,15 @@ import { db } from "@/lib/db";
 import { ExcelJS, addSheet, xlsxResponse } from "@/lib/excel";
 import { IMPORT_COLUMNS } from "@/lib/import-columns";
 import { findSection } from "@/lib/nav";
-import { attendanceData, dayState, monthSummary } from "@/lib/attendance";
-import { DAY_MS, currentMonthKey, dateKey, monthBounds } from "@/lib/time";
+import { attendanceData, monthSummary } from "@/lib/attendance";
+import { DAY_MS, currentMonthKey, monthBounds } from "@/lib/time";
 
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 
 export async function GET(req: Request, { params }: { params: Promise<{ kind: string }> }) {
   const user = await getCurrentUser();
   const { kind } = await params;
-  const section = kind === "attendance" || kind === "payroll" ? "employees" : "clients";
+  const section = kind === "attendance" ? "attendance" : kind === "payroll" ? "employees" : "clients";
   if (!user || !canAccess(user, findSection(section)!)) return new Response("غير مسموح", { status: 403 });
   if (kind === "payroll" && !can(user, "employees", "MANAGE")) return new Response("غير مسموح", { status: 403 });
   const wb = new ExcelJS.Workbook();
@@ -99,20 +99,32 @@ export async function GET(req: Request, { params }: { params: Promise<{ kind: st
     addSheet(wb, `الحضور ${month}`, [
       { header: "الرقم الوظيفي", key: "no", width: 12 }, { header: "الموظف", key: "name", width: 26 }, { header: "المسمى", key: "title", width: 24 },
       { header: "أيام العمل", key: "workdays", width: 11 }, { header: "حضور", key: "present", width: 9 }, { header: "إجازة", key: "leave", width: 9 },
-      { header: "غياب", key: "absent", width: 9 }, { header: "مرات التأخير", key: "lateCount", width: 12 }, { header: "دقائق التأخير", key: "lateMinutes", width: 12 },
-    ], emps.map((e) => ({ no: `EMP-${String(e.number).padStart(4, "0")}`, name: e.fullName, title: e.jobTitle, ...monthSummary(e, start, last, data) })));
+      { header: "غياب", key: "absent", width: 9 }, { header: "مأمورية / عن بعد", key: "mission", width: 14 },
+      { header: "مرات التأخير", key: "lateCount", width: 12 }, { header: "دقائق التأخير", key: "lateMinutes", width: 12 },
+      { header: "مرات الانصراف المبكر", key: "earlyCount", width: 16 }, { header: "دقائق الانصراف المبكر", key: "earlyMinutes", width: 16 },
+      { header: "ساعات العمل", key: "workedHours", width: 12 }, { header: "أيام بدون انصراف", key: "missingOut", width: 14 },
+      { header: "عمل إضافي معتمد (ساعة)", key: "otHours", width: 18 },
+    ], emps.map((e) => {
+      const s = monthSummary(e, start, last, data);
+      return { no: `EMP-${String(e.number).padStart(4, "0")}`, name: e.fullName, title: e.jobTitle, ...s,
+        workedHours: Math.round(s.workedMinutes / 6) / 10, otHours: Math.round(s.overtimeMinutes / 6) / 10 };
+    }));
     // ورقة تفصيلية: كل يوم لكل موظف
     const detail: Record<string, unknown>[] = [];
     for (const e of emps) for (let t = start.getTime(); t <= last.getTime(); t += DAY_MS) {
       const day = new Date(t);
-      const st = dayState({ day, hireDate: e.hireDate, today: data.today, schedule: data.schedule, holidays: data.holidays,
-        record: data.rec.get(`${e.id}|${dateKey(day)}`), leave: data.leaveOn(e.id, day), trackingStart: data.trackingStart });
+      const st = data.state(e, day);
       if (["future", "before-hire"].includes(st.kind)) continue;
-      detail.push({ name: e.fullName, date: day, state: st.label, in: st.kind === "present" ? st.checkIn : "", out: st.kind === "present" ? st.checkOut ?? "" : "", late: st.kind === "present" ? st.late : "" });
+      const p = st.kind === "present" ? st : null;
+      detail.push({
+        name: e.fullName, date: day, state: st.label + (p?.mission ? " (مأمورية)" : ""), in: p?.checkIn ?? "", out: p?.checkOut ?? "",
+        late: p ? p.late : "", early: p ? p.early : "", worked: p?.worked ?? "", source: p ? ({ SELF: "المنصة", MANUAL: "يدوي", CORRECTION: "تصحيح", DEVICE: "جهاز البصمة" } as Record<string, string>)[p.record.source] ?? p.record.source : "",
+      });
     }
     addSheet(wb, "التفاصيل اليومية", [
       { header: "الموظف", key: "name", width: 26 }, { header: "التاريخ", key: "date", date: true, width: 13 }, { header: "الحالة", key: "state", width: 16 },
       { header: "الحضور", key: "in", width: 10 }, { header: "الانصراف", key: "out", width: 10 }, { header: "التأخير (دقيقة)", key: "late", width: 14 },
+      { header: "انصراف مبكر (دقيقة)", key: "early", width: 16 }, { header: "دقائق العمل", key: "worked", width: 12 }, { header: "المصدر", key: "source", width: 12 },
     ], detail);
     return xlsxResponse(wb, `حضور-NGT-${month}.xlsx`);
   }

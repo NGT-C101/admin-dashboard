@@ -23,7 +23,8 @@ async function generate(runId: string, month: string, keepManual: boolean) {
     for (const e of emps) {
       const auto = await computeSlip(e, month, s, schedule);
       const p = keepManual ? prev.get(e.id) : undefined;
-      const manual = { overtime: p?.overtime ?? 0, bonus: p?.bonus ?? 0, otherDeduction: p?.otherDeduction ?? 0, otherDeductionNote: p?.otherDeductionNote ?? null, note: p?.note ?? null };
+      // العمل الإضافي من الطلبات المعتمدة يُحدَّث تلقائياً، وإلا يبقى المبلغ اليدوي السابق
+      const manual = { overtime: auto.overtimeMinutes > 0 ? auto.overtime : p?.overtime ?? 0, bonus: p?.bonus ?? 0, otherDeduction: p?.otherDeduction ?? 0, otherDeductionNote: p?.otherDeductionNote ?? null, note: p?.note ?? null };
       const data = { ...auto, ...manual, ...totals({ ...auto, ...manual }) };
       await tx.payslip.upsert({ where: { runId_employeeId: { runId, employeeId: e.id } }, update: data, create: { runId, employeeId: e.id, ...data } });
     }
@@ -94,6 +95,7 @@ export async function deleteRun(formData: FormData) {
 const settingsSchema = z.object({
   gosiSaudiRate: z.coerce.number().min(0).max(30), gosiNonSaudiRate: z.coerce.number().min(0).max(30), gosiCap: z.coerce.number().min(0),
   deductAbsence: z.string().optional().transform((v) => v === "on"), deductLate: z.string().optional().transform((v) => v === "on"),
+  payOvertime: z.string().optional().transform((v) => v === "on"),
 });
 export async function updatePayrollSettings(_prev: FormState, formData: FormData): Promise<FormState> {
   await requireSection("employees", "MANAGE");

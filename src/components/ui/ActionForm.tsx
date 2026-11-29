@@ -41,7 +41,7 @@ export default function ActionForm({ action, children, submitLabel, resetOnSucce
       {children}
       <div aria-live="polite">
         {state?.error && <p role="alert" className="text-sm text-red-600 bg-red-50 rounded-lg p-2">{state.error}</p>}
-        {state?.success && <p className="text-sm text-brand-700 bg-brand-50 rounded-lg p-2">{state.success}</p>}
+        {state?.success && <p className="text-sm text-brand-700 bg-brand-50 rounded-lg p-2 whitespace-pre-line">{state.success}</p>}
       </div>
       <button disabled={pending} className="btn-primary">
         {pending ? "جارٍ الحفظ…" : submitLabel}

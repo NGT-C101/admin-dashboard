@@ -10,6 +10,7 @@ export const KIND_LABELS: Record<NotificationKind, string> = {
   PURCHASE: "المشتريات",
   CUSTODY: "العُهد",
   LEAVE: "الإجازات والأذونات",
+  ATTENDANCE: "الحضور والانصراف",
 };
 
 type Input = {

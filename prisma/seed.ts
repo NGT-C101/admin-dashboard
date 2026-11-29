@@ -52,6 +52,7 @@ async function main() {
   }
   await syncCatalog();
   await migratePermissions();
+  await migrateAttendancePerms();
   await seedHolidays();
   await seedPositions();
   await markDeliveryStage();
@@ -167,6 +168,21 @@ async function seedHolidays() {
 // تحويل المستخدمين القدام لنظام الصلاحيات الجديد (مرة واحدة):
 // مدير القسم ← إدارة كاملة على قسمه، الموظف ← إضافة وتعديل
 // وقسما العملاء والمعاملات كانوا مفتوحين لبعض، فبياخدوا "إضافة وتعديل" على التاني
+// قسم الحضور والانصراف أصبح مستقلاً: من له صلاحية على الموظفين يأخذ المستوى نفسه على الحضور (مرة واحدة)
+async function migrateAttendancePerms() {
+  const KEY = "attendance-perms-v1";
+  if (await prisma.appMeta.findUnique({ where: { key: KEY } })) return;
+  const perms = await prisma.permission.findMany({ where: { section: "EMPLOYEES" } });
+  for (const p of perms) {
+    await prisma.permission.upsert({
+      where: { userId_section: { userId: p.userId, section: "ATTENDANCE" } },
+      update: {}, create: { userId: p.userId, section: "ATTENDANCE", level: p.level },
+    });
+  }
+  await prisma.appMeta.create({ data: { key: KEY, value: new Date().toISOString() } });
+  console.log(`✔ صلاحيات قسم الحضور (${perms.length})`);
+}
+
 async function migratePermissions() {
   const KEY = "permissions-v1";
   if (await prisma.appMeta.findUnique({ where: { key: KEY } })) return;

@@ -33,7 +33,7 @@ const TILE = {
   teal: "from-teal-300 to-teal-700",
 } as const;
 
-const SECTION_ICONS = { users: Users, handshake: Handshake, clipboard: ClipboardList, folder: FolderOpen, wallet: Wallet, megaphone: Megaphone };
+const SECTION_ICONS = { users: Users, handshake: Handshake, clipboard: ClipboardList, folder: FolderOpen, wallet: Wallet, megaphone: Megaphone, clock: Clock };
 
 // آخر 12 شهراً بمفاتيح YYYY-MM (الأقدم أولاً)
 function lastMonths(n: number) {

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
-  Building2, ChevronDown, ClipboardList, FolderOpen, Handshake, Award, Inbox, LayoutDashboard, ListChecks, UserCircle,
+  Building2, ChevronDown, ClipboardList, Clock, Fingerprint, FolderOpen, Handshake, Award, Inbox, LayoutDashboard, ListChecks, UserCircle,
   Megaphone, Menu, Settings, Users, Wallet, X,
 } from "lucide-react";
 import { BRAND } from "@/lib/brand";
@@ -14,11 +14,11 @@ import Skyline from "@/components/ui/Skyline";
 
 const ICONS = {
   users: Users, handshake: Handshake, clipboard: ClipboardList,
-  folder: FolderOpen, wallet: Wallet, megaphone: Megaphone,
+  folder: FolderOpen, wallet: Wallet, megaphone: Megaphone, clock: Clock,
 };
 
-export default function Sidebar({ sections, isAdmin, hasEmployee, pendingApprovals = 0, teamLead = false }: {
-  sections: Section[]; isAdmin: boolean; hasEmployee: boolean; pendingApprovals?: number;
+export default function Sidebar({ sections, isAdmin, hasEmployee, pendingApprovals = 0, attendancePending = 0, teamLead = false }: {
+  sections: Section[]; isAdmin: boolean; hasEmployee: boolean; pendingApprovals?: number; attendancePending?: number;
   teamLead?: boolean; // مدير مباشر بدون صلاحية على قسم الموظفين
 }) {
   const pathname = usePathname();
@@ -67,6 +67,11 @@ export default function Sidebar({ sections, isAdmin, hasEmployee, pendingApprova
               <UserCircle size={18} /> خدماتي
             </Link>
           )}
+          {hasEmployee && (
+            <Link href="/attendance/mine" className={linkCls(pathname === "/attendance/mine")}>
+              <Fingerprint size={18} /> حضوري وطلباتي
+            </Link>
+          )}
           {teamLead && (
             <Link href="/employees/performance" className={linkCls(pathname.startsWith("/employees/performance"))}>
               <Award size={18} /> تقييم أداء فريقي
@@ -76,6 +81,13 @@ export default function Sidebar({ sections, isAdmin, hasEmployee, pendingApprova
             <Link href="/employees/leaves" className={linkCls(pathname === "/employees/leaves")}>
               <Inbox size={18} /> طلبات بانتظار موافقتي
               <span className="mr-auto rounded-full bg-brand-600 px-2 text-xs font-bold text-white">{pendingApprovals}</span>
+            </Link>
+          )}
+
+          {attendancePending > 0 && (
+            <Link href="/attendance/requests" className={linkCls(pathname === "/attendance/requests")}>
+              <Inbox size={18} /> طلبات حضور بانتظار موافقتي
+              <span className="mr-auto rounded-full bg-brand-600 px-2 text-xs font-bold text-white">{attendancePending}</span>
             </Link>
           )}
 

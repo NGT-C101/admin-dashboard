@@ -7,7 +7,7 @@ export type Section = {
   title: string;
   department: Department;
   sharedWith?: Department[]; // أقسام تانية مسموح لها تدخل القسم ده
-  icon: "users" | "handshake" | "clipboard" | "folder" | "wallet" | "megaphone";
+  icon: "users" | "handshake" | "clipboard" | "folder" | "wallet" | "megaphone" | "clock";
   subs: SubSection[];
 };
 
@@ -18,10 +18,20 @@ export const SECTIONS: Section[] = [
       { slug: "management", title: "الإدارة والمناصب القيادية" },
       { slug: "profiles", title: "سجل الموظفين" },
       { slug: "org-chart", title: "الهيكل التنظيمي" },
-      { slug: "attendance", title: "الحضور والانصراف" },
       { slug: "leaves", title: "الإجازات والأذونات" },
       { slug: "performance", title: "تقييم الأداء" },
       { slug: "payroll", title: "الرواتب والمستحقات" },
+    ],
+  },
+  {
+    slug: "attendance", title: "الحضور والانصراف", department: "ATTENDANCE", icon: "clock",
+    subs: [
+      { slug: "today", title: "لوحة اليوم" },
+      { slug: "calendar", title: "السجل الشهري" },
+      { slug: "report", title: "التقارير" },
+      { slug: "requests", title: "الطلبات والموافقات" },
+      { slug: "import", title: "استيراد جهاز البصمة" },
+      { slug: "settings", title: "المواعيد والإعدادات" },
     ],
   },
   {
