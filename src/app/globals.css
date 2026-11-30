@@ -54,7 +54,8 @@ body {
 }
 
 @layer base {
-  h1, h2 {
+  /* العناوين كلها بالخط الكوفي العريض (طلب المالك: عناوين أعرض وأفخم) */
+  h1, h2, h3 {
     font-family: var(--font-display);
   }
   h1 {
@@ -201,6 +202,7 @@ body {
   --nx-teal: #1f4b49;
   --nx-teal-2: #2e6b66;
   --nx-teal-soft: #22403e;
+  --nx-teal-3: #5fb3a9; /* بترولي فاتح للنصوص على الخلفية الداكنة */
   --nx-gold: #c9a45c;
   --nx-gold-2: #e7cf95;
   --nx-gold-ink: #2a2110;
@@ -222,6 +224,7 @@ body {
   --nx-muted: #56655f;
   --nx-faint: #84918e;
   --nx-teal-soft: #d8e7e4;
+  --nx-teal-3: #2e6b66;
   --nx-coral-soft: #f7ddd4;
   --nx-ok: #2a8f61;
   --nx-bad: #c8492f;
@@ -234,8 +237,9 @@ body {
 .nx-card { background: var(--nx-card); border: 1px solid var(--nx-line); border-radius: 20px; padding: 16px; min-width: 0; position: relative; color: var(--nx-fg); }
 .nx-card-2 { background: var(--nx-card-2); border: 1px solid var(--nx-line); border-radius: 16px; padding: 12px; min-width: 0; }
 .nx-tint { background: color-mix(in srgb, var(--nx-teal-2) 22%, var(--nx-card)); }
-.nx-title { font-size: 13px; font-weight: 600; color: var(--nx-muted); }
-.nx-h { font-size: 15px; font-weight: 600; color: var(--nx-fg); }
+/* عناوين البطاقات: خط كوفي عريض وأفخم (طلب المالك 2026-11-30) */
+.nx-title { font-family: var(--font-display); font-size: 15px; font-weight: 700; color: var(--nx-fg); line-height: 1.5; }
+.nx-h { font-family: var(--font-display); font-size: 17px; font-weight: 800; color: var(--nx-fg); line-height: 1.5; }
 .nx-big { font-family: "Alexandria", var(--font-sans); font-variant-numeric: tabular-nums; font-size: 26px; font-weight: 600; line-height: 1.25; }
 .nx-label { font-size: 12px; color: var(--nx-faint); }
 .nx-muted { color: var(--nx-muted); }

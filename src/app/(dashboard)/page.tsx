@@ -245,7 +245,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             </span>
             <span className="min-w-0">
               <span className={`stat-value block ${alert ? "text-rose-300" : "text-white"}`}>{value}</span>
-              <span className="block truncate text-xs text-navy-100 sm:text-sm">{label}</span>
+              <span className="block truncate font-display text-[13px] font-bold text-white/90 sm:text-sm">{label}</span>
             </span>
           </Link>
         ))}
@@ -380,7 +380,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           <h2 className="mb-3 text-lg font-bold text-white">أقسام المنصة</h2>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {sectionTiles.map(({ title, href, icon: Icon, color }) => (
-              <Link key={href} href={href} className="flex flex-col items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-2 py-4 text-center text-sm font-semibold text-white hover:border-gold-500/50 hover:bg-white/10">
+              <Link key={href} href={href} className="flex flex-col items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-2 py-4 text-center font-display text-sm font-bold text-white hover:border-gold-500/50 hover:bg-white/10">
                 <span className="flex size-11 items-center justify-center rounded-xl text-white shadow-lg" style={{ background: color ? `linear-gradient(135deg, ${color.from}, ${color.to})` : "linear-gradient(135deg, #f0d08a, #b8862f)" }} aria-hidden="true"><Icon size={22} /></span>
                 {title}
               </Link>
