@@ -2,6 +2,7 @@ import Link from "next/link";
 import { KeyRound, LogOut } from "lucide-react";
 import GlobalSearch from "@/components/GlobalSearch";
 import NotificationBell from "@/components/NotificationBell";
+import ThemeToggle from "@/components/nx/ThemeToggle";
 import Sidebar from "@/components/Sidebar";
 import { canAccess, requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -35,6 +36,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         <header className="print:hidden relative z-30 h-16 bg-navy-950/40 backdrop-blur border-b border-white/10 flex items-center gap-2 pr-16 pl-4 lg:px-8">
           <GlobalSearch />
           <div className="flex-1" />
+          <ThemeToggle />
           <NotificationBell />
           <div className="flex items-center gap-2.5 ml-2">
             <span className="size-10 rounded-full bg-navy-700 ring-2 ring-gold-500 text-gold-200 text-sm font-bold flex items-center justify-center" aria-hidden="true">

@@ -183,3 +183,104 @@ body {
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   @page { size: A4; margin: 14mm; }
 }
+
+/* ==========================================================================
+   التصميم الجديد «nx» (قرار المالك 2026-11-30): بترولي + ذهبي + مرجاني + زجاج خفيف
+   مطبّق حالياً على ملف الموظف وملف العميل وتحليلات الرئيسية فقط — يُعمَّم لاحقاً إن أعجب المالك.
+   الوضع الداكن افتراضي، والفاتح عبر <html data-theme="light"> (زر الشمس والقمر في الترويسة).
+   ========================================================================== */
+.nx {
+  --nx-glass: rgba(170, 190, 190, 0.13);
+  --nx-glass-line: rgba(255, 255, 255, 0.14);
+  --nx-card: #24292a;
+  --nx-card-2: #1c2122;
+  --nx-line: rgba(255, 255, 255, 0.08);
+  --nx-fg: #eef2f1;
+  --nx-muted: #a2adab;
+  --nx-faint: #7d8987;
+  --nx-teal: #1f4b49;
+  --nx-teal-2: #2e6b66;
+  --nx-teal-soft: #22403e;
+  --nx-gold: #c9a45c;
+  --nx-gold-2: #e7cf95;
+  --nx-gold-ink: #2a2110;
+  --nx-coral: #dd7357;
+  --nx-coral-soft: #4a2e27;
+  --nx-ok: #3fb685;
+  --nx-bad: #e0664b;
+  --nx-shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
+  color: var(--nx-fg);
+  font-family: var(--font-sans);
+}
+[data-theme="light"] .nx {
+  --nx-glass: rgba(255, 255, 255, 0.72);
+  --nx-glass-line: rgba(255, 255, 255, 0.9);
+  --nx-card: #ffffff;
+  --nx-card-2: #f2f5f4;
+  --nx-line: rgba(20, 40, 38, 0.1);
+  --nx-fg: #182322;
+  --nx-muted: #56655f;
+  --nx-faint: #84918e;
+  --nx-teal-soft: #d8e7e4;
+  --nx-coral-soft: #f7ddd4;
+  --nx-ok: #2a8f61;
+  --nx-bad: #c8492f;
+  --nx-shadow: 0 10px 30px rgba(20, 40, 38, 0.14);
+}
+.nx .nx-num { font-family: "Alexandria", var(--font-sans); font-variant-numeric: tabular-nums; }
+.nx-frame { border-radius: 28px; background: var(--nx-glass); border: 1px solid var(--nx-glass-line); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); box-shadow: var(--nx-shadow); padding: 14px; }
+.nx-hero { border-radius: 22px; background: linear-gradient(135deg, #173a39, #1f4b49 45%, #24504d); color: #eef2f1; padding: 18px; position: relative; overflow: hidden; }
+.nx-hero::after { content: ""; position: absolute; inset: auto -10% -60% 30%; height: 220px; background: radial-gradient(closest-side, rgba(214, 180, 109, 0.18), transparent); pointer-events: none; }
+.nx-card { background: var(--nx-card); border: 1px solid var(--nx-line); border-radius: 20px; padding: 16px; min-width: 0; position: relative; color: var(--nx-fg); }
+.nx-card-2 { background: var(--nx-card-2); border: 1px solid var(--nx-line); border-radius: 16px; padding: 12px; min-width: 0; }
+.nx-tint { background: color-mix(in srgb, var(--nx-teal-2) 22%, var(--nx-card)); }
+.nx-title { font-size: 13px; font-weight: 600; color: var(--nx-muted); }
+.nx-h { font-size: 15px; font-weight: 600; color: var(--nx-fg); }
+.nx-big { font-family: "Alexandria", var(--font-sans); font-variant-numeric: tabular-nums; font-size: 26px; font-weight: 600; line-height: 1.25; }
+.nx-label { font-size: 12px; color: var(--nx-faint); }
+.nx-muted { color: var(--nx-muted); }
+.nx-chip { font-size: 11px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--nx-line); color: var(--nx-muted); white-space: nowrap; display: inline-flex; gap: 4px; align-items: center; }
+.nx-chip.up { color: var(--nx-ok); border-color: color-mix(in srgb, var(--nx-ok) 40%, transparent); }
+.nx-chip.down { color: var(--nx-bad); border-color: color-mix(in srgb, var(--nx-bad) 40%, transparent); }
+.nx-chip.gold { color: var(--nx-gold); border-color: color-mix(in srgb, var(--nx-gold) 50%, transparent); }
+a.nx-chip:hover, button.nx-chip:hover { border-color: var(--nx-gold); color: var(--nx-fg); }
+.nx-link { color: var(--nx-coral); font-size: 12px; display: inline-flex; gap: 4px; align-items: center; }
+.nx-link:hover { text-decoration: underline; }
+.nx-ico { width: 34px; height: 34px; border-radius: 50%; display: inline-grid; place-items: center; border: 1px solid var(--nx-line); color: var(--nx-muted); flex: none; }
+.nx-pill-gold { border-radius: 999px; padding: 9px 18px; background: linear-gradient(135deg, var(--nx-gold-2, #e7cf95), var(--nx-gold, #c9a45c)); color: #2a2110; font-weight: 700; display: inline-flex; gap: 8px; align-items: center; box-shadow: 0 6px 18px rgba(201, 164, 92, 0.35); font-size: 14px; }
+.nx-pill-gold:hover { filter: brightness(1.06); }
+.nx-hero-btn { width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.3); background: rgba(255, 255, 255, 0.06); color: #eef2f1; display: inline-grid; place-items: center; position: relative; }
+.nx-hero-btn:hover { background: rgba(255, 255, 255, 0.14); }
+.nx-metal { border-radius: 16px; padding: 14px; color: #1d2323; background: linear-gradient(115deg, #eef0f0 0%, #d9dcdc 25%, #9ea4a4 52%, #e4e7e7 75%, #b5bbbb 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 8px 20px rgba(0, 0, 0, 0.25); display: grid; gap: 6px; }
+.nx-metal-btn { border-radius: 999px; padding: 5px 13px; font-size: 12px; font-weight: 600; border: 1px solid rgba(0, 0, 0, 0.25); color: #1d2323; display: inline-flex; align-items: center; gap: 4px; }
+.nx-metal-btn.gold { background: linear-gradient(135deg, #e7cf95, #c9a45c); border-color: transparent; color: #2a2110; }
+.nx-search { flex: 1; min-width: 160px; display: flex; gap: 8px; align-items: center; padding: 7px 12px; border-radius: 999px; background: var(--nx-card-2); border: 1px solid var(--nx-line); color: var(--nx-fg); font-size: 13px; }
+.nx-search input { background: transparent; border: 0; outline: 0; flex: 1; min-width: 0; color: inherit; }
+.nx-search input::placeholder { color: var(--nx-faint); }
+.nx-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.nx-table th { text-align: right; color: var(--nx-faint); font-weight: 500; padding: 8px 6px; border-bottom: 1px solid var(--nx-line); white-space: nowrap; }
+.nx-table td { padding: 9px 6px; border-bottom: 1px solid var(--nx-line); white-space: nowrap; }
+.nx-table tr:last-child td { border-bottom: 0; }
+.nx-stage { padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600; }
+.nx-grid { display: grid; gap: 12px; grid-template-columns: repeat(12, minmax(0, 1fr)); }
+.nx-grid > * { grid-column: span 12; }
+@media (min-width: 640px) {
+  .nx-grid > .s-6, .nx-grid > .s-4, .nx-grid > .s-3, .nx-grid > .s-2, .nx-grid > .s-5, .nx-grid > .s-8 { grid-column: span 6; }
+}
+@media (min-width: 1100px) {
+  .nx-grid > .s-2 { grid-column: span 2; } .nx-grid > .s-3 { grid-column: span 3; } .nx-grid > .s-4 { grid-column: span 4; }
+  .nx-grid > .s-5 { grid-column: span 5; } .nx-grid > .s-6 { grid-column: span 6; } .nx-grid > .s-8 { grid-column: span 8; } .nx-grid > .s-7 { grid-column: span 7; }
+}
+.nx-anim-grow { transform-origin: bottom; animation: nx-grow 1.1s cubic-bezier(.2, .7, .2, 1) both; }
+.nx-anim-growx { transform-origin: right; animation: nx-growx 1.3s ease-out both; }
+.nx-anim-draw { stroke-dasharray: 1000; animation: nx-draw 1.8s ease-out both; }
+.nx-anim-ring { animation: nx-ring 1.4s ease-out both; }
+@keyframes nx-grow { from { transform: scaleY(0.35); opacity: 0.55; } to { transform: none; opacity: 1; } }
+@keyframes nx-growx { from { transform: scaleX(0.3); } to { transform: none; } }
+@keyframes nx-draw { from { stroke-dashoffset: 1000; } to { stroke-dashoffset: 0; } }
+@keyframes nx-ring { from { stroke-dashoffset: var(--nx-full); } }
+@media (prefers-reduced-motion: reduce) { .nx *, .nx *::before, .nx *::after { animation: none !important; } }
+@media print { .nx-frame { backdrop-filter: none; box-shadow: none; } }
+/* الحقول داخل التصميم الجديد تأخذ ألوانه (بدل ألوان البطاقات البيضاء العامة) */
+.app-shell .nx :is(select, input) { color: var(--nx-fg); }
+.app-shell .nx :is(select, input)::placeholder { color: var(--nx-faint); }

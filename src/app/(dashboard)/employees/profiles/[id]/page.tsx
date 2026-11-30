@@ -1,35 +1,32 @@
 import { advanceNumber, outstandingFor } from "@/lib/advances";
 import { ViolationRow } from "@/components/hr/DisciplineParts";
 import EmployeeTraining from "@/components/hr/EmployeeTraining";
+import EmployeeNx from "@/components/nx/EmployeeNx";
 import DateField, { MonthField } from "@/components/ui/DateField";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { IdCard, Mail, MessageCircle, Phone } from "lucide-react";
+import { Mail, Phone } from "lucide-react";
 import AccessSummary from "@/components/AccessSummary";
 import DocumentsSection from "@/components/DocumentsSection";
-import EmployeeAvatar, { photoUrl } from "@/components/EmployeeAvatar";
-import PhotoUploader from "@/components/PhotoUploader";
+import EmployeeAvatar from "@/components/EmployeeAvatar";
 import { HrRequestForm, HrRequestRow, LifecycleCard } from "@/components/hr/HrParts";
-import { attendanceData, commitmentRate, monthSummary } from "@/lib/attendance";
-import { annualBalance } from "@/lib/leave";
 import HrAlertsList from "@/components/HrAlertsList";
 import LoginFields from "@/components/LoginFields";
 import PermissionMatrix from "@/components/PermissionMatrix";
 import ActionForm from "@/components/ui/ActionForm";
-import Badge from "@/components/ui/Badge";
 import Collapsible from "@/components/ui/Collapsible";
 import { Field, FieldGrid } from "@/components/ui/Field";
 import PageHeader from "@/components/ui/PageHeader";
 import Tabs from "@/components/ui/Tabs";
 import { can, requireSection } from "@/lib/auth";
-import { daysText, daysUntil, whatsappLink } from "@/lib/clients";
+import { daysText, daysUntil } from "@/lib/clients";
 import { db } from "@/lib/db";
 import { OPEN_CUSTODY } from "@/lib/assets";
 import CustodyList, { CUSTODY_INCLUDE } from "@/components/CustodyList";
 import { dateInputValue, formatDate, formatSAR } from "@/lib/format";
 import {
-  EMPLOYEE_STATUS_LABELS, EMPLOYEE_STATUS_STYLES, EMPLOYMENT_TYPE_LABELS, GENDER_LABELS, TERMINATION_REASONS,
-  endOfServiceBenefit, formatIban, initials, serviceParts, serviceText, totalWage, type TerminationReason,
+  EMPLOYEE_STATUS_LABELS, EMPLOYMENT_TYPE_LABELS, GENDER_LABELS, TERMINATION_REASONS,
+  endOfServiceBenefit, formatIban, serviceParts, serviceText, totalWage, type TerminationReason,
 } from "@/lib/hr";
 import { getHrAlerts } from "@/lib/hr-alerts";
 import { loadLeaders } from "@/lib/leaders";
@@ -37,14 +34,12 @@ import { PERMISSION_SECTIONS } from "@/lib/permissions";
 import LeaveBalanceCard from "@/components/LeaveBalanceCard";
 import MonthAttendance from "@/components/MonthAttendance";
 import RequestsTable, { REQUEST_INCLUDE } from "@/components/RequestsTable";
-import { DAY_MS, currentMonthKey, monthBounds } from "@/lib/time";
+import { currentMonthKey } from "@/lib/time";
 import { REVIEW_STATUS_LABELS, currentPeriod, periodLabel, rating } from "@/lib/performance";
 import { updateAccess } from "@/app/(dashboard)/settings/users/actions";
-import { removeEmployeePhoto } from "../../hr-actions";
 import { grantLogin, reinstateEmployee, setEmployeeStatus, terminateEmployee, updateEmployee, updateSalary } from "../../actions";
 import { ContactFields, IdentityFields, JobFields, PersonalFields, SalaryFields } from "../../fields";
 
-const empNo = (n: number) => `EMP-${String(n).padStart(4, "0")}`;
 
 function Expiry({ date }: { date: Date | null }) {
   if (!date) return <>—</>;
@@ -102,74 +97,14 @@ export default async function EmployeePage({ params, searchParams }: {
   ];
   const tab = tabs.some((t) => t.key === sp.tab) ? sp.tab! : "overview";
   const base = `/employees/profiles/${id}`;
-  const wa = whatsappLink(e.phone);
   const alerts = (await getHrAlerts()).filter((a) => a.employeeId === id);
-  const photo = photoUrl(e);
-  const month = currentMonthKey();
-  const [balance, commitment, lastReview] = canEdit ? await Promise.all([
-    annualBalance(e),
-    (async () => {
-      const { start, end } = monthBounds(month);
-      const last = new Date(end.getTime() - DAY_MS);
-      return commitmentRate(monthSummary(e, start, last, await attendanceData([e.id], start, last)));
-    })(),
-    db.performanceReview.findFirst({ where: { employeeId: e.id, status: { not: "DRAFT" } }, orderBy: { periodEnd: "desc" }, select: { overall: true, period: true } }),
-  ]) : [null, null, null];
 
   return (
     <div className="space-y-6">
       <PageHeader title="ملف الموظف" crumbs={[{ label: "سجل الموظفين", href: "/employees/profiles" }, { label: e.fullName }]} />
 
-      {/* رأس الملف: «البطاقة الفاخرة» بالصورة والرقم الوظيفي */}
-      <section className="overflow-hidden rounded-3xl border border-gold-500/35 bg-gradient-to-br from-navy-900 via-navy-800 to-[#1B3268] text-white shadow-2xl shadow-black/40">
-        <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:p-6">
-          <div className="relative mx-auto shrink-0 sm:mx-0">
-            {photo ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={photo} alt={e.fullName} className="size-36 rounded-3xl object-cover ring-4 ring-gold-500/70 shadow-xl" />
-            ) : (
-              <div className="flex size-36 items-center justify-center rounded-3xl bg-gradient-to-br from-[#c9b38a] to-[#8a6d3b] font-display text-5xl font-extrabold ring-4 ring-gold-500/70" aria-hidden="true">{initials(e.fullName)}</div>
-            )}
-            {canEdit && (
-              <div className="absolute -bottom-3 inset-x-0 flex justify-center gap-1">
-                <PhotoUploader employeeId={e.id} hasPhoto={!!photo} />
-                {photo && <form action={removeEmployeePhoto}><input type="hidden" name="id" value={e.id} /><button className="rounded-lg bg-white/90 px-2 py-1 text-xs text-rose-600 shadow hover:bg-white" aria-label="حذف الصورة">حذف</button></form>}
-              </div>
-            )}
-          </div>
-          <div className="min-w-0 flex-1 space-y-1.5 text-center sm:text-right">
-            <span dir="ltr" className="inline-block rounded-lg bg-gradient-to-br from-[#F8EBC8] to-gold-500 px-2.5 py-0.5 font-display text-sm font-extrabold tracking-wide text-navy-950">{empNo(e.number)}</span>
-            <h1 className="!text-white text-3xl font-bold">{e.fullName}</h1>
-            {e.fullNameEn && <p className="text-sm text-navy-200" dir="ltr">{e.fullNameEn}</p>}
-            <p className="text-navy-100">{e.jobTitle}{e.orgDepartment && <span className="text-navy-200"> — {e.orgDepartment}</span>}</p>
-            <div className="flex flex-wrap justify-center gap-2 sm:justify-start">
-              <Badge className={EMPLOYEE_STATUS_STYLES[e.status]}>{EMPLOYEE_STATUS_LABELS[e.status]}</Badge>
-              {e.position && <Badge className="bg-brand-600 text-white ring-brand-600">{e.position.title}</Badge>}
-              {e.manager && <Link href={`/employees/profiles/${e.manager.id}`} className="text-xs text-gold-300 hover:underline">المدير المباشر: {e.manager.fullName}</Link>}
-            </div>
-          </div>
-          <div className="flex flex-wrap justify-center gap-2 sm:flex-col">
-            {wa && <a href={wa} target="_blank" rel="noopener" className="btn-secondary"><MessageCircle size={16} className="text-emerald-600" /> واتساب</a>}
-            {canEdit && <Link href={`${base}/card`} className="btn-gold"><IdCard size={16} /> بطاقة الموظف</Link>}
-          </div>
-        </div>
-        <div className="grid grid-cols-2 gap-px border-t border-white/10 bg-white/10 lg:grid-cols-5">
-          {[
-            ["تاريخ الالتحاق", formatDate(e.hireDate)],
-            ["مدة الخدمة", serviceText(e.hireDate, e.terminationDate ?? undefined)],
-            ...(canEdit ? [
-              ["رصيد الإجازة السنوية", balance ? daysText(balance.remaining) : "—"],
-              ["الالتزام بالحضور (الشهر)", commitment === null ? "—" : `${commitment}%`],
-              ["آخر تقييم أداء", lastReview ? `${lastReview.overall.toFixed(1)} / 5 · ${periodLabel(lastReview.period)}` : "—"],
-            ] : []),
-          ].map(([label, value]) => (
-            <div key={label} className="bg-navy-900/60 p-4">
-              <div className="text-[11px] text-navy-200">{label}</div>
-              <div className="font-semibold text-white">{value}</div>
-            </div>
-          ))}
-        </div>
-      </section>
+      {/* رأس الملف بالتصميم الجديد (بترولي/ذهبي/مرجاني) */}
+      <EmployeeNx e={e} canEdit={canEdit} canManage={canManage} alerts={alerts} base={base} />
 
       {alerts.length > 0 && (
         <div className="card border-amber-200"><HrAlertsList alerts={alerts} hideName /></div>

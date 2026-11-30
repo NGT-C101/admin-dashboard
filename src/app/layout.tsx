@@ -17,6 +17,13 @@ import "@fontsource/noto-kufi-arabic/arabic-800.css";
 import "@fontsource/noto-kufi-arabic/latin-500.css";
 import "@fontsource/noto-kufi-arabic/latin-700.css";
 import "@fontsource/noto-kufi-arabic/latin-800.css";
+// أرقام وعناوين التصميم الجديد: Alexandria
+import "@fontsource/alexandria/arabic-500.css";
+import "@fontsource/alexandria/arabic-600.css";
+import "@fontsource/alexandria/arabic-700.css";
+import "@fontsource/alexandria/latin-500.css";
+import "@fontsource/alexandria/latin-600.css";
+import "@fontsource/alexandria/latin-700.css";
 import "./globals.css";
 import { BRAND } from "@/lib/brand";
 
@@ -28,7 +35,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ar" dir="rtl">
+    <html lang="ar" dir="rtl" suppressHydrationWarning>
+      <head>
+        {/* الوضع الفاتح/الداكن المحفوظ على الجهاز — يُطبَّق قبل الرسم حتى لا تومض الصفحة */}
+        <script dangerouslySetInnerHTML={{ __html: `try{var t=localStorage.getItem("ngt-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}` }} />
+      </head>
       <body className="font-sans antialiased">{children}</body>
     </html>
   );

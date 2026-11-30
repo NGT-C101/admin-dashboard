@@ -29,6 +29,7 @@ import { myQueueWhere } from "@/lib/letters";
 import { purchaseQueueWhere } from "@/lib/purchases";
 import { awaitingAcceptanceWhere, decidableExtensionsWhere, visibleTxWhere } from "@/lib/transactions";
 import { SECTIONS, findSection } from "@/lib/nav";
+import HomeNx from "@/components/nx/HomeNx";
 
 // لون مربع الأيقونة ثابت لكل مؤشر (اللون يتبع المؤشر لا ترتيبه)
 const mod = (k: ModuleKey) => MODULE_COLORS[k];
@@ -44,8 +45,9 @@ function lastMonths(n: number) {
 }
 const monthOf = (d: Date) => dateKey(riyadhToday(d)).slice(0, 7);
 
-export default async function HomePage() {
+export default async function HomePage({ searchParams }: { searchParams: Promise<{ p?: string; d?: string; g?: string }> }) {
   const user = await requireUser();
+  const sp = await searchParams;
   const occasions = await getOccasions(14);
   const open = { stage: { kind: "OPEN" as const } };
   const today = riyadhToday();
@@ -227,6 +229,9 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* مركز المتابعة بالتصميم الجديد — يبدأ تحت البانر مباشرة */}
+      <HomeNx user={user} sp={sp} actions={actions} />
 
       <AnnouncementsStrip items={strip} />
       {user.employeeId && me && me.status !== "TERMINATED" && <AttendanceWidget employeeId={user.employeeId} />}
