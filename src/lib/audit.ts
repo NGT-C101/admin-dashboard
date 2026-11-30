@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { baseDb } from "./db";
 
 // جداول لا تُسجَّل: السجل نفسه، الإشعارات، سجل التذكيرات
-const SKIP = new Set(["AuditLog", "Notification", "ReminderLog"]);
+const SKIP = new Set(["AuditLog", "Notification", "ReminderLog", "AnnouncementRead"]);
 // تحديثات تقنية لا معنى لتسجيلها (تُسجَّل محاولات الدخول من صفحة الدخول مباشرة)
 const NOISE = new Set(["updatedAt", "failedLogins", "lockedUntil", "lastLoginAt", "sessionVersion"]);
 const SENSITIVE = new Set(["passwordHash"]);
@@ -46,6 +46,7 @@ export const MODEL_LABELS: Record<string, string> = {
   PayrollRun: "مسير رواتب", Payslip: "قسيمة راتب", PerformanceReview: "تقييم أداء", HrRequest: "طلب موارد بشرية", EmployeeTask: "مهمة تهيئة / إنهاء خدمة",
   Letter: "خطاب", LetterEvent: "حركة خطاب", LetterTemplate: "قالب خطاب",
   AssetCategory: "تصنيف أصول", Asset: "أصل", Custody: "عهدة",
+  Announcement: "إعلان", AnnouncementFile: "مرفق إعلان",
   SalaryAdvance: "سلفة على الراتب", AdvanceRepayment: "سداد سلفة",
   Supplier: "مورد", PurchaseRequest: "طلب شراء", PurchaseItem: "بند شراء", SupplierQuote: "عرض مورد", PurchaseEvent: "حركة طلب شراء",
 };
@@ -54,7 +55,7 @@ export const MODEL_LABELS: Record<string, string> = {
 const LINKS: Record<string, string> = {
   Client: "/clients/directory/", Company: "/clients/companies/", Transaction: "/requests/all/", Quote: "/requests/quotes/",
   Employee: "/employees/profiles/", Letter: "/admin-affairs/correspondence/", Asset: "/admin-affairs/assets/",
-  PurchaseRequest: "/admin-affairs/procurement/", User: "/settings/users/", SalaryAdvance: "/employees/advances/",
+  PurchaseRequest: "/admin-affairs/procurement/", User: "/settings/users/", SalaryAdvance: "/employees/advances/", Announcement: "/announcements/",
 };
 export const recordHref = (model: string | null, id: string | null) => (model && id && LINKS[model] ? LINKS[model] + id : null);
 

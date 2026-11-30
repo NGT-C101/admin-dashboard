@@ -37,6 +37,7 @@ const COLUMNS = {
   Contract: ["title"],
   Document: ["title", "fileName"],
   User: ["name"],
+  Announcement: ["title", "body"],
 } as const;
 export type ArTable = keyof typeof COLUMNS;
 

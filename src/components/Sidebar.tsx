@@ -17,8 +17,8 @@ const ICONS = {
   folder: FolderOpen, wallet: Wallet, megaphone: Megaphone, clock: Clock,
 };
 
-export default function Sidebar({ sections, isAdmin, hasEmployee, pendingApprovals = 0, attendancePending = 0, advancesPending = 0, teamLead = false }: {
-  sections: Section[]; isAdmin: boolean; hasEmployee: boolean; pendingApprovals?: number; attendancePending?: number; advancesPending?: number;
+export default function Sidebar({ sections, isAdmin, hasEmployee, pendingApprovals = 0, attendancePending = 0, advancesPending = 0, announcementsUnread = 0, teamLead = false }: {
+  sections: Section[]; isAdmin: boolean; hasEmployee: boolean; pendingApprovals?: number; attendancePending?: number; advancesPending?: number; announcementsUnread?: number;
   teamLead?: boolean; // مدير مباشر بدون صلاحية على قسم الموظفين
 }) {
   const pathname = usePathname();
@@ -74,6 +74,10 @@ export default function Sidebar({ sections, isAdmin, hasEmployee, pendingApprova
           )}
           <Link href="/directory" className={linkCls(pathname === "/directory")}>
             <BookUser size={18} /> دليل الموظفين
+          </Link>
+          <Link href="/announcements" className={linkCls(pathname.startsWith("/announcements"))}>
+            <Megaphone size={18} /> الإعلانات
+            {announcementsUnread > 0 && <span className="mr-auto rounded-full bg-gold-500 px-2 text-xs font-bold text-navy-950" aria-label={`${announcementsUnread} غير مقروء`}>{announcementsUnread}</span>}
           </Link>
           {teamLead && (
             <Link href="/employees/performance" className={linkCls(pathname.startsWith("/employees/performance"))}>

@@ -1,3 +1,5 @@
+import { AnnouncementsStrip } from "@/components/announcements/AnnouncementParts";
+import { userDepartment, visibleWhere } from "@/lib/announcements";
 import { advanceQueueWhere } from "@/lib/advances";
 import Link from "next/link";
 import {
@@ -175,6 +177,20 @@ export default async function HomePage() {
     ...(user.isAdmin ? [{ title: "الإعدادات", href: "/settings/users", icon: Settings }] : []),
   ];
 
+  // شريط الإعلانات: المثبتة السارية + غير المقروءة + ما ينتظر إقراري (حتى 4)
+  const dept = await userDepartment(user);
+  const now = new Date();
+  const stripRows = await db.announcement.findMany({
+    where: { AND: [visibleWhere(user, dept), { OR: [
+      { pinned: true, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
+      { reads: { none: { userId: user.id } }, publishAt: { gte: new Date(now.getTime() - 14 * 86_400_000) } },
+      { requireAck: true, reads: { none: { userId: user.id, ackAt: { not: null } } } },
+    ] }] },
+    orderBy: [{ urgent: "desc" }, { publishAt: "desc" }], take: 4,
+    select: { id: true, title: true, body: true, category: true, urgent: true, requireAck: true, reads: { where: { userId: user.id }, select: { ackAt: true } } },
+  });
+  const strip = stripRows.map((a) => ({ ...a, unread: a.reads.length === 0, needsAck: a.requireAck && !a.reads[0]?.ackAt }));
+
   return (
     <div className="space-y-6">
       {/* البانر الرئيسي */}
@@ -212,6 +228,7 @@ export default async function HomePage() {
         </div>
       </section>
 
+      <AnnouncementsStrip items={strip} />
       {user.employeeId && me && me.status !== "TERMINATED" && <AttendanceWidget employeeId={user.employeeId} />}
       <OccasionsStrip items={occasions} linkTo={canAccess(user, SECTIONS.find((s) => s.slug === "employees")!) ? "profile" : "none"} />
 

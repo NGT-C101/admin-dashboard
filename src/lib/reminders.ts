@@ -263,6 +263,13 @@ export async function runDailyReminders(opts: { force?: boolean; now?: Date } = 
         console.error(`reminders/${name} failed`, e);
       }
     }
+    // التهاني التلقائية (ترحيب، ذكرى الخدمة، عيد الميلاد) ثم نشرها
+    try {
+      const { autoCongrats, publishDue } = await import("./announcements");
+      if (await autoCongrats(now)) await publishDue();
+    } catch (e) {
+      console.error("autoCongrats failed", e);
+    }
     console.log(`⏰ التذكيرات اليومية ${key}:`, JSON.stringify(result));
     return { ran: key, sent: result };
   } finally {

@@ -32,7 +32,7 @@ export async function globalSearch(user: CurrentUser, raw: string, take = 5): Pr
   const q = latinDigits(raw.trim().slice(0, 100));
   if (q.length < MIN_QUERY) return [];
   // البحث العربي المرن (أ/إ/ا، ة/ه، ى/ي، التشكيل): معرّفات مطابقة لكل جدول
-  const TABLES: ArTable[] = ["Client", "Company", "Transaction", "Quote", "Employee", "Letter", "Asset", "PurchaseRequest", "PurchaseItem"];
+  const TABLES: ArTable[] = ["Client", "Company", "Transaction", "Quote", "Employee", "Letter", "Asset", "PurchaseRequest", "PurchaseItem", "Announcement"];
   const A = await arLookup(q, TABLES);
   const ids = (t: ArTable) => arIn(A, t);
   const fk = <K extends string>(key: K, t: ArTable) => arIn(A, t, key);
@@ -148,6 +148,19 @@ export async function globalSearch(user: CurrentUser, raw: string, take = 5): Pr
     }).then((r) => ({
       key: "purchases", label: "طلبات الشراء", more: all ? `/admin-affairs/procurement?q=${enc}` : "/admin-affairs/procurement/mine",
       hits: r.map((p) => ({ id: p.id, title: `${purchaseNumber(p.number)} — ${p.title}`, sub: p.requestedBy.name, href: `/admin-affairs/procurement/${p.id}` })),
+    })));
+  }
+
+  // الإعلانات: لكل مستخدم ما يراه منها فقط
+  {
+    const { userDepartment, visibleWhere } = await import("./announcements");
+    const vis = visibleWhere(user, await userDepartment(user));
+    jobs.push(db.announcement.findMany({
+      where: { AND: [vis, { OR: [{ title: i(q) }, { body: i(q) }, ...ids("Announcement")] }] }, orderBy: { publishAt: "desc" }, take,
+      select: { id: true, title: true, publishAt: true },
+    }).then((r) => ({
+      key: "announcements", label: "الإعلانات", more: `/announcements?q=${enc}`,
+      hits: r.map((a) => ({ id: a.id, title: a.title, sub: null, href: `/announcements/${a.id}` })),
     })));
   }
 

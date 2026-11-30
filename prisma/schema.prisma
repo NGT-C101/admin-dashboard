@@ -105,6 +105,8 @@ model User {
   advancesManaged      SalaryAdvance[]        @relation("AdvanceManager")
   advancesApproved     SalaryAdvance[]        @relation("AdvanceApprover")
   advanceRepayments    AdvanceRepayment[]     @relation("AdvanceRepaymentCreator")
+  announcements        Announcement[]
+  announcementReads    AnnouncementRead[]
 }
 
 // ======================= العملاء والشركات =======================
@@ -1153,6 +1155,7 @@ enum NotificationKind {
   ATTENDANCE // الحضور والانصراف
   HR // طلبات الموارد البشرية
   CLIENT // العملاء (متابعات، مستندات، عقود)
+  ANNOUNCEMENT // الإعلانات الداخلية
 }
 
 model Notification {
@@ -1491,4 +1494,64 @@ model AdvanceRepayment {
   createdAt   DateTime      @default(now())
 
   @@unique([advanceId, payslipId])
+}
+
+// ======================= الإعلانات الداخلية =======================
+
+enum AnnouncementCategory {
+  GENERAL // إعلان عام
+  CIRCULAR // تعميم إداري
+  POLICY // سياسة أو لائحة
+  HOLIDAY // إجازة أو دوام
+  EVENT // فعالية أو مناسبة
+  CONGRATS // تهنئة
+}
+
+model Announcement {
+  id          String               @id @default(cuid())
+  title       String
+  body        String
+  category    AnnouncementCategory @default(GENERAL)
+  urgent      Boolean              @default(false) // يظهر بلون مميز
+  departments String[] // الإدارات المستهدفة (فارغة = الجميع)
+  requireAck  Boolean              @default(false) // يطلب «اطلعت وأقر»
+  pinned      Boolean              @default(false) // مثبت أعلى الرئيسية حتى expiresAt
+  publishAt   DateTime             @default(now()) // نشر مجدول
+  expiresAt   DateTime? // يختفي من الرئيسية بعده (يبقى في الأرشيف)
+  notifiedAt  DateTime? // متى أُرسلت الإشعارات
+  autoKey     String?              @unique // للتهاني التلقائية (منع التكرار)
+  createdBy   User?                @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdById String? // فارغ = تلقائي من النظام
+  archivedAt  DateTime?
+  files       AnnouncementFile[]
+  reads       AnnouncementRead[]
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+
+  @@index([publishAt])
+}
+
+model AnnouncementFile {
+  id             String       @id @default(cuid())
+  announcement   Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  announcementId String
+  fileName       String
+  mimeType       String
+  size           Int
+  storageKey     String       @unique
+  createdAt      DateTime     @default(now())
+}
+
+// قراءة الموظف للإعلان، وإقراره إن كان مطلوباً، وتهنئته 👏
+model AnnouncementRead {
+  announcement   Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  announcementId String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId         String
+  readAt         DateTime     @default(now())
+  ackAt          DateTime?
+  cheeredAt      DateTime? // 👏 (للتهاني)
+
+  @@id([announcementId, userId])
+  @@index([userId])
 }
