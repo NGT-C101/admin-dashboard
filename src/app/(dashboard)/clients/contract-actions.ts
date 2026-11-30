@@ -41,7 +41,19 @@ export async function createContract(_prev: FormState, formData: FormData): Prom
   if (!parsed.success) return { error: firstError(parsed.error) };
   const err = await check(parsed.data);
   if (err) return { error: err };
-  const c = await db.contract.create({ data: { ...parsed.data, createdById: user.id } });
+  // من قالب: نسخة من نص القالب + الخدمات كلها مختارة، ونهاية افتراضية بعد 12 شهراً
+  const t = formData.get("templateId") ? await db.contractTemplate.findUnique({ where: { id: String(formData.get("templateId")) } }) : null;
+  let endDate = parsed.data.endDate;
+  if (t && !endDate) {
+    endDate = new Date(parsed.data.startDate);
+    endDate.setUTCMonth(endDate.getUTCMonth() + 12);
+  }
+  const c = await db.contract.create({
+    data: {
+      ...parsed.data, endDate, createdById: user.id,
+      ...(t && { templateId: t.id, content: { title: t.title, preamble: t.preamble, clauses: t.clauses as object }, vars: { services: t.services } }),
+    },
+  });
   redirect(`/clients/contracts/${c.id}`);
 }
 

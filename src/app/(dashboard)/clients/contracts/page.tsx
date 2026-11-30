@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
-import { FileDown, Plus } from "lucide-react";
+import { FileText, FileDown, Plus } from "lucide-react";
 import ContractsTable, { CONTRACT_INCLUDE } from "@/components/ContractsTable";
 import PageHeader from "@/components/ui/PageHeader";
 import SearchBox from "@/components/ui/SearchBox";
@@ -53,6 +53,7 @@ export default async function ContractsPage({ searchParams }: { searchParams: Pr
           {/* تحميل ملف: لازم رابط عادي مش تنقّل بين الصفحات */}
           {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
           <a href="/api/export/contracts" className="btn-secondary"><FileDown size={16} /> تصدير Excel</a>
+          {can(user, "clients", "MANAGE") && <Link href="/clients/contracts/templates" className="btn-secondary"><FileText size={16} /> صيغ العقود</Link>}
           {can(user, "clients", "EDIT") && <Link href="/clients/contracts/new" className="btn-primary"><Plus size={16} /> عقد جديد</Link>}
         </>} />
       <div className="grid gap-4 sm:grid-cols-3">

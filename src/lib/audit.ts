@@ -47,6 +47,7 @@ export const MODEL_LABELS: Record<string, string> = {
   Letter: "خطاب", LetterEvent: "حركة خطاب", LetterTemplate: "قالب خطاب",
   AssetCategory: "تصنيف أصول", Asset: "أصل", Custody: "عهدة",
   Announcement: "إعلان", AnnouncementFile: "مرفق إعلان",
+  ContractTemplate: "صيغة عقد",
   GoalPlan: "خطة أهداف شهرية", Goal: "هدف",
   Violation: "مخالفة", ViolationType: "بند في لائحة الجزاءات", ViolationDeduction: "خصم جزاء",
   SalaryAdvance: "سلفة على الراتب", AdvanceRepayment: "سداد سلفة",

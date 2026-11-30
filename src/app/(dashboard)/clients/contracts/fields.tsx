@@ -28,7 +28,7 @@ export default function ContractFields({ contract, clients, clientId, companyId 
         <input name="title" required placeholder="مثال: باقة المتابعة الشهرية للمنصات الحكومية" defaultValue={contract?.title} className="input" />
       </Field>
       <Field label="النوع">
-        <select name="type" defaultValue={contract?.type ?? "ONE_TIME"} className="input">
+        <select name="type" defaultValue={contract?.type ?? "MONTHLY"} className="input">
           {Object.entries(CONTRACT_TYPE_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
       </Field>

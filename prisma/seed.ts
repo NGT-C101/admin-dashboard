@@ -4,6 +4,7 @@ import { PrismaClient, type StageKind } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { CATALOG, GENERAL_SERVICES, RETIRED_GENERAL } from "./catalog";
 import { DISCIPLINE_CATALOG } from "./discipline-catalog";
+import { MONTHLY_TEMPLATE } from "./contract-templates";
 
 const prisma = new PrismaClient();
 
@@ -63,6 +64,7 @@ async function main() {
   await markDeliveryStage();
   await seedStageColors();
   await seedDiscipline();
+  await seedContractTemplates();
   await acceptExistingTransactions();
   await seedLetterTemplates();
   await seedAssetCategories();
@@ -153,6 +155,15 @@ async function seedDiscipline() {
   }
   await prisma.appMeta.create({ data: { key: KEY, value: new Date().toISOString() } });
   console.log(`✔ لائحة المخالفات والجزاءات (${DISCIPLINE_CATALOG.length})`);
+}
+
+// مرة واحدة: قالب العقد الشهري (يُحرَّر من المنصة بعد ذلك)
+async function seedContractTemplates() {
+  const KEY = "contract-templates-v1";
+  if (await prisma.appMeta.findUnique({ where: { key: KEY } })) return;
+  if ((await prisma.contractTemplate.count()) === 0) await prisma.contractTemplate.create({ data: MONTHLY_TEMPLATE });
+  await prisma.appMeta.create({ data: { key: KEY, value: new Date().toISOString() } });
+  console.log("✔ قالب العقد الشهري");
 }
 
 // الهيكل القيادي الافتراضي لشركة استشارات إدارية (قابل للتعديل من المنصة)

@@ -373,25 +373,32 @@ enum ContractType {
 }
 
 model Contract {
-  id          String       @id @default(cuid())
-  number      Int          @unique @default(autoincrement())
-  client      Client       @relation(fields: [clientId], references: [id])
-  clientId    String
-  company     Company?     @relation(fields: [companyId], references: [id])
-  companyId   String?
-  title       String
-  type        ContractType @default(ONE_TIME)
-  value       Decimal?     @db.Decimal(12, 2) // القيمة (للباقة: القيمة الشهرية)
-  startDate   DateTime
-  endDate     DateTime?
-  autoRenew   Boolean      @default(false)
-  terms       String? // الشروط وطريقة الدفع
-  cancelledAt DateTime?
-  documents   Document[]
-  createdBy   User         @relation(fields: [createdById], references: [id])
-  createdById String
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
+  id           String            @id @default(cuid())
+  number       Int               @unique @default(autoincrement())
+  client       Client            @relation(fields: [clientId], references: [id])
+  clientId     String
+  company      Company?          @relation(fields: [companyId], references: [id])
+  companyId    String?
+  title        String
+  type         ContractType      @default(ONE_TIME)
+  value        Decimal?          @db.Decimal(12, 2) // القيمة (للباقة: القيمة الشهرية)
+  startDate    DateTime
+  endDate      DateTime?
+  autoRenew    Boolean           @default(false)
+  terms        String? // الشروط وطريقة الدفع
+  cancelledAt  DateTime?
+  documents    Document[]
+  createdBy    User              @relation(fields: [createdById], references: [id])
+  createdById  String
+  // نص العقد من قالب: نسخة من القالب وقت الإنشاء (قابلة للتعديل لهذا العقد) + البيانات المتغيرة
+  template     ContractTemplate? @relation(fields: [templateId], references: [id])
+  templateId   String?
+  content      Json? // { title, preamble, clauses: [{title, body}] }
+  vars         Json? // ممثل الطرف الثاني وهويته وصفته وجواله، المهل، الخدمات المختارة
+  approvedAt   DateTime? // اعتماد العقد: يظهر توقيع الطرف الأول وختمه في المطبوع
+  approvedById String?
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
 
   @@index([clientId])
   @@index([endDate])
@@ -1693,4 +1700,19 @@ model Goal {
   order        Int        @default(0)
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
+}
+
+// قالب عقد بنصوص ثابتة وخانات {{...}} تُملأ من بيانات العقد
+model ContractTemplate {
+  id        String       @id @default(cuid())
+  name      String
+  type      ContractType @default(MONTHLY)
+  title     String // عنوان العقد المطبوع
+  preamble  String // الديباجة والأطراف والتمهيد
+  services  String[] // الخدمات المقترحة (تُختار لكل عقد)
+  clauses   Json // [{ title, body }]
+  active    Boolean      @default(true)
+  contracts Contract[]
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
 }

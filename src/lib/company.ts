@@ -13,12 +13,20 @@ export type CompanyProfile = {
   iban: string;
   quoteValidityDays: number; // صلاحية عرض السعر الافتراضية
   quoteTerms: string; // شروط افتراضية تظهر في عرض السعر
+  // العقود
+  contractName: string; // اسم المنشأة في العقود (مثل: NGTC)
+  city: string; // مدينة إصدار السجل
+  repName: string; // ممثل المنشأة في العقود
+  repTitle: string; // صفته
+  signatureKey: string; // صورة توقيع الممثل (ملف في uploads)
+  stampKey: string; // صورة ختم المنشأة
 };
 
 export const DEFAULT_PROFILE: CompanyProfile = {
   legalName: "", vatNumber: "", crNumber: "", address: "", phone: "", email: "", bankName: "", iban: "",
   quoteValidityDays: 10,
   quoteTerms: "الأسعار بالريال السعودي. الرسوم الحكومية تُسدَّد للجهات المختصة ولا تدخل ضمن هذا العرض.",
+  contractName: "", city: "الرياض", repName: "", repTitle: "المدير العام", signatureKey: "", stampKey: "",
 };
 const KEY = "company-profile";
 
