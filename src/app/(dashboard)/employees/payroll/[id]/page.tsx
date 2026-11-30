@@ -57,7 +57,7 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
         {run.approvedAt && <span className="mr-auto text-xs text-neutral-500">اعتمده {run.approvedBy?.name} · {formatDateTime(run.approvedAt)}{run.paidAt && ` · صُرف ${formatDateTime(run.paidAt)}`}</span>}
       </div>
       {missingIban > 0 && <p className="text-sm text-amber-800 bg-amber-50 rounded-lg p-3">⚠️ {missingIban} موظف بدون رقم آيبان — لن تكتمل بياناتهم في ملف التحويل البنكي.</p>}
-      {draft && <p className="text-xs text-neutral-500">💡 بعد تعديل سجل الحضور أو رواتب الموظفين اضغط «إعادة الحساب». تبقى المبالغ اليدوية (الإضافي، المكافآت، الخصومات الأخرى) كما هي.</p>}
+      {draft && <p className="text-xs text-neutral-500">💡 بعد تعديل سجل الحضور أو رواتب الموظفين أو اعتماد سلفة جديدة اضغط «إعادة الحساب». تبقى المبالغ اليدوية (الإضافي، المكافآت، الخصومات الأخرى) كما هي، وتُخصم أقساط السلف تلقائياً وتُسجَّل كمسددة عند اعتماد المسير.</p>}
 
       <div className="space-y-3">
         {run.slips.map((s) => (
@@ -75,6 +75,7 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
                 <div><dt className="text-neutral-500">الغياب ({s.absenceDays ? daysText(s.absenceDays) : "لا يوجد"})</dt><dd className="font-medium text-rose-700">{n(s.absenceDeduction) ? `− ${formatSAR(s.absenceDeduction)}` : "—"}</dd></div>
                 <div><dt className="text-neutral-500">التأخير ({minutesText(s.lateMinutes)})</dt><dd className="font-medium text-rose-700">{n(s.lateDeduction) ? `− ${formatSAR(s.lateDeduction)}` : "—"}</dd></div>
                 <div><dt className="text-neutral-500">التأمينات</dt><dd className="font-medium text-rose-700">{n(s.gosiDeduction) ? `− ${formatSAR(s.gosiDeduction)}` : "—"}</dd></div>
+                {n(s.advanceDeduction) > 0 && <div><dt className="text-neutral-500">قسط سلفة</dt><dd className="font-medium text-rose-700">− {formatSAR(s.advanceDeduction)}</dd></div>}
               </dl>
               <div className="text-left min-w-32">
                 <div className="text-xs text-neutral-500">الصافي</div>
@@ -88,7 +89,7 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
                 <label className="text-xs space-y-1"><span className="block text-neutral-500">عمل إضافي</span><input name="overtime" inputMode="decimal" dir="ltr" defaultValue={n(s.overtime) || ""} className="input !py-1 w-28" /></label>
                 <label className="text-xs space-y-1"><span className="block text-neutral-500">مكافأة</span><input name="bonus" inputMode="decimal" dir="ltr" defaultValue={n(s.bonus) || ""} className="input !py-1 w-28" /></label>
                 <label className="text-xs space-y-1"><span className="block text-neutral-500">خصم آخر</span><input name="otherDeduction" inputMode="decimal" dir="ltr" defaultValue={n(s.otherDeduction) || ""} className="input !py-1 w-28" /></label>
-                <label className="text-xs space-y-1"><span className="block text-neutral-500">سبب الخصم</span><input name="otherDeductionNote" defaultValue={s.otherDeductionNote ?? ""} placeholder="مثال: قسط سلفة" className="input !py-1 w-40" /></label>
+                <label className="text-xs space-y-1"><span className="block text-neutral-500">سبب الخصم</span><input name="otherDeductionNote" defaultValue={s.otherDeductionNote ?? ""} placeholder="مثال: جزاء أو تلفيات" className="input !py-1 w-40" /></label>
                 <label className="text-xs space-y-1 flex-1 min-w-40"><span className="block text-neutral-500">ملاحظة على القسيمة</span><input name="note" defaultValue={s.note ?? ""} className="input !py-1" /></label>
               </ActionForm>
             ) : (n(s.overtime) || n(s.bonus) || n(s.otherDeduction)) ? (

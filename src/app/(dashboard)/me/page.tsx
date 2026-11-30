@@ -1,6 +1,9 @@
 import { redirect } from "next/navigation";
 import AttendanceWidget from "@/components/AttendanceWidget";
 import { HrRequestForm, HrRequestRow } from "@/components/hr/HrParts";
+import { AdvanceRequestForm, AdvanceRow } from "@/components/hr/AdvanceParts";
+import { OPEN_ADVANCE } from "@/lib/advances";
+import { totalWage } from "@/lib/hr";
 import Collapsible from "@/components/ui/Collapsible";
 import LeaveBalanceCard from "@/components/LeaveBalanceCard";
 import MonthAttendance from "@/components/MonthAttendance";
@@ -31,13 +34,18 @@ export default async function MyServicesPage() {
     where: { employeeId: e.id }, orderBy: { createdAt: "desc" }, take: 20,
     include: { employee: { select: { id: true, fullName: true } }, handledBy: { select: { name: true } } },
   });
-  const [requests, slips, reviews, custodies, purchases] = await Promise.all([
+  const [requests, slips, reviews, custodies, purchases, advances] = await Promise.all([
     db.leaveRequest.findMany({ where: { employeeId: e.id }, include: REQUEST_INCLUDE, orderBy: { createdAt: "desc" }, take: 30 }),
     db.payslip.findMany({ where: { employeeId: e.id, run: { status: { not: "DRAFT" } } }, include: { run: { select: { month: true } } }, orderBy: { run: { month: "desc" } }, take: 12 }),
     db.performanceReview.findMany({ where: { employeeId: e.id, status: { not: "DRAFT" } }, include: { reviewer: { select: { name: true } } }, orderBy: { periodStart: "desc" } }),
     db.custody.findMany({ where: { employeeId: e.id }, include: CUSTODY_INCLUDE, orderBy: { assignedAt: "desc" } }),
     db.purchaseRequest.findMany({ where: { requestedById: user.id }, orderBy: { number: "desc" }, take: 10, select: { id: true, number: true, title: true, status: true, createdAt: true } }),
+    db.salaryAdvance.findMany({
+      where: { employeeId: e.id }, orderBy: { createdAt: "desc" }, take: 10,
+      include: { employee: { select: { id: true, fullName: true } }, repayments: { select: { amount: true, payslipId: true } } },
+    }),
   ]);
+  const hasOpenAdvance = advances.some((a) => OPEN_ADVANCE.includes(a.status));
   const toAck = reviews.filter((r) => r.status === "SUBMITTED");
 
   return (
@@ -68,11 +76,20 @@ export default async function MyServicesPage() {
       </section>
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">طلبات الموارد البشرية</h2>
-        <Collapsible label="طلب تعريف بالراتب / شهادة خبرة / سلفة / تحديث بيانات"><HrRequestForm /></Collapsible>
+        <Collapsible label="طلب تعريف بالراتب / شهادة خبرة / تحديث بيانات"><HrRequestForm /></Collapsible>
         {hrReqs.length > 0 && (
           <div className="card"><ul className="divide-y divide-neutral-100">{hrReqs.map((r) => <HrRequestRow key={r.id} r={r} mine showEmployee={false} />)}</ul></div>
         )}
       </section>
+      {e.status !== "TERMINATED" && (
+        <section className="space-y-3">
+          <h2 className="text-lg font-semibold">السلف على الراتب</h2>
+          {hasOpenAdvance
+            ? <p className="text-sm text-navy-100">لديك سلفة مفتوحة؛ يمكنك طلب سلفة جديدة بعد سدادها.</p>
+            : <Collapsible label="طلب سلفة"><AdvanceRequestForm maxAmount={totalWage(e) || undefined} /></Collapsible>}
+          {advances.length > 0 && <div className="card"><ul className="divide-y divide-neutral-100">{advances.map((a) => <AdvanceRow key={a.id} a={a} showEmployee={false} />)}</ul></div>}
+        </section>
+      )}
       {slips.length > 0 && (
         <section className="space-y-3">
           <h2 className="text-lg font-semibold">قسائم رواتبي</h2>

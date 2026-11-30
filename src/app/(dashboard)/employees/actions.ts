@@ -1,5 +1,7 @@
 "use server";
 
+import { outstandingFor } from "@/lib/advances";
+import { formatSAR } from "@/lib/format";
 import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -169,6 +171,8 @@ export async function terminateEmployee(_prev: FormState, formData: FormData): P
   if (emp.userId) await db.user.update({ where: { id: emp.userId }, data: { active: false } });
   revalidatePath(`/employees/profiles/${id}`);
   revalidatePath("/employees/profiles");
+  const { total } = await outstandingFor(id);
+  if (total > 0) return { success: `تم تسجيل انتهاء الخدمة وإيقاف حساب الدخول. ⚠️ على الموظف سلفة متبقية ${formatSAR(total)} تُخصم من مستحقاته — سجّل التسوية من صفحة السلفة بعد الصرف.` };
   return { success: "تم تسجيل انتهاء الخدمة وإيقاف حساب الدخول" };
 }
 

@@ -81,10 +81,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ kind: st
       { header: "رقم الهوية / الإقامة", key: "nid", width: 16 }, { header: "البنك", key: "bank", width: 18 }, { header: "الآيبان", key: "iban", width: 30 },
       { header: "صافي الراتب", key: "net", money: true, width: 14 }, { header: "الأساسي", key: "basic", money: true, width: 12 },
       { header: "السكن", key: "housing", money: true, width: 12 }, { header: "بدلات أخرى", key: "allow", money: true, width: 12 }, { header: "الاستقطاعات", key: "ded", money: true, width: 12 },
+      { header: "منها أقساط سلف", key: "adv", money: true, width: 14 },
     ], run.slips.map((s, i) => ({
       i: i + 1, no: `EMP-${String(s.employee.number).padStart(4, "0")}`, name: s.employee.fullName, nid: s.employee.nationalId,
       bank: s.bankName, iban: s.iban, net: Number(s.net), basic: Number(s.basic), housing: Number(s.housing),
-      allow: Number(s.transport) + Number(s.otherAllowances) + Number(s.overtime) + Number(s.bonus), ded: Number(s.totalDeductions),
+      allow: Number(s.transport) + Number(s.otherAllowances) + Number(s.overtime) + Number(s.bonus), ded: Number(s.totalDeductions), adv: Number(s.advanceDeduction),
     })));
     return xlsxResponse(wb, `رواتب-NGT-${run.month}.xlsx`);
   }

@@ -2,7 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import type { Prisma } from "@prisma/client";
 import { z } from "zod";
+import { installmentFor, refreshAdvanceStatus } from "@/lib/advances";
 import { requireSection } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { type FormState, firstError, optionalMoney, optionalText } from "@/lib/forms";
@@ -12,12 +14,17 @@ import { getSchedule } from "@/lib/schedule";
 const reval = (id?: string) => { revalidatePath("/employees/payroll"); if (id) revalidatePath(`/employees/payroll/${id}`); revalidatePath("/me"); };
 
 async function generate(runId: string, month: string, keepManual: boolean) {
-  const [s, schedule, emps, old] = await Promise.all([
+  const [s, schedule, emps, old, advances] = await Promise.all([
     getPayrollSettings(), getSchedule(),
     db.employee.findMany({ where: eligibleWhere(month) }),
     db.payslip.findMany({ where: { runId } }),
+    db.salaryAdvance.findMany({ where: { status: "ACTIVE", startMonth: { lte: month } }, include: { repayments: true } }),
   ]);
   const prev = new Map(old.map((p) => [p.employeeId, p]));
+  // أقساط السلف الجارية لهذا الشهر (لا تُحتسب أقساط هذا المسير نفسه كمسددة)
+  const thisRun = new Set(old.map((p) => p.id));
+  const advanceDue = new Map<string, number>();
+  for (const a of advances) advanceDue.set(a.employeeId, (advanceDue.get(a.employeeId) ?? 0) + installmentFor(a, month, thisRun));
   await db.$transaction(async (tx) => {
     await tx.payslip.deleteMany({ where: { runId, employeeId: { notIn: emps.map((e) => e.id) } } });
     for (const e of emps) {
@@ -25,7 +32,8 @@ async function generate(runId: string, month: string, keepManual: boolean) {
       const p = keepManual ? prev.get(e.id) : undefined;
       // العمل الإضافي من الطلبات المعتمدة يُحدَّث تلقائياً، وإلا يبقى المبلغ اليدوي السابق
       const manual = { overtime: auto.overtimeMinutes > 0 ? auto.overtime : p?.overtime ?? 0, bonus: p?.bonus ?? 0, otherDeduction: p?.otherDeduction ?? 0, otherDeductionNote: p?.otherDeductionNote ?? null, note: p?.note ?? null };
-      const data = { ...auto, ...manual, ...totals({ ...auto, ...manual }) };
+      const advanceDeduction = Math.round((advanceDue.get(e.id) ?? 0) * 100) / 100;
+      const data = { ...auto, ...manual, advanceDeduction, ...totals({ ...auto, ...manual, advanceDeduction }) };
       await tx.payslip.upsert({ where: { runId_employeeId: { runId, employeeId: e.id } }, update: data, create: { runId, employeeId: e.id, ...data } });
     }
   }, { timeout: 60000 });
@@ -75,12 +83,39 @@ export async function setRunStatus(formData: FormData) {
   if (!run) return;
   const allowed: Record<string, string[]> = { DRAFT: ["APPROVED"], APPROVED: ["PAID", "DRAFT"], PAID: [] };
   if (!allowed[run.status].includes(to)) return;
-  await db.payrollRun.update({
-    where: { id: run.id },
-    data: to === "APPROVED" ? { status: "APPROVED", approvedById: user.id, approvedAt: new Date() }
-      : to === "PAID" ? { status: "PAID", paidAt: new Date() } : { status: "DRAFT", approvedById: null, approvedAt: null },
+  await db.$transaction(async (tx) => {
+    await tx.payrollRun.update({
+      where: { id: run.id },
+      data: to === "APPROVED" ? { status: "APPROVED", approvedById: user.id, approvedAt: new Date() }
+        : to === "PAID" ? { status: "PAID", paidAt: new Date() } : { status: "DRAFT", approvedById: null, approvedAt: null },
+    });
+    // اعتماد المسير = تسجيل أقساط السلف المخصومة؛ إرجاعه لمسودة = إلغاؤها
+    if (to === "APPROVED") await recordAdvanceInstallments(tx, run.id, run.month, user.id);
+    if (to === "DRAFT") {
+      const reps = await tx.advanceRepayment.findMany({ where: { payslip: { runId: run.id } }, select: { advanceId: true } });
+      await tx.advanceRepayment.deleteMany({ where: { payslip: { runId: run.id } } });
+      await refreshAdvanceStatus(tx, reps.map((r) => r.advanceId));
+    }
   });
   reval(run.id);
+}
+
+async function recordAdvanceInstallments(tx: Prisma.TransactionClient, runId: string, month: string, userId: string) {
+  const slips = await tx.payslip.findMany({ where: { runId, advanceDeduction: { gt: 0 } }, select: { id: true, employeeId: true, advanceDeduction: true } });
+  const touched: string[] = [];
+  for (const slip of slips) {
+    let left = Number(slip.advanceDeduction);
+    const advances = await tx.salaryAdvance.findMany({ where: { employeeId: slip.employeeId, status: "ACTIVE" }, include: { repayments: true }, orderBy: { approvedAt: "asc" } });
+    for (const a of advances) {
+      const due = Math.min(left, installmentFor(a, month));
+      if (due <= 0) continue;
+      await tx.advanceRepayment.create({ data: { advanceId: a.id, amount: due, kind: "PAYROLL", month, payslipId: slip.id, createdById: userId } });
+      touched.push(a.id);
+      left = Math.round((left - due) * 100) / 100;
+      if (left <= 0) break;
+    }
+  }
+  await refreshAdvanceStatus(tx, touched);
 }
 
 export async function deleteRun(formData: FormData) {

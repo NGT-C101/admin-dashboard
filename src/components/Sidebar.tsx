@@ -17,8 +17,8 @@ const ICONS = {
   folder: FolderOpen, wallet: Wallet, megaphone: Megaphone, clock: Clock,
 };
 
-export default function Sidebar({ sections, isAdmin, hasEmployee, pendingApprovals = 0, attendancePending = 0, teamLead = false }: {
-  sections: Section[]; isAdmin: boolean; hasEmployee: boolean; pendingApprovals?: number; attendancePending?: number;
+export default function Sidebar({ sections, isAdmin, hasEmployee, pendingApprovals = 0, attendancePending = 0, advancesPending = 0, teamLead = false }: {
+  sections: Section[]; isAdmin: boolean; hasEmployee: boolean; pendingApprovals?: number; attendancePending?: number; advancesPending?: number;
   teamLead?: boolean; // مدير مباشر بدون صلاحية على قسم الموظفين
 }) {
   const pathname = usePathname();
@@ -84,6 +84,13 @@ export default function Sidebar({ sections, isAdmin, hasEmployee, pendingApprova
             <Link href="/employees/leaves" className={linkCls(pathname === "/employees/leaves")}>
               <Inbox size={18} /> طلبات بانتظار موافقتي
               <span className="mr-auto rounded-full bg-brand-600 px-2 text-xs font-bold text-white">{pendingApprovals}</span>
+            </Link>
+          )}
+
+          {advancesPending > 0 && (
+            <Link href="/employees/advances?tab=queue" className={linkCls(pathname === "/employees/advances")}>
+              <Inbox size={18} /> سلف بانتظار قراري
+              <span className="mr-auto rounded-full bg-brand-600 px-2 text-xs font-bold text-white">{advancesPending}</span>
             </Link>
           )}
 

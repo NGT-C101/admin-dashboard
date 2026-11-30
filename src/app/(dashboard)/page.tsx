@@ -1,3 +1,4 @@
+import { advanceQueueWhere } from "@/lib/advances";
 import Link from "next/link";
 import {
   AlertTriangle, ArrowLeft, BellRing, Building, CalendarClock, CheckCircle2, ClipboardList, Clock, FolderOpen, Handshake,
@@ -58,7 +59,7 @@ export default async function HomePage() {
   const since = monthBounds(months[0]).start;
 
   const [clients, companies, openTx, overdueTx, myTx, clientAlerts, myFollowUps, staff, hrAlerts, onLeave, me,
-    pendingApprovals, myUpcoming, draftPayroll, recent, doneTx, cancelledTx, createdRows, doneEvents, awaitingDelivery, toAccept, toDecide, lettersQueue, lettersAssigned, myCustodyAck, purchaseQueue] = await Promise.all([
+    pendingApprovals, myUpcoming, draftPayroll, recent, doneTx, cancelledTx, createdRows, doneEvents, awaitingDelivery, toAccept, toDecide, lettersQueue, lettersAssigned, myCustodyAck, purchaseQueue, advanceQueue] = await Promise.all([
     db.client.count({ where: { archivedAt: null } }),
     db.company.count({ where: { client: { archivedAt: null } } }),
     db.transaction.count({ where: open }),
@@ -105,6 +106,7 @@ export default async function HomePage() {
     can(user, "admin-affairs") ? db.letter.count({ where: { direction: "INCOMING", status: "RECEIVED", assigneeId: user.id, actionDone: false } }) : 0,
     user.employeeId ? db.custody.count({ where: { employeeId: user.employeeId, status: "PENDING" } }) : 0,
     db.purchaseRequest.count({ where: purchaseQueueWhere(user) }),
+    db.salaryAdvance.count({ where: advanceQueueWhere(user) }),
   ]);
 
   const allStats = [
@@ -133,6 +135,7 @@ export default async function HomePage() {
     lettersAssigned > 0 && { tone: "sky", title: `${countText(lettersAssigned, ["خطاب وارد واحد محال", "خطابان واردان محالان", "خطابات واردة محالة", "خطاباً وارداً محالاً"])} إليك`, href: "/admin-affairs/correspondence?tab=in&status=assigned" },
     seeRequests && awaitingDelivery > 0 && { tone: "amber", title: `${countText(awaitingDelivery, ["معاملة واحدة", "معاملتان", "معاملات", "معاملة"])} بانتظار تسليم المخرجات للعميل`, href: "/requests/deliverables" },
     pendingApprovals > 0 && { tone: "amber", title: `${countText(pendingApprovals, ["طلب واحد", "طلبان", "طلبات", "طلباً"])} بانتظار موافقتك`, href: "/employees/leaves" },
+    advanceQueue > 0 && { tone: "amber", title: `${countText(advanceQueue, ["طلب سلفة واحد", "طلبا سلفة", "طلبات سلف", "طلب سلفة"])} بانتظار قرارك`, href: "/employees/advances?tab=queue" },
     draftPayroll && { tone: "amber", title: `مسير رواتب ${draftPayroll.month} بانتظار الاعتماد`, href: "/employees/payroll" },
     can(user, "clients") && myFollowUps > 0 && { tone: "sky", title: `${countText(myFollowUps, ["متابعة واحدة مستحقة", "متابعتان مستحقتان", "متابعات مستحقة", "متابعة مستحقة"])} مع العملاء`, href: "/clients/communications" },
     can(user, "clients") && clientAlerts.counts.expired > 0 && { tone: "rose", title: `${countText(clientAlerts.counts.expired, ["عنصر واحد منتهي الصلاحية", "عنصران منتهيا الصلاحية", "عناصر منتهية الصلاحية", "عنصراً منتهي الصلاحية"])} في تنبيهات العملاء`, href: "/clients/alerts" },

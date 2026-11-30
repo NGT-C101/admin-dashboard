@@ -6,7 +6,7 @@ import { z } from "zod";
 import type { LifecycleKind } from "@prisma/client";
 import { can, requireSection, requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { type FormState, firstError, optionalMoney, optionalText } from "@/lib/forms";
+import { type FormState, firstError, optionalText } from "@/lib/forms";
 import { totalWage } from "@/lib/hr";
 import { DEFAULT_TASKS, HR_STATUS_LABELS, HR_TYPE_LABELS, hrNumber } from "@/lib/hr-requests";
 import { notify, sectionUsers } from "@/lib/notifications";
@@ -56,14 +56,11 @@ export async function reissueCard(fd: FormData) {
 
 // ===== طلبات الموارد البشرية =====
 const requestSchema = z.object({
-  type: z.enum(["SALARY_CERT", "EMPLOYMENT_CERT", "EXPERIENCE_CERT", "SALARY_ADVANCE", "DATA_UPDATE", "OTHER"], { message: "يرجى اختيار نوع الطلب" }),
+  // السلفة لم تعد من هنا — لها دورة مستقلة في advance-actions.ts
+  type: z.enum(["SALARY_CERT", "EMPLOYMENT_CERT", "EXPERIENCE_CERT", "DATA_UPDATE", "OTHER"], { message: "يرجى اختيار نوع الطلب" }),
   addressee: optionalText,
-  amount: optionalMoney,
-  installments: z.string().optional().transform((v) => (v ? Number(v) : null)),
   details: optionalText,
-}).refine((d) => d.type !== "SALARY_ADVANCE" || (d.amount && Number(d.amount) > 0), { message: "يرجى إدخال مبلغ السلفة" })
-  .refine((d) => d.type !== "SALARY_ADVANCE" || (d.installments && d.installments >= 1 && d.installments <= 24), { message: "عدد الأقساط من 1 إلى 24" })
-  .refine((d) => !["DATA_UPDATE", "OTHER"].includes(d.type) || (d.details && d.details.length >= 5), { message: "يرجى توضيح الطلب" });
+}).refine((d) => !["DATA_UPDATE", "OTHER"].includes(d.type) || (d.details && d.details.length >= 5), { message: "يرجى توضيح الطلب" });
 
 export async function submitHrRequest(_prev: FormState, fd: FormData): Promise<FormState> {
   const user = await requireUser();
@@ -80,7 +77,6 @@ export async function submitHrRequest(_prev: FormState, fd: FormData): Promise<F
   const r = await db.hrRequest.create({
     data: {
       employeeId, type: d.type, addressee: d.addressee, details: d.details, createdById: user.id,
-      amount: d.type === "SALARY_ADVANCE" ? d.amount : null, installments: d.type === "SALARY_ADVANCE" ? d.installments : null,
     },
   });
   await notify({

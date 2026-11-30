@@ -23,16 +23,15 @@ export function HrRequestForm({ employees }: { employees?: { id: string; fullNam
         )}
         <Field label="نوع الطلب *">
           <select name="type" required defaultValue="SALARY_CERT" className="input">
-            {Object.entries(HR_TYPE_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            {/* السلف لها نموذج ودورة مستقلة (السلف على الراتب) */}
+            {Object.entries(HR_TYPE_LABELS).filter(([v]) => v !== "SALARY_ADVANCE").map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
         </Field>
         <Field label="الجهة الموجّه إليها (للخطابات)"><input name="addressee" placeholder="مثال: البنك الأهلي السعودي" className="input" /></Field>
-        <Field label="مبلغ السلفة (ريال)"><input name="amount" inputMode="decimal" dir="ltr" placeholder="للسلفة فقط" className="input" /></Field>
-        <Field label="عدد الأقساط"><input name="installments" type="number" min={1} max={24} placeholder="للسلفة فقط" className="input" /></Field>
         <Field label="تفاصيل" wide><textarea name="details" rows={2} placeholder="اختياري للخطابات، ومطلوب لتحديث البيانات والطلبات الأخرى" className="input" /></Field>
       </FieldGrid>
       <ul className="grid gap-1 text-xs text-neutral-500 sm:grid-cols-2">
-        {Object.entries(HR_TYPE_HINTS).map(([k, h]) => <li key={k}><b className="text-neutral-700">{HR_TYPE_LABELS[k as keyof typeof HR_TYPE_LABELS]}:</b> {h}</li>)}
+        {Object.entries(HR_TYPE_HINTS).filter(([k]) => k !== "SALARY_ADVANCE").map(([k, h]) => <li key={k}><b className="text-neutral-700">{HR_TYPE_LABELS[k as keyof typeof HR_TYPE_LABELS]}:</b> {h}</li>)}
       </ul>
     </ActionForm>
   );

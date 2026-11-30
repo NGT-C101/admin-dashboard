@@ -18,6 +18,7 @@ export const SECTIONS: Section[] = [
       { slug: "management", title: "الإدارة والمناصب القيادية" },
       { slug: "profiles", title: "سجل الموظفين" },
       { slug: "requests", title: "طلبات الموظفين" },
+      { slug: "advances", title: "السلف على الراتب" },
       { slug: "org-chart", title: "الهيكل التنظيمي" },
       { slug: "leaves", title: "الإجازات والأذونات" },
       { slug: "performance", title: "تقييم الأداء" },

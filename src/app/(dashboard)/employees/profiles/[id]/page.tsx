@@ -1,3 +1,4 @@
+import { advanceNumber, outstandingFor } from "@/lib/advances";
 import DateField, { MonthField } from "@/components/ui/DateField";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -84,6 +85,8 @@ export default async function EmployeePage({ params, searchParams }: {
   if (!e) notFound();
   const seeAssets = can(user, "admin-affairs");
   const openCustody = await db.custody.count({ where: { employeeId: e.id, ...OPEN_CUSTODY } });
+  // السلف الجارية: تظهر في تبويب الراتب وعند إنهاء الخدمة (تُخصم من المستحقات)
+  const advances = canManage ? await outstandingFor(e.id) : { list: [], total: 0 };
 
   const tabs = [
     { key: "overview", label: "البيانات الشخصية" },
@@ -345,6 +348,11 @@ export default async function EmployeePage({ params, searchParams }: {
             <ActionForm action={terminateEmployee} submitLabel="تأكيد انتهاء الخدمة" resetOnSuccess={false}>
               <input type="hidden" name="id" value={id} />
               <p className="text-sm text-amber-800 bg-amber-50 rounded-lg p-3">سيُوقف حساب دخول الموظف تلقائياً، ويبقى ملفه محفوظاً في السجل.</p>
+              {advances.total > 0 && (
+                <p role="alert" className="text-sm text-red-800 bg-red-50 rounded-lg p-3">
+                  على الموظف سلفة متبقية بمبلغ <b>{formatSAR(advances.total)}</b> — تُخصم من مستحقات نهاية الخدمة. بعد الصرف سجّل التسوية من صفحة السلفة.
+                </p>
+              )}
               <FieldGrid>
                 <Field label="تاريخ انتهاء الخدمة *"><DateField name="terminationDate" defaultValue={dateInputValue(new Date())} required /></Field>
                 <Field label="السبب *">
@@ -406,6 +414,12 @@ export default async function EmployeePage({ params, searchParams }: {
                   <div className="text-xs text-neutral-600">عند الاستقالة ({eosbResign.factor === 0 ? "لا يستحق قبل سنتين" : eosbResign.factor < 1 ? `${eosbResign.factor < 0.5 ? "ثلث" : "ثلثا"} المكافأة` : "المكافأة كاملة"})</div>
                   <div className="text-xl font-bold">{formatSAR(eosbResign.payable)}</div>
                 </div>
+                {advances.total > 0 && (
+                  <div className="rounded-lg bg-red-50 p-3 text-sm text-red-800 ring-1 ring-red-200">
+                    يُخصم من المستحقات باقي السلف: <b>{formatSAR(advances.total)}</b>
+                    {advances.list.map((a) => <Link key={a.id} href={`/employees/advances/${a.id}`} className="link mr-2">{advanceNumber(a.number)}</Link>)}
+                  </div>
+                )}
                 <p className="text-[11px] text-neutral-500">نصف أجر شهر عن كل سنة من السنوات الخمس الأولى، وأجر شهر كامل عن كل سنة بعدها. الأرقام استرشادية ويُرجع إلى المختص عند التسوية النهائية.</p>
               </div>
             )}
