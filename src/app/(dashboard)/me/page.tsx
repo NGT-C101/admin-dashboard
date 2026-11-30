@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { ViolationRow } from "@/components/hr/DisciplineParts";
 import AttendanceWidget from "@/components/AttendanceWidget";
 import { HrRequestForm, HrRequestRow } from "@/components/hr/HrParts";
 import { AdvanceRequestForm, AdvanceRow } from "@/components/hr/AdvanceParts";
@@ -34,7 +35,7 @@ export default async function MyServicesPage() {
     where: { employeeId: e.id }, orderBy: { createdAt: "desc" }, take: 20,
     include: { employee: { select: { id: true, fullName: true } }, handledBy: { select: { name: true } } },
   });
-  const [requests, slips, reviews, custodies, purchases, advances] = await Promise.all([
+  const [requests, slips, reviews, custodies, purchases, advances, violations] = await Promise.all([
     db.leaveRequest.findMany({ where: { employeeId: e.id }, include: REQUEST_INCLUDE, orderBy: { createdAt: "desc" }, take: 30 }),
     db.payslip.findMany({ where: { employeeId: e.id, run: { status: { not: "DRAFT" } } }, include: { run: { select: { month: true } } }, orderBy: { run: { month: "desc" } }, take: 12 }),
     db.performanceReview.findMany({ where: { employeeId: e.id, status: { not: "DRAFT" } }, include: { reviewer: { select: { name: true } } }, orderBy: { periodStart: "desc" } }),
@@ -44,7 +45,12 @@ export default async function MyServicesPage() {
       where: { employeeId: e.id }, orderBy: { createdAt: "desc" }, take: 10,
       include: { employee: { select: { id: true, fullName: true } }, repayments: { select: { amount: true, payslipId: true } } },
     }),
+    db.violation.findMany({
+      where: { employeeId: e.id, status: { not: "CANCELLED" } }, orderBy: { createdAt: "desc" }, take: 10,
+      include: { employee: { select: { id: true, fullName: true } }, type: { select: { name: true, category: true } } },
+    }),
   ]);
+  const toReply = violations.filter((v) => v.status === "PENDING_REPLY");
   const hasOpenAdvance = advances.some((a) => OPEN_ADVANCE.includes(a.status));
   const toAck = reviews.filter((r) => r.status === "SUBMITTED");
 
@@ -64,6 +70,12 @@ export default async function MyServicesPage() {
           </div>
         </section>
       ))}
+      {toReply.length > 0 && (
+        <section className="space-y-3 rounded-2xl border-2 border-red-400/50 p-4">
+          <h2 className="text-lg font-semibold">⚠️ مخالفة بانتظار إفادتك</h2>
+          <div className="card p-0"><ul className="divide-y divide-neutral-100">{toReply.map((v) => <ViolationRow key={v.id} v={v} showEmployee={false} />)}</ul></div>
+        </section>
+      )}
       {custodies.some((c) => c.status === "PENDING") && <CustodyList custodies={custodies.filter((c) => c.status === "PENDING")} employeeName={e.fullName} selfService />}
       <LeaveBalanceCard employee={e} />
       <section className="card p-5">
@@ -88,6 +100,12 @@ export default async function MyServicesPage() {
             ? <p className="text-sm text-navy-100">لديك سلفة مفتوحة؛ يمكنك طلب سلفة جديدة بعد سدادها.</p>
             : <Collapsible label="طلب سلفة"><AdvanceRequestForm maxAmount={totalWage(e) || undefined} /></Collapsible>}
           {advances.length > 0 && <div className="card"><ul className="divide-y divide-neutral-100">{advances.map((a) => <AdvanceRow key={a.id} a={a} showEmployee={false} />)}</ul></div>}
+        </section>
+      )}
+      {violations.length > toReply.length && (
+        <section className="space-y-3">
+          <h2 className="text-lg font-semibold">المخالفات والجزاءات</h2>
+          <div className="card p-0"><ul className="divide-y divide-neutral-100">{violations.filter((v) => v.status !== "PENDING_REPLY").map((v) => <ViolationRow key={v.id} v={v} showEmployee={false} />)}</ul></div>
         </section>
       )}
       {slips.length > 0 && (

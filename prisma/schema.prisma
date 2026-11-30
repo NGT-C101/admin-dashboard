@@ -107,6 +107,8 @@ model User {
   advanceRepayments    AdvanceRepayment[]     @relation("AdvanceRepaymentCreator")
   announcements        Announcement[]
   announcementReads    AnnouncementRead[]
+  violationsReported   Violation[]            @relation("ViolationReporter")
+  violationsDecided    Violation[]            @relation("ViolationDecider")
 }
 
 // ======================= العملاء والشركات =======================
@@ -533,6 +535,7 @@ model Employee {
   cardToken             String?                @unique // رمز التحقق من بطاقة الموظف (QR)
   hrRequests            HrRequest[]
   advances              SalaryAdvance[]
+  violations            Violation[]
   lifecycleTasks        EmployeeTask[]
   attendanceCorrections AttendanceCorrection[]
   attendanceMissions    AttendanceMission[]
@@ -671,34 +674,36 @@ model PayrollRun {
 }
 
 model Payslip {
-  id                 String             @id @default(cuid())
-  run                PayrollRun         @relation(fields: [runId], references: [id], onDelete: Cascade)
+  id                 String               @id @default(cuid())
+  run                PayrollRun           @relation(fields: [runId], references: [id], onDelete: Cascade)
   runId              String
-  employee           Employee           @relation(fields: [employeeId], references: [id])
+  employee           Employee             @relation(fields: [employeeId], references: [id])
   employeeId         String
-  paidDays           Int                @default(30) // أيام الاستحقاق (أساس 30 يوماً)
-  basic              Decimal            @default(0) @db.Decimal(12, 2)
-  housing            Decimal            @default(0) @db.Decimal(12, 2)
-  transport          Decimal            @default(0) @db.Decimal(12, 2)
-  otherAllowances    Decimal            @default(0) @db.Decimal(12, 2)
-  overtime           Decimal            @default(0) @db.Decimal(12, 2) // من العمل الإضافي المعتمد (قابل للتعديل)
-  overtimeMinutes    Int                @default(0) // دقائق العمل الإضافي المعتمدة في الشهر
-  bonus              Decimal            @default(0) @db.Decimal(12, 2) // يدوي
-  absenceDays        Int                @default(0) // غياب + إجازة بدون راتب
-  absenceDeduction   Decimal            @default(0) @db.Decimal(12, 2)
-  lateMinutes        Int                @default(0)
-  lateDeduction      Decimal            @default(0) @db.Decimal(12, 2)
-  gosiDeduction      Decimal            @default(0) @db.Decimal(12, 2)
-  otherDeduction     Decimal            @default(0) @db.Decimal(12, 2) // يدوي (سلفة مثلاً)
+  paidDays           Int                  @default(30) // أيام الاستحقاق (أساس 30 يوماً)
+  basic              Decimal              @default(0) @db.Decimal(12, 2)
+  housing            Decimal              @default(0) @db.Decimal(12, 2)
+  transport          Decimal              @default(0) @db.Decimal(12, 2)
+  otherAllowances    Decimal              @default(0) @db.Decimal(12, 2)
+  overtime           Decimal              @default(0) @db.Decimal(12, 2) // من العمل الإضافي المعتمد (قابل للتعديل)
+  overtimeMinutes    Int                  @default(0) // دقائق العمل الإضافي المعتمدة في الشهر
+  bonus              Decimal              @default(0) @db.Decimal(12, 2) // يدوي
+  absenceDays        Int                  @default(0) // غياب + إجازة بدون راتب
+  absenceDeduction   Decimal              @default(0) @db.Decimal(12, 2)
+  lateMinutes        Int                  @default(0)
+  lateDeduction      Decimal              @default(0) @db.Decimal(12, 2)
+  gosiDeduction      Decimal              @default(0) @db.Decimal(12, 2)
+  otherDeduction     Decimal              @default(0) @db.Decimal(12, 2) // يدوي (سلفة مثلاً)
   otherDeductionNote String?
-  gross              Decimal            @default(0) @db.Decimal(12, 2)
-  totalDeductions    Decimal            @default(0) @db.Decimal(12, 2)
-  net                Decimal            @default(0) @db.Decimal(12, 2)
+  gross              Decimal              @default(0) @db.Decimal(12, 2)
+  totalDeductions    Decimal              @default(0) @db.Decimal(12, 2)
+  net                Decimal              @default(0) @db.Decimal(12, 2)
   bankName           String?
   iban               String?
   note               String?
-  advanceDeduction   Decimal            @default(0) @db.Decimal(12, 2) // قسط السلفة (تلقائي)
+  advanceDeduction   Decimal              @default(0) @db.Decimal(12, 2) // قسط السلفة (تلقائي)
   advanceRepayments  AdvanceRepayment[]
+  penaltyDeduction   Decimal              @default(0) @db.Decimal(12, 2) // جزاءات الحسم (تلقائي، بحد أقصى أجر 5 أيام في الشهر)
+  penaltyDeductions  ViolationDeduction[]
 
   @@unique([runId, employeeId])
 }
@@ -1555,4 +1560,83 @@ model AnnouncementRead {
 
   @@id([announcementId, userId])
   @@index([userId])
+}
+
+// ======================= المخالفات والجزاءات =======================
+
+enum ViolationCategory {
+  ATTENDANCE // مواعيد العمل
+  WORK // تنظيم العمل
+  CONDUCT // سلوك العامل
+}
+
+// بند في لائحة الجزاءات: المخالفة وجزاؤها في المرة الأولى والثانية والثالثة والرابعة
+// steps: JSON [{kind, value}] — kind: NOTE | WARNING | DEDUCT_PERCENT | DEDUCT_DAYS | DEPRIVE | SUSPEND_DAYS | DISMISS_EOS | DISMISS
+model ViolationType {
+  id         String            @id @default(cuid())
+  category   ViolationCategory
+  name       String
+  steps      Json
+  order      Int               @default(0)
+  active     Boolean           @default(true)
+  violations Violation[]
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
+}
+
+enum ViolationStatus {
+  PENDING_REPLY // بانتظار رد الموظف
+  REPLIED // ردّ الموظف — بانتظار القرار
+  DECIDED // صدر الجزاء
+  DISMISSED // حُفظت دون جزاء
+  CANCELLED // أُلغيت
+}
+
+model Violation {
+  id              String               @id @default(cuid())
+  number          Int                  @unique @default(autoincrement()) // VIO-0001
+  employee        Employee             @relation(fields: [employeeId], references: [id])
+  employeeId      String
+  type            ViolationType        @relation(fields: [typeId], references: [id])
+  typeId          String
+  occurredAt      DateTime             @db.Date // تاريخ المخالفة
+  discoveredAt    DateTime             @db.Date // تاريخ اكتشافها (لا يُتهم العامل بعد 30 يوماً منه)
+  description     String
+  reportedBy      User                 @relation("ViolationReporter", fields: [reportedById], references: [id])
+  reportedById    String
+  status          ViolationStatus      @default(PENDING_REPLY)
+  replyDeadline   DateTime             @db.Date
+  reply           String?
+  repliedAt       DateTime?
+  replyPaper      Boolean              @default(false) // رد ورقي سجّلته الموارد البشرية
+  occurrence      Int? // رقم التكرار عند القرار (1-4)
+  penaltyKind     String?
+  penaltyValue    Decimal?             @db.Decimal(8, 2)
+  penaltyText     String? // نص الجزاء كما صدر
+  deductionAmount Decimal?             @db.Decimal(12, 2) // مبلغ الحسم (بحد أقصى أجر 5 أيام)
+  deductFrom      String? // أول شهر خصم YYYY-MM
+  decidedBy       User?                @relation("ViolationDecider", fields: [decidedById], references: [id])
+  decidedById     String?
+  decidedAt       DateTime?
+  decisionNote    String?
+  deductions      ViolationDeduction[]
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+
+  @@index([employeeId, status])
+  @@index([status])
+}
+
+// ما خُصم فعلاً من الجزاء في مسير معتمد
+model ViolationDeduction {
+  id          String    @id @default(cuid())
+  violation   Violation @relation(fields: [violationId], references: [id], onDelete: Cascade)
+  violationId String
+  payslip     Payslip   @relation(fields: [payslipId], references: [id], onDelete: Cascade)
+  payslipId   String
+  month       String
+  amount      Decimal   @db.Decimal(12, 2)
+  createdAt   DateTime  @default(now())
+
+  @@unique([violationId, payslipId])
 }

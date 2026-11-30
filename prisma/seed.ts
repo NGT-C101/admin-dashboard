@@ -3,6 +3,7 @@
 import { PrismaClient, type StageKind } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { CATALOG, GENERAL_SERVICES, RETIRED_GENERAL } from "./catalog";
+import { DISCIPLINE_CATALOG } from "./discipline-catalog";
 
 const prisma = new PrismaClient();
 
@@ -61,6 +62,7 @@ async function main() {
   await seedPositions();
   await markDeliveryStage();
   await seedStageColors();
+  await seedDiscipline();
   await acceptExistingTransactions();
   await seedLetterTemplates();
   await seedAssetCategories();
@@ -140,6 +142,17 @@ async function seedStageColors() {
   }
   await prisma.appMeta.create({ data: { key: KEY, value: new Date().toISOString() } });
   console.log(`✔ ألوان المراحل (${stages.length})`);
+}
+
+// مرة واحدة: لائحة المخالفات والجزاءات المبدئية (تُعدَّل من المنصة)
+async function seedDiscipline() {
+  const KEY = "discipline-v1";
+  if (await prisma.appMeta.findUnique({ where: { key: KEY } })) return;
+  if ((await prisma.violationType.count()) === 0) {
+    await prisma.violationType.createMany({ data: DISCIPLINE_CATALOG.map((t, order) => ({ ...t, order })) });
+  }
+  await prisma.appMeta.create({ data: { key: KEY, value: new Date().toISOString() } });
+  console.log(`✔ لائحة المخالفات والجزاءات (${DISCIPLINE_CATALOG.length})`);
 }
 
 // الهيكل القيادي الافتراضي لشركة استشارات إدارية (قابل للتعديل من المنصة)

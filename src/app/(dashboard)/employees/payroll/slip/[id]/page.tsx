@@ -23,7 +23,7 @@ export default async function SlipPage({ params }: { params: Promise<{ id: strin
   const earnings: [string, unknown][] = [["الراتب الأساسي", s.basic], ["بدل السكن", s.housing], ["بدل النقل", s.transport], ["بدلات أخرى", s.otherAllowances], ["عمل إضافي", s.overtime], ["مكافأة", s.bonus]];
   const deductions: [string, unknown][] = [
     [`غياب / إجازة بدون راتب (${daysText(s.absenceDays)})`, s.absenceDeduction], [`تأخير (${minutesText(s.lateMinutes)})`, s.lateDeduction],
-    ["التأمينات الاجتماعية", s.gosiDeduction], ["قسط سلفة على الراتب", s.advanceDeduction], [`خصومات أخرى${s.otherDeductionNote ? ` — ${s.otherDeductionNote}` : ""}`, s.otherDeduction],
+    ["التأمينات الاجتماعية", s.gosiDeduction], ["قسط سلفة على الراتب", s.advanceDeduction], ["جزاءات (حسب قرارات الجزاء)", s.penaltyDeduction], [`خصومات أخرى${s.otherDeductionNote ? ` — ${s.otherDeductionNote}` : ""}`, s.otherDeduction],
   ];
   const Rows = ({ rows }: { rows: [string, unknown][] }) => (
     <tbody>{rows.filter(([, v]) => n(v) !== 0).map(([l, v]) => <tr key={l} className="border-b border-neutral-100"><td className="py-1.5">{l}</td><td className="py-1.5 text-left">{formatSAR(v as never)}</td></tr>)}</tbody>

@@ -76,6 +76,7 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
                 <div><dt className="text-neutral-500">التأخير ({minutesText(s.lateMinutes)})</dt><dd className="font-medium text-rose-700">{n(s.lateDeduction) ? `− ${formatSAR(s.lateDeduction)}` : "—"}</dd></div>
                 <div><dt className="text-neutral-500">التأمينات</dt><dd className="font-medium text-rose-700">{n(s.gosiDeduction) ? `− ${formatSAR(s.gosiDeduction)}` : "—"}</dd></div>
                 {n(s.advanceDeduction) > 0 && <div><dt className="text-neutral-500">قسط سلفة</dt><dd className="font-medium text-rose-700">− {formatSAR(s.advanceDeduction)}</dd></div>}
+                {n(s.penaltyDeduction) > 0 && <div><dt className="text-neutral-500">جزاءات</dt><dd className="font-medium text-rose-700">− {formatSAR(s.penaltyDeduction)}</dd></div>}
               </dl>
               <div className="text-left min-w-32">
                 <div className="text-xs text-neutral-500">الصافي</div>

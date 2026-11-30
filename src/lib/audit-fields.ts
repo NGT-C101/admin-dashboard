@@ -22,6 +22,10 @@ export const FIELD_LABELS: Record<string, string> = {
   skipMonths: "الأشهر المؤجلة", exceptionNote: "سبب الاستثناء", rejectReason: "سبب الرفض", settledAt: "السداد الكامل", approvedAt: "الاعتماد",
   approvedById: "المعتمِد", managerDecidedAt: "قرار المدير", managerDecidedById: "المدير المباشر", requestedById: "مقدّم الطلب", advanceDeduction: "قسط السلفة",
   repayments: "السداد",
+  // المخالفات
+  occurredAt: "تاريخ المخالفة", discoveredAt: "تاريخ الاكتشاف", replyDeadline: "مهلة الرد", reply: "إفادة الموظف", repliedAt: "تاريخ الإفادة",
+  occurrence: "رقم التكرار", penaltyKind: "نوع الجزاء", penaltyValue: "قيمة الجزاء", penaltyText: "الجزاء", deductionAmount: "مبلغ الحسم",
+  deductFrom: "بداية الخصم", decisionNote: "ملاحظة القرار", steps: "جزاءات اللائحة", penaltyDeduction: "خصم الجزاءات",
   // الإعلانات
   category: "التصنيف", departments: "الإدارات المستهدفة", urgent: "عاجل", pinned: "مثبت", requireAck: "الإقرار بالاطلاع",
   publishAt: "موعد النشر", notifiedAt: "إرسال الإشعارات", createdById: "الناشر", mimeType: "نوع الملف", size: "الحجم",

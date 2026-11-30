@@ -1,4 +1,5 @@
 import { advanceNumber, outstandingFor } from "@/lib/advances";
+import { ViolationRow } from "@/components/hr/DisciplineParts";
 import DateField, { MonthField } from "@/components/ui/DateField";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -94,7 +95,7 @@ export default async function EmployeePage({ params, searchParams }: {
     ...(canEdit ? [{ key: "leave", label: "الإجازات والحضور" }, { key: "performance", label: "الأداء" }] : []),
     ...(canManage ? [{ key: "salary", label: "الراتب ومستحقات الخدمة" }, { key: "documents", label: "المستندات", count: e._count.documents }] : []),
     ...(canEdit || seeAssets ? [{ key: "custody", label: "العُهد", count: openCustody }] : []),
-    ...(canEdit ? [{ key: "lifecycle", label: "التهيئة وإنهاء الخدمة" }, { key: "hr", label: "طلبات الموارد البشرية" }] : []),
+    ...(canEdit ? [{ key: "lifecycle", label: "التهيئة وإنهاء الخدمة" }, { key: "hr", label: "طلبات الموارد البشرية" }, { key: "discipline", label: "الملف التأديبي" }] : []),
     ...(user.isAdmin ? [{ key: "access", label: "حساب الدخول والصلاحيات" }] : []),
   ];
   const tab = tabs.some((t) => t.key === sp.tab) ? sp.tab! : "overview";
@@ -232,6 +233,7 @@ export default async function EmployeePage({ params, searchParams }: {
       {tab === "custody" && (canEdit || seeAssets) && <CustodyTab />}
       {tab === "lifecycle" && canEdit && <LifecycleTab />}
       {tab === "hr" && canEdit && <HrTab />}
+      {tab === "discipline" && canEdit && <DisciplineTab />}
     </div>
   );
 
@@ -241,6 +243,20 @@ export default async function EmployeePage({ params, searchParams }: {
       <div className="grid gap-5 lg:grid-cols-2 [&>*]:min-w-0">
         <LifecycleCard employeeId={id} kind="ONBOARDING" tasks={tasks.filter((t) => t.kind === "ONBOARDING")} canEdit={canEdit} />
         <LifecycleCard employeeId={id} kind="OFFBOARDING" tasks={tasks.filter((t) => t.kind === "OFFBOARDING")} canEdit={canEdit} />
+      </div>
+    );
+  }
+
+  async function DisciplineTab() {
+    const list = await db.violation.findMany({ where: { employeeId: id }, include: { employee: { select: { id: true, fullName: true } }, type: { select: { name: true, category: true } } }, orderBy: { occurredAt: "desc" } });
+    const decided = list.filter((v) => v.status === "DECIDED");
+    return (
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm text-navy-100">{list.length ? `${list.length} مخالفة مسجّلة، صدر الجزاء في ${decided.length}` : "لا توجد مخالفات مسجّلة على هذا الموظف"}</p>
+          <Link href="/employees/discipline" className="btn-secondary !py-1.5">تسجيل مخالفة</Link>
+        </div>
+        {list.length > 0 && <div className="card p-0"><ul className="divide-y divide-neutral-100">{list.map((v) => <ViolationRow key={v.id} v={v} showEmployee={false} />)}</ul></div>}
       </div>
     );
   }
