@@ -28,6 +28,9 @@ export const FIELD_LABELS: Record<string, string> = {
   deductFrom: "بداية الخصم", decisionNote: "ملاحظة القرار", steps: "جزاءات اللائحة", penaltyDeduction: "خصم الجزاءات",
   // الأهداف
   metric: "طريقة القياس", target: "المستهدف", weight: "الوزن", manualValue: "المحقق", progressNote: "ملاحظة الإنجاز", agreedAt: "موافقة الموظف", employeeComment: "تعليق الموظف",
+  // التدريب والشهادات
+  provider: "الجهة المدرِّبة", hours: "الساعات", cost: "التكلفة", location: "المكان", certName: "الشهادة الممنوحة", certValidMonths: "صلاحية الشهادة (أشهر)",
+  completedAt: "رصد النتائج", score: "الدرجة", issuer: "الجهة المانحة", certNumber: "رقم الشهادة", issuedAt: "تاريخ الإصدار", courseId: "الدورة", enrollmentId: "الدورة",
   // الإعلانات
   category: "التصنيف", departments: "الإدارات المستهدفة", urgent: "عاجل", pinned: "مثبت", requireAck: "الإقرار بالاطلاع",
   publishAt: "موعد النشر", notifiedAt: "إرسال الإشعارات", createdById: "الناشر", mimeType: "نوع الملف", size: "الحجم",

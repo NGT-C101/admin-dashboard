@@ -23,6 +23,7 @@ export const SECTIONS: Section[] = [
       { slug: "org-chart", title: "الهيكل التنظيمي" },
       { slug: "leaves", title: "الإجازات والأذونات" },
       { slug: "goals", title: "الأهداف الشهرية" },
+      { slug: "training", title: "التدريب والشهادات" },
       { slug: "performance", title: "تقييم الأداء" },
       { slug: "payroll", title: "الرواتب والمستحقات" },
     ],

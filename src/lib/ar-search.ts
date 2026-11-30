@@ -38,6 +38,8 @@ const COLUMNS = {
   Document: ["title", "fileName"],
   User: ["name"],
   Announcement: ["title", "body"],
+  TrainingCourse: ["title", "provider"],
+  EmployeeCertificate: ["name", "issuer"],
 } as const;
 export type ArTable = keyof typeof COLUMNS;
 

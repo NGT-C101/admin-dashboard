@@ -4,6 +4,7 @@ import Link from "next/link";
 import MetricsPanel from "@/components/MetricsPanel";
 import PrintButton from "@/components/PrintButton";
 import ReviewView from "@/components/ReviewView";
+import TrainingInReview from "@/components/hr/TrainingInReview";
 import ScoreInput from "@/components/ScoreInput";
 import ActionForm from "@/components/ui/ActionForm";
 import { Field } from "@/components/ui/Field";
@@ -33,6 +34,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
           {can(user, "employees", "MANAGE") && <form action={reopenReview}><input type="hidden" name="id" value={r.id} /><button className="btn-secondary">إعادة فتح التقييم</button></form>}
           <PrintButton /></div>} />
         <ReviewView r={r} reviewerName={r.reviewer.name} />
+        <TrainingInReview employeeId={e.id} start={range.start} end={range.end} />
       </div>
     );
   }
@@ -55,6 +57,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
           <p className="text-sm">متوسط الإنجاز <b style={{ color: pctColor(goals.pct) }}>{pctText(goals.pct)}</b> في {goals.months} {goals.months === 1 ? "شهر" : "أشهر"} — يمثّل <b>50%</b> من الدرجة النهائية، والمعايير أدناه 50%.</p>
         ) : <p className="text-sm text-neutral-500">لا توجد أهداف شهرية معتمدة للموظف في هذه الفترة، فالدرجة النهائية = متوسط المعايير. <Link href={`/employees/goals/${e.id}`} className="link">وضع أهداف</Link></p>}
       </section>
+      <TrainingInReview employeeId={e.id} start={range.start} end={range.end} />
       <ActionForm action={saveReview} submitLabel="حفظ" resetOnSuccess={false} className="space-y-5">
         <input type="hidden" name="employeeId" value={e.id} /><input type="hidden" name="period" value={sp.period} />
         <section className="card p-5">

@@ -110,6 +110,8 @@ model User {
   violationsReported   Violation[]            @relation("ViolationReporter")
   violationsDecided    Violation[]            @relation("ViolationDecider")
   goalPlansSet         GoalPlan[]             @relation("GoalPlanSetter")
+  trainingCourses      TrainingCourse[]       @relation("TrainingCreator")
+  certificatesAdded    EmployeeCertificate[]  @relation("CertificateAdder")
 }
 
 // ======================= العملاء والشركات =======================
@@ -545,6 +547,8 @@ model Employee {
   advances              SalaryAdvance[]
   violations            Violation[]
   goalPlans             GoalPlan[]
+  trainings             TrainingEnrollment[]
+  certificates          EmployeeCertificate[]
   lifecycleTasks        EmployeeTask[]
   attendanceCorrections AttendanceCorrection[]
   attendanceMissions    AttendanceMission[]
@@ -1715,4 +1719,98 @@ model ContractTemplate {
   contracts Contract[]
   createdAt DateTime     @default(now())
   updatedAt DateTime     @updatedAt
+}
+
+// ======================= التدريب والشهادات =======================
+
+enum TrainingKind {
+  INTERNAL // داخلي تنظمه الشركة
+  EXTERNAL // لدى جهة تدريب خارجية
+  ONLINE // عن بُعد
+}
+
+enum TrainingStatus {
+  PLANNED // مخططة (أو جارية حسب التاريخ)
+  COMPLETED // انتهت ورُصدت النتائج
+  CANCELLED
+}
+
+enum TraineeStatus {
+  ENROLLED // مسجّل
+  COMPLETED // أتمّ الدورة
+  ABSENT // لم يحضر / لم يُتم
+  WITHDRAWN // انسحب أو أُلغي تسجيله
+}
+
+// دورة تدريبية تنظمها الشركة أو ترسل لها موظفين (TRN-0001)
+model TrainingCourse {
+  id              String               @id @default(cuid())
+  number          Int                  @unique @default(autoincrement())
+  title           String
+  provider        String? // الجهة المدرِّبة أو المدرب
+  kind            TrainingKind         @default(INTERNAL)
+  category        String? // المجال (مهارات، أنظمة حكومية، سلامة…)
+  startDate       DateTime             @db.Date
+  endDate         DateTime?            @db.Date
+  hours           Decimal?             @db.Decimal(6, 1) // ساعات التدريب
+  cost            Decimal?             @db.Decimal(12, 2) // التكلفة الإجمالية
+  location        String?
+  description     String?
+  status          TrainingStatus       @default(PLANNED)
+  certName        String? // اسم الشهادة التي تُمنح عند الإتمام (فارغ = لا شهادة)
+  certValidMonths Int? // صلاحية الشهادة بالأشهر (فارغ = لا تنتهي)
+  completedAt     DateTime?
+  createdBy       User                 @relation("TrainingCreator", fields: [createdById], references: [id])
+  createdById     String
+  trainees        TrainingEnrollment[]
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+
+  @@index([startDate])
+  @@index([status])
+}
+
+model TrainingEnrollment {
+  id          String               @id @default(cuid())
+  course      TrainingCourse       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  courseId    String
+  employee    Employee             @relation(fields: [employeeId], references: [id])
+  employeeId  String
+  status      TraineeStatus        @default(ENROLLED)
+  score       Int? // نتيجة التقييم أو الاختبار من 100
+  note        String?
+  certificate EmployeeCertificate?
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+
+  @@unique([courseId, employeeId])
+  @@index([employeeId])
+}
+
+// شهادة مهنية أو تدريبية لموظف (CRT-0001)، يدوية أو صادرة من دورة
+model EmployeeCertificate {
+  id           String              @id @default(cuid())
+  number       Int                 @unique @default(autoincrement())
+  employee     Employee            @relation(fields: [employeeId], references: [id])
+  employeeId   String
+  name         String
+  issuer       String? // الجهة المانحة
+  certNumber   String? // رقم الشهادة
+  issuedAt     DateTime?           @db.Date
+  expiresAt    DateTime?           @db.Date
+  hours        Decimal?            @db.Decimal(6, 1)
+  note         String?
+  enrollment   TrainingEnrollment? @relation(fields: [enrollmentId], references: [id], onDelete: SetNull)
+  enrollmentId String?             @unique
+  fileName     String?
+  mimeType     String?
+  size         Int?
+  storageKey   String?             @unique
+  addedBy      User                @relation("CertificateAdder", fields: [addedById], references: [id])
+  addedById    String
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+
+  @@index([employeeId])
+  @@index([expiresAt])
 }

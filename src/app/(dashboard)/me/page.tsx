@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { monthActuals, planPct } from "@/lib/goals";
 import { PctBar } from "@/components/hr/GoalParts";
 import { ViolationRow } from "@/components/hr/DisciplineParts";
+import EmployeeTraining from "@/components/hr/EmployeeTraining";
 import AttendanceWidget from "@/components/AttendanceWidget";
 import { HrRequestForm, HrRequestRow } from "@/components/hr/HrParts";
 import { AdvanceRequestForm, AdvanceRow } from "@/components/hr/AdvanceParts";
@@ -124,6 +125,7 @@ export default async function MyServicesPage() {
           <div className="card p-0"><ul className="divide-y divide-neutral-100">{violations.filter((v) => v.status !== "PENDING_REPLY").map((v) => <ViolationRow key={v.id} v={v} showEmployee={false} />)}</ul></div>
         </section>
       )}
+      <EmployeeTraining employeeId={e.id} mode="self" />
       {slips.length > 0 && (
         <section className="space-y-3">
           <h2 className="text-lg font-semibold">قسائم رواتبي</h2>

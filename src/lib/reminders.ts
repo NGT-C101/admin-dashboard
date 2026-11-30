@@ -7,6 +7,7 @@ import { managerUserOf, notify, sectionUsers } from "./notifications";
 import { quoteNumber } from "./quotes";
 import { DAY_MS, dateKey, riyadhToday } from "./time";
 import { DOC_TYPE_LABELS } from "./documents";
+import { getTrainingSettings } from "./training";
 
 export const REMINDER_HOUR = 8; // الساعة 8 صباحاً
 export const SOON_DAYS = 30; // المستندات والسجلات والعقود والإقامات: قبل 30 يوماً
@@ -209,7 +210,37 @@ async function hr(today: Date) {
     if (!(await once(`hr-doc:${d.id}:${dateKey(d.expiresAt!)}:${stage(d.expiresAt!, today)}`))) continue;
     box.add(hrManagers, { key: `doc:${d.id}`, title: `${DOC_TYPE_LABELS[d.type]}${d.title ? ` (${d.title})` : ""} — ${d.employee!.fullName}: ${whenText(d.expiresAt!, today)}`, href: `/employees/profiles/${d.employee!.id}` });
   }
-  return deliver(box, "HR", (n) => `${plural(n, ["تنبيه واحد", "تنبيهان", "تنبيهات", "تنبيهاً"])} للموارد البشرية: إقامات أو هويات أو جوازات أو عقود قارب موعد انتهائها أو تجاوزته`, "/employees/profiles");
+  return (
+    (await deliver(box, "HR", (n) => `${plural(n, ["تنبيه واحد", "تنبيهان", "تنبيهات", "تنبيهاً"])} للموارد البشرية: إقامات أو هويات أو جوازات أو عقود قارب موعد انتهائها أو تجاوزته`, "/employees/profiles")) +
+    (await certificates(today))
+  );
+}
+
+// الشهادات المهنية والتدريبية: تذكير قبل الانتهاء بالمدد المحددة (افتراضياً 60 و30 و7 أيام) ثم عند الانتهاء
+async function certificates(today: Date) {
+  const { remindDays } = await getTrainingSettings();
+  const max = Math.max(...remindDays);
+  const [certs, hrUsers] = await Promise.all([
+    db.employeeCertificate.findMany({
+      where: { employee: { status: { not: "TERMINATED" } }, expiresAt: { gte: new Date(today.getTime() - 7 * DAY_MS), lt: new Date(today.getTime() + (max + 1) * DAY_MS) } },
+      select: { id: true, name: true, expiresAt: true, employee: { select: { id: true, fullName: true, userId: true } } },
+    }),
+    sectionUsers("employees", "EDIT"),
+  ]);
+  const mine = new Inbox(), team = new Inbox();
+  for (const c of certs) {
+    const left = Math.round((c.expiresAt!.getTime() - today.getTime()) / DAY_MS);
+    // المرحلة الحالية: «منتهية» أو أقرب مدة تذكير لم يتجاوزها المتبقي (60 ← 30 ← 7)
+    const step = left < 0 ? "expired" : [...remindDays].sort((a, b) => a - b).find((d) => left <= d);
+    if (step === undefined || !(await once(`cert:${c.id}:${dateKey(c.expiresAt!)}:${step}`))) continue;
+    const when = left < 0 ? `انتهت في ${formatDate(c.expiresAt!)}` : left === 0 ? "تنتهي اليوم" : `تنتهي في ${formatDate(c.expiresAt!)}`;
+    mine.add([c.employee.userId], { key: c.id, title: `شهادتك «${c.name}»: ${when} — يرجى تجديدها`, href: "/me" });
+    team.add(hrUsers.filter((u) => u !== c.employee.userId), { key: c.id, title: `شهادة «${c.name}» — ${c.employee.fullName}: ${when}`, href: `/employees/training/certs/${c.id}` });
+  }
+  return (
+    (await deliver(mine, "HR", (n) => `${plural(n, ["شهادة", "شهادتان", "شهادات", "شهادة"])} من شهاداتك قارب موعد انتهائها`, "/me")) +
+    (await deliver(team, "HR", (n) => `${plural(n, ["شهادة", "شهادتان", "شهادات", "شهادة"])} للموظفين قارب موعد انتهائها أو انتهت`, "/employees/training?tab=certs&f=soon"))
+  );
 }
 
 // —————————————————— الأصول والعُهد ——————————————————

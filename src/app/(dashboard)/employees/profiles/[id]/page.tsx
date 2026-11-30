@@ -1,5 +1,6 @@
 import { advanceNumber, outstandingFor } from "@/lib/advances";
 import { ViolationRow } from "@/components/hr/DisciplineParts";
+import EmployeeTraining from "@/components/hr/EmployeeTraining";
 import DateField, { MonthField } from "@/components/ui/DateField";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -93,6 +94,7 @@ export default async function EmployeePage({ params, searchParams }: {
     { key: "overview", label: "البيانات الشخصية" },
     { key: "job", label: "البيانات الوظيفية" },
     ...(canEdit ? [{ key: "leave", label: "الإجازات والحضور" }, { key: "performance", label: "الأداء" }] : []),
+    { key: "training", label: "التدريب والشهادات" },
     ...(canManage ? [{ key: "salary", label: "الراتب ومستحقات الخدمة" }, { key: "documents", label: "المستندات", count: e._count.documents }] : []),
     ...(canEdit || seeAssets ? [{ key: "custody", label: "العُهد", count: openCustody }] : []),
     ...(canEdit ? [{ key: "lifecycle", label: "التهيئة وإنهاء الخدمة" }, { key: "hr", label: "طلبات الموارد البشرية" }, { key: "discipline", label: "الملف التأديبي" }] : []),
@@ -234,6 +236,7 @@ export default async function EmployeePage({ params, searchParams }: {
       {tab === "lifecycle" && canEdit && <LifecycleTab />}
       {tab === "hr" && canEdit && <HrTab />}
       {tab === "discipline" && canEdit && <DisciplineTab />}
+      {tab === "training" && <EmployeeTraining employeeId={e.id} mode="hr" canEdit={canEdit} />}
     </div>
   );
 
