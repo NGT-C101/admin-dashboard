@@ -4,6 +4,7 @@ import Image from "next/image";
 import { startTransition, useActionState, useEffect, useState } from "react";
 import { Eye, EyeOff, Handshake, Lock, LogIn, Rocket, ShieldCheck, TrendingUp, User } from "lucide-react";
 import { BRAND } from "@/lib/brand";
+import ShineLogo from "@/components/ui/ShineLogo";
 import { login } from "./actions";
 
 const FEATURES = [
@@ -33,9 +34,9 @@ export default function LoginPage() {
         >
           <div className="flex flex-col items-center gap-2 text-center">
             <Image src={BRAND.landmarks} alt="" width={1080} height={705} priority className="-mt-2 mb-1 h-auto w-56 lg:hidden" />
-            <Image src={BRAND.logoOnLight} alt={BRAND.short} width={180} height={100} priority className="h-auto w-36" />
+            <ShineLogo src={BRAND.logoOnLight} alt={BRAND.short} width={180} height={100} priority className="h-20" glow="rgba(177,3,2,0.35)" />
             <p className="text-sm font-semibold text-navy-800">{BRAND.tagline}</p>
-            <p className="font-display text-lg font-bold text-gold-600 lg:hidden">{BRAND.slogan}</p>
+            <p className="font-display text-lg font-bold lg:hidden"><span className="slogan-live on-light">{BRAND.slogan}</span></p>
           </div>
 
           <div className="mt-6 text-center">
@@ -91,7 +92,7 @@ export default function LoginPage() {
           <div className="space-y-2">
             <p className="font-display text-4xl font-bold">مرحباً بك في</p>
             <p className="font-display text-7xl font-extrabold leading-snug text-gold-gradient drop-shadow">منصة NGT</p>
-            <p className="font-display text-3xl font-bold">{BRAND.slogan}</p>
+            <p className="font-display text-3xl font-bold"><span className="slogan-live">{BRAND.slogan}</span></p>
             <div className="mx-auto mt-4 h-0.5 w-48 bg-gradient-to-l from-transparent via-gold-400 to-transparent" />
           </div>
           <ul className="mt-6 grid grid-cols-4 gap-3">

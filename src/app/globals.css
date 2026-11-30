@@ -288,3 +288,38 @@ a.nx-chip:hover, button.nx-chip:hover { border-color: var(--nx-gold); color: var
 /* الحقول داخل التصميم الجديد تأخذ ألوانه (بدل ألوان البطاقات البيضاء العامة) */
 .app-shell .nx :is(select, input) { color: var(--nx-fg); }
 .app-shell .nx :is(select, input)::placeholder { color: var(--nx-faint); }
+
+/* ========== إضاءة متحركة على الشعار (صفحة الدخول والقائمة الجانبية) ========== */
+.logo-shine { position: relative; display: inline-block; isolation: isolate; animation: logo-glow 4.8s ease-in-out infinite; }
+.logo-shine__sweep {
+  position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(115deg, transparent 0%, transparent 38%, rgba(255, 244, 214, 0.15) 44%, rgba(255, 236, 190, 0.95) 50%, rgba(255, 244, 214, 0.15) 56%, transparent 62%, transparent 100%);
+  background-size: 260% 100%; background-repeat: no-repeat;
+  -webkit-mask: var(--logo-mask) center / contain no-repeat; mask: var(--logo-mask) center / contain no-repeat;
+  mix-blend-mode: screen; animation: logo-sweep 4.8s cubic-bezier(.45, .05, .25, 1) infinite;
+}
+@keyframes logo-sweep { 0%, 38% { background-position: 130% 0; } 72%, 100% { background-position: -30% 0; } }
+@keyframes logo-glow { 0%, 100% { filter: drop-shadow(0 0 0 transparent); } 55% { filter: drop-shadow(0 0 10px var(--logo-glow)); } }
+@media (prefers-reduced-motion: reduce) { .logo-shine, .logo-shine__sweep { animation: none; } .logo-shine__sweep { display: none; } }
+@media print { .logo-shine__sweep { display: none; } .logo-shine { animation: none; } }
+
+/* ========== شعار «نطور شركات الغد» حيّ: يتنفّس (يكبر ويصغر) مع بريق ذهبي يعبره ونجمة تلمع ========== */
+.slogan-live {
+  display: inline-block; position: relative; transform-origin: center;
+  background-image: linear-gradient(100deg, #b8862f 0%, #e5bb63 22%, #f0d08a 36%, #fff7e0 46%, #f0d08a 56%, #e5bb63 72%, #b8862f 100%);
+  background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 6px rgba(240, 208, 138, 0.35));
+  animation: slogan-shimmer 3.6s linear infinite, slogan-breathe 3.6s ease-in-out infinite;
+}
+.slogan-live.on-light { background-image: linear-gradient(100deg, #8f6620 0%, #b8862f 25%, #d4a548 40%, #f6e2b0 48%, #d4a548 56%, #b8862f 75%, #8f6620 100%); filter: drop-shadow(0 0 4px rgba(184, 134, 47, 0.25)); }
+.slogan-live::after {
+  content: ""; position: absolute; top: -0.18em; left: -0.35em; width: 0.42em; height: 0.42em; pointer-events: none;
+  background: radial-gradient(circle, #fffaf0 0 18%, #f0d08a 40%, transparent 70%);
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+  animation: slogan-twinkle 3.6s ease-in-out infinite;
+}
+@keyframes slogan-shimmer { from { background-position: 125% 0; } to { background-position: -125% 0; } }
+@keyframes slogan-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+@keyframes slogan-twinkle { 0%, 35%, 100% { opacity: 0; transform: scale(0.3) rotate(0deg); } 50% { opacity: 1; transform: scale(1) rotate(45deg); } 65% { opacity: 0; transform: scale(0.4) rotate(90deg); } }
+@media (prefers-reduced-motion: reduce) { .slogan-live, .slogan-live::after { animation: none; } }
+@media print { .slogan-live { animation: none; filter: none; } .slogan-live::after { display: none; } }

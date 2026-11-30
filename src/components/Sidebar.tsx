@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -9,6 +8,7 @@ import {
   Megaphone, Menu, Gavel, Target, Settings, Users, Wallet, X,
 } from "lucide-react";
 import { BRAND } from "@/lib/brand";
+import ShineLogo from "@/components/ui/ShineLogo";
 import type { Section } from "@/lib/nav";
 import Skyline from "@/components/ui/Skyline";
 import { MODULE_COLORS, SECTION_MODULE, moduleOfPath } from "@/lib/module-colors";
@@ -54,7 +54,7 @@ export default function Sidebar({ sections, isAdmin, hasEmployee, pendingApprova
       >
         <div className="flex items-center justify-between px-4 h-20">
           <Link href="/" className="flex items-center gap-3">
-            <Image src={BRAND.logoOnDark} alt={BRAND.short} width={72} height={40} priority className="h-9 w-auto" />
+            <ShineLogo src={BRAND.logoOnDark} alt={BRAND.short} width={72} height={40} priority className="h-9" />
             <span className="text-xs leading-tight text-navy-200">{BRAND.tagline}</span>
           </Link>
           <button onClick={() => setMobileOpen(false)} className="lg:hidden text-neutral-400" aria-label="إغلاق">
@@ -171,7 +171,7 @@ export default function Sidebar({ sections, isAdmin, hasEmployee, pendingApprova
 
         <div className="relative h-24 shrink-0 overflow-hidden border-t border-white/10">
           <Skyline sky={false} className="absolute inset-x-0 bottom-0 h-full w-full opacity-60" />
-          <p className="relative pt-3 text-center font-display text-sm font-bold text-gold-gradient">{BRAND.slogan}</p>
+          <p className="relative pt-3 text-center font-display text-sm font-bold"><span className="slogan-live">{BRAND.slogan}</span></p>
         </div>
       </aside>
     </>
