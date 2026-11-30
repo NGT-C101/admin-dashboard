@@ -1,10 +1,12 @@
 import { redirect } from "next/navigation";
 import type { Prisma } from "@prisma/client";
 import { AdvanceRequestForm, AdvanceRow, RecordAdvanceForm } from "@/components/hr/AdvanceParts";
+import Link from "next/link";
+import { CalendarClock, HandCoins, Inbox, Wallet } from "lucide-react";
 import Collapsible from "@/components/ui/Collapsible";
+import Kpi from "@/components/ui/Kpi";
 import PageHeader from "@/components/ui/PageHeader";
 import SearchBox from "@/components/ui/SearchBox";
-import Tabs from "@/components/ui/Tabs";
 import { arIn, arLookup } from "@/lib/ar-search";
 import { advanceQueueWhere, canApproveAdvance, defaultStartMonth, remainingOf } from "@/lib/advances";
 import { requireUser } from "@/lib/auth";
@@ -45,13 +47,14 @@ export default async function AdvancesPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="space-y-6">
-      <PageHeader title="السلف على الراتب" crumbs={[{ label: "الموظفين" }, { label: "السلف" }]} />
+      <PageHeader title="السلف على الراتب" crumbs={[{ label: "الموظفين", href: "/employees/profiles" }, { label: "السلف على الراتب" }]} />
 
       {hr && (
-        <div className="grid gap-3 sm:grid-cols-3">
-          <div className="card-dark p-4"><div className="text-sm text-navy-100">بانتظار إجرائي</div><div className="stat-value text-white">{queueCount}</div></div>
-          <div className="card-dark p-4"><div className="text-sm text-navy-100">سلف جارية</div><div className="stat-value text-white">{active.length}</div><div className="text-xs font-semibold text-gold-300 tabular-nums">المتبقي {formatSAR(outstanding)}</div></div>
-          <div className="card-dark p-4"><div className="text-sm text-navy-100">أقساط {monthLabel(month)}</div><div className="stat-value text-white tabular-nums">{formatSAR(dueThisMonth)}</div></div>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Kpi label="بانتظار إجرائي" value={queueCount} tone={queueCount ? "text-amber-300" : "text-white"} icon={Inbox} />
+          <Kpi label="سلف جارية" value={active.length} tone="text-sky-300" icon={HandCoins} />
+          <Kpi label="إجمالي المتبقي على الموظفين" value={formatSAR(outstanding)} tone="text-gold-300" icon={Wallet} />
+          <Kpi label={`أقساط ${monthLabel(month)}`} value={formatSAR(dueThisMonth)} tone="text-emerald-300" icon={CalendarClock} hint="تُخصم من مسير الشهر" />
         </div>
       )}
 
@@ -62,11 +65,11 @@ export default async function AdvancesPage({ searchParams }: { searchParams: Pro
         </div>
       )}
 
-      <Tabs base="/employees/advances" current={tab} tabs={[
-        { key: "queue", label: "بانتظار إجرائي", count: queueCount },
-        ...(hr ? [{ key: "active", label: "الجارية", count: active.length }, { key: "settled", label: "المسددة" }] : []),
-        { key: "all", label: "الكل" },
-      ]} />
+      <div className="flex flex-wrap gap-2">
+        {([["queue", `بانتظار إجرائي${queueCount ? ` (${queueCount})` : ""}`], ...(hr ? [["active", `الجارية (${active.length})`], ["settled", "المسددة"]] : []), ["all", "الكل"]] as [string, string][]).map(([k, l]) => (
+          <Link key={k} href={`/employees/advances?tab=${k}`} className={`rounded-full px-3 py-1.5 text-sm border ${tab === k ? "bg-gold-500 border-gold-500 text-navy-950 font-semibold" : "border-white/20 text-navy-100 hover:bg-white/10"}`}>{l}</Link>
+        ))}
+      </div>
       <SearchBox placeholder="اسم الموظف أو رقم السلفة" defaultValue={q}>
         <input type="hidden" name="tab" value={tab} />
       </SearchBox>

@@ -3,7 +3,9 @@ import { notFound, redirect } from "next/navigation";
 import {
   cancelActiveAdvance, cancelAdvance, hrDecision, managerDecision, recordRepayment, rescheduleAdvance, toggleSkipMonth,
 } from "../../advance-actions";
+import { CheckCircle2, HandCoins, Wallet } from "lucide-react";
 import ActionForm from "@/components/ui/ActionForm";
+import Kpi from "@/components/ui/Kpi";
 import Badge from "@/components/ui/Badge";
 import { MonthField } from "@/components/ui/DateField";
 import { Field, FieldGrid } from "@/components/ui/Field";
@@ -56,7 +58,7 @@ export default async function AdvancePage({ params }: { params: Promise<{ id: st
 
   return (
     <div className="space-y-6 max-w-4xl">
-      <PageHeader title={`سلفة ${n}`} crumbs={[{ label: "الموظفين" }, { label: "السلف", href: hr || manager ? "/employees/advances" : "/me" }, { label: n }]}
+      <PageHeader title={`سلفة ${n}`} crumbs={[{ label: "الموظفين" }, { label: "السلف على الراتب", href: hr || manager ? "/employees/advances" : "/me" }, { label: n }]}
         actions={<Badge className={ADVANCE_STATUS_STYLES[a.status]}>{ADVANCE_STATUS_LABELS[a.status]}</Badge>} />
 
       {terminated && left > 0 && a.status === "ACTIVE" && (
@@ -65,10 +67,10 @@ export default async function AdvancePage({ params }: { params: Promise<{ id: st
         </div>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <div className="card p-4"><div className="text-sm text-neutral-500">المبلغ</div><div className="text-2xl font-bold tabular-nums">{formatSAR(a.amount)}</div></div>
-        <div className="card p-4"><div className="text-sm text-neutral-500">المسدد</div><div className="text-2xl font-bold tabular-nums text-emerald-700">{formatSAR(paid)}</div></div>
-        <div className="card p-4"><div className="text-sm text-neutral-500">المتبقي</div><div className={`text-2xl font-bold tabular-nums ${left > 0 ? "text-brand-800" : "text-emerald-700"}`}>{formatSAR(left)}</div></div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Kpi label="مبلغ السلفة" value={formatSAR(a.amount)} icon={HandCoins} />
+        <Kpi label="المسدد" value={formatSAR(paid)} tone="text-emerald-300" icon={CheckCircle2} />
+        <Kpi label="المتبقي" value={formatSAR(left)} tone={left > 0 ? "text-gold-300" : "text-emerald-300"} icon={Wallet} />
       </div>
 
       <section className="card p-5">

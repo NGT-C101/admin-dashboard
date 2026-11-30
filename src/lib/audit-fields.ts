@@ -17,5 +17,13 @@ export const FIELD_LABELS: Record<string, string> = {
   total: "الإجمالي", subtotal: "المجموع", vatAmount: "الضريبة", validUntil: "صالح حتى", items: "البنود",
   fileName: "اسم الملف", expiresAt: "تاريخ الانتهاء", storageKey: "الملف",
   key: "المفتاح", order: "الترتيب", readyForDelivery: "جاهزة للتسليم",
+  // السلف
+  requestedAmount: "المبلغ المطلوب", amount: "المبلغ", installments: "عدد الأقساط", installmentAmount: "القسط الشهري", startMonth: "أول شهر خصم",
+  skipMonths: "الأشهر المؤجلة", exceptionNote: "سبب الاستثناء", rejectReason: "سبب الرفض", settledAt: "السداد الكامل", approvedAt: "الاعتماد",
+  approvedById: "المعتمِد", managerDecidedAt: "قرار المدير", managerDecidedById: "المدير المباشر", requestedById: "مقدّم الطلب", advanceDeduction: "قسط السلفة",
+  repayments: "السداد",
+  // الإعلانات
+  category: "التصنيف", departments: "الإدارات المستهدفة", urgent: "عاجل", pinned: "مثبت", requireAck: "الإقرار بالاطلاع",
+  publishAt: "موعد النشر", notifiedAt: "إرسال الإشعارات", createdById: "الناشر", mimeType: "نوع الملف", size: "الحجم",
 };
 export const fieldLabel = (f: string) => FIELD_LABELS[f] ?? f;

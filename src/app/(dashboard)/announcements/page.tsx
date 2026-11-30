@@ -2,7 +2,9 @@ import Link from "next/link";
 import type { AnnouncementCategory, Prisma } from "@prisma/client";
 import { Plus } from "lucide-react";
 import { AnnouncementCard } from "@/components/announcements/AnnouncementParts";
+import { AlertTriangle, Bell, CalendarDays, Pin } from "lucide-react";
 import ActionForm from "@/components/ui/ActionForm";
+import Kpi from "@/components/ui/Kpi";
 import Collapsible from "@/components/ui/Collapsible";
 import PageHeader from "@/components/ui/PageHeader";
 import SearchBox from "@/components/ui/SearchBox";
@@ -37,12 +39,16 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
     AND: [base, cat ? { category: cat } : {}, q ? { OR: [{ title: { contains: q, mode: "insensitive" } }, { body: { contains: q, mode: "insensitive" } }, ...arIn(ar, "Announcement")] } : {}],
   };
 
-  const [items, unread, needAck, settings, audience] = await Promise.all([
+  const now = new Date();
+  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  const [items, unread, needAck, settings, audience, pinnedNow, thisMonth] = await Promise.all([
     db.announcement.findMany({ where, include: { ...ANNOUNCEMENT_LIST_INCLUDE, reads: { where: { userId: user.id }, select: { ackAt: true } } }, orderBy: [{ pinned: "desc" }, { publishAt: "desc" }], take: 100 }),
     db.announcement.count({ where: unreadWhere(user, dept) }),
     db.announcement.count({ where: pendingAckWhere(user, dept) }),
     publisher ? getAnnouncementSettings() : null,
     publisher ? db.user.findMany({ where: { active: true }, select: { employee: { select: { orgDepartment: true } } } }) : [],
+    db.announcement.count({ where: { AND: [visibleWhere(user, dept), { pinned: true, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] }] } }),
+    db.announcement.count({ where: { AND: [visibleWhere(user, dept), { publishAt: { gte: monthStart } }] } }),
   ]);
   // إحصاءات الناشر: الجمهور، القراءة، الإقرار
   const ids = items.map((a) => a.id);
@@ -65,6 +71,13 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
     <div className="space-y-6">
       <PageHeader title="الإعلانات" crumbs={[{ label: "الرئيسية", href: "/" }, { label: "الإعلانات" }]}
         actions={publisher && <Link href="/announcements/new" className="btn-primary"><Plus size={16} aria-hidden="true" /> إعلان جديد</Link>} />
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Kpi label="غير مقروءة" value={unread} tone={unread ? "text-amber-300" : "text-white"} icon={Bell} />
+        <Kpi label="بانتظار إقراري" value={needAck} tone={needAck ? "text-rose-300" : "text-white"} icon={AlertTriangle} />
+        <Kpi label="مثبتة في الرئيسية" value={pinnedNow} tone="text-gold-300" icon={Pin} />
+        <Kpi label="إعلانات هذا الشهر" value={thisMonth} tone="text-sky-300" icon={CalendarDays} />
+      </div>
 
       <div className="flex flex-wrap gap-2">
         {chip("الكل", qs({ view: undefined }), view === "all")}

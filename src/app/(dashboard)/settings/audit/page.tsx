@@ -1,6 +1,8 @@
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
+import { Activity, KeyRound, Lock } from "lucide-react";
 import DateField from "@/components/ui/DateField";
+import Kpi from "@/components/ui/Kpi";
 import PageHeader from "@/components/ui/PageHeader";
 import { ACTION_LABELS, ACTION_STYLES, MODEL_LABELS, recordHref } from "@/lib/audit";
 import { fieldLabel } from "@/lib/audit-fields";
@@ -60,17 +62,12 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
       <PageHeader title="سجل التدقيق" crumbs={[{ label: "الإعدادات" }, { label: "سجل التدقيق" }]} />
 
       <div className="grid gap-3 sm:grid-cols-3">
-        <div className="card p-4">
-          <div className="text-sm text-neutral-500">العمليات المطابقة</div>
-          <div className="text-2xl font-bold tabular-nums">{total.toLocaleString("en")}</div>
-        </div>
-        <Link href={qs({ action: "LOGIN_FAILED", page: undefined })} className="card p-4 hover:ring-2 hover:ring-amber-300">
-          <div className="text-sm text-neutral-500">محاولات دخول فاشلة (آخر 24 ساعة)</div>
-          <div className={`text-2xl font-bold tabular-nums ${failed24 ? "text-amber-700" : ""}`}>{failed24}</div>
+        <Kpi label="العمليات المطابقة" value={total.toLocaleString("en")} icon={Activity} />
+        <Link href={qs({ action: "LOGIN_FAILED", page: undefined })} className="rounded-2xl focus-visible:ring-2 focus-visible:ring-gold-400 hover:opacity-90">
+          <Kpi label="محاولات دخول فاشلة (آخر 24 ساعة)" value={failed24} tone={failed24 ? "text-amber-300" : "text-white"} icon={KeyRound} />
         </Link>
-        <Link href={qs({ action: "LOCKED", page: undefined })} className="card p-4 hover:ring-2 hover:ring-red-300">
-          <div className="text-sm text-neutral-500">حسابات قُفلت مؤقتاً (آخر 24 ساعة)</div>
-          <div className={`text-2xl font-bold tabular-nums ${locked24 ? "text-red-700" : ""}`}>{locked24}</div>
+        <Link href={qs({ action: "LOCKED", page: undefined })} className="rounded-2xl focus-visible:ring-2 focus-visible:ring-gold-400 hover:opacity-90">
+          <Kpi label="حسابات قُفلت مؤقتاً (آخر 24 ساعة)" value={locked24} tone={locked24 ? "text-rose-300" : "text-white"} icon={Lock} />
         </Link>
       </div>
 
