@@ -62,7 +62,7 @@ export default async function TransferPage({ searchParams }: { searchParams: Pro
                       <td dir="ltr" className="text-right"><Link href={`/requests/all/${t.id}`} className="link">{txNumber(t.number)}</Link></td>
                       <td>{t.title}</td>
                       <td>{t.company.name}</td>
-                      <td><StageBadge name={t.stage.name} kind={t.stage.kind} /></td>
+                      <td><StageBadge name={t.stage.name} kind={t.stage.kind} color={t.stage.color} /></td>
                       <td className={isOverdue(t) ? "text-rose-600 font-semibold" : ""}>{formatDate(t.dueDate)}</td>
                     </tr>
                   ))}

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { stripe } from "@/lib/status-stripe";
 import type { Prisma, PurchaseStatus } from "@prisma/client";
 import { Plus } from "lucide-react";
 import ActionForm from "@/components/ui/ActionForm";
@@ -130,7 +131,7 @@ export default async function ProcurementPage({ searchParams }: { searchParams: 
               {requests.length === 0 && <tr><td colSpan={6} className="py-8 text-center text-neutral-500">لا توجد طلبات</td></tr>}
               {requests.map((r) => (
                 <tr key={r.id} className="hover:bg-neutral-50">
-                  <td dir="ltr" className="whitespace-nowrap text-right font-semibold tabular-nums"><Link href={`/admin-affairs/procurement/${r.id}`} className="link">{purchaseNumber(r.number)}</Link></td>
+                  <td dir="ltr" className="whitespace-nowrap text-right font-semibold tabular-nums" style={stripe(PURCHASE_STATUS_STYLES[r.status])}><Link href={`/admin-affairs/procurement/${r.id}`} className="link">{purchaseNumber(r.number)}</Link></td>
                   <td className="max-w-72"><Link href={`/admin-affairs/procurement/${r.id}`} className="break-words hover:underline">{r.title}</Link>{r.supplier && <div className="text-xs text-neutral-500">{r.supplier.name}</div>}</td>
                   <td>{r.requestedBy.name}</td>
                   <td className="whitespace-nowrap">{formatDate(r.createdAt)}</td>

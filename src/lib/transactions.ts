@@ -6,9 +6,10 @@ import { whatsappLink } from "@/lib/clients";
 
 export const PRIORITY_LABELS: Record<TxPriority, string> = { NORMAL: "عادية", HIGH: "مهمة", URGENT: "عاجلة" };
 export const PRIORITY_STYLES: Record<TxPriority, string> = {
-  NORMAL: "bg-neutral-100 text-neutral-700 ring-neutral-200",
-  HIGH: "bg-amber-50 text-amber-800 ring-amber-200",
-  URGENT: "bg-rose-50 text-rose-700 ring-rose-200",
+  // كحلي / ذهبي / عنابي (قرار المالك من استبيان الألوان)
+  NORMAL: "bg-navy-50 text-navy-700 ring-navy-200",
+  HIGH: "bg-gold-100 text-gold-700 ring-gold-300",
+  URGENT: "bg-brand-800 text-white ring-brand-800 font-semibold",
 };
 
 // المعاملة السرية: للمسؤول عنها والزملاء المشاركين فيها ومدير النظام فقط

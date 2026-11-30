@@ -60,6 +60,7 @@ async function main() {
   await seedHolidays();
   await seedPositions();
   await markDeliveryStage();
+  await seedStageColors();
   await acceptExistingTransactions();
   await seedLetterTemplates();
   await seedAssetCategories();
@@ -121,6 +122,24 @@ async function markDeliveryStage() {
   const { count } = await prisma.stage.updateMany({ where: { name: "صدرت / معتمدة" }, data: { readyForDelivery: true } });
   await prisma.appMeta.create({ data: { key: KEY, value: new Date().toISOString() } });
   console.log(`✔ مرحلة الجاهزية للتسليم (${count})`);
+}
+
+// مرة واحدة: ألوان المراحل (تدرج للجارية بالترتيب، أخضر للمكتملة، وردي للملغاة) — تُعدَّل من الإعدادات
+async function seedStageColors() {
+  const KEY = "stage-colors-v1";
+  if (await prisma.appMeta.findUnique({ where: { key: KEY } })) return;
+  // الانتظار كهرماني، الملاحظات برتقالي، السداد ذهبي، الجاهزة فيروزي، والباقي تدرج أزرق بالترتيب
+  const GRADIENT = ["slate", "sky", "blue", "indigo", "violet", "cyan"];
+  const stages = await prisma.stage.findMany({ where: { color: null }, orderBy: { order: "asc" } });
+  let i = 0;
+  for (const s of stages) {
+    const color = s.kind === "DONE" ? "emerald" : s.kind === "CANCELLED" ? "rose" : s.readyForDelivery ? "teal"
+      : /ملاحظ|استكمال/.test(s.name) ? "orange" : /سداد|رسوم/.test(s.name) ? "gold" : /بانتظار/.test(s.name) ? "amber"
+      : GRADIENT[Math.min(i++, GRADIENT.length - 1)];
+    await prisma.stage.update({ where: { id: s.id }, data: { color } });
+  }
+  await prisma.appMeta.create({ data: { key: KEY, value: new Date().toISOString() } });
+  console.log(`✔ ألوان المراحل (${stages.length})`);
 }
 
 // الهيكل القيادي الافتراضي لشركة استشارات إدارية (قابل للتعديل من المنصة)

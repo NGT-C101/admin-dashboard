@@ -1,4 +1,5 @@
 // مكونات السلف: نموذج الطلب، صف في القائمة، وملخص المتبقي
+import { stripe } from "@/lib/status-stripe";
 import Link from "next/link";
 import { HandCoins } from "lucide-react";
 import ActionForm from "@/components/ui/ActionForm";
@@ -8,6 +9,7 @@ import { Field, FieldGrid } from "@/components/ui/Field";
 import { recordAdvance, requestAdvance } from "@/app/(dashboard)/employees/advance-actions";
 import { ADVANCE_STATUS_LABELS, ADVANCE_STATUS_STYLES, MAX_INSTALLMENTS, advanceNumber, remainingOf } from "@/lib/advances";
 import { formatDate, formatSAR } from "@/lib/format";
+import { MODULE_COLORS } from "@/lib/module-colors";
 import { monthLabel } from "@/lib/time";
 import type { AdvanceStatus } from "@prisma/client";
 
@@ -67,8 +69,8 @@ export function AdvanceRow({ a, showEmployee = true }: { a: Row; showEmployee?: 
   const active = a.status === "ACTIVE";
   return (
     <li>
-      <Link href={`/employees/advances/${a.id}`} className="flex flex-wrap items-center gap-3 p-4 hover:bg-neutral-50">
-        <span className="size-10 shrink-0 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center" aria-hidden="true"><HandCoins size={18} /></span>
+      <Link href={`/employees/advances/${a.id}`} className="flex flex-wrap items-center gap-3 p-4 hover:bg-neutral-50" style={stripe(ADVANCE_STATUS_STYLES[a.status])}>
+        <span className="size-10 shrink-0 rounded-xl flex items-center justify-center" style={{ background: MODULE_COLORS.payroll.soft, color: MODULE_COLORS.payroll.text }} aria-hidden="true"><HandCoins size={18} /></span>
         <span className="min-w-48 flex-1">
           <span className="flex flex-wrap items-center gap-2">
             <span dir="ltr" className="text-xs font-semibold text-neutral-500 tabular-nums">{advanceNumber(a.number)}</span>

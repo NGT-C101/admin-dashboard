@@ -5,6 +5,7 @@ import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { type FormState, firstError, uniqueError } from "@/lib/forms";
+import { STAGE_PALETTE } from "@/lib/stage-colors";
 
 const schema = z.object({
   list: z.enum(["serviceType", "govEntity", "stage"]),
@@ -14,6 +15,7 @@ const schema = z.object({
   active: z.string().optional().transform((v) => v !== "off"),
   kind: z.enum(["OPEN", "DONE", "CANCELLED"]).optional(),
   readyForDelivery: z.string().optional().transform((v) => v === "on"),
+  color: z.string().optional().transform((v) => (v && v in STAGE_PALETTE ? v : null)),
   govEntityId: z.string().optional().transform((v) => (v ? v : null)),
 });
 
@@ -21,9 +23,9 @@ export async function saveListItem(_prev: FormState, formData: FormData): Promis
   await requireAdmin();
   const parsed = schema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: firstError(parsed.error) };
-  const { list, id, kind, govEntityId, readyForDelivery, ...data } = parsed.data;
+  const { list, id, kind, govEntityId, readyForDelivery, color, ...data } = parsed.data;
   const full =
-    list === "stage" ? { ...data, kind: kind ?? "OPEN", readyForDelivery }
+    list === "stage" ? { ...data, kind: kind ?? "OPEN", readyForDelivery, color }
     : list === "serviceType" ? { ...data, govEntityId }
     : data;
 

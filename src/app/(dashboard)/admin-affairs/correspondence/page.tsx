@@ -2,7 +2,6 @@ import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { Inbox, Send } from "lucide-react";
 import ActionForm from "@/components/ui/ActionForm";
-import Badge from "@/components/ui/Badge";
 import Collapsible from "@/components/ui/Collapsible";
 import { Field, FieldGrid } from "@/components/ui/Field";
 import PageHeader from "@/components/ui/PageHeader";
@@ -12,7 +11,8 @@ import { can, requireSection } from "@/lib/auth";
 import { arIn, arLookup } from "@/lib/ar-search";
 import { db } from "@/lib/db";
 import { formatDate } from "@/lib/format";
-import { SECTION, STATUS_LABELS, STATUS_STYLES, letterNumber, myQueueWhere } from "@/lib/letters";
+import { DIRECTION_COLOR, DirectionBadge, LetterStatusBadge } from "@/components/ui/LetterBadges";
+import { SECTION, STATUS_LABELS, letterNumber, myQueueWhere } from "@/lib/letters";
 import { currentMonthKey, dateKey, monthBounds, riyadhToday } from "@/lib/time";
 import { saveTemplate } from "./actions";
 
@@ -133,8 +133,9 @@ export default async function CorrespondencePage({ searchParams }: { searchParam
                 {letters.length === 0 && <tr><td colSpan={6} className="py-8 text-center text-neutral-500">لا توجد خطابات</td></tr>}
                 {letters.map((l) => (
                   <tr key={l.id} className="hover:bg-neutral-50">
-                    <td className="whitespace-nowrap font-semibold">
-                      <Link href={`/admin-affairs/correspondence/${l.id}`} className="link">{letterNumber(l) ?? "—"}</Link>
+                    <td className="whitespace-nowrap font-semibold" style={{ borderRight: `4px solid ${DIRECTION_COLOR[l.direction]}` }}>
+                      <div className="flex items-center gap-2"><DirectionBadge direction={l.direction} />
+                      <Link href={`/admin-affairs/correspondence/${l.id}`} className="link">{letterNumber(l) ?? "—"}</Link></div>
                     </td>
                     <td><Link href={`/admin-affairs/correspondence/${l.id}`} className="hover:underline">{l.subject}</Link></td>
                     <td>{l.party}</td>
@@ -143,7 +144,7 @@ export default async function CorrespondencePage({ searchParams }: { searchParam
                       {l.direction === "INCOMING" ? (l.assignee?.name ?? "—") : l.createdBy.name}
                       {l.direction === "INCOMING" && l.assignee && <div className={`text-xs ${l.actionDone ? "text-emerald-700" : "text-amber-700"}`}>{l.actionDone ? "تم الإجراء" : "لم يُنجز بعد"}</div>}
                     </td>
-                    <td><Badge className={STATUS_STYLES[l.status]}>{STATUS_LABELS[l.status]}</Badge></td>
+                    <td><LetterStatusBadge status={l.status} /></td>
                   </tr>
                 ))}
               </tbody>

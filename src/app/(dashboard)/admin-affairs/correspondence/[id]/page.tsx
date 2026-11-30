@@ -1,16 +1,16 @@
 import Link from "next/link";
+import { DirectionBadge, LetterStatusBadge } from "@/components/ui/LetterBadges";
 import { notFound } from "next/navigation";
 import { ExternalLink, Printer } from "lucide-react";
 import DocumentsSection from "@/components/DocumentsSection";
 import LetterFields from "@/components/LetterForm";
 import ActionForm from "@/components/ui/ActionForm";
-import Badge from "@/components/ui/Badge";
 import Collapsible from "@/components/ui/Collapsible";
 import PageHeader from "@/components/ui/PageHeader";
 import { can, requireSection } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { formatDate, formatDateTime, formatHijri } from "@/lib/format";
-import { SECTION, STATUS_LABELS, STATUS_STYLES, canApprove, canEditLetter, canReview, letterNumber } from "@/lib/letters";
+import { SECTION, STATUS_LABELS, canApprove, canEditLetter, canReview, letterNumber } from "@/lib/letters";
 import { approveLetter, cancelLetter, reviewLetter, saveOutgoing, submitLetter, updateIncoming } from "../actions";
 
 function Decision({ action, id, okLabel }: { action: typeof reviewLetter; id: string; okLabel: string }) {
@@ -75,7 +75,7 @@ export default async function LetterPage({ params }: { params: Promise<{ id: str
       <PageHeader
         title={l.subject}
         crumbs={[{ label: "الصادر والوارد", href: `/admin-affairs/correspondence${out ? "" : "?tab=in"}` }, { label: num ?? STATUS_LABELS[l.status] }]}
-        actions={<Badge className={STATUS_STYLES[l.status]}>{STATUS_LABELS[l.status]}</Badge>}
+        actions={<div className="flex items-center gap-2"><DirectionBadge direction={l.direction} /><LetterStatusBadge status={l.status} /></div>}
       />
 
       <div className="grid gap-6 lg:grid-cols-3 [&>*]:min-w-0">

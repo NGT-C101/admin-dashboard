@@ -1,5 +1,6 @@
 "use client";
 
+import { MODULE_COLORS, SEARCH_GROUP_MODULE } from "@/lib/module-colors";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
@@ -136,7 +137,7 @@ export default function GlobalSearch() {
               {groups && groups.length === 0 && <div className="px-4 py-6 text-sm text-neutral-500 text-center">لا توجد نتائج مطابقة</div>}
               {groups?.map((g) => (
                 <div key={g.key} role="group" aria-label={g.label} className="py-1">
-                  <div className="px-4 pt-2 pb-1 text-xs font-semibold text-neutral-500">{g.label}</div>
+                  <div className="flex items-center gap-2 px-4 pt-2 pb-1 text-xs font-semibold text-neutral-500"><span aria-hidden="true" className="size-2 rounded-full" style={{ background: MODULE_COLORS[SEARCH_GROUP_MODULE[g.key] ?? "requests"].solid }} />{g.label}</div>
                   {g.hits.map((h) => {
                     idx++;
                     const i = idx;

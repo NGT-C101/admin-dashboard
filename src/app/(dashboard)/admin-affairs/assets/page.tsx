@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { stripe } from "@/lib/status-stripe";
 import type { Prisma } from "@prisma/client";
 import { Plus } from "lucide-react";
 import ActionForm from "@/components/ui/ActionForm";
@@ -162,7 +163,7 @@ export default async function AssetsPage({ searchParams }: { searchParams: Promi
                     const left = a.warrantyEnd ? Math.floor((a.warrantyEnd.getTime() - today.getTime()) / DAY_MS) : null;
                     return (
                       <tr key={a.id} className="hover:bg-neutral-50">
-                        <td dir="ltr" className="whitespace-nowrap text-right font-semibold tabular-nums"><Link href={`/admin-affairs/assets/${a.id}`} className="link">{assetNumber(a.number)}</Link></td>
+                        <td dir="ltr" className="whitespace-nowrap text-right font-semibold tabular-nums" style={stripe(ASSET_STATUS_STYLES[a.status])}><Link href={`/admin-affairs/assets/${a.id}`} className="link">{assetNumber(a.number)}</Link></td>
                         <td className="max-w-64">
                           <Link href={`/admin-affairs/assets/${a.id}`} className="break-words hover:underline">{a.name}</Link>
                           {(a.brand || a.serialNumber) && <div className="text-xs text-neutral-500" dir="auto">{[a.brand, a.serialNumber].filter(Boolean).join(" · ")}</div>}
@@ -190,7 +191,7 @@ export default async function AssetsPage({ searchParams }: { searchParams: Promi
                   {custodies.length === 0 && <tr><td colSpan={6} className="py-8 text-center text-neutral-500">لا توجد عُهد</td></tr>}
                   {custodies.map((c) => (
                     <tr key={c.id} className="hover:bg-neutral-50">
-                      <td>
+                      <td style={stripe(CUSTODY_STATUS_STYLES[c.status])}>
                         <Link href={`/employees/profiles/${c.employee.id}`} className="link">{c.employee.fullName}</Link>
                         {c.employee.status === "TERMINATED" && c.status !== "RETURNED" && <div className="text-xs font-semibold text-rose-600">منتهية خدمته</div>}
                       </td>

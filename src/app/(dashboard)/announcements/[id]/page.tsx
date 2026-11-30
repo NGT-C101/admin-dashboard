@@ -98,7 +98,7 @@ export default async function AnnouncementPage({ params }: { params: Promise<{ i
           ) : !scheduled && !a.archivedAt && (
             <form action={acknowledge}>
               <input type="hidden" name="id" value={a.id} />
-              <button className="btn-primary"><CheckCircle2 size={16} /> اطلعت على الإعلان وأقر بما فيه</button>
+              <button className="btn-success"><CheckCircle2 size={16} /> اطلعت على الإعلان وأقر بما فيه</button>
             </form>
           ))}
           {!scheduled && !a.archivedAt && (

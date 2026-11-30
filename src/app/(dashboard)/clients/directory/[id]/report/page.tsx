@@ -1,4 +1,5 @@
 import { MonthField } from "@/components/ui/DateField";
+import NitaqatBadge from "@/components/ui/NitaqatBadge";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -114,7 +115,7 @@ export default async function ClientReport({ params, searchParams }: {
                   <td className="p-2 whitespace-nowrap" dir="ltr">{txNumber(t.number)}</td>
                   <td className="p-2">{t.title}<div className="text-xs text-neutral-500">{t.company.name}{t.serviceType ? ` · ${t.serviceType.name}` : ""}</div></td>
                   <td className="p-2">{t.govEntity?.name ?? "—"}</td>
-                  <td className="p-2"><StageBadge name={t.stage.name} kind={t.stage.kind} /></td>
+                  <td className="p-2"><StageBadge name={t.stage.name} kind={t.stage.kind} color={t.stage.color} /></td>
                   <td className="p-2 text-xs text-neutral-600">{t.events[0]?.note ?? "—"}</td>
                 </tr>
               ))}
@@ -138,7 +139,7 @@ export default async function ClientReport({ params, searchParams }: {
                   <td className={`p-2 ${left !== null && left < 0 ? "text-rose-700 font-semibold" : left !== null && left <= 60 ? "text-amber-700 font-semibold" : ""}`}>
                     {formatDate(co.crExpiry)}{left !== null && left < 0 ? " (منتهٍ)" : left !== null && left <= 60 ? ` (متبقٍ ${daysText(left)})` : ""}
                   </td>
-                  <td className="p-2">{co.nitaqat ?? "—"}</td>
+                  <td className="p-2"><NitaqatBadge value={co.nitaqat} /></td>
                   <td className="p-2">{rate === null ? "—" : `${rate}%`}</td>
                 </tr>
               );

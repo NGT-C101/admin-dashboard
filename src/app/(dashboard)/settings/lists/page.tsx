@@ -1,10 +1,12 @@
 import ActionForm from "@/components/ui/ActionForm";
 import PageHeader from "@/components/ui/PageHeader";
+import StageBadge from "@/components/ui/StageBadge";
+import { STAGE_PALETTE } from "@/lib/stage-colors";
 import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { saveListItem } from "./actions";
 
-type Item = { id: string; name: string; order: number; active: boolean; kind?: string; govEntityId?: string | null; readyForDelivery?: boolean };
+type Item = { id: string; name: string; order: number; active: boolean; kind?: string; govEntityId?: string | null; readyForDelivery?: boolean; color?: string | null };
 type ListKey = "serviceType" | "govEntity" | "stage";
 type Entity = { id: string; name: string };
 
@@ -24,6 +26,13 @@ function ItemFields({ list, item, nextOrder, entities, entityId }: {
           {Object.entries(KINDS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
       )}
+      {list === "stage" && (
+        <select name="color" defaultValue={item?.color ?? ""} className="input w-auto" title="لون المرحلة" aria-label="لون المرحلة">
+          <option value="">لون تلقائي حسب النوع</option>
+          {Object.entries(STAGE_PALETTE).map(([k, c]) => <option key={k} value={k}>{c.name}</option>)}
+        </select>
+      )}
+      {list === "stage" && item && <StageBadge name={item.name} kind={(item.kind ?? "OPEN") as "OPEN"} color={item.color} />}
       {list === "stage" && (
         <select name="readyForDelivery" defaultValue={item?.readyForDelivery ? "on" : "off"} className="input w-auto" title="هل المخرجات جاهزة للتسليم في هذه المرحلة؟">
           <option value="off">—</option>

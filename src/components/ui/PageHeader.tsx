@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
+import ModuleBar from "./ModuleBar";
 
 type Crumb = { label: string; href?: string };
 
@@ -20,6 +21,7 @@ export default function PageHeader({
           </nav>
         )}
         <h1 className="text-2xl font-bold">{title}</h1>
+        <ModuleBar />
       </div>
       {actions && <div className="flex gap-2">{actions}</div>}
     </div>

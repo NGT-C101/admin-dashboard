@@ -5,6 +5,8 @@ import { requireSection } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { formatDate, txNumber } from "@/lib/format";
 import Badge from "@/components/ui/Badge";
+import { ConfidentialBadge, OverdueBadge } from "@/components/ui/TxFlags";
+import { stageColor } from "@/lib/stage-colors";
 import { PRIORITY_LABELS, PRIORITY_STYLES, visibleTxWhere } from "@/lib/transactions";
 
 // لوحة متابعة: كل مرحلة عمود، وفيه المعاملات الجارية
@@ -40,22 +42,24 @@ export default async function TrackingPage({ searchParams }: { searchParams: Pro
         {visible.map((s) => (
           <div key={s.id} className="w-64 shrink-0 rounded-xl bg-neutral-200/60 p-3">
             <div className="flex items-center justify-between mb-3 px-1">
-              <h2 className="text-sm font-semibold">{s.name}</h2>
+              <h2 className="flex items-center gap-2 text-sm font-semibold"><span aria-hidden="true" className="size-2.5 rounded-full" style={{ background: stageColor(s).solid }} />{s.name}</h2>
               <span className="text-xs rounded-full bg-white px-2 py-0.5">{s.transactions.length}</span>
             </div>
             <div className="space-y-2">
               {s.transactions.map((t) => (
                 <Link key={t.id} href={`/requests/all/${t.id}`}
-                  className={`block rounded-lg bg-white p-3 shadow-sm hover:ring-2 hover:ring-brand-600/30 ${isOverdue(t) ? "border-r-4 border-rose-500" : ""}`}>
+                  style={{ borderRightColor: stageColor(s).solid }}
+                  className={`block rounded-lg border-r-4 bg-white p-3 shadow-sm hover:ring-2 hover:ring-brand-600/30 ${isOverdue(t) ? "outline-2 outline-red-500 -outline-offset-1" : ""}`}>
                   <div className="flex items-center justify-between gap-1">
                     <span className="text-xs text-neutral-500" dir="ltr">{txNumber(t.number)}</span>
                     {t.priority !== "NORMAL" && <Badge className={PRIORITY_STYLES[t.priority]}>{PRIORITY_LABELS[t.priority]}</Badge>}
                   </div>
                   <div className="text-sm font-medium">{t.title}</div>
+                  {(t.confidential || isOverdue(t)) && <div className="mt-1 flex flex-wrap gap-1">{t.confidential && <ConfidentialBadge />}{isOverdue(t) && <OverdueBadge due={t.dueDate!} />}</div>}
                   <div className="text-xs text-neutral-500 mt-1">{t.company.name}</div>
                   <div className="flex justify-between text-xs mt-2 text-neutral-500">
                     <span>{t.assignee?.name ?? "—"}{t.assignee && !t.acceptedAt && <span className="block text-amber-700">بانتظار الاستلام</span>}</span>
-                    <span className={isOverdue(t) ? "text-rose-600 font-semibold" : ""}>{formatDate(t.dueDate)}</span>
+                    <span className={isOverdue(t) ? "text-red-600 font-semibold" : ""}>{formatDate(t.dueDate)}</span>
                   </div>
                 </Link>
               ))}

@@ -1,23 +1,25 @@
+import { MODULE_COLORS, type ModuleKey } from "@/lib/module-colors";
 import { CalendarDays, Megaphone, ClipboardList, Clock, FileBadge, Mail, Package, ShoppingCart, Users } from "lucide-react";
 
-// أيقونة ولون لكل نوع إشعار (تُستخدم في الجرس وصفحة الإشعارات)
-const KINDS: Record<string, { icon: typeof Mail; cls: string }> = {
-  TRANSACTION: { icon: ClipboardList, cls: "bg-sky-50 text-sky-700" },
-  LETTER: { icon: Mail, cls: "bg-violet-50 text-violet-700" },
-  PURCHASE: { icon: ShoppingCart, cls: "bg-amber-50 text-amber-700" },
-  CUSTODY: { icon: Package, cls: "bg-emerald-50 text-emerald-700" },
-  LEAVE: { icon: CalendarDays, cls: "bg-rose-50 text-rose-700" },
-  ATTENDANCE: { icon: Clock, cls: "bg-indigo-50 text-indigo-700" },
-  HR: { icon: FileBadge, cls: "bg-teal-50 text-teal-700" },
-  CLIENT: { icon: Users, cls: "bg-cyan-50 text-cyan-700" },
-  ANNOUNCEMENT: { icon: Megaphone, cls: "bg-gold-100 text-gold-700" },
+// أيقونة كل نوع إشعار بلون قسمه
+const KINDS: Record<string, { icon: typeof Mail; mod: ModuleKey }> = {
+  TRANSACTION: { icon: ClipboardList, mod: "requests" },
+  LETTER: { icon: Mail, mod: "letters" },
+  PURCHASE: { icon: ShoppingCart, mod: "procurement" },
+  CUSTODY: { icon: Package, mod: "assets" },
+  LEAVE: { icon: CalendarDays, mod: "leaves" },
+  ATTENDANCE: { icon: Clock, mod: "attendance" },
+  HR: { icon: FileBadge, mod: "employees" },
+  CLIENT: { icon: Users, mod: "clients" },
+  ANNOUNCEMENT: { icon: Megaphone, mod: "announcements" },
 };
 
 export function KindIcon({ kind }: { kind: string }) {
   const k = KINDS[kind] ?? KINDS.TRANSACTION;
   const Icon = k.icon;
+  const c = MODULE_COLORS[k.mod];
   return (
-    <span className={`size-9 shrink-0 rounded-xl flex items-center justify-center ${k.cls}`} aria-hidden="true">
+    <span className="size-9 shrink-0 rounded-xl flex items-center justify-center" style={{ background: c.soft, color: c.text }} aria-hidden="true">
       <Icon size={17} />
     </span>
   );

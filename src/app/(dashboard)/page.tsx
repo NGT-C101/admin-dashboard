@@ -1,3 +1,4 @@
+import { MODULE_COLORS, SECTION_MODULE, type ModuleKey } from "@/lib/module-colors";
 import { AnnouncementsStrip } from "@/components/announcements/AnnouncementParts";
 import { userDepartment, visibleWhere } from "@/lib/announcements";
 import { advanceQueueWhere } from "@/lib/advances";
@@ -29,15 +30,7 @@ import { awaitingAcceptanceWhere, decidableExtensionsWhere, visibleTxWhere } fro
 import { SECTIONS, findSection } from "@/lib/nav";
 
 // لون مربع الأيقونة ثابت لكل مؤشر (اللون يتبع المؤشر لا ترتيبه)
-const TILE = {
-  violet: "from-violet-400 to-indigo-700",
-  rose: "from-rose-400 to-rose-700",
-  blue: "from-sky-400 to-blue-700",
-  green: "from-emerald-400 to-emerald-700",
-  gold: "from-gold-300 to-gold-600",
-  teal: "from-teal-300 to-teal-700",
-} as const;
-
+const mod = (k: ModuleKey) => MODULE_COLORS[k];
 const SECTION_ICONS = { users: Users, handshake: Handshake, clipboard: ClipboardList, folder: FolderOpen, wallet: Wallet, megaphone: Megaphone, clock: Clock };
 
 // آخر 12 شهراً بمفاتيح YYYY-MM (الأقدم أولاً)
@@ -91,7 +84,7 @@ export default async function HomePage() {
           take: 5,
           select: {
             id: true, number: true, title: true, dueDate: true, updatedAt: true,
-            company: { select: { name: true } }, stage: { select: { name: true, kind: true } },
+            company: { select: { name: true } }, stage: { select: { name: true, kind: true, color: true } },
           },
         })
       : [],
@@ -112,16 +105,16 @@ export default async function HomePage() {
   ]);
 
   const allStats = [
-    { label: "معاملات جارية", value: openTx, icon: ClipboardList, href: "/requests/all", tile: TILE.violet },
-    { label: "معاملات متأخرة", value: overdueTx, icon: AlertTriangle, href: "/requests/all?status=overdue", tile: TILE.rose, alert: overdueTx > 0 },
-    { label: "معاملاتي الجارية", value: myTx, icon: UserCheck, href: "/requests/all?assignee=me", tile: TILE.blue },
-    { label: "العملاء", value: clients, icon: Handshake, href: "/clients/directory", tile: TILE.green },
-    { label: "الشركات", value: companies, icon: Building, href: "/clients/companies", tile: TILE.gold },
-    { label: "تنبيهات العملاء", value: clientAlerts.counts.total, icon: BellRing, href: "/clients/alerts", tile: TILE.rose, alert: clientAlerts.counts.expired > 0 },
-    { label: "متابعاتي المستحقة", value: myFollowUps, icon: CalendarClock, href: "/clients/communications", tile: TILE.teal, alert: myFollowUps > 0 },
-    { label: "الموظفون الحاليون", value: staff, icon: Users, href: "/employees/profiles", tile: TILE.blue },
-    { label: "تنبيهات الموظفين", value: hrAlerts.length, icon: IdCard, href: "/employees/profiles", tile: TILE.gold, alert: hrAlerts.some((a) => a.date < new Date()) },
-    { label: "في إجازة اليوم", value: onLeave, icon: Plane, href: "/employees/leaves?tab=away", tile: TILE.teal },
+    { label: "معاملات جارية", value: openTx, icon: ClipboardList, href: "/requests/all", tile: mod("requests") },
+    { label: "معاملات متأخرة", value: overdueTx, icon: AlertTriangle, href: "/requests/all?status=overdue", tile: mod("requests"), alert: overdueTx > 0 },
+    { label: "معاملاتي الجارية", value: myTx, icon: UserCheck, href: "/requests/all?assignee=me", tile: mod("requests") },
+    { label: "العملاء", value: clients, icon: Handshake, href: "/clients/directory", tile: mod("clients") },
+    { label: "الشركات", value: companies, icon: Building, href: "/clients/companies", tile: mod("clients") },
+    { label: "تنبيهات العملاء", value: clientAlerts.counts.total, icon: BellRing, href: "/clients/alerts", tile: mod("clients"), alert: clientAlerts.counts.expired > 0 },
+    { label: "متابعاتي المستحقة", value: myFollowUps, icon: CalendarClock, href: "/clients/communications", tile: mod("clients"), alert: myFollowUps > 0 },
+    { label: "الموظفون الحاليون", value: staff, icon: Users, href: "/employees/profiles", tile: mod("employees") },
+    { label: "تنبيهات الموظفين", value: hrAlerts.length, icon: IdCard, href: "/employees/profiles", tile: mod("employees"), alert: hrAlerts.some((a) => a.date < new Date()) },
+    { label: "في إجازة اليوم", value: onLeave, icon: Plane, href: "/employees/leaves?tab=away", tile: mod("leaves") },
   ];
   // كل رقم يظهر بس للي عنده صلاحية على القسم بتاعه
   const stats = allStats.filter((s) => canAccess(user, findSection(s.href.split("/")[1])!));
@@ -173,8 +166,8 @@ export default async function HomePage() {
   ].filter(Boolean) as { label: string; href: string; primary?: boolean }[];
 
   const sectionTiles = [
-    ...SECTIONS.filter((s) => canAccess(user, s)).map((s) => ({ title: s.title, href: `/${s.slug}/${s.subs[0].slug}`, icon: SECTION_ICONS[s.icon] })),
-    ...(user.isAdmin ? [{ title: "الإعدادات", href: "/settings/users", icon: Settings }] : []),
+    ...SECTIONS.filter((s) => canAccess(user, s)).map((s) => ({ title: s.title, href: `/${s.slug}/${s.subs[0].slug}`, icon: SECTION_ICONS[s.icon], color: MODULE_COLORS[SECTION_MODULE[s.slug] ?? "requests"] })),
+    ...(user.isAdmin ? [{ title: "الإعدادات", href: "/settings/users", icon: Settings, color: null }] : []),
   ];
 
   // شريط الإعلانات: المثبتة السارية + غير المقروءة + ما ينتظر إقراري (حتى 4)
@@ -235,7 +228,7 @@ export default async function HomePage() {
       {stats.length > 0 && <div className="grid gap-3 sm:gap-4 grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         {stats.map(({ label, value, icon: Icon, href, alert, tile }) => (
           <Link key={label} href={href} className="card-dark flex items-center gap-3 p-4 transition hover:border-gold-500/50 sm:p-5">
-            <span className={`flex size-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow-lg ${tile}`} aria-hidden="true">
+            <span className="flex size-12 shrink-0 items-center justify-center rounded-xl text-white shadow-lg" style={{ background: `linear-gradient(135deg, ${tile.from}, ${tile.to})` }} aria-hidden="true">
               <Icon size={22} />
             </span>
             <span className="min-w-0">
@@ -267,7 +260,7 @@ export default async function HomePage() {
                           <span className="block truncate text-sm font-semibold">{t.title}</span>
                           <span className="block truncate text-xs text-neutral-600">{t.company.name} · <span dir="ltr">{txNumber(t.number)}</span></span>
                         </span>
-                        <StageBadge name={t.stage.name} kind={t.stage.kind} />
+                        <StageBadge name={t.stage.name} kind={t.stage.kind} color={t.stage.color} />
                       </Link>
                     </li>
                   );
@@ -374,9 +367,9 @@ export default async function HomePage() {
         <section className={`card-dark p-5 ${seeRequests ? "xl:col-span-4" : "xl:col-span-6"}`}>
           <h2 className="mb-3 text-lg font-bold text-white">أقسام المنصة</h2>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {sectionTiles.map(({ title, href, icon: Icon }) => (
+            {sectionTiles.map(({ title, href, icon: Icon, color }) => (
               <Link key={href} href={href} className="flex flex-col items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-2 py-4 text-center text-sm font-semibold text-white hover:border-gold-500/50 hover:bg-white/10">
-                <Icon size={24} className="text-gold-300" aria-hidden="true" />
+                <span className="flex size-11 items-center justify-center rounded-xl text-white shadow-lg" style={{ background: color ? `linear-gradient(135deg, ${color.from}, ${color.to})` : "linear-gradient(135deg, #f0d08a, #b8862f)" }} aria-hidden="true"><Icon size={22} /></span>
                 {title}
               </Link>
             ))}

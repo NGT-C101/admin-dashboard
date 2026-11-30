@@ -1,7 +1,8 @@
 import Link from "next/link";
+import { ConfidentialBadge, OverdueBadge } from "@/components/ui/TxFlags";
 import { notFound } from "next/navigation";
 import type { TxEventType } from "@prisma/client";
-import { Lock, MessageCircle, Paperclip, Printer } from "lucide-react";
+import { MessageCircle, Paperclip, Printer } from "lucide-react";
 import ActionForm from "@/components/ui/ActionForm";
 import Badge from "@/components/ui/Badge";
 import Collapsible from "@/components/ui/Collapsible";
@@ -117,9 +118,10 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
         crumbs={[{ label: "المعاملات", href: "/requests/all" }, { label: txNumber(tx.number) }]}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            {tx.confidential && <Badge className="bg-navy-900 text-gold-300 ring-gold-500/40"><Lock size={12} className="inline" /> سرية</Badge>}
+            {tx.confidential && <ConfidentialBadge />}
+            {tx.dueDate && tx.stage.kind === "OPEN" && tx.dueDate < new Date() && <OverdueBadge due={tx.dueDate} />}
             {tx.priority !== "NORMAL" && <Badge className={PRIORITY_STYLES[tx.priority]}>{PRIORITY_LABELS[tx.priority]}</Badge>}
-            <StageBadge name={tx.stage.name} kind={tx.stage.kind} />
+            <StageBadge name={tx.stage.name} kind={tx.stage.kind} color={tx.stage.color} />
             <Link href={`/requests/all/${tx.id}/print`} className="btn-secondary !py-1.5"><Printer size={15} /> طباعة / PDF</Link>
           </div>
         }
@@ -194,7 +196,7 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <b className="text-sm" style={{ color: t.muted }}>{e.user.name}</b>
                       <span className="text-xs" style={{ color: t.muted }}>{formatDateTime(e.createdAt)}</span>
-                      {e.stage && <StageBadge name={e.stage.name} kind={e.stage.kind} />}
+                      {e.stage && <StageBadge name={e.stage.name} kind={e.stage.kind} color={e.stage.color} />}
                       {st.label && <Badge className={chip}>{st.label}</Badge>}
                       {e.external
                         ? <Badge className={chip}>تعليق خارجي للعميل</Badge>

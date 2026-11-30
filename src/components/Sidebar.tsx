@@ -11,6 +11,12 @@ import {
 import { BRAND } from "@/lib/brand";
 import type { Section } from "@/lib/nav";
 import Skyline from "@/components/ui/Skyline";
+import { MODULE_COLORS, SECTION_MODULE, moduleOfPath } from "@/lib/module-colors";
+
+// أيقونة داخل مربع بلون القسم
+function Tile({ color, children }: { color: string; children: React.ReactNode }) {
+  return <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-lg text-white shadow-sm" style={{ background: color }}>{children}</span>;
+}
 
 const ICONS = {
   users: Users, handshake: Handshake, clipboard: ClipboardList,
@@ -76,7 +82,7 @@ export default function Sidebar({ sections, isAdmin, hasEmployee, pendingApprova
             <BookUser size={18} /> دليل الموظفين
           </Link>
           <Link href="/announcements" className={linkCls(pathname.startsWith("/announcements"))}>
-            <Megaphone size={18} /> الإعلانات
+            <Tile color={MODULE_COLORS.announcements.solid}><Megaphone size={15} /></Tile> الإعلانات
             {announcementsUnread > 0 && <span className="mr-auto rounded-full bg-gold-500 px-2 text-xs font-bold text-navy-950" aria-label={`${announcementsUnread} غير مقروء`}>{announcementsUnread}</span>}
           </Link>
           {teamLead && (
@@ -114,7 +120,7 @@ export default function Sidebar({ sections, isAdmin, hasEmployee, pendingApprova
                   onClick={() => setOpen(expanded ? null : s.slug)}
                   className={`${linkCls(false)} w-full justify-between`}
                 >
-                  <span className="flex items-center gap-3"><Icon size={18} /> {s.title}</span>
+                  <span className="flex items-center gap-3"><Tile color={MODULE_COLORS[SECTION_MODULE[s.slug] ?? "requests"].solid}><Icon size={15} /></Tile> {s.title}</span>
                   <ChevronDown size={16} className={`transition ${expanded ? "rotate-180" : ""}`} />
                 </button>
                 {expanded && (
@@ -123,6 +129,7 @@ export default function Sidebar({ sections, isAdmin, hasEmployee, pendingApprova
                       const href = `/${s.slug}/${sub.slug}`;
                       return (
                         <Link key={sub.slug} href={href} className={linkCls(pathname === href || pathname.startsWith(href + "/"))}>
+                          <span aria-hidden="true" className="size-2 shrink-0 rounded-full ring-2 ring-white/20" style={{ background: MODULE_COLORS[moduleOfPath(href) ?? SECTION_MODULE[s.slug] ?? "requests"].solid }} />
                           {sub.title}
                         </Link>
                       );

@@ -223,6 +223,7 @@ model Stage {
   kind             StageKind          @default(OPEN)
   active           Boolean            @default(true)
   readyForDelivery Boolean            @default(false) // المخرجات صدرت وتنتظر التسليم للعميل
+  color            String? // لون المرحلة (مفتاح من STAGE_PALETTE)
   transactions     Transaction[]
   events           TransactionEvent[]
 }

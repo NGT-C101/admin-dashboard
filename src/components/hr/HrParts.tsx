@@ -1,4 +1,5 @@
 // مكونات طلبات الموارد البشرية ومهام التهيئة وإنهاء الخدمة
+import { stripe } from "@/lib/status-stripe";
 import Link from "next/link";
 import type { EmployeeTask, HrRequest, LifecycleKind } from "@prisma/client";
 import { CheckCircle2, Circle, FileText, Printer, Trash2, X } from "lucide-react";
@@ -7,6 +8,7 @@ import Badge from "@/components/ui/Badge";
 import { Field, FieldGrid } from "@/components/ui/Field";
 import { addTask, cancelHrRequest, deleteTask, handleHrRequest, startChecklist, submitHrRequest, toggleTask } from "@/app/(dashboard)/employees/hr-actions";
 import { formatDate, formatDateTime, formatSAR } from "@/lib/format";
+import { MODULE_COLORS } from "@/lib/module-colors";
 import { HR_STATUS_LABELS, HR_STATUS_STYLES, HR_TYPE_HINTS, HR_TYPE_LABELS, LETTER_TYPES, LIFECYCLE_LABELS, hrNumber } from "@/lib/hr-requests";
 
 export function HrRequestForm({ employees }: { employees?: { id: string; fullName: string }[] }) {
@@ -42,9 +44,9 @@ type Req = HrRequest & { employee: { id: string; fullName: string }; handledBy: 
 export function HrRequestRow({ r, manage, mine, showEmployee = true }: { r: Req; manage?: boolean; mine?: boolean; showEmployee?: boolean }) {
   const letter = LETTER_TYPES.includes(r.type);
   return (
-    <li className="p-4 space-y-2">
+    <li className="p-4 space-y-2" style={stripe(HR_STATUS_STYLES[r.status])}>
       <div className="flex flex-wrap items-start gap-3">
-        <span className="size-10 shrink-0 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center" aria-hidden="true"><FileText size={18} /></span>
+        <span className="size-10 shrink-0 rounded-xl flex items-center justify-center" style={{ background: MODULE_COLORS.employees.soft, color: MODULE_COLORS.employees.text }} aria-hidden="true"><FileText size={18} /></span>
         <div className="min-w-48 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <span dir="ltr" className="text-xs font-semibold text-neutral-500">{hrNumber(r.number)}</span>

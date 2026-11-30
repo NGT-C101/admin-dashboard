@@ -1,4 +1,5 @@
 import Link from "next/link";
+import NitaqatBadge from "@/components/ui/NitaqatBadge";
 import type { Prisma } from "@prisma/client";
 import ActionForm from "@/components/ui/ActionForm";
 import Collapsible from "@/components/ui/Collapsible";
@@ -97,7 +98,7 @@ export default async function CompaniesPage({ searchParams }: { searchParams: Pr
                 badge={st && st[0] !== "ساري" ? <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${st[0] === "منتهٍ" ? "bg-rose-600" : "bg-amber-500 text-navy-950"}`}>السجل {st[0]}</span> : null}
                 sub={co.client.name}
                 footer={<>
-                  {co.nitaqat && <span className="text-gold-300">{co.nitaqat}</span>}
+                  {co.nitaqat && <NitaqatBadge value={co.nitaqat} />}
                   {rate !== null && <span className="text-navy-100">· سعودة {rate}%</span>}
                   {co._count.transactions > 0 && <span className="text-navy-200">· {co._count.transactions} جارية</span>}
                 </>} />

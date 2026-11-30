@@ -1,8 +1,9 @@
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import StageBadge from "@/components/ui/StageBadge";
-import { Lock } from "lucide-react";
 import Badge from "@/components/ui/Badge";
+import { ConfidentialBadge, OverdueBadge } from "@/components/ui/TxFlags";
+import { stageColor } from "@/lib/stage-colors";
 import { formatDate, txNumber } from "@/lib/format";
 import { PRIORITY_LABELS, PRIORITY_STYLES } from "@/lib/transactions";
 
@@ -32,14 +33,16 @@ export default function TransactionsTable({ transactions, showCompany, newIds }:
         </thead>
         <tbody>
           {transactions.map((t) => (
-            <tr key={t.id}>
-              <td dir="ltr" className="text-right whitespace-nowrap">
+            // خط جانبي بلون المرحلة، وإطار أحمر للمتأخرة
+            <tr key={t.id} className={isOverdue(t) ? "outline-2 outline-red-500 -outline-offset-2" : ""}>
+              <td dir="ltr" className="text-right whitespace-nowrap" style={{ borderRight: `4px solid ${stageColor(t.stage).solid}` }}>
                 <Link href={`/requests/all/${t.id}`} className="link">{txNumber(t.number)}</Link>
               </td>
               <td>
                 {newIds?.has(t.id) && <span className="ml-1.5 rounded-full bg-brand-600 px-1.5 py-0.5 text-[10px] font-bold text-white align-middle">جديد</span>}
                 <Link href={`/requests/all/${t.id}`} className="hover:underline">{t.title}</Link>
-                {t.confidential && <Lock size={12} className="mr-1 inline text-gold-600" aria-label="سرية" />}
+                {t.confidential && <> <ConfidentialBadge /></>}
+                {isOverdue(t) && <> <OverdueBadge due={t.dueDate!} /></>}
                 {t.priority !== "NORMAL" && <> <Badge className={PRIORITY_STYLES[t.priority]}>{PRIORITY_LABELS[t.priority]}</Badge></>}
                 {t.serviceType && <div className="text-xs text-neutral-500">{t.serviceType.name}</div>}
               </td>
@@ -50,13 +53,13 @@ export default function TransactionsTable({ transactions, showCompany, newIds }:
                 </td>
               )}
               <td className="text-neutral-600">{t.govEntity?.name ?? "—"}</td>
-              <td><StageBadge name={t.stage.name} kind={t.stage.kind} /></td>
+              <td><StageBadge name={t.stage.name} kind={t.stage.kind} color={t.stage.color} /></td>
               <td>
                 {t.assignee?.name ?? <span className="text-neutral-400">غير محدد</span>}
                 {t.assignee && !t.acceptedAt && t.stage.kind === "OPEN" && <div className="text-xs text-amber-700">بانتظار الاستلام</div>}
               </td>
-              <td className={`whitespace-nowrap ${isOverdue(t) ? "text-rose-600 font-semibold" : ""}`}>
-                {formatDate(t.dueDate)}{isOverdue(t) && " ⚠️"}
+              <td className={`whitespace-nowrap ${isOverdue(t) ? "text-red-600 font-semibold" : ""}`}>
+                {formatDate(t.dueDate)}
               </td>
             </tr>
           ))}

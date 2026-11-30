@@ -1,3 +1,4 @@
+import { MODULE_COLORS, SEARCH_GROUP_MODULE } from "@/lib/module-colors";
 import Link from "next/link";
 import PageHeader from "@/components/ui/PageHeader";
 import SearchBox from "@/components/ui/SearchBox";
@@ -31,7 +32,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           <section key={g.key} className="card p-0 overflow-hidden">
             <div className="flex items-center justify-between gap-2 px-5 py-3 border-b border-neutral-100">
               <h2 className="font-semibold text-navy-900">
-                {g.label} <span className="mr-1 rounded-full bg-neutral-100 px-2 text-xs text-neutral-600 tabular-nums">{g.hits.length}{g.hits.length === 20 ? "+" : ""}</span>
+                <span aria-hidden="true" className="ml-2 inline-block size-2.5 rounded-full align-middle" style={{ background: MODULE_COLORS[SEARCH_GROUP_MODULE[g.key] ?? "requests"].solid }} />{g.label} <span className="mr-1 rounded-full bg-neutral-100 px-2 text-xs text-neutral-600 tabular-nums">{g.hits.length}{g.hits.length === 20 ? "+" : ""}</span>
               </h2>
               <Link href={g.more} className="link text-sm">فتح القسم بهذا البحث</Link>
             </div>

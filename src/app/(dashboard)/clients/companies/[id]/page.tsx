@@ -1,4 +1,5 @@
 import Link from "next/link";
+import NitaqatBadge from "@/components/ui/NitaqatBadge";
 import { notFound } from "next/navigation";
 import { FileSignature, Plus } from "lucide-react";
 import ContractsTable, { CONTRACT_INCLUDE } from "@/components/ContractsTable";
@@ -81,7 +82,7 @@ export default async function CompanyPage({ params, searchParams }: {
                 <span className="absolute inset-0 flex items-center justify-center stat-value text-2xl text-white">{rate}%</span>
               </div>
               <div className="text-xs font-semibold text-emerald-300">نسبة السعودة</div>
-              {company.nitaqat && <div className="text-[11px] text-gold-300">نطاق {company.nitaqat}</div>}
+              {company.nitaqat && <div className="mt-1"><NitaqatBadge value={company.nitaqat} /></div>}
             </div>
           )}
         </div>
@@ -141,7 +142,7 @@ export default async function CompanyPage({ params, searchParams }: {
         ["رقم التأمينات", c.gosiNumber && <span dir="ltr">{c.gosiNumber}</span>],
       ]],
       ["العمالة والسعودة", [
-        ["نطاق المنشأة", c.nitaqat],
+        ["نطاق المنشأة", <NitaqatBadge key="n" value={c.nitaqat} />],
         ["سعوديين", c.saudiCount], ["غير سعوديين", c.nonSaudiCount],
         ["نسبة السعودة", rate === null ? null : (
           <div className="flex items-center gap-2">

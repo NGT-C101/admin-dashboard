@@ -2,7 +2,7 @@ import Link from "next/link";
 import { orgInitials, tileFor } from "@/lib/crm";
 
 // مربع كبير (4 في الصف): الشعار أو المربع الإبداعي في الأعلى، والاسم والرمز والحالة أسفله
-export default function OrgSquare({ href, name, code, logo, badge, sub, footer, muted, cover, initials, tile }: {
+export default function OrgSquare({ href, name, code, logo, badge, sub, footer, muted, cover, initials, tile, vip }: {
   href: string; name: string; code: string; logo: string | null;
   cover?: boolean; // صورة شخص تملأ المربع (بدل الشعار على خلفية بيضاء)
   initials?: string; // الأحرف بدل أحرف المنشأة
@@ -11,10 +11,12 @@ export default function OrgSquare({ href, name, code, logo, badge, sub, footer, 
   sub?: React.ReactNode; // سطر وصفي واحد
   footer?: React.ReactNode;
   muted?: boolean;
+  vip?: boolean; // عميل مميز: إطار ذهبي + تاج
 }) {
   return (
     <Link href={href} title={name}
-      className={`group relative flex aspect-square flex-col overflow-hidden rounded-3xl border border-gold-500/35 bg-gradient-to-br from-navy-900 via-navy-800 to-[#1B3268] text-white shadow-lg shadow-black/30 transition hover:-translate-y-1 hover:border-gold-500/80 hover:shadow-2xl ${muted ? "opacity-60" : ""}`}>
+      className={`group relative flex aspect-square flex-col overflow-hidden rounded-3xl bg-gradient-to-br from-navy-900 via-navy-800 to-[#1B3268] text-white shadow-lg shadow-black/30 transition hover:-translate-y-1 hover:shadow-2xl ${vip ? "border-[3px] border-gold-400 ring-4 ring-gold-500/25 hover:border-gold-300" : "border border-gold-500/35 hover:border-gold-500/80"} ${muted ? "opacity-60" : ""}`}>
+      {vip && <span className="absolute left-1/2 top-1.5 z-10 -translate-x-1/2 text-2xl drop-shadow" role="img" aria-label="عميل مميز">👑</span>}
       <div className="relative h-[60%] shrink-0 overflow-hidden">
         {logo && cover ? (
           // eslint-disable-next-line @next/next/no-img-element

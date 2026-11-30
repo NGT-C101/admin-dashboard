@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Badge from "@/components/ui/Badge";
 import { redirect } from "next/navigation";
 import type { Prisma } from "@prisma/client";
 import EmployeeAvatar from "@/components/EmployeeAvatar";
@@ -12,7 +13,7 @@ import { can, requireUser } from "@/lib/auth";
 import { arIn, arLookup } from "@/lib/ar-search";
 import { db } from "@/lib/db";
 import { formatDate } from "@/lib/format";
-import { LEAVE_TYPE_LABELS, REQUEST_STATUS_LABELS, annualBalance, pendingForWhere } from "@/lib/leave";
+import { LEAVE_TYPE_LABELS, LEAVE_TYPE_STYLES, REQUEST_STATUS_LABELS, annualBalance, pendingForWhere } from "@/lib/leave";
 import { DAY_MS, dateKey, riyadhToday } from "@/lib/time";
 import { updateCarryover } from "../leave-actions";
 
@@ -105,7 +106,7 @@ export default async function LeavesPage({ searchParams }: { searchParams: Promi
             <Link href={`/employees/profiles/${r.employee.id}`} className="flex items-center gap-3 p-3 hover:bg-neutral-50">
               <EmployeeAvatar name={r.employee.fullName} size="sm" />
               <div className="flex-1 min-w-0"><div className="text-sm font-medium">{r.employee.fullName}</div><div className="text-xs text-neutral-500">{r.employee.jobTitle}</div></div>
-              <div className="text-left text-xs"><div>{r.type ? LEAVE_TYPE_LABELS[r.type] : "إجازة"}</div><div className="text-neutral-500">{formatDate(r.startDate)} ← {formatDate(r.endDate)}</div></div>
+              <div className="text-left text-xs"><div><Badge className={r.type ? LEAVE_TYPE_STYLES[r.type] : LEAVE_TYPE_STYLES.ANNUAL}>{r.type ? LEAVE_TYPE_LABELS[r.type] : "إجازة"}</Badge></div><div className="text-neutral-500">{formatDate(r.startDate)} ← {formatDate(r.endDate)}</div></div>
             </Link>
           </li>
         ))}

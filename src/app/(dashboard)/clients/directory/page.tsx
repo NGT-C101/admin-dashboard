@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
-import { FileDown, FileUp, Handshake, HeartPulse, LayoutGrid, List, MessageCircle, Sparkles, Star, Wallet } from "lucide-react";
+import { FileDown, FileUp, Handshake, HeartPulse, LayoutGrid, List, MessageCircle, Sparkles, Wallet } from "lucide-react";
 import OrgSquare from "@/components/clients/OrgSquare";
 import OrgTile from "@/components/clients/OrgTile";
 import Kpi from "@/components/ui/Kpi";
@@ -139,9 +139,9 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
               const st = stats.get(c.id)!;
               const h = st.health;
               return (
-                <OrgSquare key={c.id} href={`/clients/directory/${c.id}`} name={c.name} code={clientCode(c.number)} logo={logoUrl("client", c)} muted={!!c.archivedAt}
+                <OrgSquare key={c.id} href={`/clients/directory/${c.id}`} name={c.name} code={clientCode(c.number)} logo={logoUrl("client", c)} muted={!!c.archivedAt} vip={c.vip}
                   badge={<>
-                    {c.vip && <span className="rounded-full bg-navy-950/70 p-1"><Star size={14} className="fill-amber-400 text-amber-400" aria-label="مميز" /></span>}
+                    {c.vip && <span className="rounded-full bg-gradient-to-br from-gold-300 to-gold-600 px-2 py-0.5 text-[11px] font-bold text-navy-950">مميز</span>}
                     {st.overdueTx > 0 && <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[11px] font-semibold">{st.overdueTx} متأخرة</span>}
                   </>}
                   sub={[c.city, `${st.companies} ${st.companies === 1 ? "شركة" : "شركات"}`, st.openTx ? `${st.openTx} جارية` : null].filter(Boolean).join(" · ")}
@@ -167,7 +167,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
                   <td><div className="flex items-center gap-2">
                     <OrgTile name={c.name} logo={logoUrl("client", c)} size="sm" />
                     <span><Link href={`/clients/directory/${c.id}`} className="link">{c.name}</Link>
-                    {c.vip && <Star size={14} className="inline mr-1 text-amber-500 fill-amber-400" />}
+                    {c.vip && <span className="mr-1" role="img" aria-label="عميل مميز">👑</span>}
                     {c.city && <span className="block text-xs text-neutral-500">{c.city}</span>}</span></div>
                   </td>
                   <td><Badge className={CLIENT_STATUS_STYLES[c.status]}>{CLIENT_STATUS_LABELS[c.status]}</Badge></td>

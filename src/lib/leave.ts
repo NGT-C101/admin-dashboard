@@ -6,6 +6,21 @@ import { can } from "./auth";
 import { serviceParts } from "./hr";
 import { DAY_MS, dateKey, isWeekend, riyadhToday } from "./time";
 
+// لون كل نوع إجازة (قرار المالك من استبيان الألوان)
+export const LEAVE_TYPE_STYLES: Record<LeaveType, string> = {
+  ANNUAL: "bg-sky-50 text-sky-700 ring-sky-200",
+  SICK: "bg-rose-50 text-rose-700 ring-rose-200",
+  UNPAID: "bg-slate-100 text-slate-700 ring-slate-300",
+  MARRIAGE: "bg-violet-50 text-violet-700 ring-violet-200",
+  BEREAVEMENT: "bg-neutral-100 text-neutral-700 ring-neutral-300",
+  PATERNITY: "bg-violet-50 text-violet-700 ring-violet-200",
+  MATERNITY: "bg-pink-50 text-pink-700 ring-pink-200",
+  HAJJ: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  EXAM: "bg-indigo-50 text-indigo-700 ring-indigo-200",
+  OTHER: "bg-teal-50 text-teal-700 ring-teal-200",
+};
+export const PERMISSION_STYLE = "bg-amber-50 text-amber-800 ring-amber-200";
+
 export const LEAVE_TYPE_LABELS: Record<LeaveType, string> = {
   ANNUAL: "إجازة سنوية",
   SICK: "إجازة مرضية",

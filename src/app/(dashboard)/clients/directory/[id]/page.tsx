@@ -1,6 +1,7 @@
 import Link from "next/link";
+import NitaqatBadge from "@/components/ui/NitaqatBadge";
 import { notFound } from "next/navigation";
-import { Archive, ArchiveRestore, FileBarChart, FileSignature, FileText, MessageCircle, Plus, Star } from "lucide-react";
+import { Archive, ArchiveRestore, FileBarChart, FileSignature, FileText, MessageCircle, Plus } from "lucide-react";
 import ClientAlertsView from "@/components/ClientAlertsView";
 import ImageUploader from "@/components/ImageUploader";
 import OrgTile from "@/components/clients/OrgTile";
@@ -80,7 +81,7 @@ export default async function ClientPage({ params, searchParams }: {
           </div>
           <div className="min-w-0 flex-1 space-y-1.5 text-center sm:text-right">
             <span dir="ltr" className="inline-block rounded-lg bg-gradient-to-br from-[#F8EBC8] to-gold-500 px-2.5 py-0.5 font-display text-sm font-extrabold tracking-wide text-navy-950">{clientCode(client.number)}</span>
-            <h1 className="!text-white text-3xl font-bold">{client.name}{client.vip && <Star size={20} className="mr-2 inline fill-amber-400 text-amber-400" aria-label="مميز" />}</h1>
+            <h1 className="!text-white text-3xl font-bold">{client.name}{client.vip && <span className="mr-2 inline-flex items-center gap-1 rounded-full bg-gradient-to-br from-gold-300 to-gold-600 px-2.5 py-0.5 align-middle text-sm font-bold text-navy-950"><span role="img" aria-hidden="true">👑</span> عميل مميز</span>}</h1>
             <p className="text-navy-100">{[client.city, client.nationality, client.source && `المصدر: ${client.source}`].filter(Boolean).join(" · ")}</p>
             <div className="flex flex-wrap justify-center gap-2 sm:justify-start">
               <Badge className={CLIENT_STATUS_STYLES[client.status]}>{CLIENT_STATUS_LABELS[client.status]}</Badge>
@@ -198,7 +199,7 @@ export default async function ClientPage({ params, searchParams }: {
                     <td><div className="flex items-center gap-2"><OrgTile name={co.name} logo={logoUrl("company", co)} size="sm" /><div><Link href={`/clients/companies/${co.id}`} className="link">{co.name}</Link><div className="text-xs text-neutral-500"><span dir="ltr">{companyCode(co.number)}</span>{co.city ? ` · ${co.city}` : ""}</div></div></div></td>
                     <td dir="ltr" className="text-right">{co.crNumber ?? "—"}</td>
                     <td>{formatDate(co.crExpiry)}</td>
-                    <td>{co.nitaqat ?? "—"}</td>
+                    <td><NitaqatBadge value={co.nitaqat} /></td>
                     <td>{rate === null ? "—" : `${rate}%`}</td>
                     <td>{co._count.transactions}</td>
                     <td>{co._count.documents}</td>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { stripe } from "@/lib/status-stripe";
 import type { Prisma } from "@prisma/client";
 import { Plus } from "lucide-react";
 import Badge from "@/components/ui/Badge";
@@ -98,7 +99,7 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
               const left = Math.round((q.validUntil.getTime() - today.getTime()) / 86400000);
               return (
                 <tr key={q.id} className="hover:bg-neutral-50">
-                  <td dir="ltr" className="text-right font-semibold whitespace-nowrap"><Link href={`/requests/quotes/${q.id}`} className="link">{quoteNumber(q.number)}</Link></td>
+                  <td dir="ltr" className="text-right font-semibold whitespace-nowrap" style={stripe(QUOTE_STATUS_STYLES[v])}><Link href={`/requests/quotes/${q.id}`} className="link">{quoteNumber(q.number)}</Link></td>
                   <td>{q.title}</td>
                   <td>{q.client.name}{q.company && <div className="text-xs text-neutral-500">{q.company.name}</div>}</td>
                   <td className="whitespace-nowrap">{formatDate(q.issueDate)}</td>

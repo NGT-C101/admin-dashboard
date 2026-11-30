@@ -32,7 +32,7 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
 
   const Btn = ({ to, label, icon: I, primary }: { to: string; label: string; icon: typeof Wallet; primary?: boolean }) => (
     <form action={setRunStatus}><input type="hidden" name="id" value={run.id} /><input type="hidden" name="status" value={to} />
-      <button className={primary ? "btn-primary" : "btn-secondary"}><I size={16} /> {label}</button></form>
+      <button className={primary ? "btn-success" : "btn-secondary"}><I size={16} /> {label}</button></form>
   );
 
   return (

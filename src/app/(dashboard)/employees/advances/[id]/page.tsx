@@ -83,7 +83,7 @@ export default async function AdvancePage({ params }: { params: Promise<{ id: st
         {pending && own && (
           <form action={cancelAdvance} className="mt-4">
             <input type="hidden" name="id" value={a.id} />
-            <button className="btn-secondary">إلغاء الطلب</button>
+            <button className="btn-danger">إلغاء الطلب</button>
           </form>
         )}
       </section>
@@ -94,8 +94,8 @@ export default async function AdvancePage({ params }: { params: Promise<{ id: st
           <ActionForm action={managerDecision} submitLabel="إرسال القرار">
             <input type="hidden" name="id" value={a.id} />
             <div className="flex flex-wrap gap-4 text-sm">
-              <label className="flex items-center gap-2"><input type="radio" name="decision" value="approve" defaultChecked className="accent-brand-600" /> موافقة وإحالة للموارد البشرية</label>
-              <label className="flex items-center gap-2"><input type="radio" name="decision" value="reject" className="accent-brand-600" /> رفض</label>
+              <label className="flex items-center gap-2"><input type="radio" name="decision" value="approve" defaultChecked className="accent-emerald-600" /> موافقة وإحالة للموارد البشرية</label>
+              <label className="flex items-center gap-2"><input type="radio" name="decision" value="reject" className="accent-rose-600" /> رفض</label>
             </div>
             <Field label="ملاحظة (مطلوبة عند الرفض)"><textarea name="note" rows={2} className="input" /></Field>
           </ActionForm>
@@ -112,8 +112,8 @@ export default async function AdvancePage({ params }: { params: Promise<{ id: st
           <ActionForm action={hrDecision} submitLabel="حفظ القرار">
             <input type="hidden" name="id" value={a.id} />
             <div className="flex flex-wrap gap-4 text-sm">
-              <label className="flex items-center gap-2"><input type="radio" name="decision" value="approve" defaultChecked className="accent-brand-600" /> اعتماد</label>
-              <label className="flex items-center gap-2"><input type="radio" name="decision" value="reject" className="accent-brand-600" /> رفض</label>
+              <label className="flex items-center gap-2"><input type="radio" name="decision" value="approve" defaultChecked className="accent-emerald-600" /> اعتماد</label>
+              <label className="flex items-center gap-2"><input type="radio" name="decision" value="reject" className="accent-rose-600" /> رفض</label>
             </div>
             <FieldGrid>
               <Field label="المبلغ المعتمد (ريال)"><input name="amount" defaultValue={Number(a.requestedAmount)} inputMode="decimal" dir="ltr" className="input" /></Field>
@@ -198,7 +198,7 @@ export default async function AdvancePage({ params }: { params: Promise<{ id: st
             {a.repayments.length === 0 && (
               <form action={cancelActiveAdvance} className="pt-2 border-t border-neutral-100">
                 <input type="hidden" name="id" value={a.id} />
-                <button className="btn-secondary">إلغاء السلفة (لم تُصرف)</button>
+                <button className="btn-danger">إلغاء السلفة (لم تُصرف)</button>
               </form>
             )}
           </div>

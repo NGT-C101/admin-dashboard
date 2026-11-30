@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { stripe } from "@/lib/status-stripe";
 import type { Prisma } from "@prisma/client";
 import { Check, X } from "lucide-react";
 import ActionForm from "@/components/ui/ActionForm";
@@ -6,7 +7,7 @@ import Badge from "@/components/ui/Badge";
 import { cancelRequest, decideRequest } from "@/app/(dashboard)/employees/leave-actions";
 import { can, type CurrentUser } from "@/lib/auth";
 import { formatDate, formatDateTime } from "@/lib/format";
-import { LEAVE_TYPE_LABELS, REQUEST_STATUS_LABELS, REQUEST_STATUS_STYLES, canDecide, leaveNo } from "@/lib/leave";
+import { LEAVE_TYPE_LABELS, LEAVE_TYPE_STYLES, PERMISSION_STYLE, REQUEST_STATUS_LABELS, REQUEST_STATUS_STYLES, canDecide, leaveNo } from "@/lib/leave";
 import { minutesText } from "@/lib/time";
 import { daysText } from "@/lib/clients";
 
@@ -25,12 +26,12 @@ export default function RequestsTable({ rows, user, showEmployee = true }: { row
         const cancellable = (r.employeeId === user.employeeId && r.status === "PENDING")
           || (can(user, "employees", "MANAGE") && (r.status === "PENDING" || r.status === "APPROVED"));
         return (
-          <div key={r.id} className="card p-4">
+          <div key={r.id} className="card p-4" style={stripe(REQUEST_STATUS_STYLES[r.status])}>
             <div className="flex flex-wrap items-start gap-3">
               <div className="flex-1 min-w-60 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-xs text-neutral-400" dir="ltr">{leaveNo(r.number)}</span>
-                  <span className="font-semibold">{r.kind === "PERMISSION" ? "استئذان" : r.type ? LEAVE_TYPE_LABELS[r.type] : "إجازة"}</span>
+                  <Badge className={`font-semibold ${r.kind === "PERMISSION" ? PERMISSION_STYLE : r.type ? LEAVE_TYPE_STYLES[r.type] : LEAVE_TYPE_STYLES.ANNUAL}`}>{r.kind === "PERMISSION" ? "استئذان" : r.type ? LEAVE_TYPE_LABELS[r.type] : "إجازة"}</Badge>
                   <Badge className={REQUEST_STATUS_STYLES[r.status]}>{REQUEST_STATUS_LABELS[r.status]}</Badge>
                   {showEmployee && <Link href={`/employees/profiles/${r.employee.id}`} className="text-sm link">{r.employee.fullName}</Link>}
                 </div>
