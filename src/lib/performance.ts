@@ -57,6 +57,7 @@ export type Metrics = {
   completed: number; onTime: number; openNow: number; overdueNow: number;
   workdays: number; present: number; absent: number; leave: number; lateCount: number; lateMinutes: number; commitment: number | null;
   txRatingAvg?: number | null; txRatingCount?: number; warnings?: number; // اختيارية: التقييمات المحفوظة قبل إضافتها لا تحويها
+  criteriaAvg?: number; goalsPct?: number | null; goalsMonths?: number; // الأهداف الشهرية (50% من الدرجة النهائية)
 };
 
 // مؤشرات تلقائية من المنصة للموظف خلال الفترة

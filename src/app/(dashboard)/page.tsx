@@ -55,7 +55,7 @@ export default async function HomePage() {
   const since = monthBounds(months[0]).start;
 
   const [clients, companies, openTx, overdueTx, myTx, clientAlerts, myFollowUps, staff, hrAlerts, onLeave, me,
-    pendingApprovals, myUpcoming, draftPayroll, recent, doneTx, cancelledTx, createdRows, doneEvents, awaitingDelivery, toAccept, toDecide, lettersQueue, lettersAssigned, myCustodyAck, purchaseQueue, advanceQueue, myViolations, violationQueue] = await Promise.all([
+    pendingApprovals, myUpcoming, draftPayroll, recent, doneTx, cancelledTx, createdRows, doneEvents, awaitingDelivery, toAccept, toDecide, lettersQueue, lettersAssigned, myCustodyAck, purchaseQueue, advanceQueue, myViolations, violationQueue, goalsToAgree] = await Promise.all([
     db.client.count({ where: { archivedAt: null } }),
     db.company.count({ where: { client: { archivedAt: null } } }),
     db.transaction.count({ where: open }),
@@ -105,6 +105,7 @@ export default async function HomePage() {
     db.salaryAdvance.count({ where: advanceQueueWhere(user) }),
     user.employeeId ? db.violation.count({ where: { employeeId: user.employeeId, status: "PENDING_REPLY" } }) : 0,
     canDecideViolations(user) ? db.violation.count({ where: decisionQueueWhere(today) }) : 0,
+    user.employeeId ? db.goalPlan.count({ where: { employeeId: user.employeeId, status: "SENT" } }) : 0,
   ]);
 
   const allStats = [
@@ -133,6 +134,7 @@ export default async function HomePage() {
     lettersAssigned > 0 && { tone: "sky", title: `${countText(lettersAssigned, ["خطاب وارد واحد محال", "خطابان واردان محالان", "خطابات واردة محالة", "خطاباً وارداً محالاً"])} إليك`, href: "/admin-affairs/correspondence?tab=in&status=assigned" },
     seeRequests && awaitingDelivery > 0 && { tone: "amber", title: `${countText(awaitingDelivery, ["معاملة واحدة", "معاملتان", "معاملات", "معاملة"])} بانتظار تسليم المخرجات للعميل`, href: "/requests/deliverables" },
     pendingApprovals > 0 && { tone: "amber", title: `${countText(pendingApprovals, ["طلب واحد", "طلبان", "طلبات", "طلباً"])} بانتظار موافقتك`, href: "/employees/leaves" },
+    goalsToAgree > 0 && { tone: "sky", title: "أهدافك الشهرية بانتظار اطلاعك وموافقتك", href: `/employees/goals/${user.employeeId}` },
     myViolations > 0 && { tone: "rose", title: `${countText(myViolations, ["مخالفة واحدة", "مخالفتان", "مخالفات", "مخالفة"])} بانتظار إفادتك`, href: "/me" },
     violationQueue > 0 && { tone: "amber", title: `${countText(violationQueue, ["مخالفة واحدة", "مخالفتان", "مخالفات", "مخالفة"])} بانتظار قرار الجزاء`, href: "/employees/discipline?tab=queue" },
     advanceQueue > 0 && { tone: "amber", title: `${countText(advanceQueue, ["طلب سلفة واحد", "طلبا سلفة", "طلبات سلف", "طلب سلفة"])} بانتظار قرارك`, href: "/employees/advances?tab=queue" },

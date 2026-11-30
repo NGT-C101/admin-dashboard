@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
   BookUser, Building2, ChevronDown, ClipboardList, Clock, Fingerprint, FolderOpen, Handshake, Award, Inbox, LayoutDashboard, ListChecks, History, UserCircle,
-  Megaphone, Menu, Gavel, Settings, Users, Wallet, X,
+  Megaphone, Menu, Gavel, Target, Settings, Users, Wallet, X,
 } from "lucide-react";
 import { BRAND } from "@/lib/brand";
 import type { Section } from "@/lib/nav";
@@ -93,6 +93,11 @@ export default function Sidebar({ sections, isAdmin, hasEmployee, pendingApprova
           {teamLead && (
             <Link href="/employees/discipline" className={linkCls(pathname.startsWith("/employees/discipline"))}>
               <Gavel size={18} /> مخالفات فريقي
+            </Link>
+          )}
+          {teamLead && (
+            <Link href="/employees/goals" className={linkCls(pathname.startsWith("/employees/goals"))}>
+              <Target size={18} /> أهداف فريقي
             </Link>
           )}
           {pendingApprovals > 0 && (

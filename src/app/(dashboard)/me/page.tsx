@@ -1,4 +1,6 @@
 import { redirect } from "next/navigation";
+import { monthActuals, planPct } from "@/lib/goals";
+import { PctBar } from "@/components/hr/GoalParts";
 import { ViolationRow } from "@/components/hr/DisciplineParts";
 import AttendanceWidget from "@/components/AttendanceWidget";
 import { HrRequestForm, HrRequestRow } from "@/components/hr/HrParts";
@@ -51,6 +53,10 @@ export default async function MyServicesPage() {
     }),
   ]);
   const toReply = violations.filter((v) => v.status === "PENDING_REPLY");
+  // أهدافي هذا الشهر
+  const month = currentMonthKey();
+  const goalPlan = await db.goalPlan.findUnique({ where: { employeeId_month: { employeeId: e.id, month } }, include: { goals: true } });
+  const goalPct = goalPlan?.goals.length && goalPlan.status !== "DRAFT" ? planPct(goalPlan.goals, await monthActuals(e, month)) : null;
   const hasOpenAdvance = advances.some((a) => OPEN_ADVANCE.includes(a.status));
   const toAck = reviews.filter((r) => r.status === "SUBMITTED");
 
@@ -70,6 +76,16 @@ export default async function MyServicesPage() {
           </div>
         </section>
       ))}
+      {goalPlan && goalPlan.status !== "DRAFT" && goalPlan.goals.length > 0 && (
+        <Link href={`/employees/goals/${e.id}?month=${month}`} className={`card block p-5 hover:ring-2 hover:ring-gold-400 ${goalPlan.status === "SENT" ? "ring-2 ring-gold-400" : ""}`}>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-semibold">🎯 أهدافي — {monthLabel(month)}</h2>
+            {goalPlan.status === "SENT" && <span className="rounded-full bg-gold-500 px-2.5 py-0.5 text-xs font-bold text-navy-950">بانتظار موافقتك</span>}
+          </div>
+          <PctBar pct={goalPct} label="إنجاز أهدافي" />
+          <p className="mt-1 text-xs text-neutral-500">{goalPlan.goals.length} أهداف — اضغط للتفاصيل وتحديث الأهداف اليدوية</p>
+        </Link>
+      )}
       {toReply.length > 0 && (
         <section className="space-y-3 rounded-2xl border-2 border-red-400/50 p-4">
           <h2 className="text-lg font-semibold">⚠️ مخالفة بانتظار إفادتك</h2>

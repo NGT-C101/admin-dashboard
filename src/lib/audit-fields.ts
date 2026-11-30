@@ -26,6 +26,8 @@ export const FIELD_LABELS: Record<string, string> = {
   occurredAt: "تاريخ المخالفة", discoveredAt: "تاريخ الاكتشاف", replyDeadline: "مهلة الرد", reply: "إفادة الموظف", repliedAt: "تاريخ الإفادة",
   occurrence: "رقم التكرار", penaltyKind: "نوع الجزاء", penaltyValue: "قيمة الجزاء", penaltyText: "الجزاء", deductionAmount: "مبلغ الحسم",
   deductFrom: "بداية الخصم", decisionNote: "ملاحظة القرار", steps: "جزاءات اللائحة", penaltyDeduction: "خصم الجزاءات",
+  // الأهداف
+  metric: "طريقة القياس", target: "المستهدف", weight: "الوزن", manualValue: "المحقق", progressNote: "ملاحظة الإنجاز", agreedAt: "موافقة الموظف", employeeComment: "تعليق الموظف",
   // الإعلانات
   category: "التصنيف", departments: "الإدارات المستهدفة", urgent: "عاجل", pinned: "مثبت", requireAck: "الإقرار بالاطلاع",
   publishAt: "موعد النشر", notifiedAt: "إرسال الإشعارات", createdById: "الناشر", mimeType: "نوع الملف", size: "الحجم",

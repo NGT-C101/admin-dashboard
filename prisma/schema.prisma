@@ -109,6 +109,7 @@ model User {
   announcementReads    AnnouncementRead[]
   violationsReported   Violation[]            @relation("ViolationReporter")
   violationsDecided    Violation[]            @relation("ViolationDecider")
+  goalPlansSet         GoalPlan[]             @relation("GoalPlanSetter")
 }
 
 // ======================= العملاء والشركات =======================
@@ -536,6 +537,7 @@ model Employee {
   hrRequests            HrRequest[]
   advances              SalaryAdvance[]
   violations            Violation[]
+  goalPlans             GoalPlan[]
   lifecycleTasks        EmployeeTask[]
   attendanceCorrections AttendanceCorrection[]
   attendanceMissions    AttendanceMission[]
@@ -1639,4 +1641,56 @@ model ViolationDeduction {
   createdAt   DateTime  @default(now())
 
   @@unique([violationId, payslipId])
+}
+
+// ======================= الأهداف الشهرية (KPIs) =======================
+
+enum GoalMetric {
+  MANUAL // يدوي: الموظف يحدّث القيمة المحققة
+  TX_COMPLETED // عدد المعاملات المنجزة في الشهر
+  TX_ON_TIME_PCT // نسبة المعاملات المنجزة في موعدها %
+  ATTENDANCE_PCT // نسبة الالتزام بالدوام %
+  TX_RATING_AVG // متوسط تقييم المعاملات (من 5)
+  QUOTES_ACCEPTED // عروض الأسعار المقبولة في الشهر
+}
+
+enum GoalPlanStatus {
+  DRAFT // المدير يجهّزها
+  SENT // أُرسلت للموظف للموافقة
+  AGREED // وافق عليها الموظف
+}
+
+// خطة أهداف موظف لشهر واحد
+model GoalPlan {
+  id              String         @id @default(cuid())
+  employee        Employee       @relation(fields: [employeeId], references: [id])
+  employeeId      String
+  month           String // YYYY-MM
+  status          GoalPlanStatus @default(DRAFT)
+  setBy           User           @relation("GoalPlanSetter", fields: [setById], references: [id])
+  setById         String
+  sentAt          DateTime?
+  agreedAt        DateTime?
+  employeeComment String?
+  goals           Goal[]
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@unique([employeeId, month])
+  @@index([month])
+}
+
+model Goal {
+  id           String     @id @default(cuid())
+  plan         GoalPlan   @relation(fields: [planId], references: [id], onDelete: Cascade)
+  planId       String
+  title        String
+  metric       GoalMetric @default(MANUAL)
+  target       Decimal    @db.Decimal(10, 2)
+  weight       Int        @default(1) // الوزن النسبي داخل الخطة
+  manualValue  Decimal?   @db.Decimal(10, 2) // القيمة المحققة (للأهداف اليدوية)
+  progressNote String?
+  order        Int        @default(0)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
 }

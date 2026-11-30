@@ -1,4 +1,6 @@
 import { notFound, redirect } from "next/navigation";
+import { periodGoalsPct, pctColor, pctText } from "@/lib/goals";
+import Link from "next/link";
 import MetricsPanel from "@/components/MetricsPanel";
 import PrintButton from "@/components/PrintButton";
 import ReviewView from "@/components/ReviewView";
@@ -37,6 +39,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
   if (!reviewer) return <div className="card p-10 text-center text-neutral-500">لم يُستكمل هذا التقييم بعد</div>;
 
   const metrics = await computeMetrics(e, range.start, range.end);
+  const goals = await periodGoalsPct(e, range.start, range.end);
   const scores = (r?.scores ?? {}) as Scores;
   return (
     <div className="space-y-6 max-w-5xl">
@@ -45,6 +48,12 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
         <h2 className="font-semibold">مؤشرات الفترة (تلقائية من المنصة)</h2>
         <p className="text-xs text-neutral-500 mb-3">{e.position?.title ?? e.jobTitle} · {periodLabel(sp.period!)} — تُحفظ مع التقييم عند إرساله.</p>
         <MetricsPanel m={metrics} />
+      </section>
+      <section className="card p-5 space-y-2">
+        <h2 className="font-semibold">الأهداف الشهرية في الفترة</h2>
+        {goals ? (
+          <p className="text-sm">متوسط الإنجاز <b style={{ color: pctColor(goals.pct) }}>{pctText(goals.pct)}</b> في {goals.months} {goals.months === 1 ? "شهر" : "أشهر"} — يمثّل <b>50%</b> من الدرجة النهائية، والمعايير أدناه 50%.</p>
+        ) : <p className="text-sm text-neutral-500">لا توجد أهداف شهرية معتمدة للموظف في هذه الفترة، فالدرجة النهائية = متوسط المعايير. <Link href={`/employees/goals/${e.id}`} className="link">وضع أهداف</Link></p>}
       </section>
       <ActionForm action={saveReview} submitLabel="حفظ" resetOnSuccess={false} className="space-y-5">
         <input type="hidden" name="employeeId" value={e.id} /><input type="hidden" name="period" value={sp.period} />

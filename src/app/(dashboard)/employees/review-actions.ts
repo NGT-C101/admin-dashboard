@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { can, requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import type { FormState } from "@/lib/forms";
+import { combinedOverall, periodGoalsPct } from "@/lib/goals";
 import { CRITERIA, canReview, computeMetrics, periodRange } from "@/lib/performance";
 
 function reval(employeeId: string) {
@@ -31,12 +32,15 @@ export async function saveReview(_prev: FormState, formData: FormData): Promise<
     if (!(v >= 1 && v <= 5)) return { error: `يرجى تقييم معيار «${c.label}»` };
     scores[c.key] = v;
   }
-  const overall = Math.round((Object.values(scores).reduce((a, b) => a + b, 0) / CRITERIA.length) * 100) / 100;
+  // الدرجة النهائية: 50% المعايير السبعة + 50% إنجاز الأهداف الشهرية في الفترة (إن وُجدت)
+  const criteriaAvg = Math.round((Object.values(scores).reduce((a, b) => a + b, 0) / CRITERIA.length) * 100) / 100;
+  const goals = await periodGoalsPct(e, range.start, range.end);
+  const overall = combinedOverall(criteriaAvg, goals?.pct ?? null);
   const submit = formData.get("submitToEmployee") === "on";
   const text = (k: string) => String(formData.get(k) ?? "").trim() || null;
   const data = {
     reviewerId: user.id, periodStart: range.start, periodEnd: range.end, scores, overall,
-    metrics: await computeMetrics(e, range.start, range.end),
+    metrics: { ...(await computeMetrics(e, range.start, range.end)), criteriaAvg, goalsPct: goals?.pct ?? null, goalsMonths: goals?.months ?? 0 },
     strengths: text("strengths"), improvements: text("improvements"), goals: text("goals"),
     ...(submit ? { status: "SUBMITTED" as const, submittedAt: new Date() } : {}),
   };
