@@ -9,6 +9,7 @@ import { formatDate } from "@/lib/format";
 import { PERM_LEVEL_LABELS, serviceText } from "@/lib/hr";
 import { DEPARTMENT_LABELS } from "@/lib/nav";
 import { changePassword, logoutOtherDevices } from "./actions";
+import MySignatureCard from "@/components/signature/MySignatureCard";
 
 export default async function AccountPage() {
   const user = await requireUser({ allowPasswordChange: true });
@@ -72,6 +73,7 @@ export default async function AccountPage() {
         </div>
       )}
       {!user.mustChangePassword && <Link href="/" className="text-sm link">← العودة إلى الرئيسية</Link>}
+      {!user.mustChangePassword && <MySignatureCard userId={user.id} />}
     </div>
   );
 }

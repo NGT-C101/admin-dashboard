@@ -1,4 +1,6 @@
 import Image from "next/image";
+import SignatureStamp from "@/components/signature/SignatureStamp";
+import { latestSignature } from "@/lib/signature";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import PrintButton from "@/components/PrintButton";
@@ -28,6 +30,7 @@ export default async function CustodyFormPage({ params }: { params: Promise<{ id
   ]);
   if (!c || !(can(user, SECTION) || user.employeeId === c.employee.id)) notFound();
   const a = c.asset;
+  const empSig = c.ackMethod === "PLATFORM" ? await latestSignature("CUSTODY", c.id) : null;
   const pledge = c.ackText ?? custodyPledge({ employee: c.employee.fullName, asset: a.name, number: assetNumber(a.number), serial: a.serialNumber, condition: c.conditionOut });
   const org = p.legalName || BRAND.company;
   const back = can(user, SECTION) ? `/admin-affairs/assets/${a.id}` : "/me";
@@ -81,7 +84,7 @@ export default async function CustodyFormPage({ params }: { params: Promise<{ id
           <div className="space-y-3">
             <p className="font-bold text-navy-800">الموظف المستلم</p>
             <p><span className="text-neutral-500">الاسم: </span>{c.employee.fullName}</p>
-            <p><span className="text-neutral-500">التوقيع: </span>....................................</p>
+            {empSig ? <SignatureStamp sig={empSig} label="توقيع الموظف (إلكتروني)" /> : <p><span className="text-neutral-500">التوقيع: </span>....................................</p>}
           </div>
           <div className="space-y-3">
             <p className="font-bold text-navy-800">المسلِّم (الشؤون الإدارية)</p>

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireSection } from "@/lib/auth";
+import { recordSignature } from "@/lib/signature";
 import { db } from "@/lib/db";
 import { formatDate, txNumber } from "@/lib/format";
 import { type FormState, firstError, optionalText } from "@/lib/forms";
@@ -74,6 +75,11 @@ export async function acceptTransaction(_prev: FormState, fd: FormData): Promise
   if (committedDue < riyadhToday()) return { error: "لا يمكن أن يكون موعد الإنجاز في الماضي" };
 
   const text = pledgeText({ name: user.name, jobTitle, txNo: txNumber(tx.number), due: formatDate(committedDue) });
+  const sig = await recordSignature(user, fd, {
+    kind: "TX_ACCEPT", refId: tx.id, title: `استلام المعاملة ${txNumber(tx.number)} — ${tx.title}`,
+    statement: `${text}${documents ? `\nالمستندات المستلمة: ${documents}` : ""}\nأتعهد بالحفاظ على سرية مستندات العميل وبياناته وسلامتها، وعدم إطلاع غير المختصين عليها، وببذل أقصى جهد لإنهاء إجراءاتها.`,
+  });
+  if ("error" in sig) return { error: sig.error };
   await db.$transaction([
     db.txAcceptance.create({ data: { transactionId: tx.id, userId: user.id, jobTitle, committedDue, documents, pledgeText: text } }),
     db.transaction.update({ where: { id: tx.id }, data: { acceptedAt: new Date(), dueDate: committedDue } }),

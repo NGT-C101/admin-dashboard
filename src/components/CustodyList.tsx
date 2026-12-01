@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { Printer } from "lucide-react";
 import ActionForm from "@/components/ui/ActionForm";
+import SignFields from "@/components/signature/SignFields";
 import Badge from "@/components/ui/Badge";
 import { acknowledgeCustody } from "@/app/(dashboard)/admin-affairs/assets/actions";
 import { CUSTODY_STATUS_LABELS, CUSTODY_STATUS_STYLES, assetNumber, custodyPledge } from "@/lib/assets";
@@ -28,12 +29,13 @@ export default function CustodyList({ custodies, employeeName, selfService, link
           <p className="whitespace-pre-line rounded-lg bg-neutral-50 p-3 text-sm leading-relaxed">
             {custodyPledge({ employee: employeeName, asset: c.asset.name, number: assetNumber(c.asset.number), serial: c.asset.serialNumber, condition: c.conditionOut })}
           </p>
-          <ActionForm action={acknowledgeCustody} submitLabel="أقرّ باستلام العهدة">
+          <ActionForm action={acknowledgeCustody} submitLabel="أقرّ باستلام العهدة — توقيع">
             <input type="hidden" name="id" value={c.id} />
             <label className="flex items-start gap-2 text-sm">
               <input type="checkbox" name="pledge" required className="mt-1 size-4 accent-brand-600" />
               قرأت الإقرار أعلاه وأوافق عليه، وتأكدت من استلام الأصل بالحالة المذكورة.
             </label>
+            <SignFields />
           </ActionForm>
         </section>
       ))}

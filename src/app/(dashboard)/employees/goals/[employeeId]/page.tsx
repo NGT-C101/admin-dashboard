@@ -4,6 +4,9 @@ import { ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
 import { agreeGoalPlan, copyPreviousGoals, deleteGoal, sendGoalPlan, updateGoalProgress } from "../../goal-actions";
 import { GoalForm, PctBar } from "@/components/hr/GoalParts";
 import ActionForm from "@/components/ui/ActionForm";
+import SignFields from "@/components/signature/SignFields";
+import SignatureStamp from "@/components/signature/SignatureStamp";
+import { latestSignature } from "@/lib/signature";
 import Badge from "@/components/ui/Badge";
 import Collapsible from "@/components/ui/Collapsible";
 import { Field } from "@/components/ui/Field";
@@ -106,12 +109,18 @@ export default async function EmployeeGoalsPage({ params, searchParams }: { para
         </table>
       </section>
 
+      {plan?.status === "AGREED" && (async () => {
+        const sig = await latestSignature("GOALS_AGREE", plan.id);
+        return sig ? <div className="flex flex-wrap items-center gap-3"><SignatureStamp sig={sig} label="موافقة الموظف على الأهداف" /></div> : null;
+      })()}
+
       {own && plan?.status === "SENT" && (
         <section className="card p-5 space-y-3 ring-2 ring-gold-400">
           <h2 className="font-semibold">أهدافك لهذا الشهر بانتظار موافقتك</h2>
-          <ActionForm action={agreeGoalPlan} submitLabel="اطلعت وأوافق على الأهداف">
+          <ActionForm action={agreeGoalPlan} submitLabel="اطلعت وأوافق على الأهداف — توقيع">
             <input type="hidden" name="planId" value={plan.id} />
             <Field label="تعليق (اختياري)"><textarea name="comment" rows={2} className="input" /></Field>
+            <SignFields />
           </ActionForm>
         </section>
       )}

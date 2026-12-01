@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { can, requireSection, requireUser } from "@/lib/auth";
+import { recordSignature } from "@/lib/signature";
 import { OPEN_CUSTODY, SECTION, assetNumber, custodyPledge } from "@/lib/assets";
 import { db } from "@/lib/db";
 import { type FormState, firstError, optionalMoney, optionalText } from "@/lib/forms";
@@ -105,12 +106,14 @@ export async function acknowledgeCustody(_prev: FormState, fd: FormData): Promis
     return { error: paper ? "تسجيل النموذج الورقي لصاحب الإدارة الكاملة على الشؤون الإدارية" : "الإقرار للموظف المستلم فقط" };
   }
   if (!paper && fd.get("pledge") !== "on") return { error: "يرجى الموافقة على الإقرار والتعهد" };
+  const ackText = custodyPledge({ employee: c.employee.fullName, asset: c.asset.name, number: assetNumber(c.asset.number), serial: c.asset.serialNumber, condition: c.conditionOut });
+  if (!paper) {
+    const s = await recordSignature(user, fd, { kind: "CUSTODY", refId: c.id, title: `استلام عهدة «${c.asset.name}» ${assetNumber(c.asset.number)}`, statement: ackText });
+    if ("error" in s) return { error: s.error };
+  }
   await db.custody.update({
     where: { id: c.id },
-    data: {
-      status: "ACTIVE", acknowledgedAt: new Date(), ackMethod: paper ? "PAPER" : "PLATFORM",
-      ackText: custodyPledge({ employee: c.employee.fullName, asset: c.asset.name, number: assetNumber(c.asset.number), serial: c.asset.serialNumber, condition: c.conditionOut }),
-    },
+    data: { status: "ACTIVE", acknowledgedAt: new Date(), ackMethod: paper ? "PAPER" : "PLATFORM", ackText },
   });
   if (!paper) {
     await notify({

@@ -1,4 +1,6 @@
 import Image from "next/image";
+import SignatureStamp from "@/components/signature/SignatureStamp";
+import { latestSignature } from "@/lib/signature";
 import { notFound, redirect } from "next/navigation";
 import PrintButton from "@/components/PrintButton";
 import { can, requireUser } from "@/lib/auth";
@@ -16,6 +18,7 @@ export default async function PenaltyDecisionPrint({ params }: { params: Promise
   const user = await requireUser();
   const { id } = await params;
   const v = await db.violation.findUnique({ where: { id }, include: VIOLATION_INCLUDE });
+  const replySig = v?.reply && !v.replyPaper ? await latestSignature("VIOLATION_REPLY", v.id) : null;
   if (!v || v.status !== "DECIDED") notFound();
   if (!can(user, "employees", "EDIT") && v.employeeId !== user.employeeId) redirect("/");
   const company = await getCompanyProfile();
@@ -61,6 +64,8 @@ export default async function PenaltyDecisionPrint({ params }: { params: Promise
           </div>
           <p className="text-sm text-neutral-600">يحق للموظف التظلم من هذا القرار وفق ما تنص عليه لائحة تنظيم العمل ونظام العمل.</p>
         </section>
+
+        {replySig && <section className="mt-6 text-sm"><SignatureStamp sig={replySig} label="إفادة الموظف موقّعة إلكترونياً" /></section>}
 
         <section className="mt-12 grid grid-cols-2 gap-10 text-sm">
           <div className="space-y-8">

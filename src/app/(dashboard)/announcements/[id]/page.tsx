@@ -3,6 +3,9 @@ import { notFound } from "next/navigation";
 import { CheckCircle2, Download, Eye, FileText, Image as ImageIcon, Trash2 } from "lucide-react";
 import { AnnouncementForm, RichText } from "@/components/announcements/AnnouncementParts";
 import ActionForm from "@/components/ui/ActionForm";
+import SignFields from "@/components/signature/SignFields";
+import SignatureStamp from "@/components/signature/SignatureStamp";
+import { latestSignature } from "@/lib/signature";
 import Badge from "@/components/ui/Badge";
 import Collapsible from "@/components/ui/Collapsible";
 import PageHeader from "@/components/ui/PageHeader";
@@ -50,6 +53,7 @@ export default async function AnnouncementPage({ params }: { params: Promise<{ i
     : [];
   const scheduled = a.publishAt > new Date();
   const cheered = !!mine?.cheeredAt;
+  const mySig = a.requireAck && mine?.ackAt ? await latestSignature("ANNOUNCEMENT_ACK", a.id, user.id) : null;
 
   return (
     <div className="space-y-6 max-w-3xl">
@@ -92,14 +96,19 @@ export default async function AnnouncementPage({ params }: { params: Promise<{ i
 
         <div className="flex flex-wrap items-center gap-3 border-t border-neutral-100 pt-4">
           {a.requireAck && (mine?.ackAt ? (
-            <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
-              <CheckCircle2 size={16} /> أقررت بالاطلاع في {formatDateTime(mine.ackAt)}
+            <span className="flex flex-wrap items-center gap-3">
+              <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+                <CheckCircle2 size={16} /> أقررت بالاطلاع في {formatDateTime(mine.ackAt)}
+              </span>
+              {mySig && <SignatureStamp sig={mySig} label="توقيعي على الإقرار" compact />}
             </span>
           ) : !scheduled && !a.archivedAt && (
-            <form action={acknowledge}>
-              <input type="hidden" name="id" value={a.id} />
-              <button className="btn-success"><CheckCircle2 size={16} /> اطلعت على الإعلان وأقر بما فيه</button>
-            </form>
+            <div className="w-full">
+              <ActionForm action={acknowledge} submitLabel="اطلعت على الإعلان وأقر بما فيه — توقيع" resetOnSuccess={false}>
+                <input type="hidden" name="id" value={a.id} />
+                <SignFields />
+              </ActionForm>
+            </div>
           ))}
           {!scheduled && !a.archivedAt && (
             <form action={toggleCheer}>

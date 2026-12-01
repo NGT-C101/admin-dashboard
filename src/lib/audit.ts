@@ -49,7 +49,7 @@ export const MODEL_LABELS: Record<string, string> = {
   Announcement: "إعلان", AnnouncementFile: "مرفق إعلان",
   ContractTemplate: "صيغة عقد",
   GoalPlan: "خطة أهداف شهرية", Goal: "هدف",
-  TrainingCourse: "دورة تدريبية", TrainingEnrollment: "تسجيل في دورة", EmployeeCertificate: "شهادة موظف",
+  Signature: "توقيع إلكتروني", TrainingCourse: "دورة تدريبية", TrainingEnrollment: "تسجيل في دورة", EmployeeCertificate: "شهادة موظف",
   Violation: "مخالفة", ViolationType: "بند في لائحة الجزاءات", ViolationDeduction: "خصم جزاء",
   SalaryAdvance: "سلفة على الراتب", AdvanceRepayment: "سداد سلفة",
   Supplier: "مورد", PurchaseRequest: "طلب شراء", PurchaseItem: "بند شراء", SupplierQuote: "عرض مورد", PurchaseEvent: "حركة طلب شراء",

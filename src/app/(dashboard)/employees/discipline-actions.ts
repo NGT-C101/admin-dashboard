@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireSection, requireUser } from "@/lib/auth";
+import { recordSignature } from "@/lib/signature";
 import { db } from "@/lib/db";
 import {
   REPORT_WINDOW_DAYS, type Step, type StepKind, STEP_KINDS, VIOLATION_INCLUDE, canReportAny, deductionFor, isMonetary,
@@ -77,6 +78,11 @@ export async function replyViolation(_prev: FormState, fd: FormData): Promise<Fo
   if (v.employeeId !== user.employeeId) return { error: "الرد لصاحب المخالفة فقط" };
   const reply = String(fd.get("reply") ?? "").trim();
   if (reply.length < 5) return { error: "يرجى كتابة إفادتك" };
+  const s = await recordSignature(user, fd, {
+    kind: "VIOLATION_REPLY", refId: v.id, title: `إفادة على المخالفة ${violationNumber(v.number)} — ${v.type.name}`,
+    statement: `إفادتي أنا ${v.employee.fullName} على المخالفة ${violationNumber(v.number)} («${v.type.name}»):\n${reply.slice(0, 4000)}`,
+  });
+  if ("error" in s) return { error: s.error };
   await db.violation.update({ where: { id: v.id }, data: { reply: reply.slice(0, 4000), repliedAt: new Date(), status: "REPLIED" } });
   await notify({ to: await sectionUsers("employees", "MANAGE"), actorId: user.id, kind: "HR", href: link(v.id), title: `ردّ ${v.employee.fullName} على المخالفة ${violationNumber(v.number)} — بانتظار القرار` });
   reval(v.id);

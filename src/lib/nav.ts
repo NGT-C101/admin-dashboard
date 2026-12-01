@@ -24,6 +24,7 @@ export const SECTIONS: Section[] = [
       { slug: "leaves", title: "الإجازات والأذونات" },
       { slug: "goals", title: "الأهداف الشهرية" },
       { slug: "training", title: "التدريب والشهادات" },
+      { slug: "signatures", title: "سجل التوقيعات" },
       { slug: "performance", title: "تقييم الأداء" },
       { slug: "payroll", title: "الرواتب والمستحقات" },
     ],

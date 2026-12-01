@@ -1,8 +1,11 @@
 import Link from "next/link";
+import SignatureStamp from "@/components/signature/SignatureStamp";
+import { latestSignature } from "@/lib/signature";
 import { notFound, redirect } from "next/navigation";
 import { Printer } from "lucide-react";
 import { cancelViolation, decideViolation, recordPaperReply, replyViolation } from "../../discipline-actions";
 import ActionForm from "@/components/ui/ActionForm";
+import SignFields from "@/components/signature/SignFields";
 import Badge from "@/components/ui/Badge";
 import Collapsible from "@/components/ui/Collapsible";
 import { Field, FieldGrid } from "@/components/ui/Field";
@@ -30,6 +33,7 @@ export default async function ViolationPage({ params }: { params: Promise<{ id: 
   const manager = !!v.employee.manager?.userId && v.employee.manager.userId === user.id;
   if (!hr && !own && !manager && v.reportedById !== user.id) redirect("/");
 
+  const replySig = v.reply && !v.replyPaper ? await latestSignature("VIOLATION_REPLY", v.id) : null;
   const today = riyadhToday();
   const n = violationNumber(v.number);
   const open = v.status === "PENDING_REPLY" || v.status === "REPLIED";
@@ -68,6 +72,7 @@ export default async function ViolationPage({ params }: { params: Promise<{ id: 
           <div className="space-y-1">
             <p className="whitespace-pre-line rounded-xl bg-sky-50 p-3 text-sm">{v.reply}</p>
             <p className="text-xs text-neutral-500">{v.replyPaper ? "إفادة ورقية سجّلتها الموارد البشرية" : "من المنصة"} — {formatDateTime(v.repliedAt!)}</p>
+            {replySig && <SignatureStamp sig={replySig} label="توقيع الموظف على الإفادة" />}
           </div>
         ) : v.status === "PENDING_REPLY" ? (
           own ? (
@@ -75,6 +80,7 @@ export default async function ViolationPage({ params }: { params: Promise<{ id: 
               <input type="hidden" name="id" value={v.id} />
               <p className="text-sm text-neutral-600">من حقك توضيح ما حدث قبل اتخاذ أي قرار. اكتب إفادتك قبل {formatDate(v.replyDeadline)}.</p>
               <Field label="إفادتي"><textarea name="reply" required rows={4} maxLength={4000} className="input" /></Field>
+              <SignFields />
             </ActionForm>
           ) : (
             <div className="space-y-3">

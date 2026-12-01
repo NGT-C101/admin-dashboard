@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { MAX_FILES, audienceUserIds, canPublish, publishDue, saveAnnouncementSettings, userDepartment, visibleWhere } from "@/lib/announcements";
 import { requireUser } from "@/lib/auth";
+import { recordSignature } from "@/lib/signature";
 import { db } from "@/lib/db";
 import { type FormState, firstError } from "@/lib/forms";
 import { notify } from "@/lib/notifications";
@@ -121,17 +122,24 @@ export async function markRead(id: string) {
   await db.announcementRead.upsert({ where: { announcementId_userId: { announcementId: id, userId: user.id } }, update: {}, create: { announcementId: id, userId: user.id } });
 }
 
-export async function acknowledge(fd: FormData) {
+export async function acknowledge(_prev: FormState, fd: FormData): Promise<FormState> {
   const user = await requireUser();
   const id = String(fd.get("id"));
   const dept = await userDepartment(user);
-  if (!(await db.announcement.count({ where: { AND: [{ id }, { requireAck: true }, visibleWhere(user, dept)] } }))) return;
+  const a = await db.announcement.findFirst({ where: { AND: [{ id }, { requireAck: true }, visibleWhere(user, dept)] }, select: { title: true, body: true } });
+  if (!a) return { error: "الإعلان غير متاح" };
+  const sig = await recordSignature(user, fd, {
+    kind: "ANNOUNCEMENT_ACK", refId: id, title: a.title,
+    statement: `أقرّ أنا ${user.name} بأنني اطلعت على «${a.title}» وفهمت مضمونه وألتزم به.\n\n${a.body}`,
+  });
+  if ("error" in sig) return { error: sig.error };
   const now = new Date();
   await db.announcementRead.upsert({
     where: { announcementId_userId: { announcementId: id, userId: user.id } },
     update: { ackAt: now }, create: { announcementId: id, userId: user.id, ackAt: now },
   });
   revalAll(id);
+  return { success: "تم الإقرار بالاطلاع وتوقيعه ✅" };
 }
 
 // 👏 تهنئة (تبديل)

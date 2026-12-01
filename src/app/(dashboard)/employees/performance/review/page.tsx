@@ -1,4 +1,6 @@
 import { notFound, redirect } from "next/navigation";
+import SignatureStamp from "@/components/signature/SignatureStamp";
+import { latestSignature } from "@/lib/signature";
 import { periodGoalsPct, pctColor, pctText } from "@/lib/goals";
 import Link from "next/link";
 import MetricsPanel from "@/components/MetricsPanel";
@@ -34,6 +36,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
           {can(user, "employees", "MANAGE") && <form action={reopenReview}><input type="hidden" name="id" value={r.id} /><button className="btn-secondary">إعادة فتح التقييم</button></form>}
           <PrintButton /></div>} />
         <ReviewView r={r} reviewerName={r.reviewer.name} />
+        {r.status === "ACKNOWLEDGED" && await (async () => { const sig = await latestSignature("REVIEW_ACK", r.id); return sig ? <SignatureStamp sig={sig} label="اطلاع الموظف على التقييم" /> : null; })()}
         <TrainingInReview employeeId={e.id} start={range.start} end={range.end} />
       </div>
     );

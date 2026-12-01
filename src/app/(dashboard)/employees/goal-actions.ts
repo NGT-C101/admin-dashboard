@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
+import { recordSignature } from "@/lib/signature";
 import { db } from "@/lib/db";
 import { type FormState, firstError } from "@/lib/forms";
 import { canSetGoals } from "@/lib/goals";
@@ -116,9 +117,14 @@ export async function sendGoalPlan(_prev: FormState, fd: FormData): Promise<Form
 // موافقة الموظف
 export async function agreeGoalPlan(_prev: FormState, fd: FormData): Promise<FormState> {
   const user = await requireUser();
-  const plan = await db.goalPlan.findUnique({ where: { id: String(fd.get("planId")) } });
+  const plan = await db.goalPlan.findUnique({ where: { id: String(fd.get("planId")) }, include: { goals: { orderBy: { order: "asc" } } } });
   if (!plan || plan.employeeId !== user.employeeId || plan.status !== "SENT") return { error: "غير متاح" };
   const comment = String(fd.get("comment") ?? "").trim() || null;
+  const sig = await recordSignature(user, fd, {
+    kind: "GOALS_AGREE", refId: plan.id, title: `أهداف ${monthLabel(plan.month)}`,
+    statement: `اطلعت أنا ${user.name} على أهدافي لشهر ${monthLabel(plan.month)} وأوافق عليها:\n${plan.goals.map((g) => `- ${g.title} (المستهدف ${Number(g.target)}، الوزن ${g.weight})`).join("\n")}${comment ? `\nتعليقي: ${comment}` : ""}`,
+  });
+  if ("error" in sig) return { error: sig.error };
   await db.goalPlan.update({ where: { id: plan.id }, data: { status: "AGREED", agreedAt: new Date(), employeeComment: comment } });
   const emp = await db.employee.findUnique({ where: { id: plan.employeeId }, select: { fullName: true } });
   await notify({ to: [plan.setById], actorId: user.id, kind: "HR", href: page(plan.employeeId, plan.month), title: `وافق ${emp?.fullName ?? "الموظف"} على أهداف ${monthLabel(plan.month)}`, body: comment });

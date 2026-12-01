@@ -1,4 +1,6 @@
 import Image from "next/image";
+import SignatureStamp from "@/components/signature/SignatureStamp";
+import { latestSignature } from "@/lib/signature";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import PrintButton from "@/components/PrintButton";
@@ -38,6 +40,7 @@ export default async function TxPrintPage({ params, searchParams }: { params: Pr
   if (!tx || !canSeeTx(user, tx)) notFound();
   const seller = p.legalName || BRAND.company;
   const acceptance = tx.acceptedAt ? tx.acceptances[0] : undefined;
+  const accSig = acceptance ? await latestSignature("TX_ACCEPT", tx.id, acceptance.userId) : null;
   const rows: [string, React.ReactNode][] = [
     ["الشركة", tx.company.name],
     ["العميل", tx.company.client.name],
@@ -99,6 +102,7 @@ export default async function TxPrintPage({ params, searchParams }: { params: Pr
           <section className="mt-5 rounded-xl border border-emerald-200 p-4 text-sm leading-relaxed">
             <p className="mb-1 font-bold text-navy-800">إقرار الاستلام والتعهد — {formatDateTime(acceptance.createdAt)}</p>
             <p className="whitespace-pre-line">{acceptance.pledgeText}</p>
+            {accSig && <div className="mt-3"><SignatureStamp sig={accSig} label="توقيع المستلم" /></div>}
           </section>
         )}
 

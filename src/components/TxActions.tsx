@@ -1,6 +1,9 @@
 import type { ExtensionRequest, TxAcceptance } from "@prisma/client";
 import { AlertTriangle, CalendarClock, ShieldCheck, UserRoundCog } from "lucide-react";
 import ActionForm from "@/components/ui/ActionForm";
+import SignatureStamp from "@/components/signature/SignatureStamp";
+import { latestSignature } from "@/lib/signature";
+import SignFields from "@/components/signature/SignFields";
 import DateField from "@/components/ui/DateField";
 import { Field } from "@/components/ui/Field";
 import {
@@ -42,13 +45,15 @@ export function AcceptPanel({ txId, txNo, userName, jobTitle, dueDate }: {
           <input type="checkbox" name="pledgeEffort" required className="mt-1 size-4 accent-brand-600" />
           أتعهد ببذل أقصى جهد لإنهاء إجراءات المعاملة وإبلاغ العميل بما يُطلب منه في حينه.
         </label>
-      </ActionForm>
+        <SignFields />
+        </ActionForm>
     </div>
   );
 }
 
 // سجل الاستلام الثابت أعلى المعاملة
-export function AcceptanceRecord({ a }: { a: TxAcceptance & { user: { name: string } } }) {
+export async function AcceptanceRecord({ a }: { a: TxAcceptance & { user: { name: string } } }) {
+  const sig = await latestSignature("TX_ACCEPT", a.transactionId, a.userId);
   return (
     <details className="card border-r-4 border-emerald-500 p-4 text-sm">
       <summary className="cursor-pointer select-none">
@@ -57,6 +62,7 @@ export function AcceptanceRecord({ a }: { a: TxAcceptance & { user: { name: stri
       </summary>
       <p className="mt-3 whitespace-pre-line rounded-lg bg-neutral-50 p-3 leading-relaxed">{a.pledgeText}</p>
       {a.documents && <p className="mt-2"><span className="text-neutral-500">المستندات المستلمة: </span>{a.documents}</p>}
+      {sig && <div className="mt-3"><SignatureStamp sig={sig} label="توقيع المستلم" /></div>}
     </details>
   );
 }

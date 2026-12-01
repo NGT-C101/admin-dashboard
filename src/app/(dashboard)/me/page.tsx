@@ -3,6 +3,7 @@ import { monthActuals, planPct } from "@/lib/goals";
 import { PctBar } from "@/components/hr/GoalParts";
 import { ViolationRow } from "@/components/hr/DisciplineParts";
 import EmployeeTraining from "@/components/hr/EmployeeTraining";
+import MySignatureCard from "@/components/signature/MySignatureCard";
 import AttendanceWidget from "@/components/AttendanceWidget";
 import { HrRequestForm, HrRequestRow } from "@/components/hr/HrParts";
 import { AdvanceRequestForm, AdvanceRow } from "@/components/hr/AdvanceParts";
@@ -15,6 +16,7 @@ import RequestForm from "@/components/RequestForm";
 import RequestsTable, { REQUEST_INCLUDE } from "@/components/RequestsTable";
 import PageHeader from "@/components/ui/PageHeader";
 import ActionForm from "@/components/ui/ActionForm";
+import SignFields from "@/components/signature/SignFields";
 import { Field } from "@/components/ui/Field";
 import ReviewView from "@/components/ReviewView";
 import { acknowledgeReview } from "../employees/review-actions";
@@ -73,6 +75,7 @@ export default async function MyServicesPage() {
             <ActionForm action={acknowledgeReview} submitLabel="تأكيد الاطلاع على التقييم">
               <input type="hidden" name="id" value={r.id} />
               <Field label="تعليقك (اختياري)"><textarea name="comment" rows={2} className="input" /></Field>
+              <SignFields />
             </ActionForm>
           </div>
         </section>
@@ -126,6 +129,7 @@ export default async function MyServicesPage() {
         </section>
       )}
       <EmployeeTraining employeeId={e.id} mode="self" />
+      <MySignatureCard userId={user.id} />
       {slips.length > 0 && (
         <section className="space-y-3">
           <h2 className="text-lg font-semibold">قسائم رواتبي</h2>

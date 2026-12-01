@@ -3,10 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { can, requireUser } from "@/lib/auth";
+import { recordSignature } from "@/lib/signature";
 import { db } from "@/lib/db";
 import type { FormState } from "@/lib/forms";
 import { combinedOverall, periodGoalsPct } from "@/lib/goals";
-import { CRITERIA, canReview, computeMetrics, periodRange } from "@/lib/performance";
+import { CRITERIA, canReview, computeMetrics, periodLabel, periodRange } from "@/lib/performance";
 
 function reval(employeeId: string) {
   revalidatePath("/employees/performance");
@@ -62,9 +63,15 @@ export async function acknowledgeReview(_prev: FormState, formData: FormData): P
   const user = await requireUser();
   const r = await db.performanceReview.findUnique({ where: { id: String(formData.get("id")) } });
   if (!r || r.employeeId !== user.employeeId || r.status !== "SUBMITTED") return { error: "غير متاح" };
+  const comment = String(formData.get("comment") ?? "").trim() || null;
+  const s = await recordSignature(user, formData, {
+    kind: "REVIEW_ACK", refId: r.id, title: `تقييم أداء ${periodLabel(r.period)}`,
+    statement: `أقرّ أنا ${user.name} باطلاعي على تقييم أدائي عن ${periodLabel(r.period)}، والدرجة النهائية ${r.overall.toFixed(2)} من 5.${comment ? `\nتعليقي: ${comment}` : ""}`,
+  });
+  if ("error" in s) return { error: s.error };
   await db.performanceReview.update({
     where: { id: r.id },
-    data: { status: "ACKNOWLEDGED", acknowledgedAt: new Date(), employeeComment: String(formData.get("comment") ?? "").trim() || null },
+    data: { status: "ACKNOWLEDGED", acknowledgedAt: new Date(), employeeComment: comment },
   });
   reval(r.employeeId);
   return { success: "تم تأكيد الاطلاع ✅" };
