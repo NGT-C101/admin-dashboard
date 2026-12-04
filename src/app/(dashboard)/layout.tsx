@@ -33,7 +33,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     <div className="app-shell min-h-screen print:bg-white">
       <Sidebar sections={sections} isAdmin={user.isAdmin} hasEmployee={!!user.employeeId} pendingApprovals={pendingApprovals} attendancePending={attendancePending} advancesPending={advancesPending} announcementsUnread={announcementsUnread} teamLead={teamLead} />
       <div className="lg:mr-64 print:mr-0">
-        <header className="print:hidden relative z-30 h-16 bg-navy-950/40 backdrop-blur border-b border-white/10 flex items-center gap-2 pr-16 pl-4 lg:px-8">
+        <header className="shell-dark shell-bar print:hidden relative z-30 h-16 backdrop-blur border-b flex items-center gap-2 pr-16 pl-4 lg:px-8">
           <GlobalSearch />
           <div className="flex-1" />
           <ThemeToggle />

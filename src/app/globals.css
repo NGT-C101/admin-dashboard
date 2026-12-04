@@ -18,18 +18,18 @@
   --color-brand-900: #5e0000;
   --color-brand-950: #2b0507;
 
-  /* الكحلي الليلي: خلفية المنصة */
-  --color-navy-50: #eef2fa;
-  --color-navy-100: #d9e1f2;
-  --color-navy-200: #b4c2e3;
-  --color-navy-300: #8396c4;
-  --color-navy-400: #5a6fa3;
-  --color-navy-500: #3d5288;
-  --color-navy-600: #2a3f73;
-  --color-navy-700: #1b2e5c;
-  --color-navy-800: #122247;
-  --color-navy-900: #0b1733;
-  --color-navy-950: #070f24;
+  /* البترولي (كان كحلياً حتى 2026-12-04 — عمّم المالك هوية «nx»): خلفية المنصة والقائمة. الأسماء navy بقيت كما هي حتى لا تتغير الأصناف في الصفحات */
+  --color-navy-50: #eef5f4;
+  --color-navy-100: #d3e4e1;
+  --color-navy-200: #a8c8c3;
+  --color-navy-300: #7aa9a3;
+  --color-navy-400: #4f8a83;
+  --color-navy-500: #2e6b66;
+  --color-navy-600: #245955;
+  --color-navy-700: #1f4b49;
+  --color-navy-800: #183b3a;
+  --color-navy-900: #122d2c;
+  --color-navy-950: #0b1c1c;
 
   /* الذهبي: التمييز والعناصر النشطة */
   --color-gold-100: #fbf1d9;
@@ -63,52 +63,109 @@ body {
   }
 }
 
-/* ========== الإطار الداكن للمنصة من الداخل (على الشاشة فقط، الطباعة تبقى بيضاء) ========== */
+/* ========== هوية المنصة الموحّدة (2026-12-04): بترولي + فحمي + ذهبي، وضع داكن (افتراضي) وفاتح ==========
+   الداكن: خلفية فحمية بإضاءة بترولية، بطاقات فحمية، النصوص فاتحة.
+   الفاتح (<html data-theme="light">): خلفية فاتحة، بطاقات بيضاء. القائمة الجانبية والشريط العلوي (.shell-dark) يبقيان بتروليين داكنين في الوضعين.
+   كله على الشاشة فقط — الطباعة تبقى بيضاء. */
 @media screen {
-  .app-shell {
-    background:
-      radial-gradient(1200px 600px at 85% -10%, rgba(212, 165, 72, 0.10), transparent 60%),
-      radial-gradient(900px 600px at 0% 100%, rgba(53, 89, 181, 0.18), transparent 60%),
-      linear-gradient(180deg, var(--color-navy-900), var(--color-navy-950));
-    color: #e8ecf5;
+  .app-shell, .shell-dark {
+    color: #eef2f1;
     --heading: #ffffff;
     --link: var(--color-gold-300);
-    /* درجات الرمادي تنقلب تلقائياً على الخلفية الداكنة */
-    --color-neutral-50: #13224a;
-    --color-neutral-100: #1a2b57;
-    --color-neutral-200: #263a6b;
-    --color-neutral-300: #34497d;
-    --color-neutral-400: #8592b5;
-    --color-neutral-500: #a1acc8;
-    --color-neutral-600: #b9c2da;
-    --color-neutral-700: #d0d7ea;
-    --color-neutral-800: #e3e8f4;
-    --color-neutral-900: #eff2f9;
-    --color-neutral-950: #f8f9fc;
+    --surface: #24292a;
+    --surface-2: #1c2122;
+    --surface-line: rgba(255, 255, 255, 0.09);
+    --color-neutral-50: #1c2122;
+    --color-neutral-100: #24292a;
+    --color-neutral-200: #30373a;
+    --color-neutral-300: #3d4548;
+    --color-neutral-400: #7d8987;
+    --color-neutral-500: #a2adab;
+    --color-neutral-600: #bcc5c3;
+    --color-neutral-700: #d4dbd9;
+    --color-neutral-800: #e6ebea;
+    --color-neutral-900: #eef2f1;
+    --color-neutral-950: #f7f9f9;
   }
-  /* النصوص العنابية تتحول للذهبي على الخلفية الداكنة وترجع عنابية داخل البطاقات */
-  .app-shell :is(.text-brand-700, .text-brand-800) {
-    color: var(--link);
+  .app-shell {
+    background:
+      radial-gradient(1100px 600px at 85% -10%, rgba(46, 107, 102, 0.28), transparent 60%),
+      radial-gradient(900px 600px at 0% 100%, rgba(212, 165, 72, 0.08), transparent 60%),
+      linear-gradient(180deg, #111a1b, #0b1213);
   }
-  .app-shell .border-brand-600 {
-    border-color: var(--color-gold-500);
-  }
-  /* العناصر الفاتحة (البطاقات والحقول) ترجع لألوانها الأصلية */
-  .app-shell :is(.card, .input, .btn-secondary, [class~="bg-white"], input, select, textarea, dialog) {
+  .shell-bar { background: linear-gradient(135deg, #0f2524, #173a39 55%, #1b4341); border-color: rgba(255, 255, 255, 0.08); }
+  .shell-side { background: linear-gradient(180deg, #0f2524, #0b1c1c); }
+  .app-shell :is(.text-brand-700, .text-brand-800) { color: var(--link); }
+  .app-shell .border-brand-600 { border-color: var(--color-gold-500); }
+
+  /* البطاقات والحقول في الوضع الداكن: فحمية بنصوص فاتحة */
+  .app-shell .card { background: var(--surface); border-color: var(--surface-line); box-shadow: 0 14px 34px rgba(0, 0, 0, 0.35); color: #eef2f1; --heading: #ffffff; }
+  .app-shell .card :is(.text-navy-950, .text-navy-900, .text-navy-800, .text-ink) { color: #eef2f1; }
+  .app-shell .card .text-navy-700 { color: #bcc5c3; }
+  .app-shell .bg-white { background-color: var(--surface); }
+  .app-shell .bg-white:is(.text-navy-950, .text-navy-900, .text-navy-800, .text-ink), .app-shell .bg-white :is(.text-navy-950, .text-navy-900, .text-navy-800, .text-ink) { color: #eef2f1; }
+  .app-shell .bg-ivory { background-color: var(--surface-2); }
+  .app-shell dialog { background: var(--surface); color: #eef2f1; }
+
+  /* ===== الوضع الفاتح ===== */
+  [data-theme="light"] .app-shell {
     color: var(--color-ink);
     --heading: var(--color-navy-900);
     --link: var(--color-brand-800);
-    --color-neutral-50: #f8f6f2;
-    --color-neutral-100: #f1ede7;
-    --color-neutral-200: #e4ddd3;
-    --color-neutral-300: #d3cabe;
-    --color-neutral-400: #a49a8f;
-    --color-neutral-500: #71675e;
-    --color-neutral-600: #584f47;
-    --color-neutral-700: #3c3530;
-    --color-neutral-800: #29231f;
-    --color-neutral-900: #1f1a17;
-    --color-neutral-950: #14100e;
+    --surface: #ffffff;
+    --surface-2: #f2f5f4;
+    --surface-line: rgba(20, 40, 38, 0.1);
+    --color-neutral-50: #f6f8f7;
+    --color-neutral-100: #eef2f1;
+    --color-neutral-200: #dfe6e4;
+    --color-neutral-300: #ccd6d3;
+    --color-neutral-400: #93a19e;
+    --color-neutral-500: #627370;
+    --color-neutral-600: #4b5a57;
+    --color-neutral-700: #34413f;
+    --color-neutral-800: #24302e;
+    --color-neutral-900: #182322;
+    --color-neutral-950: #101817;
+    background:
+      radial-gradient(1100px 600px at 85% -10%, rgba(46, 107, 102, 0.14), transparent 60%),
+      radial-gradient(900px 600px at 0% 100%, rgba(212, 165, 72, 0.1), transparent 60%),
+      #e9eeec;
+  }
+  /* القائمة والشريط وبانر الرئيسية يبقون داكنين */
+  [data-theme="light"] .app-shell .shell-dark {
+    color: #eef2f1;
+    --heading: #ffffff;
+    --link: var(--color-gold-300);
+    --color-neutral-50: #1c2122; --color-neutral-100: #24292a; --color-neutral-200: #30373a; --color-neutral-300: #3d4548;
+    --color-neutral-400: #7d8987; --color-neutral-500: #a2adab; --color-neutral-600: #bcc5c3; --color-neutral-700: #d4dbd9;
+    --color-neutral-800: #e6ebea; --color-neutral-900: #eef2f1; --color-neutral-950: #f7f9f9;
+  }
+  [data-theme="light"] .app-shell .card { background: #ffffff; border-color: rgba(20, 40, 38, 0.08); box-shadow: 0 10px 28px rgba(20, 40, 38, 0.1); color: var(--color-ink); --heading: var(--color-navy-900); }
+  [data-theme="light"] .app-shell .card :is(.text-navy-950, .text-navy-900, .text-navy-800, .text-ink) { color: revert-layer; }
+  [data-theme="light"] .app-shell .card .text-navy-700 { color: revert-layer; }
+  [data-theme="light"] .app-shell .bg-white { background-color: #ffffff; }
+  [data-theme="light"] .app-shell .bg-white:is(.text-navy-950, .text-navy-900, .text-navy-800, .text-ink), [data-theme="light"] .app-shell .bg-white :is(.text-navy-950, .text-navy-900, .text-navy-800, .text-ink) { color: revert-layer; }
+  [data-theme="light"] .app-shell dialog { background: #ffffff; color: var(--color-ink); }
+  /* عناصر صُممت للخلفية الداكنة داخل المحتوى (خارج البطاقات البيضاء والأجزاء الداكنة) */
+  [data-theme="light"] .app-shell main .card-dark { background: rgba(255, 255, 255, 0.82); border-color: rgba(20, 40, 38, 0.08); box-shadow: 0 10px 26px rgba(20, 40, 38, 0.1); color: var(--color-ink); }
+  [data-theme="light"] .app-shell main :is(.text-navy-100, .text-navy-200, .text-navy-300):not(:is(.shell-dark, .nx) *) { color: #56655f; }
+  [data-theme="light"] .app-shell main :is(.text-white, [class*="text-white/"]):not([style]):not([class*="bg-"]):not([class*="from-"]):not(:is(.shell-dark, .nx, [style*="background"], [class*="bg-brand"], [class*="bg-gradient"], .btn-primary, .btn-success, .btn-danger) *) { color: var(--color-ink); }
+  [data-theme="light"] .app-shell main :is(.text-gold-300, .text-gold-200):not(:is(.shell-dark, .nx) *) { color: var(--color-gold-700); }
+  [data-theme="light"] .app-shell main .card-dark :is(.text-sky-300, .text-emerald-300, .text-amber-300, .text-rose-300, .text-red-300) { filter: brightness(0.62) saturate(1.3); }
+  [data-theme="light"] .app-shell main [class*="border-white/"]:not(:is(.shell-dark, .nx) *):not(.shell-dark) { border-color: rgba(20, 40, 38, 0.13); }
+  [data-theme="light"] .app-shell main :is(.bg-white\/5, .bg-white\/8, .bg-white\/10):not(:is(.shell-dark, .nx) *):not(.shell-dark) { background-color: rgba(20, 40, 38, 0.045); }
+}
+
+/* الحقول في الوضع الداكن (طبقة المكونات حتى تبقى أصناف كل صفحة قادرة على تخصيصها) */
+@layer components {
+  @media screen {
+    .app-shell :is(.input, .btn-secondary) { background-color: var(--surface-2); border-color: var(--color-neutral-300); color: #eef2f1; }
+    .app-shell .btn-secondary:hover { background-color: var(--color-neutral-200); }
+    .app-shell :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea) { color: inherit; }
+    .app-shell :where(select option) { background: var(--surface); color: #eef2f1; }
+    [data-theme="light"] .app-shell :is(.input, .btn-secondary) { background-color: #ffffff; border-color: var(--color-neutral-300); color: var(--color-navy-900); }
+    [data-theme="light"] .app-shell .btn-secondary:hover { background-color: var(--color-neutral-50); }
+    [data-theme="light"] .app-shell :where(select option) { background: #ffffff; color: var(--color-ink); }
   }
 }
 

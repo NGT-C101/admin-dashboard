@@ -48,7 +48,7 @@ export default function Sidebar({ sections, isAdmin, hasEmployee, pendingApprova
       {mobileOpen && <div className="lg:hidden fixed inset-0 z-30 bg-black/40" onClick={() => setMobileOpen(false)} />}
 
       <aside
-        className={`print:hidden fixed inset-y-0 right-0 z-40 w-64 bg-navy-950/95 backdrop-blur border-l border-white/10 flex flex-col transition-transform lg:translate-x-0 ${
+        className={`shell-dark shell-side print:hidden fixed inset-y-0 right-0 z-40 w-64 backdrop-blur border-l border-white/10 flex flex-col transition-transform lg:translate-x-0 ${
           mobileOpen ? "translate-x-0" : "translate-x-full"
         }`}
       >
