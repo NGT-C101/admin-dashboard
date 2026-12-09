@@ -19,6 +19,8 @@ export const STATUS_OPTIONS: [string, string][] = [
   ["overdue", "المتأخرة"],
   ["stuck", "المتعثرة في مرحلتها"],
   ["waiting", "بانتظار العميل"],
+  ["review", "بانتظار مراجعة الجودة"],
+  ["client-upload", "رفع العميل مستندات (7 أيام)"],
   ["accept", "بانتظار استلامي"],
   ["extension", "طلبات تأجيل بانتظار قراري"],
   ["warned", "معاملات عليها لفت نظر"],
@@ -63,6 +65,8 @@ export function txListWhere(user: CurrentUser, sp: TxListParams, ar: ArHits = {}
   if (status === "open") and.push({ stage: { kind: "OPEN" } });
   if (status === "closed") and.push({ stage: { kind: { not: "OPEN" } } });
   if (status === "overdue") and.push(overdueWhere());
+  if (status === "review") and.push({ reviews: { some: { approved: null } } });
+  if (status === "client-upload") and.push({ events: { some: { byClient: true, createdAt: { gte: new Date(Date.now() - 7 * DAY_MS) } } } });
   if (status === "waiting") and.push({ stage: { kind: "OPEN" }, waitingSince: { not: null } });
   if (status === "stuck") {
     const now = Date.now();

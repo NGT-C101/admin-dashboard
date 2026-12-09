@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -5,13 +6,13 @@ import PrintButton from "@/components/PrintButton";
 import { requireSection } from "@/lib/auth";
 import { BRAND } from "@/lib/brand";
 import { db } from "@/lib/db";
-import { formatDate, txNumber } from "@/lib/format";
+import { formatDate, formatDateTime, txNumber } from "@/lib/format";
 import { qrSvg } from "@/lib/letters";
 import { PRIORITY_LABELS, canSeeTx } from "@/lib/transactions";
 
 export const metadata = { title: "غلاف ملف المعاملة" };
 
-// غلاف يُطبع ويُلصق على الملف الورقي: رمز QR يفتح المعاملة على المنصة مباشرة (للموظفين المسجّلين فقط)
+// غلاف يُطبع ويُلصق على الملف الورقي: رمز QR يفتح صفحة تحقق عامة (كالخطابات) منها رابط المعاملة للموظفين
 export default async function TxCoverPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireSection("requests");
   const { id } = await params;
@@ -23,6 +24,10 @@ export default async function TxCoverPage({ params }: { params: Promise<{ id: st
       participants: { select: { userId: true } }, steps: { orderBy: { order: "asc" }, select: { title: true, doneAt: true } },
       parent: { select: { number: true, title: true } },
       children: { orderBy: { createdAt: "asc" }, select: { number: true, title: true } },
+      events: {
+        where: { note: { not: null } }, orderBy: { createdAt: "asc" },
+        select: { id: true, note: true, external: true, byClient: true, createdAt: true, user: { select: { name: true } }, stage: { select: { name: true } } },
+      },
     },
   });
   if (!tx || !canSeeTx(user, tx)) notFound();
@@ -30,7 +35,13 @@ export default async function TxCoverPage({ params }: { params: Promise<{ id: st
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost";
   const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
-  const url = `${proto}://${host}/requests/all/${tx.id}`;
+  // رمز التحقق يُنشأ مرة واحدة عند أول طباعة للغلاف
+  let token = tx.verifyToken;
+  if (!token) {
+    token = randomBytes(16).toString("hex");
+    await db.transaction.update({ where: { id: tx.id }, data: { verifyToken: token } });
+  }
+  const url = `${proto}://${host}/verify/tx/${token}`;
   const qr = await qrSvg(url);
   const rows: [string, React.ReactNode][] = [
     ["العميل", tx.company.client.name],
@@ -51,7 +62,7 @@ export default async function TxCoverPage({ params }: { params: Promise<{ id: st
         <Link href={`/requests/all/${tx.id}`} className="link text-sm">→ العودة إلى المعاملة</Link>
         <PrintButton />
       </div>
-      <p className="print:hidden text-xs text-navy-200">اطبع الغلاف وضعه على الملف الورقي. تصوير الرمز بالجوال يفتح المعاملة على المنصة (يتطلب تسجيل الدخول).</p>
+      <p className="print:hidden text-xs text-navy-200">اطبع الغلاف وضعه على الملف الورقي. تصوير الرمز بالجوال يفتح صفحة التحقق من الملف (مثل الخطابات)، ومنها يفتح الموظف المعاملة على المنصة.</p>
       <article className="mx-auto max-w-3xl bg-white p-8 text-ink shadow-sm print:p-0 print:shadow-none">
         <header className="flex items-start justify-between gap-6 border-b-4 border-navy-800 pb-4">
           <div className="min-w-0 space-y-2">
@@ -61,8 +72,8 @@ export default async function TxCoverPage({ params }: { params: Promise<{ id: st
             {tx.parent && <p className="text-sm">فرعية من <b dir="ltr">{txNumber(tx.parent.number)}</b> — {tx.parent.title}</p>}
           </div>
           <div className="shrink-0 text-center">
-            <div className="size-40 [&>svg]:size-full" aria-label="رمز QR لفتح المعاملة" dangerouslySetInnerHTML={{ __html: qr }} />
-            <p className="mt-1 text-[10px] text-neutral-500">امسح لفتح المعاملة</p>
+            <div className="size-40 [&>svg]:size-full" aria-label="رمز QR للتحقق من ملف المعاملة" dangerouslySetInnerHTML={{ __html: qr }} />
+            <p className="mt-1 text-[10px] text-neutral-500">امسح للتحقق من الملف</p>
           </div>
         </header>
         <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-3 text-base">
@@ -85,8 +96,21 @@ export default async function TxCoverPage({ params }: { params: Promise<{ id: st
           </section>
         )}
         <section className="mt-6">
-          <h2 className="mb-2 font-bold text-navy-900">ملاحظات</h2>
-          <div className="space-y-6">{[0, 1, 2, 3].map((i) => <div key={i} className="border-b border-dashed border-neutral-300" />)}</div>
+          <h2 className="mb-2 font-bold text-navy-900">ملاحظات{tx.events.length > 0 && <span className="ms-2 text-xs font-normal text-neutral-500">جميع تعليقات المعاملة ({tx.events.length})</span>}</h2>
+          {tx.events.length > 0 && (
+            <ol className="mb-4 divide-y divide-neutral-200 text-sm">
+              {tx.events.map((e) => (
+                <li key={e.id} className="break-inside-avoid py-2">
+                  <p className="text-xs text-neutral-500">
+                    <b className="text-neutral-700">{e.byClient ? "العميل (رابط المتابعة)" : e.user.name}</b> · {formatDateTime(e.createdAt)}
+                    {e.stage && <> · إلى «{e.stage.name}»</>}{e.external && !e.byClient && " · موجّه للعميل"}
+                  </p>
+                  <p className="whitespace-pre-line">{e.note}</p>
+                </li>
+              ))}
+            </ol>
+          )}
+          <div className="space-y-6">{[0, 1, 2].map((i) => <div key={i} className="border-b border-dashed border-neutral-300" />)}</div>
         </section>
         <footer className="mt-8 flex items-center justify-between border-t border-neutral-200 pt-3 text-xs text-neutral-500">
           <Image src={BRAND.logoOnLight} alt={BRAND.short} width={100} height={56} className="h-auto w-20" />

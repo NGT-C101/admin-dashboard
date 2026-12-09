@@ -3,7 +3,7 @@ import "server-only";
 import type { NotificationKind } from "@prisma/client";
 import { baseDb, db } from "./db";
 import { formatDate, formatDateTime, txNumber } from "./format";
-import { managerUserOf, notify, sectionUsers } from "./notifications";
+import { approversOf, managerUserOf, notify, sectionUsers } from "./notifications";
 import { quoteNumber } from "./quotes";
 import { STALE_DAYS, dealCode } from "./deals";
 import { getOpportunities } from "./opportunities";
@@ -119,6 +119,18 @@ async function transactions(today: Date) {
       waitBox.add([t.assigneeId], { key: t.id, title: `${txNumber(t.number)} — ${t.title}: بانتظار العميل منذ ${daysAr(d)}${t.waitingReason ? ` (${t.waitingReason})` : ""}`, href: href(t.id) });
   }
 
+  // طلبات مراجعة الجودة المعلّقة أكثر من يوم → المراجعون (المدير المباشر أو الإدارة)
+  const reviewBox = new Inbox();
+  const pendingReviews = await db.txReview.findMany({
+    where: { approved: null, createdAt: { lt: new Date(Date.now() - DAY_MS) }, transaction: { stage: { kind: "OPEN" } } },
+    select: { id: true, requestedById: true, transaction: { select: { id: true, number: true, title: true, assigneeId: true } } },
+  });
+  for (const r of pendingReviews) {
+    if (!(await once(`tx-review:${r.id}`))) continue;
+    const to = (await approversOf(r.transaction.assigneeId ?? r.requestedById, "requests")).filter((id) => id !== r.requestedById);
+    reviewBox.add(to, { key: r.id, title: `${txNumber(r.transaction.number)} — ${r.transaction.title}: بانتظار مراجعتك قبل التسليم`, href: href(r.transaction.id) });
+  }
+
   // ملخص للمدير المباشر: المتأخرات غير السرية لفريقه (لمن لديه صلاحية عرض المعاملات)
   const viewers = new Set(await sectionUsers("requests", "VIEW"));
   const byAssignee = new Map<string, typeof overdue>();
@@ -137,6 +149,7 @@ async function transactions(today: Date) {
     (await deliver(deliverBox, "TRANSACTION", (n) => `${plural(n, ["معاملة جاهزة", "معاملتان جاهزتان", "معاملات جاهزة", "معاملة جاهزة"])} لم تُسلَّم للعميل بعد`, "/requests/deliverables?mine=1")) +
     (await deliver(team, "TRANSACTION", () => "معاملات متأخرة لدى فريقك", "/requests/all?status=overdue")) +
     (await deliver(stuckBox, "TRANSACTION", (n) => `${plural(n, ["معاملة متعثرة", "معاملتان متعثرتان", "معاملات متعثرة", "معاملة متعثرة"])} في مرحلتها`, "/requests/all?status=stuck")) +
+    (await deliver(reviewBox, "TRANSACTION", (n) => `${plural(n, ["معاملة", "معاملتان", "معاملات", "معاملة"])} بانتظار مراجعتك قبل التسليم`, "/requests/all?status=review")) +
     (await deliver(waitBox, "TRANSACTION", (n) => `${plural(n, ["معاملة", "معاملتان", "معاملات", "معاملة"])} بانتظار العميل — يرجى متابعته`, "/requests/all?status=waiting&assignee=me"))
   );
 }

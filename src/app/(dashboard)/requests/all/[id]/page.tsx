@@ -33,6 +33,7 @@ import { GovNotesCard, StepsCard, StuckBadge, WaitingBadge, WaitingCard } from "
 import { daysAr, daysSince, stageUpdateWhatsapp, stuckLevel, waitingWhatsapp } from "@/lib/tx-workflow";
 import { ChildrenCard, PaymentsCard } from "@/components/TxFinance";
 import TxReplyPicker from "@/components/TxReplyPicker";
+import { ChangesCard, ReviewCard } from "@/components/TxQuality";
 import { REPLY_CATEGORY } from "@/lib/tx-finance";
 import TransactionFields, { loadTxOptions } from "../../fields";
 
@@ -87,6 +88,8 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
       parent: { select: { id: true, number: true, title: true } },
       children: { orderBy: { createdAt: "asc" }, select: { id: true, number: true, title: true, dueDate: true, stage: { select: { name: true, kind: true, color: true } }, assignee: { select: { name: true } } } },
       payments: { orderBy: { paidAt: "desc" }, include: { createdBy: { select: { name: true } }, receipts: { select: { id: true, fileName: true } } } },
+      reviews: { orderBy: { createdAt: "desc" }, include: { requestedBy: { select: { name: true } }, reviewer: { select: { name: true } } } },
+      changes: { orderBy: { createdAt: "desc" }, take: 100, include: { user: { select: { name: true } } } },
     },
   });
   if (!tx || !canSeeTx(user, tx)) notFound();
@@ -111,6 +114,8 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
       : [],
   ]);
   const open = tx.stage.kind === "OPEN";
+  const pendingReview = tx.reviews.find((x) => x.approved === null);
+  const reviewRequired = stages.some((s) => s.requireReview && s.active);
   const inStage = daysSince(tx.stageChangedAt);
   const stuck = stuckLevel(tx);
   const edit = can(user, "requests", "EDIT");
@@ -204,6 +209,8 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
           {open && <WaitingCard txId={tx.id} since={tx.waitingSince} reason={tx.waitingReason} pausedDays={tx.pausedDays} canEdit={edit}
             whatsapp={tx.waitingSince ? waitingWhatsapp(tx.company.client.phone, { clientName: tx.company.client.name, title: tx.title, txNo: txNumber(tx.number), reason: tx.waitingReason }) : null} />}
           <StepsCard txId={tx.id} steps={tx.steps} canToggle={canComment} canEdit={edit} />
+          {(open || tx.reviews.length > 0) && <ReviewCard txId={tx.id} reviews={tx.reviews} canRequest={edit && open} required={reviewRequired}
+            canDecide={!!pendingReview && pendingReview.requestedById !== user.id && (can(user, "requests", "MANAGE") || managesAssignee)} />}
           <ChildrenCard txId={tx.id} parent={tx.parent} subs={tx.children} services={childServices} canEdit={edit} />
           {tx.serviceType && tx.serviceType.requiredDocs.length > 0 && tx.stage.kind === "OPEN" && (
             <RequiredDocsCard companyId={tx.company.id} clientId={tx.company.client.id} serviceId={tx.serviceType.id} serviceName={tx.serviceType.name}
@@ -226,7 +233,7 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
               <div className="grid gap-3 sm:grid-cols-2">
                 {edit && <Field label="المرحلة">
                   <select name="stageId" defaultValue={tx.stageId} disabled={waiting} className="input">
-                    {stages.map((s) => <option key={s.id} value={s.id}>{s.name}{s.id !== tx.stageId && (s.requirePlatformRef || s.requireOutput) ? ` (تتطلب ${[s.requirePlatformRef && "رقم المنصة", s.requireOutput && "مخرَجاً مرفوعاً"].filter(Boolean).join(" و")})` : ""}</option>)}
+                    {stages.map((s) => <option key={s.id} value={s.id}>{s.name}{s.id !== tx.stageId && (s.requirePlatformRef || s.requireOutput || s.requireReview) ? ` (تتطلب ${[s.requirePlatformRef && "رقم المنصة", s.requireOutput && "مخرَجاً مرفوعاً", s.requireReview && "موافقة المراجعة"].filter(Boolean).join(" و")})` : ""}</option>)}
                   </select>
                 </Field>}
                 <Field label="مرفقات (حتى 3 ملفات PDF أو صور، 10 ميجا إجمالاً)">
@@ -261,7 +268,7 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
                   <li key={e.id} className="relative rounded-2xl p-4 shadow-md shadow-navy-950/15" style={{ background: t.bg, color: t.fg }}>
                     <span className="absolute -right-[33px] top-5 w-3 h-3 rounded-full ring-4 ring-white" style={{ background: t.dot }} />
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <b className="text-sm" style={{ color: t.muted }}>{e.user.name}</b>
+                      <b className="text-sm" style={{ color: t.muted }}>{e.byClient ? "العميل (رابط المتابعة)" : e.user.name}</b>
                       <span className="text-xs" style={{ color: t.muted }}>{formatDateTime(e.createdAt)}</span>
                       {e.stage && <StageBadge name={e.stage.name} kind={e.stage.kind} color={e.stage.color} />}
                       {st.label && <Badge className={chip}>{st.label}</Badge>}
@@ -304,6 +311,7 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
           />
           <ExternalCard txId={tx.id} externals={tx.externals} canEdit={edit} open={tx.stage.kind === "OPEN"} />
           <PaymentsCard txId={tx.id} payments={tx.payments} govFees={tx.govFees} fee={tx.fee} externals={tx.externals} canEdit={edit} canManage={can(user, "requests", "MANAGE")} />
+          <ChangesCard changes={tx.changes} />
           <GovNotesCard txId={tx.id} notes={tx.govNotes} reasons={pastReasons.map((r) => r.reason)} canEdit={edit} entityName={tx.govEntity?.name} />
           {showRating && <RatingCard txId={tx.id} rating={rating} canRate={canRate} assigneeName={tx.assignee?.name} />}
           <TrackLinkCard txId={tx.id} url={tUrl} whatsapp={tWa} canEdit={edit} />

@@ -1,5 +1,6 @@
 "use server";
 
+import { stageBlock } from "@/lib/tx-workflow";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireSection } from "@/lib/auth";
@@ -35,14 +36,15 @@ export async function recordDelivery(_prev: FormState, formData: FormData): Prom
   if (!parsed.success) return { error: firstError(parsed.error) };
   const { deliveredAt: at, transactionId, ...data } = parsed.data;
 
-  const tx = await db.transaction.findUnique({ where: { id: transactionId }, select: { id: true, confidential: true, assigneeId: true, stage: { select: { kind: true } } } });
+  const tx = await db.transaction.findUnique({ where: { id: transactionId }, select: { id: true, platformRef: true, confidential: true, assigneeId: true, stage: { select: { kind: true } } } });
   if (!tx || !canSeeTx(user, tx)) return { error: "المعاملة غير موجودة" };
   // إغلاق المعاملة بأول مرحلة مكتملة (مثل: مكتملة ومسلّمة) عند اختيار ذلك
   const doneStage = formData.get("complete") === "on" && tx.stage.kind !== "DONE"
     ? await db.stage.findFirst({ where: { active: true, kind: "DONE" }, orderBy: { order: "asc" } })
     : null;
-  if (doneStage && (await db.transaction.count({ where: { parentId: transactionId, stage: { kind: "OPEN" } } }))) {
-    return { error: "لا يمكن إكمال المعاملة الأم قبل إنهاء معاملاتها الفرعية — سجّل التسليم دون خيار الإكمال" };
+  if (doneStage) {
+    const block = await stageBlock(db, tx, doneStage);
+    if (block) return { error: `${block} — أو سجّل التسليم دون خيار الإكمال` };
   }
 
   const docIds = formData.getAll("documentIds").map(String).filter(Boolean);

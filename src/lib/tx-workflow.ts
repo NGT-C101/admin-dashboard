@@ -24,11 +24,15 @@ export async function serviceDefaults(db: PrismaClient, serviceTypeId: string | 
 }
 
 // شروط دخول المرحلة: رقم الطلب على المنصة، أو مستند مخرَج مرفوع
-type StageReq = { name: string; requirePlatformRef: boolean; requireOutput: boolean; kind?: string };
+type StageReq = { name: string; requirePlatformRef: boolean; requireOutput: boolean; requireReview?: boolean; kind?: string };
 export async function stageBlock(db: PrismaClient, tx: { id: string; platformRef: string | null }, stage: StageReq) {
   if (stage.requirePlatformRef && !tx.platformRef?.trim()) return `مرحلة «${stage.name}» تتطلب إدخال رقم الطلب على المنصة أولاً (من «تعديل بيانات المعاملة»)`;
   if (stage.requireOutput && !(await db.document.count({ where: { transactionId: tx.id } }))) {
     return `مرحلة «${stage.name}» تتطلب رفع مستند واحد على الأقل في «المخرجات» أولاً`;
+  }
+  if (stage.requireReview) {
+    const last = await db.txReview.findFirst({ where: { transactionId: tx.id }, orderBy: { createdAt: "desc" }, select: { approved: true } });
+    if (!last?.approved) return `مرحلة «${stage.name}» تتطلب موافقة مراجعة الجودة أولاً (بطاقة «مراجعة قبل التسليم»)`;
   }
   // لا تُغلق المعاملة الأم مكتملةً وفرعياتها جارية
   if (stage.kind === "DONE") {

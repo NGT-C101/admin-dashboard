@@ -2,7 +2,8 @@ import Link from "next/link";
 import PageHeader from "@/components/ui/PageHeader";
 import { TX_INCLUDE, TxFlowFlags, isOverdue } from "@/components/TransactionsTable";
 import { stuckLevel } from "@/lib/tx-workflow";
-import { requireSection } from "@/lib/auth";
+import { can, requireSection } from "@/lib/auth";
+import { BoardDnd, DragCard, DropColumn } from "@/components/BoardDnd";
 import { db } from "@/lib/db";
 import { formatDate, txNumber } from "@/lib/format";
 import Badge from "@/components/ui/Badge";
@@ -39,16 +40,18 @@ export default async function TrackingPage({ searchParams }: { searchParams: Pro
           </Link>
         }
       />
+      <BoardDnd enabled={can(user, "requests", "EDIT")}>
       <div className="flex gap-4 overflow-x-auto pb-4">
         {visible.map((s) => (
-          <div key={s.id} className="w-64 shrink-0 rounded-xl bg-neutral-200/60 p-3">
+          <DropColumn key={s.id} stageId={s.id} className="w-64 shrink-0 rounded-xl bg-neutral-200/60 p-3">
             <div className="flex items-center justify-between mb-3 px-1">
               <h2 className="flex items-center gap-2 text-sm font-semibold"><span aria-hidden="true" className="size-2.5 rounded-full" style={{ background: stageColor(s).solid }} />{s.name}</h2>
               <span className="text-xs rounded-full bg-white px-2 py-0.5">{s.transactions.length}</span>
             </div>
             <div className="space-y-2">
               {s.transactions.map((t) => (
-                <Link key={t.id} href={`/requests/all/${t.id}`}
+                <DragCard key={t.id} id={t.id}>
+                <Link href={`/requests/all/${t.id}`}
                   style={{ borderRightColor: stageColor(s).solid }}
                   className={`block rounded-lg border-r-4 bg-white p-3 shadow-sm hover:ring-2 hover:ring-brand-600/30 ${isOverdue(t) ? "outline-2 outline-red-500 -outline-offset-1" : stuckLevel({ ...t, stage: s }) ? "outline-2 outline-orange-500 -outline-offset-1" : t.waitingSince ? "opacity-75" : ""}`}>
                   <div className="flex items-center justify-between gap-1">
@@ -64,11 +67,13 @@ export default async function TrackingPage({ searchParams }: { searchParams: Pro
                     <span className={isOverdue(t) ? "text-red-600 font-semibold" : ""}>{formatDate(t.dueDate)}</span>
                   </div>
                 </Link>
+                </DragCard>
               ))}
             </div>
-          </div>
+          </DropColumn>
         ))}
       </div>
+      </BoardDnd>
     </div>
   );
 }

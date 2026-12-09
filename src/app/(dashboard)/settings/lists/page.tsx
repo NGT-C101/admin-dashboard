@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { saveListItem } from "./actions";
 
 type Item = { id: string; name: string; order: number; active: boolean; kind?: string; govEntityId?: string | null; readyForDelivery?: boolean; color?: string | null;
-  maxDays?: number | null; requirePlatformRef?: boolean; requireOutput?: boolean; clientNote?: string | null };
+  maxDays?: number | null; requirePlatformRef?: boolean; requireOutput?: boolean; requireReview?: boolean; clientNote?: string | null };
 type ListKey = "serviceType" | "govEntity" | "stage";
 type Entity = { id: string; name: string };
 
@@ -54,6 +54,12 @@ function ItemFields({ list, item, nextOrder, entities, entityId }: {
         <select name="requireOutput" defaultValue={item?.requireOutput ? "on" : "off"} className="input w-auto" aria-label="شرط المخرجات" title="لا يُسمح بالانتقال لهذه المرحلة قبل رفع مستند مخرَج">
           <option value="off">بلا شرط مخرجات</option>
           <option value="on">تتطلب رفع مخرَج</option>
+        </select>
+      )}
+      {list === "stage" && (
+        <select name="requireReview" defaultValue={item?.requireReview ? "on" : "off"} className="input w-auto" aria-label="شرط المراجعة" title="لا يُسمح بالانتقال لهذه المرحلة قبل موافقة المراجع (المدير المباشر أو الإدارة)">
+          <option value="off">بلا مراجعة</option>
+          <option value="on">تتطلب موافقة المراجعة</option>
         </select>
       )}
       {list === "stage" && (item?.kind ?? "OPEN") !== "CANCELLED" && (

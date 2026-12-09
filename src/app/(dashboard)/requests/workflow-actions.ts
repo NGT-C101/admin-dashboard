@@ -11,6 +11,7 @@ import { notify } from "@/lib/notifications";
 import { text } from "@/lib/pr-form";
 import { awaitingAcceptance, canSeeTx, isParticipant, visibleTxWhere } from "@/lib/transactions";
 import { daysAr, resumeData, stageBlock } from "@/lib/tx-workflow";
+import { logTxChanges } from "@/lib/tx-changes";
 
 const href = (id: string) => `/requests/all/${id}`;
 const refresh = (id: string) => {
@@ -56,6 +57,7 @@ export async function stopWaiting(fd: FormData) {
   const due = r.data.dueDate ?? tx.dueDate;
   await db.$transaction([
     db.transaction.update({ where: { id: tx.id }, data: r.data }),
+    ...(r.data.dueDate && tx.dueDate ? [db.txChange.create({ data: { transactionId: tx.id, userId: user.id, field: "dueDate", oldValue: formatDate(tx.dueDate), newValue: `${formatDate(r.data.dueDate)} (تمديد بعد انتظار العميل)` } })] : []),
     db.transactionEvent.create({
       data: {
         transactionId: tx.id, userId: user.id, type: "WAITING",
@@ -161,7 +163,7 @@ export async function bulkTransactions(fd: FormData) {
   if (!ids.length) go(0, 0, "لم تُحدَّد أي معاملة");
   const txs = await db.transaction.findMany({
     where: { AND: [visibleTxWhere(user), { id: { in: ids } }] },
-    include: { stage: { select: { kind: true } }, participants: { select: { userId: true } } },
+    include: { stage: { select: { kind: true } }, participants: { select: { userId: true } }, assignee: { select: { name: true } } },
   });
   let done = 0, skip = ids.length - txs.length;
   let why = "";
@@ -194,6 +196,7 @@ export async function bulkTransactions(fd: FormData) {
     for (const t of list) {
       await db.$transaction([
         db.transaction.update({ where: { id: t.id }, data: { assigneeId: to!.id, acceptedAt: null } }),
+        db.txChange.create({ data: { transactionId: t.id, userId: user.id, field: "assigneeId", oldValue: t.assignee?.name ?? null, newValue: `${to!.name} (إسناد جماعي)` } }),
         db.transactionEvent.create({ data: { transactionId: t.id, type: "ASSIGN", userId: user.id, targetUserId: to!.id, note: `أُسندت إلى ${to!.name} (إسناد جماعي)` } }),
       ]);
       done++;
@@ -208,8 +211,11 @@ export async function bulkTransactions(fd: FormData) {
   } else if (op === "priority") {
     const priority = String(fd.get("priority") ?? "");
     if (priority !== "NORMAL" && priority !== "HIGH" && priority !== "URGENT") go(0, 0, "يرجى اختيار الأولوية");
-    const r = await db.transaction.updateMany({ where: { id: { in: txs.map((t) => t.id) } }, data: { priority: priority as "NORMAL" } });
+    const changed = txs.filter((t) => t.priority !== priority);
+    const r = await db.transaction.updateMany({ where: { id: { in: changed.map((t) => t.id) } }, data: { priority: priority as "NORMAL" } });
+    for (const t of changed) await logTxChanges(db, t.id, user.id, t, { priority });
     done = r.count;
+    skip += txs.length - changed.length;
   } else {
     go(0, 0, "إجراء غير معروف");
   }
@@ -227,4 +233,28 @@ export async function saveServiceWorkflow(fd: FormData) {
   const steps = String(fd.get("steps") ?? "").split(/\r?\n/).map((l) => l.replace(/^[\s•\-*\d.)]+/, "").trim().slice(0, 200)).filter(Boolean).slice(0, 30);
   await db.serviceType.updateMany({ where: { id }, data: { slaDays, steps } });
   revalidatePath("/requests/services");
+}
+
+// ===== السحب والإفلات في لوحة المتابعة =====
+export async function moveTxStage(id: string, stageId: string): Promise<{ error?: string; ok?: string }> {
+  const user = await requireSection("requests", "EDIT");
+  const tx = await db.transaction.findUnique({ where: { id }, include: { stage: { select: { kind: true } }, participants: { select: { userId: true } } } });
+  if (!tx || !canSeeTx(user, tx)) return { error: "المعاملة غير موجودة" };
+  if (tx.stageId === stageId) return {};
+  const stage = await db.stage.findFirst({ where: { id: stageId, active: true } });
+  if (!stage) return { error: "مرحلة غير صحيحة" };
+  if (awaitingAcceptance(tx)) return { error: "لا يمكن تغيير المرحلة قبل أن يستلم الموظف المسؤول المعاملة بتعهد" };
+  const block = await stageBlock(db, tx, stage);
+  if (block) return { error: block };
+  const resumed = resumeData(tx);
+  await db.$transaction([
+    db.transaction.update({ where: { id }, data: { stageId, stageChangedAt: new Date(), ...resumed?.data } }),
+    db.transactionEvent.create({ data: { transactionId: id, stageId, userId: user.id, note: "نُقلت من لوحة المتابعة" } }),
+  ]);
+  await notify({
+    to: [tx.assigneeId, ...tx.participants.map((p) => p.userId)], actorId: user.id, kind: "TRANSACTION", href: href(id),
+    title: `نقل ${user.name} المعاملة ${txNumber(tx.number)} إلى مرحلة «${stage.name}»`, body: tx.title,
+  });
+  refresh(id);
+  return { ok: `نُقلت ${txNumber(tx.number)} إلى «${stage.name}»` };
 }

@@ -63,6 +63,7 @@ export const SECTIONS: Section[] = [
   {
     slug: "requests", title: "المعاملات", department: "REQUESTS", sharedWith: ["CLIENTS"], icon: "clipboard",
     subs: [
+      { slug: "today", title: "يومي" },
       { slug: "all", title: "كل المعاملات" },
       { slug: "tracking", title: "لوحة المتابعة" },
       { slug: "quotes", title: "عروض الأسعار" },

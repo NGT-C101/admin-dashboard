@@ -39,6 +39,7 @@ export async function assignTransaction(_prev: FormState, fd: FormData): Promise
 
   await db.$transaction([
     db.transaction.update({ where: { id: tx.id }, data: { assigneeId: to.id, acceptedAt: null } }),
+    db.txChange.create({ data: { transactionId: tx.id, userId: user.id, field: "assigneeId", oldValue: tx.assignee?.name ?? null, newValue: to.name } }),
     db.transactionEvent.create({
       data: {
         transactionId: tx.id, userId: user.id, type: "ASSIGN", targetUserId: to.id,
@@ -153,7 +154,10 @@ export async function decideExtension(_prev: FormState, fd: FormData): Promise<F
       where: { id: req.id },
       data: { status: approve ? "APPROVED" : "REJECTED", decidedById: user.id, decidedAt: new Date(), decisionNote: note },
     }),
-    ...(approve ? [db.transaction.update({ where: { id: req.transactionId }, data: { dueDate: req.requestedDue } })] : []),
+    ...(approve ? [
+      db.transaction.update({ where: { id: req.transactionId }, data: { dueDate: req.requestedDue } }),
+      db.txChange.create({ data: { transactionId: req.transactionId, userId: user.id, field: "dueDate", oldValue: req.transaction.dueDate ? formatDate(req.transaction.dueDate) : null, newValue: `${formatDate(req.requestedDue)} (طلب تأجيل)` } }),
+    ] : []),
     db.transactionEvent.create({
       data: {
         transactionId: req.transactionId, userId: user.id, type: "EXTENSION", targetUserId: req.requestedById,

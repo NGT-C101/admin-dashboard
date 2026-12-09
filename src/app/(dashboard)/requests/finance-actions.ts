@@ -12,6 +12,7 @@ import { MAX_FILE_BYTES, deleteStoredFile, detectType, saveFile } from "@/lib/st
 import { canSeeTx, pickAssignee } from "@/lib/transactions";
 import { REPLY_CATEGORY, firstRun } from "@/lib/tx-finance";
 import { serviceDefaults } from "@/lib/tx-workflow";
+import { logTxChanges } from "@/lib/tx-changes";
 import { riyadhToday } from "@/lib/time";
 
 const href = (id: string) => `/requests/all/${id}`;
@@ -129,6 +130,7 @@ export async function linkParent(_prev: FormState, fd: FormData): Promise<FormSt
   const raw = String(fd.get("parent") ?? "").trim();
   if (!raw) {
     await db.transaction.update({ where: { id: tx.id }, data: { parentId: null } });
+    await logTxChanges(db, tx.id, user.id, tx, { parentId: null });
     refresh(tx.id);
     return { success: "تم فك الارتباط بالمعاملة الأم" };
   }
@@ -143,6 +145,7 @@ export async function linkParent(_prev: FormState, fd: FormData): Promise<FormSt
   if (mine?.clientId !== parent.company.clientId) return { error: "المعاملة الأم تتبع عميلاً آخر" };
   if (childCount) return { error: "هذه المعاملة لها فرعيات، فلا يمكن جعلها فرعية" };
   await db.transaction.update({ where: { id: tx.id }, data: { parentId: parent.id } });
+  await logTxChanges(db, tx.id, user.id, tx, { parentId: parent.id });
   refresh(tx.id);
   revalidatePath(href(parent.id));
   return { success: `رُبطت بالمعاملة الأم ${txNumber(parent.number)}` };

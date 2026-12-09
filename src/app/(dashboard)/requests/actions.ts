@@ -12,6 +12,7 @@ import { checkPackageAfterTx } from "@/lib/client-service";
 import { MAX_FILE_BYTES, deleteStoredFile, detectType, saveFile } from "@/lib/storage";
 import { awaitingAcceptance, canSeeTx, isParticipant, pickAssignee } from "@/lib/transactions";
 import { resumeData, serviceDefaults, stageBlock } from "@/lib/tx-workflow";
+import { logTxChanges } from "@/lib/tx-changes";
 
 const MAX_COMMENT_FILES = 3;
 
@@ -97,7 +98,7 @@ export async function updateTransaction(_prev: FormState, formData: FormData): P
   const parsed = txSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: firstError(parsed.error) };
   const tx = await db.transaction.findUnique({
-    where: { id }, select: { confidential: true, assigneeId: true, serviceTypeId: true, participants: { select: { userId: true } }, _count: { select: { steps: true } } },
+    where: { id }, include: { participants: { select: { userId: true } }, _count: { select: { steps: true } } },
   });
   if (!tx || !canSeeTx(user, tx)) return { error: "المعاملة غير موجودة" };
   // عند تحديد الخدمة لأول مرة أو تغييرها: تُنسخ خطوات عملها إن لم تكن للمعاملة خطوات
@@ -107,7 +108,9 @@ export async function updateTransaction(_prev: FormState, formData: FormData): P
   }
   // الموعد المستهدف يتغيّر بطلب تأجيل، إلا لصاحب الإدارة الكاملة
   const { dueDate, ...data } = parsed.data;
-  await db.transaction.update({ where: { id }, data: can(user, "requests", "MANAGE") ? { ...data, dueDate } : data });
+  const next = can(user, "requests", "MANAGE") ? { ...data, dueDate } : data;
+  await db.transaction.update({ where: { id }, data: next });
+  await logTxChanges(db, id, user.id, tx, next);
   revalidatePath(`/requests/all/${id}`);
   return { success: "تم حفظ التعديلات" };
 }
@@ -129,7 +132,7 @@ export async function addTransactionEvent(_prev: FormState, formData: FormData):
   const edit = can(user, "requests", "EDIT");
   if (!edit && !isParticipant(user.id, tx)) return { error: "ليست لديك صلاحية التعليق على هذه المعاملة" };
   const stageChanged = edit && stageId !== "" && stageId !== tx.stageId;
-  const newStage = stageChanged ? await db.stage.findUnique({ where: { id: stageId }, select: { name: true, kind: true, requirePlatformRef: true, requireOutput: true } }) : null;
+  const newStage = stageChanged ? await db.stage.findUnique({ where: { id: stageId }, select: { name: true, kind: true, requirePlatformRef: true, requireOutput: true, requireReview: true } }) : null;
 
   // المرفقات: حتى 3 ملفات PDF أو صور، بإجمالي 10 ميجابايت
   const files = formData.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);

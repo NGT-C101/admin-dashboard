@@ -5,6 +5,10 @@ import { BRAND } from "@/lib/brand";
 import { db } from "@/lib/db";
 import { formatDate, formatDateTime, txNumber } from "@/lib/format";
 import { validTrackToken } from "@/lib/track";
+import ActionForm from "@/components/ui/ActionForm";
+import { DOC_TYPE_LABELS, docTypesFor } from "@/lib/documents";
+import { validDocTypesByCompany } from "@/lib/client-service";
+import { clientUpload } from "../actions";
 
 export const metadata = { title: "تابع معاملتك", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -15,7 +19,8 @@ export default async function TrackPage({ params }: { params: Promise<{ token: s
     where: { trackToken: token },
     select: {
       number: true, title: true, createdAt: true, dueDate: true,
-      company: { select: { name: true } }, govEntity: { select: { name: true } },
+      company: { select: { id: true, name: true } }, govEntity: { select: { name: true } },
+      serviceType: { select: { requiredDocs: true } }, waitingSince: true, waitingReason: true,
       stage: { select: { id: true, name: true, kind: true, order: true, readyForDelivery: true } },
       events: { where: { external: true, note: { not: null } }, orderBy: { createdAt: "desc" }, take: 30, select: { id: true, note: true, createdAt: true } },
       deliveries: { orderBy: { deliveredAt: "desc" }, select: { id: true, deliveredAt: true, recipientName: true, items: true } },
@@ -26,7 +31,11 @@ export default async function TrackPage({ params }: { params: Promise<{ token: s
   const idx = tx ? stages.findIndex((s) => s.id === tx.stage.id) : -1;
   const steps = [...stages.map((s) => s.name), "مكتملة"];
   const current = done ? steps.length - 1 : idx;
-  const late = tx?.dueDate && !done && !cancelled && tx.dueDate < new Date();
+  const late = tx?.dueDate && !done && !cancelled && !tx.waitingSince && tx.dueDate < new Date();
+  // المستندات المطلوبة للخدمة غير المتوفرة (أو المنتهية) لدى الشركة
+  const have = tx?.serviceType?.requiredDocs.length ? new Set((await validDocTypesByCompany([tx.company.id]))[tx.company.id] ?? []) : new Set();
+  const missing = tx?.serviceType?.requiredDocs.filter((d) => !have.has(d)) ?? [];
+  const types = docTypesFor("company");
 
   return (
     <main className="min-h-screen bg-[#eef2f1] px-3 py-6 text-ink sm:py-10">
@@ -66,6 +75,25 @@ export default async function TrackPage({ params }: { params: Promise<{ token: s
                   );
                 })}
               </ol>
+            )}
+
+            {!done && !cancelled && (
+              <section className="space-y-3 rounded-2xl border border-neutral-200 p-4">
+                <h2 className="font-semibold">إرسال مستند لفريقنا</h2>
+                {tx.waitingSince && <p className="rounded-xl bg-sky-50 p-3 text-sm text-sky-900">المعاملة متوقفة بانتظاركم{tx.waitingReason && `: ${tx.waitingReason}`}.</p>}
+                {missing.length > 0 && (
+                  <p className="text-sm">مستندات مطلوبة لم تصلنا بعد: <b>{missing.map((d) => DOC_TYPE_LABELS[d]).join("، ")}</b></p>
+                )}
+                <ActionForm action={clientUpload} submitLabel="إرسال المستند" className="space-y-2">
+                  <input type="hidden" name="token" value={token} />
+                  <select name="docType" defaultValue={missing[0] ?? "OTHER"} className="w-full rounded-xl border border-neutral-300 bg-white p-2.5 text-sm" aria-label="نوع المستند">
+                    {types.map((t) => <option key={t} value={t}>{DOC_TYPE_LABELS[t]}</option>)}
+                  </select>
+                  <input type="file" name="file" required accept="application/pdf,image/jpeg,image/png,image/webp" className="block w-full text-sm file:me-3 file:rounded-lg file:border-0 file:bg-[#1f4b49] file:px-3 file:py-2 file:text-white" aria-label="الملف" />
+                  <input name="note" maxLength={300} placeholder="ملاحظة (اختياري)" className="w-full rounded-xl border border-neutral-300 bg-white p-2.5 text-sm" aria-label="ملاحظة" />
+                  <p className="text-[11px] text-neutral-500">PDF أو صورة، حتى 10 ميجابايت.</p>
+                </ActionForm>
+              </section>
             )}
 
             {tx.deliveries.length > 0 && (
