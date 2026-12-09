@@ -4,6 +4,10 @@ import { notFound } from "next/navigation";
 import { Plus } from "lucide-react";
 import ClientAlertsView from "@/components/ClientAlertsView";
 import ClientNx from "@/components/nx/ClientNx";
+import ClientAlertBanner, { ALERT_LEVEL_LABELS } from "@/components/clients/ClientAlertBanner";
+import { saveClientAlert } from "../../alert-actions";
+import { getOpportunities } from "@/lib/opportunities";
+import { OPP_KINDS } from "@/lib/opportunity-kinds";
 import OrgTile from "@/components/clients/OrgTile";
 import { companyCode, logoUrl } from "@/lib/crm";
 import { clientStats } from "@/lib/crm-data";
@@ -66,6 +70,7 @@ export default async function ClientPage({ params, searchParams }: {
         </div>
       )}
       {/* رأس الملف بالتصميم الجديد (بترولي/ذهبي/مرجاني) */}
+      <ClientAlertBanner client={client} />
       <ClientNx client={client} user={user} health={health} />
 
       <Tabs base={base} current={tab} tabs={[
@@ -87,7 +92,7 @@ export default async function ClientPage({ params, searchParams }: {
   );
 
   async function Overview() {
-    const [alerts, surveys, deals] = await Promise.all([
+    const [alerts, surveys, deals, opps] = await Promise.all([
       getClientAlerts({ clientId: id }),
       db.survey.findMany({
         where: { clientId: id, status: { not: "CANCELLED" }, ...(user.isAdmin ? {} : { OR: [{ transactionId: null }, { transaction: visibleTxWhere(user) }] }) },
@@ -95,6 +100,7 @@ export default async function ClientPage({ params, searchParams }: {
         include: { transaction: { select: { title: true } } },
       }),
       db.deal.findMany({ where: { clientId: id }, orderBy: [{ closedAt: { sort: "desc", nulls: "first" } }, { createdAt: "desc" }], take: 8, include: { owner: { select: { name: true } } } }),
+      getOpportunities({ clientId: id }),
     ]);
     const sst = surveyStats(surveys.filter((x) => x.status === "ANSWERED"));
     const info: [string, React.ReactNode][] = [
@@ -134,6 +140,36 @@ export default async function ClientPage({ params, searchParams }: {
               </ul>
             )}
           </div>
+        )}
+        {opps.length > 0 && (
+          <div className="card p-5 space-y-3">
+            <div className="flex items-center gap-2">
+              <h2 className="font-semibold">فرص بيع مقترحة</h2>
+              <Link href="/clients/opportunities" className="link ms-auto text-sm">كل الفرص</Link>
+            </div>
+            <ul className="divide-y divide-neutral-100 text-sm">
+              {opps.map((o) => (
+                <li key={o.key} className="flex flex-wrap items-center gap-2 py-2">
+                  <Badge className={OPP_KINDS[o.kind].style}>{OPP_KINDS[o.kind].label}</Badge>
+                  <span className="font-medium">{o.title}</span>
+                  <span className="text-xs text-neutral-500">{o.detail}</span>
+                  {can(user, "clients", "EDIT") && <Link href={`/clients/pipeline/new?${new URLSearchParams({ clientId: id, title: o.title, source: "فرصة تلقائية", notes: o.detail, key: o.key })}`} className="link ms-auto text-xs">+ صفقة</Link>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {can(user, "clients", "EDIT") && (
+          <Collapsible label={client!.alertNote ? "تعديل التنبيه المثبّت" : "تثبيت تنبيه على العميل"}>
+            <ActionForm action={saveClientAlert} submitLabel="حفظ التنبيه" resetOnSuccess={false}>
+              <input type="hidden" name="clientId" value={id} />
+              <p className="text-xs text-neutral-500">يظهر أعلى ملف العميل وملفات شركاته ومعاملاته لكل الموظفين (مثل: «لا تبدأ أي معاملة قبل سداد المستحقات»). اتركه فارغاً لإزالته.</p>
+              <textarea name="alertNote" rows={2} maxLength={500} defaultValue={client!.alertNote ?? ""} className="input" />
+              <select name="alertLevel" defaultValue={client!.alertLevel ?? "WARNING"} className="input sm:w-60">
+                {Object.entries(ALERT_LEVEL_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+              </select>
+            </ActionForm>
+          </Collapsible>
         )}
         {can(user, "clients", "EDIT") && (
           <Collapsible label="تعديل بيانات العميل">

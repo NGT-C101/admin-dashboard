@@ -1,4 +1,5 @@
 import Link from "next/link";
+import ClientAlertBanner from "@/components/clients/ClientAlertBanner";
 import { ConfidentialBadge, OverdueBadge } from "@/components/ui/TxFlags";
 import { notFound } from "next/navigation";
 import type { TxEventType } from "@prisma/client";
@@ -55,6 +56,7 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
     where: { id },
     include: {
       company: { include: { client: true } },
+      worker: { select: { name: true, iqamaNumber: true } }, complianceItem: { select: { title: true } },
       stage: true, serviceType: true, govEntity: true,
       assignee: { select: { name: true, employee: { select: { jobTitle: true } } } },
       createdBy: { select: { name: true } },
@@ -101,6 +103,8 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
     ["الشركة", <Link key="c" href={`/clients/companies/${tx.company.id}`} className="link">{tx.company.name}</Link>],
     ["العميل", <Link key="cl" href={`/clients/directory/${tx.company.client.id}`} className="link">{tx.company.client.name}</Link>],
     ["السجل التجاري", tx.company.crNumber],
+    ...(tx.worker ? [["العامل", <Link key="w" href={`/clients/companies/${tx.company.id}?tab=workers`} className="link">{tx.worker.name}{tx.worker.iqamaNumber && ` (${tx.worker.iqamaNumber})`}</Link>] as [string, React.ReactNode]] : []),
+    ...(tx.complianceItem ? [["البند النظامي", <Link key="cm" href={`/clients/companies/${tx.company.id}?tab=compliance`} className="link">{tx.complianceItem.title}</Link>] as [string, React.ReactNode]] : []),
     ["نوع الخدمة", tx.serviceType?.name],
     ["الجهة الحكومية", tx.govEntity?.name],
     ["رقم الطلب على المنصة", tx.platformRef],
@@ -130,6 +134,7 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
         }
       />
 
+      <ClientAlertBanner client={tx.company.client} showClient />
       {waiting && isAssignee && (
         <AcceptPanel txId={tx.id} txNo={txNumber(tx.number)} userName={user.name} jobTitle={tx.assignee?.employee?.jobTitle} dueDate={tx.dueDate} />
       )}

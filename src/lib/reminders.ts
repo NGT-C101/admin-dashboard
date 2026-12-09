@@ -6,6 +6,7 @@ import { formatDate, formatDateTime, txNumber } from "./format";
 import { managerUserOf, notify, sectionUsers } from "./notifications";
 import { quoteNumber } from "./quotes";
 import { STALE_DAYS, dealCode } from "./deals";
+import { getOpportunities } from "./opportunities";
 import { DAY_MS, dateKey, riyadhToday } from "./time";
 import { DOC_TYPE_LABELS } from "./documents";
 import { getTrainingSettings } from "./training";
@@ -189,6 +190,12 @@ async function clients(today: Date) {
       db2.add(to, { key: `dst:${d.id}`, title: `${dealCode(d.number)} — ${d.client.name}: لم تتحرك منذ أكثر من ${STALE_DAYS} يوماً`, href: `/clients/pipeline/${d.id}` });
     }
   }
+  // فرص البيع الجديدة (الأنواع التي ليس لها تذكير مستقل) — مرة واحدة لكل فرصة
+  const ob = new Inbox();
+  for (const o of await getOpportunities()) {
+    if (!["no-contract", "nitaqat", "dormant", "lead"].includes(o.kind) || !(await once(`opp:${o.key}`))) continue;
+    ob.add(owners(o.managerId), { key: o.key, title: o.title, href: "/clients/opportunities?mine=1" });
+  }
   for (const x of compliance) {
     if (!(await once(`compliance:${x.id}:${dateKey(x.expiryDate!)}:${stage(x.expiryDate!, today)}`))) continue;
     box.add(owners(x.company.client.accountManagerId), { key: `cmp:${x.id}`, title: `${x.title} — ${x.company.name}: ${whenText(x.expiryDate!, today)}`, href: `/clients/companies/${x.company.id}?tab=compliance` });
@@ -213,6 +220,7 @@ async function clients(today: Date) {
     (await deliver(box, "CLIENT", (n) => `${plural(n, ["تنبيه واحد", "تنبيهان", "تنبيهات", "تنبيهاً"])} لعملائك: مستندات أو سجلات أو رخص أو عقود قارب موعد انتهائها أو تجاوزته`, "/clients/alerts?mine=1")) +
     (await deliver(wb, "CLIENT", (n) => `${plural(n, ["وثيقة عامل", "وثيقتا عمال", "وثائق عمال", "وثيقة عامل"])} لدى عملائك قاربت على الانتهاء أو انتهت`, "/clients/workers?f=30&mine=1")) +
     (await deliver(db2, "CLIENT", (n) => `${plural(n, ["صفقة تحتاج", "صفقتان تحتاجان", "صفقات تحتاج", "صفقة تحتاج"])} إلى متابعتك اليوم`, "/clients/pipeline?mine=1")) +
+    (await deliver(ob, "CLIENT", (n) => `${plural(n, ["فرصة بيع جديدة", "فرصتا بيع جديدتان", "فرص بيع جديدة", "فرصة بيع جديدة"])} لدى عملائك`, "/clients/opportunities?mine=1")) +
     (await deliver(fu, "CLIENT", (n) => `لديك ${plural(n, ["متابعة", "متابعتان", "متابعات", "متابعة"])} مع العملاء اليوم`, "/clients/communications")) +
     (await deliver(qb, "CLIENT", (n) => `${plural(n, ["عرض سعر", "عرضا سعر", "عروض أسعار", "عرض سعر"])} تنتهي صلاحيتها دون رد`, "/requests/quotes"))
   );

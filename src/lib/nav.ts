@@ -46,6 +46,7 @@ export const SECTIONS: Section[] = [
       { slug: "directory", title: "العملاء" },
       { slug: "companies", title: "الشركات" },
       { slug: "pipeline", title: "مسار المبيعات" },
+      { slug: "opportunities", title: "فرص البيع" },
       { slug: "compliance", title: "الامتثال النظامي" },
       { slug: "workers", title: "العمالة والإقامات" },
       { slug: "contracts", title: "العقود والاتفاقيات" },

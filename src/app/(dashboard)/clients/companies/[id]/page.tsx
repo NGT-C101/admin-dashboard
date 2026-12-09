@@ -5,6 +5,7 @@ import { FileSignature, Plus } from "lucide-react";
 import ContractsTable, { CONTRACT_INCLUDE } from "@/components/ContractsTable";
 import ImageUploader from "@/components/ImageUploader";
 import OrgTile from "@/components/clients/OrgTile";
+import ClientAlertBanner from "@/components/clients/ClientAlertBanner";
 import { companyCode, logoUrl } from "@/lib/crm";
 import { removeCompanyLogo, uploadCompanyLogo } from "../../logo-actions";
 import DocumentsSection from "@/components/DocumentsSection";
@@ -60,6 +61,7 @@ export default async function CompanyPage({ params, searchParams }: {
         { label: company.client.name, href: `/clients/directory/${company.client.id}` },
         { label: company.name },
       ]} />
+      <ClientAlertBanner client={company.client} showClient />
       <section className="overflow-hidden rounded-3xl border border-gold-500/35 bg-gradient-to-br from-navy-900 via-navy-800 to-[#1B3268] text-white shadow-2xl shadow-black/40">
         <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:p-6">
           <div className="relative mx-auto shrink-0 sm:mx-0">
