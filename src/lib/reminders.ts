@@ -12,6 +12,8 @@ import { DOC_TYPE_LABELS } from "./documents";
 import { getTrainingSettings } from "./training";
 import { daysAr, daysSince, stuckLevel } from "./tx-workflow";
 import { runRecurring } from "./tx-finance";
+import { runHandovers } from "./tx-handover";
+import { RISK_SELECT, durationStats, riskInput, statsFor, txRisk } from "./tx-insights";
 
 export const REMINDER_HOUR = 8; // الساعة 8 صباحاً
 export const SOON_DAYS = 30; // المستندات والسجلات والعقود والإقامات: قبل 30 يوماً
@@ -62,6 +64,8 @@ async function once(key: string) {
 async function transactions(today: Date) {
   // المعاملات الدورية المستحقة تُفتح أولاً لتدخل في بقية التنبيهات
   const recurringCreated = await runRecurring(db, today).catch((e) => { console.error("recurring failed", e); return 0; });
+  // البديل أثناء الإجازة: التحويل والإعادة قبل بقية التنبيهات (لتصل للمسؤول الفعلي)
+  const handed = await runHandovers(db, today).catch((e) => { console.error("handovers failed", e); return 0; });
   const tomorrow = new Date(today.getTime() + DAY_MS);
   const open = { stage: { kind: "OPEN" as const }, assigneeId: { not: null } };
   const select = { id: true, number: true, title: true, dueDate: true, assigneeId: true, confidential: true, assignee: { select: { name: true } } };
@@ -131,6 +135,21 @@ async function transactions(today: Date) {
     reviewBox.add(to, { key: r.id, title: `${txNumber(r.transaction.number)} — ${r.transaction.title}: بانتظار مراجعتك قبل التسليم`, href: href(r.transaction.id) });
   }
 
+  // خطر تأخير عالٍ (قبل أن تتأخر فعلاً): المسؤول ومديره المباشر، مرة أسبوعياً لكل معاملة
+  const riskBox = new Inbox();
+  const riskRows = await db.transaction.findMany({
+    where: { stage: { kind: "OPEN" }, assigneeId: { not: null }, OR: [{ dueDate: null }, { dueDate: { gte: today } }, { waitingSince: { not: null } }] },
+    select: { id: true, number: true, title: true, ...RISK_SELECT },
+  });
+  const durStats = await durationStats(db, riskRows.map((t) => t.serviceTypeId));
+  const week = Math.floor(today.getTime() / (7 * DAY_MS));
+  for (const t of riskRows) {
+    const r = txRisk(riskInput(t), statsFor(durStats, t));
+    if (r.level !== "high" || r.overdue || !(await once(`tx-risk:${t.id}:${week}`))) continue;
+    const mgr = await managerUserOf(t.assigneeId!);
+    riskBox.add([t.assigneeId, mgr], { key: t.id, title: `${txNumber(t.number)} — ${t.title}: خطر تأخير عالٍ (${r.reasons[0]})`, href: href(t.id) });
+  }
+
   // ملخص للمدير المباشر: المتأخرات غير السرية لفريقه (لمن لديه صلاحية عرض المعاملات)
   const viewers = new Set(await sectionUsers("requests", "VIEW"));
   const byAssignee = new Map<string, typeof overdue>();
@@ -142,7 +161,7 @@ async function transactions(today: Date) {
   }
 
   return (
-    recurringCreated +
+    recurringCreated + handed +
     (await deliver(late, "TRANSACTION", (n) => `لديك ${plural(n, ["معاملة متأخرة", "معاملتان متأخرتان", "معاملات متأخرة", "معاملة متأخرة"])} عن موعدها`, "/requests/all?status=overdue&assignee=me")) +
     (await deliver(soon, "TRANSACTION", (n) => `${plural(n, ["معاملة", "معاملتان", "معاملات", "معاملة"])} موعدها غداً`, "/requests/all?assignee=me")) +
     (await deliver(accept, "TRANSACTION", (n) => `${plural(n, ["معاملة", "معاملتان", "معاملات", "معاملة"])} بانتظار استلامك بتعهد`, "/requests/all?status=accept")) +
@@ -150,6 +169,7 @@ async function transactions(today: Date) {
     (await deliver(team, "TRANSACTION", () => "معاملات متأخرة لدى فريقك", "/requests/all?status=overdue")) +
     (await deliver(stuckBox, "TRANSACTION", (n) => `${plural(n, ["معاملة متعثرة", "معاملتان متعثرتان", "معاملات متعثرة", "معاملة متعثرة"])} في مرحلتها`, "/requests/all?status=stuck")) +
     (await deliver(reviewBox, "TRANSACTION", (n) => `${plural(n, ["معاملة", "معاملتان", "معاملات", "معاملة"])} بانتظار مراجعتك قبل التسليم`, "/requests/all?status=review")) +
+    (await deliver(riskBox, "TRANSACTION", (n) => `${plural(n, ["معاملة", "معاملتان", "معاملات", "معاملة"])} في خطر تأخير عالٍ — تدخّل قبل الموعد`, "/requests/risk")) +
     (await deliver(waitBox, "TRANSACTION", (n) => `${plural(n, ["معاملة", "معاملتان", "معاملات", "معاملة"])} بانتظار العميل — يرجى متابعته`, "/requests/all?status=waiting&assignee=me"))
   );
 }

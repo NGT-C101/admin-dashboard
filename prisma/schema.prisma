@@ -157,6 +157,11 @@ model User {
   txSavedFilters       TxSavedFilter[]
   txApprovals          TxApproval[]
   txTimeLogs           TxTimeLog[]
+  txBackup             User?                  @relation("TxBackup", fields: [txBackupId], references: [id], onDelete: SetNull)
+  txBackupId           String? // البديل في المعاملات أثناء الإجازة
+  txBackupFor          User[]                 @relation("TxBackup")
+  txHandoversFrom      TxHandover[]           @relation("TxHandoverFrom")
+  txHandoversTo        TxHandover[]           @relation("TxHandoverTo")
 }
 
 // ======================= العملاء والشركات =======================
@@ -380,6 +385,7 @@ model Transaction {
   reviews        TxReview[]
   approvals      TxApproval[]
   timeLogs       TxTimeLog[]
+  handovers      TxHandover[]
   changes        TxChange[]
 
   @@index([companyId])
@@ -2911,4 +2917,22 @@ model TxTimeLog {
 
   @@index([transactionId])
   @@index([userId])
+}
+
+// تحويل مؤقت لمعاملات الموظف لبديله أثناء الإجازة، وإعادتها عند انتهائها
+model TxHandover {
+  id            String      @id @default(cuid())
+  transaction   Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  transactionId String
+  fromUser      User        @relation("TxHandoverFrom", fields: [fromUserId], references: [id], onDelete: Cascade)
+  fromUserId    String
+  toUser        User        @relation("TxHandoverTo", fields: [toUserId], references: [id], onDelete: Cascade)
+  toUserId      String
+  leaveId       String // طلب الإجازة
+  returnUntil   DateTime    @db.Date // آخر يوم في الإجازة
+  returnedAt    DateTime? // أُعيدت للموظف (أو أُغلق التحويل)
+  createdAt     DateTime    @default(now())
+
+  @@index([transactionId])
+  @@index([returnedAt])
 }

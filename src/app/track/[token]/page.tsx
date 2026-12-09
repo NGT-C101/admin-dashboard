@@ -5,6 +5,7 @@ import { BRAND } from "@/lib/brand";
 import { db } from "@/lib/db";
 import { formatDate, formatDateTime, formatSAR, txNumber } from "@/lib/format";
 import { validTrackToken } from "@/lib/track";
+import { durationStats, expectedFinish, statsFor } from "@/lib/tx-insights";
 import ActionForm from "@/components/ui/ActionForm";
 import { DOC_TYPE_LABELS, docTypesFor } from "@/lib/documents";
 import { validDocTypesByCompany } from "@/lib/client-service";
@@ -18,7 +19,7 @@ export default async function TrackPage({ params }: { params: Promise<{ token: s
   const tx = validTrackToken(token) ? await db.transaction.findUnique({
     where: { trackToken: token },
     select: {
-      number: true, title: true, createdAt: true, dueDate: true,
+      number: true, title: true, createdAt: true, dueDate: true, pausedDays: true, serviceTypeId: true, govEntityId: true,
       company: { select: { id: true, name: true } }, govEntity: { select: { name: true } },
       serviceType: { select: { requiredDocs: true } }, waitingSince: true, waitingReason: true,
       stage: { select: { id: true, name: true, kind: true, order: true, readyForDelivery: true } },
@@ -32,6 +33,8 @@ export default async function TrackPage({ params }: { params: Promise<{ token: s
   const idx = tx ? stages.findIndex((s) => s.id === tx.stage.id) : -1;
   const steps = [...stages.map((s) => s.name), "مكتملة"];
   const current = done ? steps.length - 1 : idx;
+  // بلا موعد مستهدف: تقدير من المعاملات المماثلة المنجزة (لا يُعرض إن كان التقدير قد مضى)
+  const est = tx && !tx.dueDate && !done && !cancelled ? expectedFinish(tx, statsFor(await durationStats(db, [tx.serviceTypeId]), tx)) : null;
   const late = tx?.dueDate && !done && !cancelled && !tx.waitingSince && tx.dueDate < new Date();
   // المستندات المطلوبة للخدمة غير المتوفرة (أو المنتهية) لدى الشركة
   const have = tx?.serviceType?.requiredDocs.length ? new Set((await validDocTypesByCompany([tx.company.id]))[tx.company.id] ?? []) : new Set();
@@ -55,6 +58,7 @@ export default async function TrackPage({ params }: { params: Promise<{ token: s
               <p className="mt-1 text-xs text-neutral-500">
                 بدأت في {formatDate(tx.createdAt)}{tx.govEntity && ` · ${tx.govEntity.name}`}
                 {tx.dueDate && !done && !cancelled && <> · الموعد المتوقع {formatDate(tx.dueDate)}</>}
+                {est && est.date >= new Date() && <> · الإنجاز المتوقع تقريباً {formatDate(est.date)}</>}
               </p>
             </div>
 

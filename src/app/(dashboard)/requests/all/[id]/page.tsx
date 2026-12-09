@@ -26,8 +26,10 @@ import { can, requireSection } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { formatDate, formatDateTime, formatSAR, txNumber } from "@/lib/format";
 import {
-  PRIORITY_LABELS, PRIORITY_STYLES, awaitingAcceptance, canAssign, canSeeTx, externalCommentWhatsapp, isManagerOf, isParticipant,
+  PRIORITY_LABELS, PRIORITY_STYLES, awaitingAcceptance, canAssign, canSeeTx, externalCommentWhatsapp, isManagerOf, isParticipant, visibleTxWhere,
 } from "@/lib/transactions";
+import { CHECKLIST_NOTE, doneDays, durationStats, expectedFinish, govChecklist, statsFor, txRisk } from "@/lib/tx-insights";
+import { ChecklistCard, InsightCard, SimilarCard } from "@/components/TxInsights";
 import { addTransactionEvent, updateTransaction } from "../../actions";
 import { GovNotesCard, StepsCard, StuckBadge, WaitingBadge, WaitingCard } from "@/components/TxWorkflow";
 import { daysAr, daysSince, stageUpdateWhatsapp, stuckLevel, waitingWhatsapp } from "@/lib/tx-workflow";
@@ -117,6 +119,23 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
       : [],
   ]);
   const open = tx.stage.kind === "OPEN";
+  // الذكاء: الموعد المتوقع ومؤشر الخطر من المعاملات المماثلة المنجزة، قائمة الفحص من ملاحظات الجهات، والمعاملات المشابهة
+  const [durStats, checklist, similar] = await Promise.all([
+    open ? durationStats(db, [tx.serviceTypeId]) : null,
+    open && tx.serviceTypeId ? govChecklist(db, tx.serviceTypeId, tx.id) : [],
+    tx.serviceTypeId ? db.transaction.findMany({
+      where: { AND: [visibleTxWhere(user), { serviceTypeId: tx.serviceTypeId, stage: { kind: "DONE" }, id: { not: tx.id } }] },
+      orderBy: { stageChangedAt: "desc" }, take: 5,
+      select: {
+        id: true, number: true, title: true, createdAt: true, stageChangedAt: true, pausedDays: true, company: { select: { name: true } }, assignee: { select: { name: true } },
+        _count: { select: { documents: true, govNotes: true } },
+      },
+    }) : [],
+  ]);
+  const st = durStats ? statsFor(durStats, tx) : null;
+  const exp = open ? expectedFinish(tx, st) : null;
+  const risk = open ? txRisk({ ...tx, openGovNotes: tx.govNotes.filter((n) => !n.resolvedAt).length, lastActivity: tx.events[0]?.createdAt ?? null }, st) : null;
+  const lastCheck = tx.events.find((e) => e.note?.startsWith(CHECKLIST_NOTE));
   const pendingReview = tx.reviews.find((x) => x.approved === null);
   const reviewRequired = stages.some((s) => s.requireReview && s.active);
   const inStage = daysSince(tx.stageChangedAt);
@@ -211,7 +230,9 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
           </div>
           {open && <WaitingCard txId={tx.id} since={tx.waitingSince} reason={tx.waitingReason} pausedDays={tx.pausedDays} canEdit={edit}
             whatsapp={tx.waitingSince ? waitingWhatsapp(tx.company.client.phone, { clientName: tx.company.client.name, title: tx.title, txNo: txNumber(tx.number), reason: tx.waitingReason }) : null} />}
+          <InsightCard risk={risk} exp={exp} due={tx.dueDate} open={open} />
           <StepsCard txId={tx.id} steps={tx.steps} canToggle={canComment} canEdit={edit} />
+          {open && <ChecklistCard items={checklist} txId={tx.id} canMark={canComment} last={lastCheck ? { at: lastCheck.createdAt, by: lastCheck.user.name } : null} />}
           {(open || tx.reviews.length > 0) && <ReviewCard txId={tx.id} reviews={tx.reviews} canRequest={edit && open} required={reviewRequired}
             canDecide={!!pendingReview && pendingReview.requestedById !== user.id && (can(user, "requests", "MANAGE") || managesAssignee)} />}
           {(open || tx.approvals.length > 0) && <ApprovalsCard approvals={tx.approvals} txId={tx.id} canRequest={edit && open} trackLink={tUrl}
@@ -319,6 +340,9 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
           <ExternalCard txId={tx.id} externals={tx.externals} canEdit={edit} open={tx.stage.kind === "OPEN"} />
           <PaymentsCard txId={tx.id} payments={tx.payments} govFees={tx.govFees} fee={tx.fee} externals={tx.externals} canEdit={edit} canManage={can(user, "requests", "MANAGE")} />
           <ChangesCard changes={tx.changes} />
+          <SimilarCard service={tx.serviceType?.name ?? ""} list={similar.map((x) => ({
+            id: x.id, number: x.number, title: x.title, company: x.company.name, days: doneDays(x), assignee: x.assignee?.name ?? null, outputs: x._count.documents, govNotes: x._count.govNotes,
+          }))} />
           <GovNotesCard txId={tx.id} notes={tx.govNotes} reasons={pastReasons.map((r) => r.reason)} canEdit={edit} entityName={tx.govEntity?.name} />
           {showRating && <RatingCard txId={tx.id} rating={rating} canRate={canRate} assigneeName={tx.assignee?.name} />}
           <TrackLinkCard txId={tx.id} url={tUrl} whatsapp={tWa} canEdit={edit} />

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlarmClock, Clock, FileSignature, ClipboardCheck, FileUp, Hourglass, ListChecks, PackageOpen, Timer, TriangleAlert, Undo2, UserCheck, Building2, CalendarClock } from "lucide-react";
+import { ShieldAlert, AlarmClock, Clock, FileSignature, ClipboardCheck, FileUp, Hourglass, ListChecks, PackageOpen, Timer, TriangleAlert, Undo2, UserCheck, Building2, CalendarClock } from "lucide-react";
 import PageHeader from "@/components/ui/PageHeader";
 import { can, requireSection } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -7,6 +7,7 @@ import { formatDate, formatDateTime, txNumber } from "@/lib/format";
 import { DAY_MS, riyadhToday } from "@/lib/time";
 import { awaitingAcceptanceWhere, decidableExtensionsWhere, isManagerOf, visibleTxWhere } from "@/lib/transactions";
 import { daysAr, daysSince, overdueWhere, stuckLevel } from "@/lib/tx-workflow";
+import { RISK_SELECT, durationStats, riskInput, statsFor, txRisk } from "@/lib/tx-insights";
 
 export const metadata = { title: "يومي" };
 
@@ -67,12 +68,18 @@ export default async function TodayPage() {
   const reviews = [];
   for (const r of reviewsRaw) if (manage || (await isManagerOf(db, user, r.transaction.assigneeId))) reviews.push(r);
   const stuck = stuckRaw.filter((t) => stuckLevel(t) > 0);
+  // خطر التأخير العالي في معاملاتي (قبل تجاوز الموعد)
+  const myOpen = await db.transaction.findMany({ where: { AND: [mine, open] }, select: { ...sel, ...RISK_SELECT } });
+  const durStats = await durationStats(db, myOpen.map((t) => t.serviceTypeId));
+  const risky = myOpen.map((t) => ({ t, r: txRisk(riskInput(t), statsFor(durStats, t)) })).filter((x) => x.r.level === "high" && !x.r.overdue).sort((a, b) => b.r.score - a.r.score);
   const tx = (t: { id: string; number: number; title: string; company: { name: string } }, sub?: string, tone?: string): Row => ({ id: t.id, number: t.number, title: t.title, sub: sub ? `${t.company.name} · ${sub}` : t.company.name, tone });
   const uniq = <T extends { id: string }>(a: T[]) => a.filter((x, i) => a.findIndex((y) => y.id === x.id) === i);
 
   const sections = [
     { title: "بانتظار استلامي بتعهد", icon: UserCheck, tone: "text-amber-600", rows: accept.map((t) => tx(t)), more: "/requests/all?status=accept" },
     { title: "أُرجعت لي من المراجعة", icon: Undo2, tone: "text-rose-600", rows: uniq(returned.filter((r) => r.transaction.reviews[0]?.approved === false).map((r) => tx(r.transaction, `${r.reviewer?.name ?? ""}: ${r.decisionNote ?? ""}`, "text-rose-700"))) },
+    { title: "معرّضة لخطر التأخير", icon: ShieldAlert, tone: "text-rose-600", hint: "تدخّل الآن قبل أن تتأخر", more: "/requests/risk?mine=1",
+      rows: risky.map(({ t, r }) => tx(t, r.reasons[0], "text-rose-700")) },
     { title: "متأخرة عن موعدها", icon: TriangleAlert, tone: "text-rose-600", rows: overdue.map((t) => tx(t, `متأخرة ${daysAr(Math.max(1, daysSince(t.dueDate!, today.getTime())))}`, "text-rose-700")), more: "/requests/all?status=overdue&assignee=me" },
     { title: "موعدها اليوم أو غداً", icon: AlarmClock, tone: "text-amber-600", rows: soon.map((t) => tx(t, `الموعد ${formatDate(t.dueDate)}`)) },
     { title: "بانتظار مراجعتي قبل التسليم", icon: ClipboardCheck, tone: "text-violet-600", rows: reviews.map((r) => tx(r.transaction, `طلبها ${r.requestedBy.name}${r.note ? ` — ${r.note}` : ""}`)), more: "/requests/all?status=review" },

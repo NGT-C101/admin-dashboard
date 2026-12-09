@@ -64,6 +64,7 @@ export const SECTIONS: Section[] = [
     slug: "requests", title: "المعاملات", department: "REQUESTS", sharedWith: ["CLIENTS"], icon: "clipboard",
     subs: [
       { slug: "today", title: "يومي" },
+      { slug: "risk", title: "معاملات في خطر" },
       { slug: "all", title: "كل المعاملات" },
       { slug: "tracking", title: "لوحة المتابعة" },
       { slug: "quotes", title: "عروض الأسعار" },
@@ -71,6 +72,7 @@ export const SECTIONS: Section[] = [
       { slug: "calendar", title: "تقويم المواعيد" },
       { slug: "analytics", title: "تحليلات المعاملات" },
       { slug: "templates", title: "قوالب المعاملات" },
+      { slug: "backups", title: "بديل الإجازة" },
       { slug: "recurring", title: "المعاملات الدورية" },
       { slug: "gov-notes", title: "ملاحظات الجهات" },
       { slug: "replies", title: "الردود الجاهزة" },
