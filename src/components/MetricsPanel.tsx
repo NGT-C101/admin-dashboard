@@ -13,6 +13,9 @@ export default function MetricsPanel({ m }: { m: Metrics }) {
       ["تقييم المعاملات", m.txRatingAvg ? `${m.txRatingAvg} / 5 (${m.txRatingCount})` : "—"] as [string, string],
       ["لفت نظر", m.warnings ?? 0, m.warnings ? "text-rose-600" : ""] as [string, number, string],
     ] : []),
+    ...(m.csatCount !== undefined ? [
+      ["رضا العملاء (الاستبيانات)", m.csatAvg ? `${m.csatAvg} / 5 (${m.csatCount})` : "—", m.csatAvg != null && m.csatAvg < 3 ? "text-rose-600" : ""] as [string, string, string],
+    ] : []),
   ];
   return (
     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">

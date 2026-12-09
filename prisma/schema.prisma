@@ -115,6 +115,10 @@ model User {
   signatures           Signature[]
   trainingCourses      TrainingCourse[]       @relation("TrainingCreator")
   certificatesAdded    EmployeeCertificate[]  @relation("CertificateAdder")
+  surveysRated         Survey[]               @relation("SurveyEmployee")
+  surveysCreated       Survey[]               @relation("SurveyCreator")
+  surveysRecorded      Survey[]               @relation("SurveyRecorder")
+  surveysResolved      Survey[]               @relation("SurveyResolver")
 }
 
 // ======================= العملاء والشركات =======================
@@ -153,6 +157,7 @@ model Client {
   createdAt        DateTime      @default(now())
   updatedAt        DateTime      @updatedAt
   letters          Letter[]
+  surveys          Survey[]
 }
 
 // شركة يملكها العميل
@@ -185,6 +190,7 @@ model Company {
   quotes          Quote[]
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
+  surveys         Survey[]
 
   @@index([clientId])
 }
@@ -273,6 +279,7 @@ model Transaction {
   externals         TxExternal[]
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt
+  survey            Survey?
 
   @@index([companyId])
   @@index([stageId])
@@ -437,6 +444,7 @@ model Interaction {
   createdBy    User            @relation("InteractionCreator", fields: [createdById], references: [id])
   createdById  String
   createdAt    DateTime        @default(now())
+  survey       Survey?
 
   @@index([clientId])
   @@index([followUpAt])
@@ -1178,6 +1186,7 @@ enum NotificationKind {
   HR // طلبات الموارد البشرية
   CLIENT // العملاء (متابعات، مستندات، عقود)
   ANNOUNCEMENT // الإعلانات الداخلية
+  PR // العلاقات العامة
 }
 
 model Notification {
@@ -1666,6 +1675,7 @@ enum GoalMetric {
   ATTENDANCE_PCT // نسبة الالتزام بالدوام %
   TX_RATING_AVG // متوسط تقييم المعاملات (من 5)
   QUOTES_ACCEPTED // عروض الأسعار المقبولة في الشهر
+  CLIENT_SATISFACTION // متوسط رضا العملاء (من 5) في استبيانات معاملاته
 }
 
 enum GoalPlanStatus {
@@ -1849,4 +1859,63 @@ model Signature {
 
   @@index([kind, refId])
   @@index([userId])
+}
+
+// ======================= العلاقات العامة: استبيانات رضا العملاء (الجلسة 7) =======================
+
+enum SurveyStatus {
+  PENDING // أُرسل الرابط وبانتظار رد العميل
+  ANSWERED // أجاب العميل (بالرابط أو هاتفياً)
+  CANCELLED // أُلغي
+}
+
+enum SurveyChannel {
+  LINK // أجاب العميل بنفسه عبر الرابط
+  PHONE // سجّل الموظف رد العميل بعد مكالمة
+}
+
+// استبيان رضا (SRV-0001): رابط عام يُرسل للعميل بعد إنجاز المعاملة، أو رد هاتفي يسجله الموظف
+model Survey {
+  id            String         @id @default(cuid())
+  number        Int            @unique @default(autoincrement())
+  token         String         @unique // رمز الرابط العام /survey/[token]
+  client        Client         @relation(fields: [clientId], references: [id])
+  clientId      String
+  company       Company?       @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  companyId     String?
+  transaction   Transaction?   @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+  transactionId String?        @unique // استبيان واحد لكل معاملة
+  employee      User?          @relation("SurveyEmployee", fields: [employeeId], references: [id], onDelete: SetNull)
+  employeeId    String? // الموظف المقيَّم (المسؤول عن المعاملة)
+  status        SurveyStatus   @default(PENDING)
+  channel       SurveyChannel?
+  expiresAt     DateTime // ينتهي الرابط بعدها
+  sentAt        DateTime? // أول مرة فُتح فيها رابط الإرسال على واتساب
+  createdBy     User           @relation("SurveyCreator", fields: [createdById], references: [id])
+  createdById   String
+  createdAt     DateTime       @default(now())
+  // الإجابة
+  answeredAt    DateTime?
+  recordedBy    User?          @relation("SurveyRecorder", fields: [recordedById], references: [id], onDelete: SetNull)
+  recordedById  String? // للرد الهاتفي
+  overall       Int? // الرضا العام 1–5 (CSAT)
+  speed         Int? // سرعة الإنجاز 1–5
+  communication Int? // التواصل والتعامل 1–5
+  quality       Int? // جودة الخدمة 1–5
+  nps           Int? // احتمال التوصية بنا 0–10 (NPS)
+  comment       String?
+  wantsContact  Boolean        @default(false) // يرغب العميل في التواصل معه
+  // التقييم المنخفض: متابعة إجبارية حتى المعالجة
+  low           Boolean        @default(false)
+  followUp      Interaction?   @relation(fields: [followUpId], references: [id], onDelete: SetNull)
+  followUpId    String?        @unique
+  resolvedAt    DateTime?
+  resolvedBy    User?          @relation("SurveyResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+  resolvedById  String?
+  resolution    String? // ما تم مع العميل
+  cancelReason  String?
+
+  @@index([clientId])
+  @@index([employeeId, answeredAt])
+  @@index([status, answeredAt])
 }

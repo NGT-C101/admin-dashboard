@@ -4,6 +4,7 @@ import type { GoalMetric, GoalPlanStatus } from "@prisma/client";
 import { type CurrentUser, can } from "./auth";
 import { db } from "./db";
 import { computeMetrics } from "./performance";
+import { employeeCsat } from "./surveys";
 import { DAY_MS, monthBounds } from "./time";
 
 export const GOAL_WEIGHT_IN_REVIEW = 0.5;
@@ -15,6 +16,7 @@ export const METRIC_INFO: Record<GoalMetric, { label: string; unit: string; hint
   ATTENDANCE_PCT: { label: "نسبة الالتزام بالدوام", unit: "%", hint: "أيام الحضور والإجازات المعتمدة من أيام العمل", auto: true },
   TX_RATING_AVG: { label: "متوسط تقييم المعاملات", unit: "من 5", hint: "تقييمات المعاملات خلال الشهر", auto: true },
   QUOTES_ACCEPTED: { label: "عروض أسعار مقبولة", unit: "عرض", hint: "عروض الأسعار التي أنشأها وقبلها العميل خلال الشهر", auto: true },
+  CLIENT_SATISFACTION: { label: "رضا العملاء", unit: "من 5", hint: "متوسط تقييم العملاء في استبيانات الرضا عن معاملاته خلال الشهر", auto: true },
 };
 
 export const PLAN_STATUS_LABELS: Record<GoalPlanStatus, string> = { DRAFT: "مسودة لدى المدير", SENT: "بانتظار موافقة الموظف", AGREED: "وافق عليها الموظف" };
@@ -38,13 +40,17 @@ export async function monthActuals(e: Emp, month: string) {
   const { start, end } = monthBounds(month);
   const last = new Date(end.getTime() - DAY_MS);
   const m = await computeMetrics(e, start, last);
-  const quotes = e.userId ? await db.quote.count({ where: { createdById: e.userId, status: "ACCEPTED", decidedAt: { gte: start, lt: end } } }) : 0;
+  const [quotes, csat] = e.userId ? await Promise.all([
+    db.quote.count({ where: { createdById: e.userId, status: "ACCEPTED", decidedAt: { gte: start, lt: end } } }),
+    employeeCsat(e.userId, start, end),
+  ]) : [0, null];
   return {
     TX_COMPLETED: e.userId ? m.completed : null,
     TX_ON_TIME_PCT: e.userId && m.completed ? Math.round((m.onTime / m.completed) * 100) : null,
     ATTENDANCE_PCT: m.commitment,
     TX_RATING_AVG: e.userId ? m.txRatingAvg ?? null : null,
     QUOTES_ACCEPTED: e.userId ? quotes : null,
+    CLIENT_SATISFACTION: csat?.avg ?? null,
   } satisfies Partial<Record<GoalMetric, number | null>>;
 }
 export type Actuals = Awaited<ReturnType<typeof monthActuals>>;

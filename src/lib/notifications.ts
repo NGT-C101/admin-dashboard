@@ -14,6 +14,7 @@ export const KIND_LABELS: Record<NotificationKind, string> = {
   HR: "الموارد البشرية",
   CLIENT: "العملاء",
   ANNOUNCEMENT: "الإعلانات",
+  PR: "العلاقات العامة",
 };
 
 type Input = {

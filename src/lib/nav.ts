@@ -80,10 +80,10 @@ export const SECTIONS: Section[] = [
   {
     slug: "pr", title: "العلاقات العامة", department: "PR", icon: "megaphone",
     subs: [
+      { slug: "surveys", title: "استبيانات رضا العملاء" },
+      { slug: "partnerships", title: "الجهات والشراكات" },
       { slug: "events", title: "الفعاليات والمؤتمرات" },
-      { slug: "partnerships", title: "الشراكات والجهات الخارجية" },
-      { slug: "campaigns", title: "الحملات والمحتوى الإعلامي" },
-      { slug: "surveys", title: "استطلاعات رضا العملاء" },
+      { slug: "campaigns", title: "الحملات وتقويم المحتوى" },
     ],
   },
 ];

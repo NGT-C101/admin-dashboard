@@ -23,6 +23,8 @@ import { db } from "@/lib/db";
 import { visibleTxWhere } from "@/lib/transactions";
 import { CHANNEL_LABELS, CHANNEL_STYLES, deliveryNumber, itemLines } from "@/lib/deliveries";
 import { formatDate, formatDateTime, txNumber } from "@/lib/format";
+import { LowBadge, ScoreDots, SurveyBadge } from "@/components/pr/SurveyParts";
+import { surveyNumber, surveyStats } from "@/lib/surveys";
 import { createCompany, updateClient } from "../../actions";
 import { ClientFields, CompanyFields } from "../../fields";
 
@@ -84,7 +86,15 @@ export default async function ClientPage({ params, searchParams }: {
   );
 
   async function Overview() {
-    const alerts = await getClientAlerts({ clientId: id });
+    const [alerts, surveys] = await Promise.all([
+      getClientAlerts({ clientId: id }),
+      db.survey.findMany({
+        where: { clientId: id, status: { not: "CANCELLED" }, ...(user.isAdmin ? {} : { OR: [{ transactionId: null }, { transaction: visibleTxWhere(user) }] }) },
+        orderBy: { createdAt: "desc" }, take: 6,
+        include: { transaction: { select: { title: true } } },
+      }),
+    ]);
+    const sst = surveyStats(surveys.filter((x) => x.status === "ANSWERED"));
     const info: [string, React.ReactNode][] = [
       ["رقم الهوية / الإقامة", client!.nationalId],
       ["الجوال", client!.phone && <span dir="ltr">{client!.phone}</span>],
@@ -109,6 +119,25 @@ export default async function ClientPage({ params, searchParams }: {
               <ClientFields client={client!} users={users} />
             </ActionForm>
           </Collapsible>
+        )}
+        {surveys.length > 0 && (
+          <div className="card p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-semibold">رضا العميل</h2>
+              {sst.avg != null && <span className="flex items-center gap-2 text-sm">المتوسط <ScoreDots n={Math.round(sst.avg)} /> <span className="text-neutral-500">({sst.avg} من {sst.count} {sst.count === 1 ? "تقييم" : "تقييمات"})</span></span>}
+            </div>
+            <ul className="divide-y divide-neutral-100 text-sm">
+              {surveys.map((x) => (
+                <li key={x.id} className="flex flex-wrap items-center gap-2 py-2">
+                  <Link href={`/pr/surveys/${x.id}`} className="link" dir="ltr">{surveyNumber(x.number)}</Link>
+                  <span className="min-w-40 flex-1 text-neutral-600">{x.transaction?.title ?? "استبيان عام"}</span>
+                  <SurveyBadge s={x} /><LowBadge s={x} />
+                  {x.overall != null && <ScoreDots n={x.overall} />}
+                  <span className="text-xs text-neutral-500">{formatDate(x.answeredAt ?? x.createdAt)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
         <h2 className="text-lg font-semibold">تنبيهات العميل</h2>
         <ClientAlertsView alerts={alerts} hideClient />

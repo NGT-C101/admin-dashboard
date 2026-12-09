@@ -16,6 +16,8 @@ import DeleteCommentButton from "@/components/DeleteCommentButton";
 import DocumentsSection from "@/components/DocumentsSection";
 import { AcceptPanel, AcceptanceRecord, ActionsCard, PendingExtension } from "@/components/TxActions";
 import { ExternalCard, ParticipantsCard, RatingCard } from "@/components/TxExtras";
+import { TxSurveyCard } from "@/components/pr/SurveyParts";
+import { canSendSurvey } from "@/lib/surveys";
 import { can, requireSection } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { formatDate, formatDateTime, formatSAR, txNumber } from "@/lib/format";
@@ -67,6 +69,7 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
       deliveries: { orderBy: { deliveredAt: "desc" }, include: DELIVERY_INCLUDE },
       acceptances: { orderBy: { createdAt: "desc" }, take: 1, include: { user: { select: { name: true } } } },
       extensionRequests: { where: { status: "PENDING" }, include: { requestedBy: { select: { name: true } } } },
+      survey: true,
     },
   });
   if (!tx || !canSeeTx(user, tx)) notFound();
@@ -236,6 +239,8 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
           />
           <ExternalCard txId={tx.id} externals={tx.externals} canEdit={edit} open={tx.stage.kind === "OPEN"} />
           {showRating && <RatingCard txId={tx.id} rating={rating} canRate={canRate} assigneeName={tx.assignee?.name} />}
+          <TxSurveyCard txId={tx.id} survey={tx.survey} canSend={canSendSurvey(user)}
+            done={tx.stage.kind === "DONE" || tx.stage.readyForDelivery || tx.deliveries.length > 0} />
         </aside>
       </div>
 

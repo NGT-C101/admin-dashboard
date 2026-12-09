@@ -29,7 +29,7 @@ const goalSchema = z.object({
   month: z.string().regex(monthRe, "الشهر غير صحيح"),
   goalId: z.string().optional(),
   title: z.string().trim().min(3, "يرجى كتابة الهدف").max(300),
-  metric: z.enum(["MANUAL", "TX_COMPLETED", "TX_ON_TIME_PCT", "ATTENDANCE_PCT", "TX_RATING_AVG", "QUOTES_ACCEPTED"]),
+  metric: z.enum(["MANUAL", "TX_COMPLETED", "TX_ON_TIME_PCT", "ATTENDANCE_PCT", "TX_RATING_AVG", "QUOTES_ACCEPTED", "CLIENT_SATISFACTION"]),
   target: z.coerce.number({ message: "يرجى إدخال المستهدف" }).positive("المستهدف يجب أن يكون أكبر من صفر").max(1_000_000),
   weight: z.coerce.number().int().min(1, "الوزن من 1 إلى 10").max(10, "الوزن من 1 إلى 10").default(1),
 });

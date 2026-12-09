@@ -39,7 +39,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const manageHr = can(user, "employees", "MANAGE");
 
   const [overdueTx, clientAlerts, myFollowUps, hrAlerts, me,
-    pendingApprovals, myUpcoming, draftPayroll, awaitingDelivery, toAccept, toDecide, lettersQueue, lettersAssigned, myCustodyAck, purchaseQueue, advanceQueue, myViolations, violationQueue, goalsToAgree] = await Promise.all([
+    pendingApprovals, myUpcoming, draftPayroll, awaitingDelivery, toAccept, toDecide, lettersQueue, lettersAssigned, myCustodyAck, purchaseQueue, advanceQueue, myViolations, violationQueue, goalsToAgree, lowSurveys] = await Promise.all([
     db.transaction.count({ where: { ...open, dueDate: { lt: new Date() } } }),
     getClientAlerts(),
     db.interaction.count({ where: { assigneeId: user.id, followUpDone: false, followUpAt: { not: null, lte: endOfToday() } } }),
@@ -67,10 +67,13 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     user.employeeId ? db.violation.count({ where: { employeeId: user.employeeId, status: "PENDING_REPLY" } }) : 0,
     canDecideViolations(user) ? db.violation.count({ where: decisionQueueWhere(today) }) : 0,
     user.employeeId ? db.goalPlan.count({ where: { employeeId: user.employeeId, status: "SENT" } }) : 0,
+    // تقييمات العملاء المنخفضة بانتظار المعالجة: لمسؤول المتابعة، ولمسؤولي العلاقات العامة كلها
+    db.survey.count({ where: { low: true, resolvedAt: null, status: "ANSWERED", ...(can(user, "pr", "MANAGE") ? {} : { followUp: { assigneeId: user.id } }) } }),
   ]);
 
   // الأمور التي تحتاج إجراء — كل بند يظهر لصاحب الصلاحية وعند وجود عدد فقط
   const actions = [
+    lowSurveys > 0 && { tone: "rose", title: `${countText(lowSurveys, ["تقييم منخفض واحد من عميل", "تقييمان منخفضان من العملاء", "تقييمات منخفضة من العملاء", "تقييماً منخفضاً من العملاء"])} بانتظار المعالجة`, href: can(user, "pr") ? "/pr/surveys?f=low" : "/clients/communications" },
     seeRequests && overdueTx > 0 && { tone: "rose", title: `${countText(overdueTx, ["معاملة واحدة متأخرة", "معاملتان متأخرتان", "معاملات متأخرة", "معاملة متأخرة"])} عن موعدها`, href: "/requests/all?status=overdue" },
     seeRequests && toAccept > 0 && { tone: "amber", title: `${countText(toAccept, ["معاملة واحدة مسندة", "معاملتان مسندتان", "معاملات مسندة", "معاملة مسندة"])} إليك بانتظار استلامك بتعهد`, href: "/requests/all?status=accept" },
     seeRequests && toDecide > 0 && { tone: "sky", title: `${countText(toDecide, ["طلب تأجيل واحد", "طلبا تأجيل", "طلبات تأجيل", "طلب تأجيل"])} بانتظار قرارك`, href: "/requests/all?status=extension" },
