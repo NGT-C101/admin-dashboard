@@ -3,6 +3,7 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { DAY_MS, riyadhToday } from "./time";
 import { externalCommentWhatsapp } from "./transactions";
+import { fillVars } from "./tx-labels";
 
 // المعاملة بانتظار العميل لا تُحتسب متأخرة
 export const NOT_WAITING = { waitingSince: null } satisfies Prisma.TransactionWhereInput;
@@ -23,11 +24,16 @@ export async function serviceDefaults(db: PrismaClient, serviceTypeId: string | 
 }
 
 // شروط دخول المرحلة: رقم الطلب على المنصة، أو مستند مخرَج مرفوع
-type StageReq = { name: string; requirePlatformRef: boolean; requireOutput: boolean };
+type StageReq = { name: string; requirePlatformRef: boolean; requireOutput: boolean; kind?: string };
 export async function stageBlock(db: PrismaClient, tx: { id: string; platformRef: string | null }, stage: StageReq) {
   if (stage.requirePlatformRef && !tx.platformRef?.trim()) return `مرحلة «${stage.name}» تتطلب إدخال رقم الطلب على المنصة أولاً (من «تعديل بيانات المعاملة»)`;
   if (stage.requireOutput && !(await db.document.count({ where: { transactionId: tx.id } }))) {
     return `مرحلة «${stage.name}» تتطلب رفع مستند واحد على الأقل في «المخرجات» أولاً`;
+  }
+  // لا تُغلق المعاملة الأم مكتملةً وفرعياتها جارية
+  if (stage.kind === "DONE") {
+    const open = await db.transaction.count({ where: { parentId: tx.id, stage: { kind: "OPEN" } } });
+    if (open) return `لا يمكن إكمال المعاملة الأم قبل إنهاء معاملاتها الفرعية (${open} جارية)`;
   }
   return null;
 }
@@ -68,5 +74,15 @@ export function waitingWhatsapp(phone: string | null | undefined, d: { clientNam
   return externalCommentWhatsapp({
     phone, clientName: d.clientName, txTitle: d.title, txNo: d.txNo,
     body: `المعاملة متوقفة حالياً بانتظاركم${d.reason ? `: ${d.reason}` : ""}.\nنأمل التكرم بالتجاوب لنتمكن من استكمالها في أقرب وقت.`,
+  });
+}
+
+export function stageUpdateWhatsapp(phone: string | null | undefined, d: {
+  clientName: string; title: string; txNo: string; stageName: string; clientNote: string | null; url: string | null; vars: Record<string, string | null | undefined>;
+}) {
+  const body = d.clientNote ? fillVars(d.clientNote, d.vars) : `تم تحديث حالة المعاملة إلى «${d.stageName}».`;
+  return externalCommentWhatsapp({
+    phone, clientName: d.clientName, txTitle: d.title, txNo: d.txNo,
+    body: d.url && !body.includes(d.url) ? `${body}\nلمتابعة حالة المعاملة: ${d.url}` : body,
   });
 }

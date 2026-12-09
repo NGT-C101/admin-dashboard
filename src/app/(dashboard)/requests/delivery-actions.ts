@@ -41,6 +41,9 @@ export async function recordDelivery(_prev: FormState, formData: FormData): Prom
   const doneStage = formData.get("complete") === "on" && tx.stage.kind !== "DONE"
     ? await db.stage.findFirst({ where: { active: true, kind: "DONE" }, orderBy: { order: "asc" } })
     : null;
+  if (doneStage && (await db.transaction.count({ where: { parentId: transactionId, stage: { kind: "OPEN" } } }))) {
+    return { error: "لا يمكن إكمال المعاملة الأم قبل إنهاء معاملاتها الفرعية — سجّل التسليم دون خيار الإكمال" };
+  }
 
   const docIds = formData.getAll("documentIds").map(String).filter(Boolean);
   const docs = docIds.length

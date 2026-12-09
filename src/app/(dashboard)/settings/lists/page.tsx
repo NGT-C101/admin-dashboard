@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { saveListItem } from "./actions";
 
 type Item = { id: string; name: string; order: number; active: boolean; kind?: string; govEntityId?: string | null; readyForDelivery?: boolean; color?: string | null;
-  maxDays?: number | null; requirePlatformRef?: boolean; requireOutput?: boolean };
+  maxDays?: number | null; requirePlatformRef?: boolean; requireOutput?: boolean; clientNote?: string | null };
 type ListKey = "serviceType" | "govEntity" | "stage";
 type Entity = { id: string; name: string };
 
@@ -55,6 +55,11 @@ function ItemFields({ list, item, nextOrder, entities, entityId }: {
           <option value="off">بلا شرط مخرجات</option>
           <option value="on">تتطلب رفع مخرَج</option>
         </select>
+      )}
+      {list === "stage" && (item?.kind ?? "OPEN") !== "CANCELLED" && (
+        <input name="clientNote" maxLength={500} defaultValue={item?.clientNote ?? ""} className="input basis-full"
+          placeholder="رسالة العميل عند دخول المرحلة (اختياري) — مثال: تم رفع طلبكم على المنصة وننتظر رد {{الشركة}}…"
+          aria-label="رسالة العميل عند دخول المرحلة" title="تظهر جاهزة للإرسال على واتساب عند نقل المعاملة لهذه المرحلة. المتغيرات: {{اسم_العميل}} {{الشركة}} {{رقم_المعاملة}} {{عنوان_المعاملة}} {{المرحلة}} {{الموعد}} {{رابط_المتابعة}} {{الموظف}}" />
       )}
       {list === "serviceType" && entities && (
         <select name="govEntityId" defaultValue={item?.govEntityId ?? entityId ?? ""} className="input w-auto max-w-56" title="الجهة">

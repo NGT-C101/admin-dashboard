@@ -11,6 +11,7 @@ import { DAY_MS, dateKey, riyadhToday } from "./time";
 import { DOC_TYPE_LABELS } from "./documents";
 import { getTrainingSettings } from "./training";
 import { daysAr, daysSince, stuckLevel } from "./tx-workflow";
+import { runRecurring } from "./tx-finance";
 
 export const REMINDER_HOUR = 8; // الساعة 8 صباحاً
 export const SOON_DAYS = 30; // المستندات والسجلات والعقود والإقامات: قبل 30 يوماً
@@ -59,6 +60,8 @@ async function once(key: string) {
 
 // —————————————————— المعاملات ——————————————————
 async function transactions(today: Date) {
+  // المعاملات الدورية المستحقة تُفتح أولاً لتدخل في بقية التنبيهات
+  const recurringCreated = await runRecurring(db, today).catch((e) => { console.error("recurring failed", e); return 0; });
   const tomorrow = new Date(today.getTime() + DAY_MS);
   const open = { stage: { kind: "OPEN" as const }, assigneeId: { not: null } };
   const select = { id: true, number: true, title: true, dueDate: true, assigneeId: true, confidential: true, assignee: { select: { name: true } } };
@@ -127,6 +130,7 @@ async function transactions(today: Date) {
   }
 
   return (
+    recurringCreated +
     (await deliver(late, "TRANSACTION", (n) => `لديك ${plural(n, ["معاملة متأخرة", "معاملتان متأخرتان", "معاملات متأخرة", "معاملة متأخرة"])} عن موعدها`, "/requests/all?status=overdue&assignee=me")) +
     (await deliver(soon, "TRANSACTION", (n) => `${plural(n, ["معاملة", "معاملتان", "معاملات", "معاملة"])} موعدها غداً`, "/requests/all?assignee=me")) +
     (await deliver(accept, "TRANSACTION", (n) => `${plural(n, ["معاملة", "معاملتان", "معاملات", "معاملة"])} بانتظار استلامك بتعهد`, "/requests/all?status=accept")) +

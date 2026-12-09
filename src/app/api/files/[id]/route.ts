@@ -12,6 +12,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     transaction: { select: { confidential: true, assigneeId: true, participants: { select: { userId: true } } } },
     event: { select: { transaction: { select: { confidential: true, assigneeId: true, participants: { select: { userId: true } } } } } },
     purchase: { select: { requestedById: true } },
+    payment: { select: { transaction: { select: { confidential: true, assigneeId: true, participants: { select: { userId: true } } } } } },
   } });
   if (!doc) return new Response("غير موجود", { status: 404 });
 
@@ -20,6 +21,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     ? can(user, "employees", "MANAGE") || user.employeeId === doc.employeeId
     : doc.transaction ? can(user, "requests", "VIEW") && canSeeTx(user, doc.transaction)
     : doc.event ? can(user, "requests", "VIEW") && canSeeTx(user, doc.event.transaction)
+    : doc.payment ? can(user, "requests", "VIEW") && canSeeTx(user, doc.payment.transaction)
     : doc.purchase ? can(user, "admin-affairs", "VIEW") || doc.purchase.requestedById === user.id
     : doc.letterId || doc.assetId ? can(user, "admin-affairs", "VIEW")
     : can(user, "clients", "VIEW");

@@ -25,15 +25,16 @@ const schema = z.object({
   }),
   requirePlatformRef: z.string().optional().transform((v) => v === "on"),
   requireOutput: z.string().optional().transform((v) => v === "on"),
+  clientNote: z.string().trim().max(500, "رسالة العميل أطول من المسموح").optional().transform((v) => v || null),
 });
 
 export async function saveListItem(_prev: FormState, formData: FormData): Promise<FormState> {
   await requireAdmin();
   const parsed = schema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: firstError(parsed.error) };
-  const { list, id, kind, govEntityId, readyForDelivery, color, maxDays, requirePlatformRef, requireOutput, ...data } = parsed.data;
+  const { list, id, kind, govEntityId, readyForDelivery, color, maxDays, requirePlatformRef, requireOutput, clientNote, ...data } = parsed.data;
   const full =
-    list === "stage" ? { ...data, kind: kind ?? "OPEN", readyForDelivery, color, maxDays, requirePlatformRef, requireOutput }
+    list === "stage" ? { ...data, kind: kind ?? "OPEN", readyForDelivery, color, maxDays, requirePlatformRef, requireOutput, clientNote }
     : list === "serviceType" ? { ...data, govEntityId }
     : data;
 

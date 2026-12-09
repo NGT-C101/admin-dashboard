@@ -129,7 +129,7 @@ export async function addTransactionEvent(_prev: FormState, formData: FormData):
   const edit = can(user, "requests", "EDIT");
   if (!edit && !isParticipant(user.id, tx)) return { error: "ليست لديك صلاحية التعليق على هذه المعاملة" };
   const stageChanged = edit && stageId !== "" && stageId !== tx.stageId;
-  const newStage = stageChanged ? await db.stage.findUnique({ where: { id: stageId }, select: { name: true, requirePlatformRef: true, requireOutput: true } }) : null;
+  const newStage = stageChanged ? await db.stage.findUnique({ where: { id: stageId }, select: { name: true, kind: true, requirePlatformRef: true, requireOutput: true } }) : null;
 
   // المرفقات: حتى 3 ملفات PDF أو صور، بإجمالي 10 ميجابايت
   const files = formData.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);

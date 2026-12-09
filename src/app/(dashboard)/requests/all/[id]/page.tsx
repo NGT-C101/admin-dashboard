@@ -6,7 +6,7 @@ import { trackUrl, trackWhatsapp } from "@/lib/track";
 import { ConfidentialBadge, OverdueBadge } from "@/components/ui/TxFlags";
 import { notFound } from "next/navigation";
 import type { TxEventType } from "@prisma/client";
-import { MessageCircle, Paperclip, Printer } from "lucide-react";
+import { MessageCircle, Paperclip, Printer, QrCode } from "lucide-react";
 import ActionForm from "@/components/ui/ActionForm";
 import Badge from "@/components/ui/Badge";
 import Collapsible from "@/components/ui/Collapsible";
@@ -30,7 +30,10 @@ import {
 } from "@/lib/transactions";
 import { addTransactionEvent, updateTransaction } from "../../actions";
 import { GovNotesCard, StepsCard, StuckBadge, WaitingBadge, WaitingCard } from "@/components/TxWorkflow";
-import { daysAr, daysSince, stuckLevel, waitingWhatsapp } from "@/lib/tx-workflow";
+import { daysAr, daysSince, stageUpdateWhatsapp, stuckLevel, waitingWhatsapp } from "@/lib/tx-workflow";
+import { ChildrenCard, PaymentsCard } from "@/components/TxFinance";
+import TxReplyPicker from "@/components/TxReplyPicker";
+import { REPLY_CATEGORY } from "@/lib/tx-finance";
 import TransactionFields, { loadTxOptions } from "../../fields";
 
 // شكل كل نوع حدث في سجل المتابعة
@@ -81,6 +84,9 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
       survey: true,
       steps: { orderBy: { order: "asc" }, include: { doneBy: { select: { name: true } } } },
       govNotes: { orderBy: { createdAt: "desc" }, include: { createdBy: { select: { name: true } } } },
+      parent: { select: { id: true, number: true, title: true } },
+      children: { orderBy: { createdAt: "asc" }, select: { id: true, number: true, title: true, dueDate: true, stage: { select: { name: true, kind: true, color: true } }, assignee: { select: { name: true } } } },
+      payments: { orderBy: { paidAt: "desc" }, include: { createdBy: { select: { name: true } }, receipts: { select: { id: true, fileName: true } } } },
     },
   });
   if (!tx || !canSeeTx(user, tx)) notFound();
@@ -88,7 +94,7 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
   const pendingExt = tx.extensionRequests[0];
   // فتح المعاملة يُعلِّم إشعاراتها كمقروءة لهذا المستخدم
   await db.notification.updateMany({ where: { userId: user.id, href: `/requests/all/${tx.id}`, readAt: null }, data: { readAt: new Date() } });
-  const [stages, options, doneStage, canDecideExt, canWarn, managesAssignee, pastReasons] = await Promise.all([
+  const [stages, options, doneStage, canDecideExt, canWarn, managesAssignee, pastReasons, replies, childServices] = await Promise.all([
     db.stage.findMany({ where: { OR: [{ active: true }, { id: tx.stageId }] }, orderBy: { order: "asc" } }),
     loadTxOptions(db, undefined, tx),
     db.stage.findFirst({ where: { active: true, kind: "DONE" }, orderBy: { order: "asc" }, select: { name: true } }),
@@ -99,6 +105,10 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
     db.txGovNote.findMany({
       where: tx.govEntityId ? { transaction: { govEntityId: tx.govEntityId } } : {}, distinct: ["reason"], orderBy: { createdAt: "desc" }, take: 30, select: { reason: true },
     }),
+    db.messageTemplate.findMany({ where: { category: REPLY_CATEGORY, active: true }, orderBy: [{ usedCount: "desc" }, { title: "asc" }], select: { id: true, title: true, body: true } }),
+    !tx.parentId && can(user, "requests", "EDIT")
+      ? db.serviceType.findMany({ where: { active: true }, orderBy: [{ govEntity: { order: "asc" } }, { order: "asc" }], select: { id: true, name: true, govEntity: { select: { name: true } } } })
+      : [],
   ]);
   const open = tx.stage.kind === "OPEN";
   const inStage = daysSince(tx.stageChangedAt);
@@ -115,8 +125,14 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
   const showRating = canRate || (!!rating && (tx.assigneeId === user.id || managesAssignee || can(user, "requests", "MANAGE")));
   const comments = tx.events.filter((e) => e.note || e.stage || e.attachments.length);
   const tUrl = tx.trackToken ? await trackUrl(tx.trackToken) : null;
+  // متغيرات الردود الجاهزة ورسائل إبلاغ العميل
+  const vars = {
+    "اسم_العميل": tx.company.client.name, "الشركة": tx.company.name, "رقم_المعاملة": txNumber(tx.number), "عنوان_المعاملة": tx.title,
+    "المرحلة": tx.stage.name, "الموعد": tx.dueDate ? formatDate(tx.dueDate) : "", "رابط_المتابعة": "", "الموظف": tx.assignee?.name ?? "",
+  };
   const tWa = tUrl ? trackWhatsapp(tx.company.client.phone, { clientName: tx.company.client.name, url: tUrl, title: tx.title, number: tx.number }) : null;
 
+  if (tUrl) vars["رابط_المتابعة"] = tUrl;
   const info: [string, React.ReactNode][] = [
     ["الشركة", <Link key="c" href={`/clients/companies/${tx.company.id}`} className="link">{tx.company.name}</Link>],
     ["العميل", <Link key="cl" href={`/clients/directory/${tx.company.client.id}`} className="link">{tx.company.client.name}</Link>],
@@ -153,6 +169,7 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
             {tx.priority !== "NORMAL" && <Badge className={PRIORITY_STYLES[tx.priority]}>{PRIORITY_LABELS[tx.priority]}</Badge>}
             <StageBadge name={tx.stage.name} kind={tx.stage.kind} color={tx.stage.color} />
             <Link href={`/requests/all/${tx.id}/print`} className="btn-secondary !py-1.5"><Printer size={15} /> طباعة / PDF</Link>
+            <Link href={`/requests/all/${tx.id}/cover`} className="btn-secondary !py-1.5"><QrCode size={15} /> غلاف الملف</Link>
           </div>
         }
       />
@@ -187,6 +204,7 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
           {open && <WaitingCard txId={tx.id} since={tx.waitingSince} reason={tx.waitingReason} pausedDays={tx.pausedDays} canEdit={edit}
             whatsapp={tx.waitingSince ? waitingWhatsapp(tx.company.client.phone, { clientName: tx.company.client.name, title: tx.title, txNo: txNumber(tx.number), reason: tx.waitingReason }) : null} />}
           <StepsCard txId={tx.id} steps={tx.steps} canToggle={canComment} canEdit={edit} />
+          <ChildrenCard txId={tx.id} parent={tx.parent} subs={tx.children} services={childServices} canEdit={edit} />
           {tx.serviceType && tx.serviceType.requiredDocs.length > 0 && tx.stage.kind === "OPEN" && (
             <RequiredDocsCard companyId={tx.company.id} clientId={tx.company.client.id} serviceId={tx.serviceType.id} serviceName={tx.serviceType.name}
               required={tx.serviceType.requiredDocs} canRequest={edit} />
@@ -203,6 +221,7 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
             <h2 className="font-semibold mb-3">إضافة تعليق أو تحديث</h2>
             <ActionForm action={addTransactionEvent} submitLabel="إرسال" className="space-y-3">
               <input type="hidden" name="id" value={tx.id} />
+              {replies.length > 0 && <TxReplyPicker replies={replies} vars={vars} />}
               <textarea name="note" rows={4} placeholder="اكتب تعليقك… مثال: تم رفع الطلب على المنصة وفي انتظار الرد" className="input text-base" aria-label="نص التعليق" />
               <div className="grid gap-3 sm:grid-cols-2">
                 {edit && <Field label="المرحلة">
@@ -233,6 +252,11 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
                 const wa = e.external && e.note ? externalCommentWhatsapp({
                   phone: tx.company.client.phone, clientName: tx.company.client.name, txTitle: tx.title, txNo: txNumber(tx.number), body: e.note,
                 }) : null;
+                // تغيير المرحلة: رسالة جاهزة لإبلاغ العميل (نص المرحلة من الإعدادات أو صياغة عامة)
+                const stageWa = !e.external && e.stage && e.id !== tx.events[tx.events.length - 1]?.id && e.stage.kind !== "CANCELLED" && (e.type === "NOTE" || e.type === "DELIVERY") && edit ? stageUpdateWhatsapp(tx.company.client.phone, {
+                  clientName: tx.company.client.name, title: tx.title, txNo: txNumber(tx.number), stageName: e.stage.name, clientNote: e.stage.clientNote,
+                  url: tUrl, vars: { ...vars, "المرحلة": e.stage.name },
+                }) : null;
                 return (
                   <li key={e.id} className="relative rounded-2xl p-4 shadow-md shadow-navy-950/15" style={{ background: t.bg, color: t.fg }}>
                     <span className="absolute -right-[33px] top-5 w-3 h-3 rounded-full ring-4 ring-white" style={{ background: t.dot }} />
@@ -258,6 +282,7 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
                         ))}
                       </ul>
                     )}
+                    {stageWa && <a href={stageWa} target="_blank" rel="noopener" className="mt-2 inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-emerald-700 shadow-sm hover:underline"><MessageCircle size={13} /> إبلاغ العميل بالتحديث على واتساب</a>}
                     {wa && <a href={wa} target="_blank" rel="noopener" className="mt-2 inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-emerald-700 shadow-sm hover:underline"><MessageCircle size={13} /> إرسال للعميل على واتساب</a>}
                   </li>
                 );
@@ -278,6 +303,7 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
             canShare={edit && (isAssignee || can(user, "requests", "MANAGE"))}
           />
           <ExternalCard txId={tx.id} externals={tx.externals} canEdit={edit} open={tx.stage.kind === "OPEN"} />
+          <PaymentsCard txId={tx.id} payments={tx.payments} govFees={tx.govFees} fee={tx.fee} externals={tx.externals} canEdit={edit} canManage={can(user, "requests", "MANAGE")} />
           <GovNotesCard txId={tx.id} notes={tx.govNotes} reasons={pastReasons.map((r) => r.reason)} canEdit={edit} entityName={tx.govEntity?.name} />
           {showRating && <RatingCard txId={tx.id} rating={rating} canRate={canRate} assigneeName={tx.assignee?.name} />}
           <TrackLinkCard txId={tx.id} url={tUrl} whatsapp={tWa} canEdit={edit} />

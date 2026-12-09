@@ -17,6 +17,8 @@ export function TxFlowFlags({ t }: { t: TxRow }) {
       {open && t.waitingSince && <> <WaitingBadge since={t.waitingSince} /></>}
       {stuckLevel(t) > 0 && <> <StuckBadge days={daysSince(t.stageChangedAt)} /></>}
       {t.steps.length > 0 && <> <StepsProgress done={t.steps.filter((x) => x.doneAt).length} total={t.steps.length} /></>}
+      {t.parent && <> <span className="whitespace-nowrap align-middle text-[11px] text-neutral-500">فرعية من <span dir="ltr">{txNumber(t.parent.number)}</span></span></>}
+      {t._count.children > 0 && <> <span className="whitespace-nowrap rounded-full bg-indigo-50 px-1.5 py-0.5 align-middle text-[11px] text-indigo-700 ring-1 ring-indigo-200">معاملة أم · {t._count.children} فرعية</span></>}
     </>
   );
 }
@@ -28,6 +30,8 @@ export const TX_INCLUDE = {
   govEntity: { select: { name: true } },
   assignee: { select: { name: true } },
   steps: { select: { doneAt: true } },
+  parent: { select: { number: true } },
+  _count: { select: { children: true } },
 } satisfies Prisma.TransactionInclude;
 
 export type TxRow = Prisma.TransactionGetPayload<{ include: typeof TX_INCLUDE }>;

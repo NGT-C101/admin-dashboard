@@ -25,7 +25,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
   const sp = await searchParams;
   const edit = can(user, "clients", "EDIT"), manage = can(user, "clients", "MANAGE");
   const [templates, tags, managers, cities] = await Promise.all([
-    db.messageTemplate.findMany({ orderBy: [{ active: "desc" }, { usedCount: "desc" }, { title: "asc" }], include: { createdBy: { select: { name: true } } } }),
+    db.messageTemplate.findMany({ where: { category: { not: "ردود المعاملات" } }, orderBy: [{ active: "desc" }, { usedCount: "desc" }, { title: "asc" }], include: { createdBy: { select: { name: true } } } }),
     clientTags(60),
     db.user.findMany({ where: { active: true, managedClients: { some: {} } }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
     db.client.findMany({ where: { archivedAt: null, city: { not: null } }, distinct: ["city"], select: { city: true }, orderBy: { city: "asc" } }),
