@@ -64,3 +64,43 @@ export async function clientUpload(_prev: FormState, fd: FormData): Promise<Form
   revalidatePath(`/track/${token}`);
   return { success: "تم استلام المستند، شكراً لكم. سيراجعه فريقنا ويواصل العمل على معاملتكم." };
 }
+
+// قرار العميل على طلب موافقة إلكترونية (بالاسم وإقرار الموافقة، مع حفظ الوقت وعنوان IP)
+export async function clientDecideApproval(_prev: FormState, fd: FormData): Promise<FormState> {
+  const token = String(fd.get("token") ?? "");
+  const a = validTrackToken(token) ? await db.txApproval.findFirst({
+    where: { id: String(fd.get("approvalId") ?? ""), transaction: { trackToken: token } },
+    include: { transaction: { select: { id: true, number: true, assigneeId: true, participants: { select: { userId: true } } } } },
+  }) : null;
+  if (!a) return { error: "الطلب غير موجود أو الرابط غير صالح" };
+  if (a.status !== "PENDING") return { error: "تم البت في هذا الطلب مسبقاً" };
+  const approve = fd.get("decision") === "approve";
+  const name = String(fd.get("clientName") ?? "").trim().slice(0, 100);
+  const note = String(fd.get("clientNote") ?? "").trim().slice(0, 500) || null;
+  if (name.length < 3) return { error: "يرجى كتابة الاسم الكامل لمن يتخذ القرار" };
+  if (approve && fd.get("agree") !== "on") return { error: "يرجى تأكيد الإقرار بالموافقة" };
+  if (!approve && !note) return { error: "يرجى توضيح سبب عدم الموافقة ليتواصل معكم فريقنا" };
+  const { headers } = await import("next/headers");
+  const h = await headers();
+  const ip = (h.get("x-forwarded-for")?.split(",")[0] ?? h.get("x-real-ip") ?? "").trim().slice(0, 64) || null;
+  const owner = a.transaction.assigneeId ?? a.requestedById;
+  // تحديث مشروط: لا يُسجَّل قراران على الطلب نفسه
+  const done = await db.txApproval.updateMany({
+    where: { id: a.id, status: "PENDING" },
+    data: { status: approve ? "APPROVED" : "REJECTED", clientName: name, clientNote: note, ip, decidedAt: new Date() },
+  });
+  if (!done.count) return { error: "تم البت في هذا الطلب مسبقاً" };
+  await db.transactionEvent.create({
+    data: {
+      transactionId: a.transactionId, userId: owner, byClient: true, external: true,
+      note: `${approve ? "✅ وافق العميل إلكترونياً" : "❌ لم يوافق العميل"} على: ${a.title}\nبواسطة: ${name}${note ? `\n${note}` : ""}`,
+    },
+  });
+  await notify({
+    to: [owner, a.requestedById, ...a.transaction.participants.map((p) => p.userId)], kind: "TRANSACTION", href: `/requests/all/${a.transactionId}`,
+    title: `${approve ? "وافق" : "لم يوافق"} العميل على «${a.title}» — ${txNumber(a.transaction.number)}`, body: note ?? `بواسطة ${name}`,
+  });
+  revalidatePath(`/track/${token}`);
+  revalidatePath(`/requests/all/${a.transactionId}`);
+  return { success: approve ? "شكراً لكم، تم تسجيل موافقتكم وسيواصل فريقنا العمل." : "تم تسجيل ردكم، وسيتواصل معكم فريقنا قريباً." };
+}

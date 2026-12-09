@@ -15,7 +15,8 @@ export type TxFormOptions = {
 
 export default function TransactionFields({ tx, options, companyId, canEditDue = true, preset }: {
   tx?: Transaction; options: TxFormOptions; companyId?: string;
-  preset?: { title?: string; description?: string; serviceId?: string }; // قيم مقترحة عند الإنشاء من مكان آخر (تجديد إقامة…)
+  // قيم مقترحة عند الإنشاء من مكان آخر (تجديد إقامة…) أو من قالب
+  preset?: { title?: string; description?: string; serviceId?: string; priority?: string; fee?: string; govFees?: string; confidential?: boolean; assigneeId?: string };
   canEditDue?: boolean; // بعد الإنشاء يتغيّر الموعد بطلب تأجيل، إلا لصاحب الإدارة الكاملة
 }) {
   // الشركات متجمّعة تحت اسم العميل
@@ -48,7 +49,7 @@ export default function TransactionFields({ tx, options, companyId, canEditDue =
       />
       {!tx && (
         <Field label="الموظف المسؤول">
-          <select name="assigneeId" defaultValue="auto" className="input">
+          <select name="assigneeId" defaultValue={preset?.assigneeId ?? "auto"} className="input">
             <option value="auto">توزيع تلقائي (الأقل انشغالاً)</option>
             <option value="">بدون مسؤول الآن</option>
             {options.users.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
@@ -56,7 +57,7 @@ export default function TransactionFields({ tx, options, companyId, canEditDue =
         </Field>
       )}
       <Field label="الأولوية">
-        <select name="priority" defaultValue={tx?.priority ?? "NORMAL"} className="input">
+        <select name="priority" defaultValue={tx?.priority ?? preset?.priority ?? "NORMAL"} className="input">
           {Object.entries(PRIORITY_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
       </Field>
@@ -64,10 +65,10 @@ export default function TransactionFields({ tx, options, companyId, canEditDue =
         <input name="platformRef" dir="ltr" defaultValue={tx?.platformRef ?? ""} className="input" />
       </Field>
       <Field label="أتعاب المكتب (ريال)">
-        <input name="fee" inputMode="decimal" dir="ltr" defaultValue={tx?.fee?.toString() ?? ""} className="input" />
+        <input name="fee" inputMode="decimal" dir="ltr" defaultValue={tx?.fee?.toString() ?? preset?.fee ?? ""} className="input" />
       </Field>
       <Field label="الرسوم الحكومية (ريال)">
-        <input name="govFees" inputMode="decimal" dir="ltr" defaultValue={tx?.govFees?.toString() ?? ""} className="input" />
+        <input name="govFees" inputMode="decimal" dir="ltr" defaultValue={tx?.govFees?.toString() ?? preset?.govFees ?? ""} className="input" />
       </Field>
       {canEditDue && (
         <Field label={tx ? "الموعد المستهدف للإنجاز" : "الموعد المستهدف (اختياري — يحدده المسؤول عند الاستلام)"}>
@@ -78,7 +79,7 @@ export default function TransactionFields({ tx, options, companyId, canEditDue =
         <textarea name="description" rows={3} defaultValue={tx?.description ?? preset?.description ?? ""} className="input" />
       </Field>
       <label className="flex items-center gap-2 text-sm sm:col-span-2 lg:col-span-3">
-        <input type="checkbox" name="confidential" defaultChecked={tx?.confidential} className="size-4 accent-brand-600" />
+        <input type="checkbox" name="confidential" defaultChecked={tx?.confidential ?? preset?.confidential} className="size-4 accent-brand-600" />
         معاملة سرية (لا يطّلع عليها إلا الموظف المسؤول عنها ومدير النظام)
       </label>
     </FieldGrid>

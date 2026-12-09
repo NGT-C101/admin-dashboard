@@ -34,6 +34,7 @@ import { daysAr, daysSince, stageUpdateWhatsapp, stuckLevel, waitingWhatsapp } f
 import { ChildrenCard, PaymentsCard } from "@/components/TxFinance";
 import TxReplyPicker from "@/components/TxReplyPicker";
 import { ChangesCard, ReviewCard } from "@/components/TxQuality";
+import { ApprovalsCard, TimeCard } from "@/components/TxTools";
 import { REPLY_CATEGORY } from "@/lib/tx-finance";
 import TransactionFields, { loadTxOptions } from "../../fields";
 
@@ -90,6 +91,8 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
       payments: { orderBy: { paidAt: "desc" }, include: { createdBy: { select: { name: true } }, receipts: { select: { id: true, fileName: true } } } },
       reviews: { orderBy: { createdAt: "desc" }, include: { requestedBy: { select: { name: true } }, reviewer: { select: { name: true } } } },
       changes: { orderBy: { createdAt: "desc" }, take: 100, include: { user: { select: { name: true } } } },
+      approvals: { orderBy: { createdAt: "desc" }, include: { requestedBy: { select: { name: true } } } },
+      timeLogs: { orderBy: [{ date: "desc" }, { createdAt: "desc" }], take: 200, include: { user: { select: { name: true } } } },
     },
   });
   if (!tx || !canSeeTx(user, tx)) notFound();
@@ -211,7 +214,11 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
           <StepsCard txId={tx.id} steps={tx.steps} canToggle={canComment} canEdit={edit} />
           {(open || tx.reviews.length > 0) && <ReviewCard txId={tx.id} reviews={tx.reviews} canRequest={edit && open} required={reviewRequired}
             canDecide={!!pendingReview && pendingReview.requestedById !== user.id && (can(user, "requests", "MANAGE") || managesAssignee)} />}
+          {(open || tx.approvals.length > 0) && <ApprovalsCard approvals={tx.approvals} txId={tx.id} canRequest={edit && open} trackLink={tUrl}
+            wa={{ phone: tx.company.client.phone, clientName: tx.company.client.name, txNo: txNumber(tx.number), txTitle: tx.title }} />}
           <ChildrenCard txId={tx.id} parent={tx.parent} subs={tx.children} services={childServices} canEdit={edit} />
+          <TimeCard logs={tx.timeLogs} txId={tx.id} userId={user.id} canLog={canComment} canManage={can(user, "requests", "MANAGE")}
+            fee={edit && tx.fee != null ? Number(tx.fee) : null} />
           {tx.serviceType && tx.serviceType.requiredDocs.length > 0 && tx.stage.kind === "OPEN" && (
             <RequiredDocsCard companyId={tx.company.id} clientId={tx.company.client.id} serviceId={tx.serviceType.id} serviceName={tx.serviceType.name}
               required={tx.serviceType.requiredDocs} canRequest={edit} />

@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ArrowLeftRight, FileDown, Landmark, Plus, Timer, UserSearch } from "lucide-react";
+import { ArrowLeftRight, Bookmark, FileDown, Landmark, Plus, Timer, UserSearch, X } from "lucide-react";
+import ActionForm from "@/components/ui/ActionForm";
 import TxBulkBar from "@/components/TxBulkBar";
 import DateField from "@/components/ui/DateField";
 import PrintButton from "@/components/PrintButton";
@@ -11,6 +12,8 @@ import { db } from "@/lib/db";
 import { PRIORITY_LABELS } from "@/lib/transactions";
 import { arLookup } from "@/lib/ar-search";
 import { STATUS_OPTIONS, TX_AR_TABLES, type TxListParams, txListQuery, txListWhere } from "@/lib/tx-list";
+import { cleanFilterQuery } from "@/lib/tx-tools";
+import { deleteFilter, saveFilter } from "../tools-actions";
 
 type SP = TxListParams & { bulk?: string; bulkSkip?: string; bulkWhy?: string };
 
@@ -21,12 +24,13 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
   const ar = await arLookup(sp.q, TX_AR_TABLES);
 
   const stages = await db.stage.findMany({ orderBy: { order: "asc" } });
-  const [transactions, entities, services, users, clients] = await Promise.all([
+  const [transactions, entities, services, users, clients, filters] = await Promise.all([
     db.transaction.findMany({ where: txListWhere(user, sp, ar, stages), include: TX_INCLUDE, orderBy: { createdAt: "desc" }, take: 300 }),
     db.govEntity.findMany({ orderBy: { order: "asc" } }),
     db.serviceType.findMany({ orderBy: [{ govEntity: { order: "asc" } }, { order: "asc" }], include: { govEntity: { select: { name: true } } } }),
     db.user.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     db.client.findMany({ where: { archivedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    db.txSavedFilter.findMany({ where: { OR: [{ userId: user.id }, { shared: true }] }, orderBy: [{ shared: "desc" }, { createdAt: "asc" }] }),
   ]);
   // «جديدة»: معاملات لها إشعارات غير مقروءة عند المستخدم (تختفي الشارة عند فتحها)
   const unread = await db.notification.findMany({
@@ -35,6 +39,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
   });
   const newIds = new Set(unread.map((n) => n.href.split("/").pop()!));
   const qs = txListQuery({ ...sp, status });
+  const current = cleanFilterQuery(qs);
 
   const sel = (name: keyof TxListParams, label: string, opts: { id: string; name: string }[], extra?: React.ReactNode) => (
     <select name={name} defaultValue={sp[name] ?? ""} className="input w-auto">
@@ -74,6 +79,33 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
           <span>إلى</span><DateField name="to" defaultValue={sp.to} ariaLabel="إلى تاريخ" />
         </div>
       </SearchBox>
+
+      <div className="flex flex-wrap items-center gap-2 print:hidden" aria-label="الفلاتر المحفوظة">
+        <Bookmark size={16} className="text-gold-300" />
+        {filters.map((f) => {
+          const on = f.query === current;
+          return (
+            <span key={f.id} className={`flex items-center gap-1 rounded-full border text-sm ${on ? "bg-gold-500 border-gold-500 text-navy-950 font-semibold" : "border-white/20 text-navy-100 hover:bg-white/10"}`}>
+              <Link href={`/requests/all?${f.query}`} className="py-1.5 ps-3 pe-1">{f.name}{f.shared && " 👥"}</Link>
+              {(f.userId === user.id || can(user, "requests", "MANAGE")) && (
+                <form action={deleteFilter} className="flex"><input type="hidden" name="id" value={f.id} /><button className="pe-2 opacity-60 hover:opacity-100" aria-label={`حذف الفلتر ${f.name}`}><X size={13} /></button></form>
+              )}
+            </span>
+          );
+        })}
+        {!filters.some((f) => f.query === current) && (
+          <details className="relative">
+            <summary className="cursor-pointer select-none rounded-full border border-dashed border-white/30 px-3 py-1.5 text-sm text-navy-100 hover:bg-white/10">+ حفظ الفلتر الحالي</summary>
+            <div className="card absolute z-20 mt-1 w-72 p-3 shadow-lg">
+              <ActionForm action={saveFilter} submitLabel="حفظ" className="space-y-2">
+                <input type="hidden" name="query" value={current} />
+                <input name="name" required maxLength={60} placeholder="اسم الفلتر، مثال: عاجلة الجوازات" className="input text-sm" aria-label="اسم الفلتر" />
+                {can(user, "requests", "MANAGE") && <label className="flex items-center gap-2 text-xs"><input type="checkbox" name="shared" className="size-4 accent-brand-600" /> مشترك مع جميع الموظفين</label>}
+              </ActionForm>
+            </div>
+          </details>
+        )}
+      </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
         <p className="text-sm text-neutral-500">{transactions.length === 300 ? "أول 300 معاملة — استخدم الفلاتر أو التصدير للكل" : `${transactions.length} معاملة`}</p>

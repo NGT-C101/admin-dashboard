@@ -58,10 +58,14 @@ export async function createTransaction(_prev: FormState, formData: FormData): P
     const c = complianceId ? await db.companyCompliance.findFirst({ where: { id: complianceId, companyId: parsed.data.companyId }, select: { id: true } }) : null;
     return { workerId: w?.id ?? null, complianceId: c?.id ?? null };
   };
+  // القالب: خطواته الخاصة تحل محل خطوات الخدمة، ويُحتسب استخدامه
+  const tpl = formData.get("templateId") ? await db.txTemplate.findUnique({ where: { id: String(formData.get("templateId")) }, select: { id: true, steps: true } }) : null;
+  const defaults = await serviceDefaults(db, parsed.data.serviceTypeId, parsed.data.dueDate); // المدة المعيارية وخطوات العمل
+  if (tpl?.steps.length) defaults.steps = { create: tpl.steps.map((title, order) => ({ title, order })) };
   const tx = await db.transaction.create({
     data: {
       ...parsed.data,
-      ...(await serviceDefaults(db, parsed.data.serviceTypeId, parsed.data.dueDate)), // المدة المعيارية وخطوات العمل
+      ...defaults,
       ...(await link()),
       assigneeId: assignee?.id ?? null,
       stageId: firstStage.id,
@@ -83,6 +87,7 @@ export async function createTransaction(_prev: FormState, formData: FormData): P
       title: `أُسندت إليك المعاملة ${txNumber(tx.number)} — بانتظار استلامك`, body: tx.title,
     });
   }
+  if (tpl) await db.txTemplate.update({ where: { id: tpl.id }, data: { useCount: { increment: 1 } } });
   await checkPackageAfterTx(tx.companyId, user.id);
   const dealId = String(formData.get("dealId") ?? "");
   if (dealId) {

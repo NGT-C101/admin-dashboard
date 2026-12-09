@@ -1,14 +1,14 @@
 // صفحة عامة: «تابع معاملتك» — تعرض للعميل المرحلة والتعليقات الخارجية والتسليمات فقط (بدون تسجيل دخول)
 import Image from "next/image";
-import { CheckCircle2, CircleDot, PackageCheck, XCircle } from "lucide-react";
+import { CheckCircle2, CircleDot, FileSignature, PackageCheck, XCircle } from "lucide-react";
 import { BRAND } from "@/lib/brand";
 import { db } from "@/lib/db";
-import { formatDate, formatDateTime, txNumber } from "@/lib/format";
+import { formatDate, formatDateTime, formatSAR, txNumber } from "@/lib/format";
 import { validTrackToken } from "@/lib/track";
 import ActionForm from "@/components/ui/ActionForm";
 import { DOC_TYPE_LABELS, docTypesFor } from "@/lib/documents";
 import { validDocTypesByCompany } from "@/lib/client-service";
-import { clientUpload } from "../actions";
+import { clientDecideApproval, clientUpload } from "../actions";
 
 export const metadata = { title: "تابع معاملتك", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -23,6 +23,7 @@ export default async function TrackPage({ params }: { params: Promise<{ token: s
       serviceType: { select: { requiredDocs: true } }, waitingSince: true, waitingReason: true,
       stage: { select: { id: true, name: true, kind: true, order: true, readyForDelivery: true } },
       events: { where: { external: true, note: { not: null } }, orderBy: { createdAt: "desc" }, take: 30, select: { id: true, note: true, createdAt: true } },
+      approvals: { where: { status: { not: "CANCELLED" } }, orderBy: { createdAt: "desc" }, take: 10, select: { id: true, title: true, details: true, amount: true, status: true, clientName: true, decidedAt: true } },
       deliveries: { orderBy: { deliveredAt: "desc" }, select: { id: true, deliveredAt: true, recipientName: true, items: true } },
     },
   }) : null;
@@ -75,6 +76,43 @@ export default async function TrackPage({ params }: { params: Promise<{ token: s
                   );
                 })}
               </ol>
+            )}
+
+            {tx.approvals.length > 0 && (
+              <section className="space-y-3">
+                <h2 className="flex items-center gap-2 font-semibold"><FileSignature size={18} /> طلبات الموافقة</h2>
+                {tx.approvals.map((a) => a.status === "PENDING" && !done && !cancelled ? (
+                  <div key={a.id} className="space-y-3 rounded-2xl border-2 border-amber-300 bg-amber-50/60 p-4">
+                    <div>
+                      <p className="font-bold">{a.title}</p>
+                      {a.amount != null && <p className="mt-1 text-lg font-extrabold text-[#1f4b49]">{formatSAR(a.amount)}</p>}
+                      {a.details && <p className="mt-1 whitespace-pre-line text-sm text-neutral-700">{a.details}</p>}
+                    </div>
+                    <ActionForm action={clientDecideApproval} submitLabel="إرسال القرار" className="space-y-2">
+                      <input type="hidden" name="token" value={token} />
+                      <input type="hidden" name="approvalId" value={a.id} />
+                      <div className="flex flex-wrap gap-4 text-sm">
+                        <label className="flex items-center gap-1.5"><input type="radio" name="decision" value="approve" defaultChecked className="size-4 accent-emerald-600" /> أوافق</label>
+                        <label className="flex items-center gap-1.5"><input type="radio" name="decision" value="reject" className="size-4 accent-rose-600" /> لا أوافق</label>
+                      </div>
+                      <input name="clientName" required minLength={3} maxLength={100} placeholder="الاسم الكامل لمتخذ القرار" className="w-full rounded-xl border border-neutral-300 bg-white p-2.5 text-sm" aria-label="الاسم الكامل" />
+                      <textarea name="clientNote" rows={2} maxLength={500} placeholder="ملاحظات (مطلوبة عند عدم الموافقة)" className="w-full rounded-xl border border-neutral-300 bg-white p-2.5 text-sm" aria-label="ملاحظات القرار" />
+                      <label className="flex items-start gap-2 text-xs text-neutral-700">
+                        <input type="checkbox" name="agree" className="mt-0.5 size-4 accent-emerald-600" />
+                        أُقر بأنني مخوّل باتخاذ هذا القرار نيابةً عن المنشأة، وأن موافقتي الإلكترونية هذه مُلزِمة وتُسجَّل بتاريخها ووقتها.
+                      </label>
+                    </ActionForm>
+                  </div>
+                ) : (
+                  <div key={a.id} className={`flex items-start gap-2 rounded-xl p-3 text-sm ${a.status === "APPROVED" ? "bg-emerald-50 text-emerald-900" : a.status === "REJECTED" ? "bg-rose-50 text-rose-900" : "bg-neutral-50 text-neutral-600"}`}>
+                    {a.status === "APPROVED" ? <CheckCircle2 size={18} className="mt-0.5 shrink-0" /> : a.status === "REJECTED" ? <XCircle size={18} className="mt-0.5 shrink-0" /> : <CircleDot size={18} className="mt-0.5 shrink-0" />}
+                    <div>
+                      <b>{a.title}</b>{a.amount != null && ` — ${formatSAR(a.amount)}`}
+                      <p className="text-xs">{a.status === "APPROVED" ? "وافق عليها" : a.status === "REJECTED" ? "لم يوافق عليها" : "بانتظار القرار"}{a.clientName && ` ${a.clientName}`}{a.decidedAt && ` في ${formatDateTime(a.decidedAt)}`}</p>
+                    </div>
+                  </div>
+                ))}
+              </section>
             )}
 
             {!done && !cancelled && (

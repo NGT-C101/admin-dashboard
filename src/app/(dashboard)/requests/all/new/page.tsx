@@ -12,11 +12,16 @@ import { validDocTypesByCompany } from "@/lib/client-service";
 
 export default async function NewTransactionPage({
   searchParams,
-}: { searchParams: Promise<{ companyId?: string; clientId?: string; title?: string; description?: string; serviceId?: string; workerId?: string; complianceId?: string; dealId?: string }> }) {
+}: { searchParams: Promise<{ companyId?: string; clientId?: string; title?: string; description?: string; serviceId?: string; workerId?: string; complianceId?: string; dealId?: string; template?: string }> }) {
   await requireSection("requests", "EDIT");
-  const { companyId, clientId, title, description, serviceId, workerId, complianceId, dealId } = await searchParams;
+  const { companyId, clientId, title, description, serviceId, workerId, complianceId, dealId, template } = await searchParams;
   const clip = (v: string | undefined, n: number) => v?.slice(0, n);
   const options = await loadTxOptions(db, clientId);
+  // قوالب المعاملات: الأكثر استخداماً أولاً؛ القالب المختار يعبّئ النموذج
+  const templates = await db.txTemplate.findMany({ where: { active: true }, orderBy: [{ useCount: "desc" }, { name: "asc" }], select: { id: true, name: true } });
+  const tpl = template ? await db.txTemplate.findFirst({ where: { id: template, active: true } }) : null;
+  const keep = new URLSearchParams(Object.entries({ companyId, clientId, workerId, complianceId, dealId }).filter((e): e is [string, string] => !!e[1]));
+  const tplHref = (id?: string) => { const q = new URLSearchParams(keep); if (id) q.set("template", id); const s = q.toString(); return `/requests/all/new${s ? `?${s}` : ""}`; };
   // المستندات المطلوبة لكل خدمة وما هو متوفر لكل شركة (للتلميح الفوري)
   const [reqDocs, available, slaRows, openTx] = await Promise.all([
     db.serviceType.findMany({ where: { active: true, requiredDocs: { isEmpty: false } }, select: { id: true, requiredDocs: true } }),
@@ -32,18 +37,33 @@ export default async function NewTransactionPage({
   return (
     <div className="space-y-6">
       <PageHeader title="معاملة جديدة" crumbs={[{ label: "المعاملات", href: "/requests/all" }, { label: "جديدة" }]} />
+      {templates.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-navy-100">ابدأ من قالب:</span>
+          {templates.map((t) => {
+            const on = tpl?.id === t.id;
+            return <Link key={t.id} href={on ? tplHref() : tplHref(t.id)} className={`rounded-full px-3 py-1.5 text-sm border ${on ? "bg-gold-500 border-gold-500 text-navy-950 font-semibold" : "border-white/20 text-navy-100 hover:bg-white/10"}`}>{t.name}</Link>;
+          })}
+          <Link href="/requests/templates" className="text-xs text-gold-300 hover:underline">إدارة القوالب</Link>
+        </div>
+      )}
       <div className="card p-5">
         {options.companies.length === 0 ? (
           <p className="text-sm text-neutral-600">
             يجب تسجيل شركة أولاً. انتقل إلى <Link href="/clients/directory" className="link">العملاء</Link> وأضف العميل وشركته.
           </p>
         ) : (
-          <ActionForm action={createTransaction} submitLabel="إنشاء المعاملة">
+          <ActionForm key={tpl?.id ?? "none"} action={createTransaction} submitLabel="إنشاء المعاملة">
+            {tpl && <input type="hidden" name="templateId" value={tpl.id} />}
             {workerId && <input type="hidden" name="workerId" value={workerId} />}
             {complianceId && <input type="hidden" name="complianceId" value={complianceId} />}
             {dealId && <input type="hidden" name="dealId" value={dealId} />}
             <TransactionFields options={options} companyId={companyId}
-              preset={{ title: clip(title, 200), description: clip(description, 2000), serviceId: clip(serviceId, 40) }} />
+              preset={tpl ? {
+                title: tpl.title, description: tpl.description ?? undefined, serviceId: tpl.serviceTypeId ?? undefined, priority: tpl.priority,
+                fee: tpl.fee?.toString(), govFees: tpl.govFees?.toString(), confidential: tpl.confidential, assigneeId: tpl.assigneeId ?? undefined,
+              } : { title: clip(title, 200), description: clip(description, 2000), serviceId: clip(serviceId, 40) }} />
+            {tpl && tpl.steps.length > 0 && <p className="text-xs text-neutral-500">خطوات القالب ({tpl.steps.length}) تحل محل خطوات الخدمة: {tpl.steps.join(" ← ")}</p>}
             <TxServiceHint sla={Object.fromEntries(slaRows.map((s) => [s.id, s.slaDays!]))}
               open={openTx.map((t) => ({ id: t.id, no: txNumber(t.number), title: t.title, companyId: t.companyId, serviceTypeId: t.serviceTypeId! }))} />
             <RequiredDocsHint required={Object.fromEntries(reqDocs.map((s) => [s.id, s.requiredDocs]))} available={available} />

@@ -70,6 +70,7 @@ export const SECTIONS: Section[] = [
       { slug: "deliverables", title: "تسليم المخرجات" },
       { slug: "calendar", title: "تقويم المواعيد" },
       { slug: "analytics", title: "تحليلات المعاملات" },
+      { slug: "templates", title: "قوالب المعاملات" },
       { slug: "recurring", title: "المعاملات الدورية" },
       { slug: "gov-notes", title: "ملاحظات الجهات" },
       { slug: "replies", title: "الردود الجاهزة" },

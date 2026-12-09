@@ -1,3 +1,4 @@
+import { durationAr } from "@/lib/tx-tools";
 import Link from "next/link";
 import Kpi from "@/components/ui/Kpi";
 import PageHeader from "@/components/ui/PageHeader";
@@ -123,6 +124,22 @@ export default async function TxAnalyticsPage({ searchParams }: { searchParams: 
   const maxMonth = Math.max(1, ...months.flatMap((m) => [m.opened, m.closed]));
   const unreimbTotal = unreimbursed.reduce((s, x) => s + Number(x.amount), 0);
 
+  // الوقت المستغرق خلال الفترة: حسب الخدمة (مع العائد لكل ساعة) وحسب الموظف
+  const logs = await db.txTimeLog.findMany({
+    where: { minutes: { not: null }, date: { gte: since }, transaction: scope }, take: 20000,
+    select: { minutes: true, user: { select: { id: true, name: true } }, transaction: { select: { id: true, fee: true, serviceType: { select: { id: true, name: true } } } } },
+  });
+  const tSvc = new Map<string, { name: string; min: number; tx: Map<string, number> }>(), tUser = new Map<string, { name: string; min: number; tx: Set<string> }>();
+  for (const l of logs) {
+    const k = l.transaction.serviceType?.id ?? "-";
+    const a = tSvc.get(k) ?? { name: l.transaction.serviceType?.name ?? "بدون خدمة", min: 0, tx: new Map() };
+    a.min += l.minutes!; a.tx.set(l.transaction.id, Number(l.transaction.fee ?? 0)); tSvc.set(k, a);
+    const u = tUser.get(l.user.id) ?? { name: l.user.name, min: 0, tx: new Set() };
+    u.min += l.minutes!; u.tx.add(l.transaction.id); tUser.set(l.user.id, u);
+  }
+  const timeSvc = [...tSvc.values()].map((a) => ({ ...a, n: a.tx.size, fee: [...a.tx.values()].reduce((x, y) => x + y, 0) })).sort((a, b) => b.min - a.min);
+  const timeUser = [...tUser.values()].sort((a, b) => b.min - a.min);
+
   return (
     <div className="space-y-6">
       <PageHeader title="تحليلات المعاملات" crumbs={[{ label: "المعاملات", href: "/requests/all" }, { label: "التحليلات" }]} />
@@ -222,6 +239,31 @@ export default async function TxAnalyticsPage({ searchParams }: { searchParams: 
           </table>
         </section>
       </div>
+
+      {logs.length > 0 && (
+        <div className="grid gap-6 xl:grid-cols-2 [&>*]:min-w-0">
+          <section className="card overflow-x-auto">
+            <h2 className="p-4 pb-1 font-semibold">الوقت المستغرق حسب الخدمة</h2>
+            <p className="px-4 pb-2 text-xs text-neutral-500">من تسجيلات الوقت خلال الفترة{money && "، والعائد لكل ساعة = أتعاب المعاملات ÷ ساعاتها"}.</p>
+            <table className="table">
+              <thead><tr><th>الخدمة</th><th>معاملات</th><th>الساعات</th><th>متوسط المعاملة</th>{money && <th>العائد/ساعة</th>}</tr></thead>
+              <tbody>
+                {timeSvc.map((a) => (
+                  <tr key={a.name}><td>{a.name}</td><td className="tabular-nums">{a.n}</td><td className="tabular-nums">{durationAr(a.min)}</td><td className="tabular-nums">{durationAr(Math.round(a.min / a.n))}</td>
+                    {money && <td className="tabular-nums">{a.fee ? formatSAR(Math.round(a.fee / (a.min / 60))) : "—"}</td>}</tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+          <section className="card overflow-x-auto">
+            <h2 className="p-4 pb-2 font-semibold">الوقت المسجّل حسب الموظف</h2>
+            <table className="table">
+              <thead><tr><th>الموظف</th><th>معاملات</th><th>الساعات</th></tr></thead>
+              <tbody>{timeUser.map((u) => <tr key={u.name}><td>{u.name}</td><td className="tabular-nums">{u.tx.size}</td><td className="tabular-nums">{durationAr(u.min)}</td></tr>)}</tbody>
+            </table>
+          </section>
+        </div>
+      )}
 
       {money && unreimbursed.length > 0 && (
         <section className="card overflow-x-auto">

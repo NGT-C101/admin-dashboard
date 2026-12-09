@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { AlarmClock, ClipboardCheck, FileUp, Hourglass, ListChecks, PackageOpen, Timer, TriangleAlert, Undo2, UserCheck, Building2, CalendarClock } from "lucide-react";
+import { AlarmClock, Clock, FileSignature, ClipboardCheck, FileUp, Hourglass, ListChecks, PackageOpen, Timer, TriangleAlert, Undo2, UserCheck, Building2, CalendarClock } from "lucide-react";
 import PageHeader from "@/components/ui/PageHeader";
 import { can, requireSection } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { formatDate, txNumber } from "@/lib/format";
+import { formatDate, formatDateTime, txNumber } from "@/lib/format";
 import { DAY_MS, riyadhToday } from "@/lib/time";
 import { awaitingAcceptanceWhere, decidableExtensionsWhere, isManagerOf, visibleTxWhere } from "@/lib/transactions";
 import { daysAr, daysSince, overdueWhere, stuckLevel } from "@/lib/tx-workflow";
@@ -43,7 +43,7 @@ export default async function TodayPage() {
   const scope = visibleTxWhere(user);
   const mine = { AND: [scope, { assigneeId: user.id }] };
   const open = { stage: { kind: "OPEN" as const } };
-  const [accept, overdue, soon, stuckRaw, waiting, externals, reviewsRaw, returned, extensions, uploads, steps] = await Promise.all([
+  const [accept, overdue, soon, stuckRaw, waiting, externals, reviewsRaw, returned, extensions, uploads, steps, approvals, timer] = await Promise.all([
     db.transaction.findMany({ where: { AND: [scope, awaitingAcceptanceWhere(user.id)] }, select: sel }),
     db.transaction.findMany({ where: { AND: [mine, overdueWhere(today)] }, select: sel, orderBy: { dueDate: "asc" } }),
     db.transaction.findMany({ where: { AND: [mine, open, { waitingSince: null, dueDate: { gte: today, lt: new Date(today.getTime() + 2 * DAY_MS) } }] }, select: sel, orderBy: { dueDate: "asc" } }),
@@ -55,6 +55,12 @@ export default async function TodayPage() {
     db.extensionRequest.findMany({ where: decidableExtensionsWhere(user), select: { requestedDue: true, requestedBy: { select: { name: true } }, transaction: { select: sel } } }),
     db.transactionEvent.findMany({ where: { byClient: true, createdAt: { gte: new Date(Date.now() - 3 * DAY_MS) }, transaction: { AND: [scope, { OR: [{ assigneeId: user.id }, { participants: { some: { userId: user.id } } }] }] } }, orderBy: { createdAt: "desc" }, select: { note: true, createdAt: true, transaction: { select: sel } } }),
     db.transaction.findMany({ where: { AND: [mine, open, { acceptedAt: { not: null }, steps: { some: { doneAt: null } } }] }, select: { ...sel, steps: { where: { doneAt: null }, orderBy: { order: "asc" }, take: 1, select: { title: true } }, _count: { select: { steps: true } } }, orderBy: { dueDate: { sort: "asc", nulls: "last" } } }),
+    // موافقات العميل: قرارات آخر 3 أيام، أو طلبات معلّقة منذ أكثر من 3 أيام
+    db.txApproval.findMany({
+      where: { transaction: mine, OR: [{ status: { in: ["APPROVED", "REJECTED"] }, decidedAt: { gte: new Date(Date.now() - 3 * DAY_MS) } }, { status: "PENDING", createdAt: { lt: new Date(Date.now() - 3 * DAY_MS) } }] },
+      orderBy: { createdAt: "desc" }, select: { title: true, status: true, clientName: true, createdAt: true, transaction: { select: sel } },
+    }),
+    db.txTimeLog.findFirst({ where: { userId: user.id, minutes: null, startedAt: { not: null } }, select: { startedAt: true, transaction: { select: { id: true, number: true, title: true } } } }),
   ]);
   // المراجعات: لمن يدير المسؤول أو لصاحب الإدارة الكاملة
   const manage = can(user, "requests", "MANAGE");
@@ -67,10 +73,12 @@ export default async function TodayPage() {
   const sections = [
     { title: "بانتظار استلامي بتعهد", icon: UserCheck, tone: "text-amber-600", rows: accept.map((t) => tx(t)), more: "/requests/all?status=accept" },
     { title: "أُرجعت لي من المراجعة", icon: Undo2, tone: "text-rose-600", rows: uniq(returned.filter((r) => r.transaction.reviews[0]?.approved === false).map((r) => tx(r.transaction, `${r.reviewer?.name ?? ""}: ${r.decisionNote ?? ""}`, "text-rose-700"))) },
-    { title: "متأخرة عن موعدها", icon: TriangleAlert, tone: "text-rose-600", rows: overdue.map((t) => tx(t, `متأخرة ${daysAr(daysSince(t.dueDate!))}`, "text-rose-700")), more: "/requests/all?status=overdue&assignee=me" },
+    { title: "متأخرة عن موعدها", icon: TriangleAlert, tone: "text-rose-600", rows: overdue.map((t) => tx(t, `متأخرة ${daysAr(Math.max(1, daysSince(t.dueDate!, today.getTime())))}`, "text-rose-700")), more: "/requests/all?status=overdue&assignee=me" },
     { title: "موعدها اليوم أو غداً", icon: AlarmClock, tone: "text-amber-600", rows: soon.map((t) => tx(t, `الموعد ${formatDate(t.dueDate)}`)) },
     { title: "بانتظار مراجعتي قبل التسليم", icon: ClipboardCheck, tone: "text-violet-600", rows: reviews.map((r) => tx(r.transaction, `طلبها ${r.requestedBy.name}${r.note ? ` — ${r.note}` : ""}`)), more: "/requests/all?status=review" },
     { title: "طلبات تأجيل بانتظار قراري", icon: CalendarClock, tone: "text-amber-600", rows: extensions.map((e) => tx(e.transaction, `${e.requestedBy.name} يطلب التأجيل إلى ${formatDate(e.requestedDue)}`)), more: "/requests/all?status=extension" },
+    { title: "موافقات العميل", icon: FileSignature, tone: "text-teal-600", hint: "ردود العملاء الأخيرة، والطلبات المعلّقة منذ أكثر من 3 أيام", more: "/requests/all?status=approval&assignee=me",
+      rows: approvals.map((a) => tx(a.transaction, a.status === "PENDING" ? `«${a.title}» بانتظار العميل منذ ${daysAr(daysSince(a.createdAt))} — ذكّره` : `${a.status === "APPROVED" ? "✅ وافق" : "❌ لم يوافق"} ${a.clientName ?? ""} على «${a.title}»`, a.status === "REJECTED" ? "text-rose-700" : a.status === "APPROVED" ? "text-emerald-700" : undefined)) },
     { title: "رفع العميل مستندات", icon: FileUp, tone: "text-emerald-600", hint: "آخر 3 أيام — راجعها وتحقق من صلاحيتها", rows: uniq(uploads.map((u) => tx(u.transaction, u.note?.split("\n")[0] ?? ""))) },
     { title: "متعثرة في مرحلتها", icon: Timer, tone: "text-orange-600", rows: stuck.map((t) => tx(t, `في «${t.stage.name}» منذ ${daysAr(daysSince(t.stageChangedAt))} (الحد ${daysAr(t.stage.maxDays!)})`, "text-orange-700")), more: "/requests/all?status=stuck&assignee=me" },
     { title: "ردود جهات خارجية مستحقة", icon: Building2, tone: "text-violet-600", rows: externals.map((x) => tx(x.transaction, `${x.party}: ${x.task} — ${formatDate(x.dueDate)}`)) },
@@ -88,6 +96,11 @@ export default async function TodayPage() {
         <span>{urgent ? <>تحتاج تصرفاً عاجلاً: <b className="text-gold-300">{urgent}</b></> : "لا شيء عاجل اليوم ✅"}</span>
         <Link href="/requests/tracking?mine=1" className="ms-auto text-gold-300 hover:underline">لوحة معاملاتي</Link>
       </div>
+      {timer && (
+        <Link href={`/requests/all/${timer.transaction.id}`} className="card flex items-center gap-2 p-3 text-sm text-emerald-700 hover:underline">
+          <Clock size={16} /> مؤقت الوقت يعمل على <b dir="ltr">{txNumber(timer.transaction.number)}</b> {timer.transaction.title} — منذ {formatDateTime(timer.startedAt!)}
+        </Link>
+      )}
       {total === 0 ? (
         <p className="card p-8 text-center text-neutral-500">لا توجد مهام معلّقة عليك الآن. أحسنت!</p>
       ) : (
