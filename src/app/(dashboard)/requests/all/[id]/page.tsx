@@ -1,5 +1,7 @@
 import Link from "next/link";
 import ClientAlertBanner from "@/components/clients/ClientAlertBanner";
+import TrackLinkCard from "@/components/TrackLinkCard";
+import { trackUrl, trackWhatsapp } from "@/lib/track";
 import { ConfidentialBadge, OverdueBadge } from "@/components/ui/TxFlags";
 import { notFound } from "next/navigation";
 import type { TxEventType } from "@prisma/client";
@@ -98,6 +100,8 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
   const canRate = edit && tx.stage.kind === "DONE" && !!tx.assigneeId && managesAssignee;
   const showRating = canRate || (!!rating && (tx.assigneeId === user.id || managesAssignee || can(user, "requests", "MANAGE")));
   const comments = tx.events.filter((e) => e.note || e.stage || e.attachments.length);
+  const tUrl = tx.trackToken ? await trackUrl(tx.trackToken) : null;
+  const tWa = tUrl ? trackWhatsapp(tx.company.client.phone, { clientName: tx.company.client.name, url: tUrl, title: tx.title, number: tx.number }) : null;
 
   const info: [string, React.ReactNode][] = [
     ["الشركة", <Link key="c" href={`/clients/companies/${tx.company.id}`} className="link">{tx.company.name}</Link>],
@@ -244,6 +248,7 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
           />
           <ExternalCard txId={tx.id} externals={tx.externals} canEdit={edit} open={tx.stage.kind === "OPEN"} />
           {showRating && <RatingCard txId={tx.id} rating={rating} canRate={canRate} assigneeName={tx.assignee?.name} />}
+          <TrackLinkCard txId={tx.id} url={tUrl} whatsapp={tWa} canEdit={edit} />
           <TxSurveyCard txId={tx.id} survey={tx.survey} canSend={canSendSurvey(user)}
             done={tx.stage.kind === "DONE" || tx.stage.readyForDelivery || tx.deliveries.length > 0} />
         </aside>
