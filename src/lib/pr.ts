@@ -147,3 +147,28 @@ export function riyadhInput(d?: Date | null) {
   return new Date(d.getTime() + 3 * 3600_000).toISOString().slice(0, 16);
 }
 export const dayInput = (d?: Date | null) => (d ? d.toISOString().slice(0, 10) : undefined);
+
+// حالة الحملة المعروضة: تُستنتج من تواريخها ما لم تُغلق أو تُلغَ
+export type CampaignView = "UPCOMING" | "RUNNING" | "AWAITING" | "DONE" | "CANCELLED";
+export function campaignView(c: { status: PrCampaignStatus; startDate: Date; endDate: Date | null }, today: Date): CampaignView {
+  if (c.status === "DONE" || c.status === "CANCELLED") return c.status;
+  if (c.startDate > today) return "UPCOMING";
+  return c.endDate && c.endDate < today ? "AWAITING" : "RUNNING";
+}
+export const CAMPAIGN_VIEW_LABELS: Record<CampaignView, string> = {
+  UPCOMING: "لم تبدأ", RUNNING: "جارية", AWAITING: "بانتظار تسجيل النتائج", DONE: "منتهية", CANCELLED: "ملغاة",
+};
+export const CAMPAIGN_VIEW_STYLES: Record<CampaignView, string> = {
+  UPCOMING: "bg-sky-50 text-sky-700 ring-sky-200",
+  RUNNING: "bg-violet-50 text-violet-700 ring-violet-200",
+  AWAITING: "bg-amber-50 text-amber-800 ring-amber-200",
+  DONE: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  CANCELLED: "bg-neutral-100 text-neutral-600 ring-neutral-200",
+};
+// المواد التي يمكن تعديل نصها: قبل الاعتماد
+export const CONTENT_EDITABLE = ["IDEA", "DRAFT", "RETURNED"] as const;
+// معدل التفاعل = (إعجاب + مشاركة + تعليق) ÷ المشاهدات
+export function engagementRate(c: { views: number | null; likes: number | null; shares: number | null; comments: number | null }) {
+  if (!c.views) return null;
+  return ((c.likes ?? 0) + (c.shares ?? 0) + (c.comments ?? 0)) / c.views;
+}

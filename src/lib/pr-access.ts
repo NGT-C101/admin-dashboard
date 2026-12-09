@@ -9,3 +9,9 @@ export async function canOpenEvent(user: CurrentUser, eventId: string) {
   return n > 0;
 }
 
+
+// تفتح المادة: العلاقات العامة، أو المسند إليه إعدادها (مصمم من قسم آخر مثلاً)
+export async function canOpenContent(user: CurrentUser, contentId: string) {
+  if (can(user, "pr")) return true;
+  return (await db.prContent.count({ where: { id: contentId, assigneeId: user.id } })) > 0;
+}

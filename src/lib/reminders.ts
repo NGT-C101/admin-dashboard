@@ -323,7 +323,46 @@ async function pr(today: Date) {
       eb.add([e.ownerId, ...prManagers], { key: e.id, title: `انتهت فعالية «${e.title}»: يرجى تسجيل النتائج والتكلفة الفعلية`, href: `/pr/events/${e.id}` });
     }
   }
+  // المحتوى: مواد موعدها اليوم أو تجاوزته (يومياً)، مواد تنتظر الاعتماد أكثر من يومين، مناسبات قريبة بلا محتوى، حملات انتهت دون نتائج
+  const ACTIVE = ["IDEA", "DRAFT", "RETURNED", "IN_REVIEW", "APPROVED"] as const;
+  const tomorrowStart = new Date(today.getTime() + DAY_MS - 3 * 3600_000);
+  const [dueContent, staleReview, occContent, endedCampaigns] = await Promise.all([
+    db.prContent.findMany({
+      where: { status: { in: [...ACTIVE] }, publishAt: { lt: tomorrowStart } },
+      select: { id: true, title: true, status: true, publishAt: true, assigneeId: true, createdById: true },
+    }),
+    db.prContent.findMany({ where: { status: "IN_REVIEW", updatedAt: { lt: new Date(today.getTime() - 2 * DAY_MS) } }, select: { id: true, title: true, updatedAt: true } }),
+    db.prContent.findMany({
+      where: { occasion: { not: null }, status: { not: "CANCELLED" }, publishAt: { gte: today, lt: new Date(today.getTime() + 20 * DAY_MS) } },
+      select: { occasion: true },
+    }),
+    db.prCampaign.findMany({ where: { status: { in: ["PLANNED", "ACTIVE"] }, endDate: { lt: today } }, select: { id: true, name: true, ownerId: true } }),
+  ]);
+  const cb = new Inbox();
+  const todayStart = new Date(today.getTime() - 3 * 3600_000);
+  for (const c of dueContent) {
+    const late = c.publishAt! < todayStart;
+    const what = c.status === "APPROVED" ? "معتمدة بانتظار النشر" : c.status === "IN_REVIEW" ? "بانتظار الاعتماد" : "لم تكتمل";
+    cb.add([c.assigneeId ?? c.createdById], { key: c.id, title: `مادة «${c.title}» ${late ? "تجاوزت موعد نشرها" : "موعد نشرها اليوم"} — ${what}`, href: `/pr/campaigns/content/${c.id}` });
+  }
+  for (const c of staleReview) {
+    if (await once(`pr-cnt:${c.id}:review:${dateKey(c.updatedAt)}`)) cb.add(prManagers, { key: `r${c.id}`, title: `مادة «${c.title}» تنتظر اعتمادك منذ أكثر من يومين`, href: `/pr/campaigns/content/${c.id}` });
+  }
+  const { SAUDI_OCCASIONS } = await import("./pr");
+  for (const o of SAUDI_OCCASIONS) {
+    let at = new Date(Date.UTC(today.getUTCFullYear(), o.m - 1, o.d));
+    if (at < today) at = new Date(Date.UTC(today.getUTCFullYear() + 1, o.m - 1, o.d));
+    const left = Math.round((at.getTime() - today.getTime()) / DAY_MS);
+    if (left > 14 || occContent.some((c) => c.occasion!.includes(o.name))) continue;
+    if (await once(`pr-occ:${dateKey(at)}`)) {
+      cb.add(prManagers, { key: `o${o.name}`, title: `${o.name} بعد ${left} يوماً (${formatDate(at)}) ولا يوجد محتوى مجدول له`, href: `/pr/campaigns?tab=content&new=1&occasion=${encodeURIComponent(o.name)}&date=${dateKey(at)}T10:00` });
+    }
+  }
+  for (const c of endedCampaigns) {
+    if (await once(`pr-cmp:${c.id}:results`)) cb.add([c.ownerId, ...prManagers], { key: `c${c.id}`, title: `انتهت حملة «${c.name}»: يرجى تسجيل نتائجها`, href: `/pr/campaigns/${c.id}` });
+  }
   return (
+    (await deliver(cb, "PR", (n) => `${plural(n, ["تنبيه", "تنبيهان", "تنبيهات", "تنبيهاً"])} عن المحتوى والحملات`, "/pr/campaigns?tab=content")) +
     (await deliver(tb, "PR", (n) => `${plural(n, ["مهمة فعاليات", "مهمتا فعاليات", "مهام فعاليات", "مهمة فعاليات"])} مستحقة اليوم`, "/pr/events")) +
     (await deliver(eb, "PR", (n) => `${plural(n, ["تنبيه", "تنبيهان", "تنبيهات", "تنبيهاً"])} عن الفعاليات`, "/pr/events")) +
     (await deliver(ab, "PR", (n) => `${plural(n, ["اتفاقية", "اتفاقيتان", "اتفاقيات", "اتفاقية"])} مع الجهات قاربت على الانتهاء أو انتهت`, "/pr/partnerships?tab=agreements&f=ending")) +

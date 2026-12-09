@@ -20,3 +20,14 @@ export default function CopyLink({ url }: { url: string }) {
     </div>
   );
 }
+
+// زر نسخ نص (نص المنشور مثلاً)
+export function CopyButton({ text, label = "نسخ النص" }: { text: string; label?: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <button type="button" className="btn-secondary !px-2.5 !py-1 text-xs"
+      onClick={async () => { await navigator.clipboard.writeText(text); setDone(true); setTimeout(() => setDone(false), 2000); }}>
+      {done ? <Check size={14} /> : <Copy size={14} />} {done ? "نُسخ" : label}
+    </button>
+  );
+}
