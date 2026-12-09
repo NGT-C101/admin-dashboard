@@ -4,7 +4,7 @@ export const BRAND = {
   short: "NGT",
   tagline: "للاستشارات الإدارية",
   slogan: "نطور شركات الغد",
-  company: "شركة نصار جروب التجارية",
+  company: "شركة NGT للاستشارات الإدارية",
   logoOnDark: "/brand/logo-silver.png", // للخلفيات الغامقة
   logoOnLight: "/brand/logo-red.png", // للخلفيات الفاتحة
   skyline: "/brand/riyadh-skyline.webp", // صورة أفق الرياض القديمة (لم تعد مستخدمة)
