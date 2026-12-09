@@ -119,6 +119,21 @@ model User {
   surveysCreated       Survey[]               @relation("SurveyCreator")
   surveysRecorded      Survey[]               @relation("SurveyRecorder")
   surveysResolved      Survey[]               @relation("SurveyResolver")
+  prOrgsOwned          PrOrg[]                @relation("PrOrgOwner")
+  prOrgsCreated        PrOrg[]                @relation("PrOrgCreator")
+  prAgreementsCreated  PrAgreement[]          @relation("PrAgreementCreator")
+  prActivities         PrActivity[]           @relation("PrActivityUser")
+  prEventsOwned        PrEvent[]              @relation("PrEventOwner")
+  prEventsCreated      PrEvent[]              @relation("PrEventCreator")
+  prEventMemberships   PrEventMember[]        @relation("PrEventMember")
+  prEventTasks         PrEventTask[]          @relation("PrEventTaskAssignee")
+  prCampaignsOwned     PrCampaign[]           @relation("PrCampaignOwner")
+  prCampaignsCreated   PrCampaign[]           @relation("PrCampaignCreator")
+  prContentAssigned    PrContent[]            @relation("PrContentAssignee")
+  prContentReviewed    PrContent[]            @relation("PrContentReviewer")
+  prContentCreated     PrContent[]            @relation("PrContentCreator")
+  prMentionsCreated    PrMention[]            @relation("PrMentionCreator")
+  prFilesUploaded      PrFile[]               @relation("PrFileUploader")
 }
 
 // ======================= العملاء والشركات =======================
@@ -131,21 +146,21 @@ enum ClientStatus {
 }
 
 model Client {
-  id               String        @id @default(cuid())
-  number           Int           @unique @default(autoincrement()) // رمز العميل CL-0001
+  id               String         @id @default(cuid())
+  number           Int            @unique @default(autoincrement()) // رمز العميل CL-0001
   logoKey          String? // شعار العميل أو صورته
   logoUpdatedAt    DateTime?
   name             String
-  nationalId       String?       @unique // رقم الهوية / الإقامة
+  nationalId       String?        @unique // رقم الهوية / الإقامة
   phone            String?
   phone2           String?
   email            String?
   nationality      String?
   city             String?
-  status           ClientStatus  @default(ACTIVE)
-  vip              Boolean       @default(false) // عميل مميز
+  status           ClientStatus   @default(ACTIVE)
+  vip              Boolean        @default(false) // عميل مميز
   source           String? // جالنا منين (توصية، سوشيال ميديا...)
-  accountManager   User?         @relation("ClientManager", fields: [accountManagerId], references: [id])
+  accountManager   User?          @relation("ClientManager", fields: [accountManagerId], references: [id])
   accountManagerId String? // الموظف المسؤول عن العميل
   notes            String?
   archivedAt       DateTime? // العميل المؤرشف بيختفي من القوايم من غير ما يتمسح
@@ -154,10 +169,11 @@ model Client {
   contracts        Contract[]
   interactions     Interaction[]
   quotes           Quote[]
-  createdAt        DateTime      @default(now())
-  updatedAt        DateTime      @updatedAt
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
   letters          Letter[]
   surveys          Survey[]
+  prEventGuests    PrEventGuest[]
 }
 
 // شركة يملكها العميل
@@ -221,6 +237,7 @@ model GovEntity {
   active       Boolean       @default(true)
   services     ServiceType[]
   transactions Transaction[]
+  prOrgs       PrOrg[]
 }
 
 enum StageKind {
@@ -1918,4 +1935,404 @@ model Survey {
   @@index([clientId])
   @@index([employeeId, answeredAt])
   @@index([status, answeredAt])
+}
+
+// ======================= العلاقات العامة: الجهات والشراكات، الفعاليات، الحملات والمحتوى، التغطية الإعلامية (الجلسة 7) =======================
+
+enum PrOrgKind {
+  GOVERNMENT // جهة حكومية
+  SEMI_GOV // شبه حكومية
+  PRIVATE // قطاع خاص
+  CHAMBER // غرفة تجارية / اتحاد
+  MEDIA // جهة إعلامية
+  NONPROFIT // غير ربحية
+  EDUCATION // تعليمية
+  INTERNATIONAL // دولية
+  OTHER
+}
+
+enum PrRelation {
+  STRATEGIC // شريك استراتيجي
+  ACTIVE // علاقة نشطة
+  PROSPECT // علاقة محتملة
+  DORMANT // علاقة خاملة
+}
+
+// جهة خارجية أو شريك (ORG-0001)
+model PrOrg {
+  id          String        @id @default(cuid())
+  number      Int           @unique @default(autoincrement())
+  name        String        @unique
+  kind        PrOrgKind     @default(OTHER)
+  relation    PrRelation    @default(ACTIVE)
+  city        String?
+  website     String?
+  phone       String?
+  email       String?
+  address     String?
+  notes       String?
+  govEntity   GovEntity?    @relation(fields: [govEntityId], references: [id], onDelete: SetNull)
+  govEntityId String? // ربط اختياري بالجهة الحكومية في كتالوج الخدمات
+  owner       User?         @relation("PrOrgOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  ownerId     String? // مسؤول العلاقة
+  active      Boolean       @default(true)
+  createdBy   User          @relation("PrOrgCreator", fields: [createdById], references: [id])
+  createdById String
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  contacts    PrContact[]
+  agreements  PrAgreement[]
+  activities  PrActivity[]
+  events      PrEvent[]
+  mentions    PrMention[]
+
+  @@index([kind])
+}
+
+// مسؤول تواصل لدى الجهة
+model PrContact {
+  id         String       @id @default(cuid())
+  org        PrOrg        @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  orgId      String
+  name       String
+  title      String?
+  phone      String?
+  email      String?
+  notes      String?
+  primary    Boolean      @default(false)
+  createdAt  DateTime     @default(now())
+  activities PrActivity[]
+
+  @@index([orgId])
+}
+
+enum PrAgreementKind {
+  MOU // مذكرة تفاهم
+  PARTNERSHIP // اتفاقية شراكة
+  SPONSORSHIP // رعاية
+  SERVICE // اتفاقية خدمات
+  MEMBERSHIP // عضوية
+  OTHER
+}
+
+// اتفاقية مع جهة (AGR-0001) — تذكير قبل الانتهاء بمدة الإشعار
+model PrAgreement {
+  id              String          @id @default(cuid())
+  number          Int             @unique @default(autoincrement())
+  org             PrOrg           @relation(fields: [orgId], references: [id])
+  orgId           String
+  kind            PrAgreementKind @default(MOU)
+  title           String
+  startDate       DateTime        @db.Date
+  endDate         DateTime?       @db.Date
+  value           Decimal?        @db.Decimal(12, 2)
+  noticeDays      Int             @default(30)
+  benefits        String? // المزايا والالتزامات
+  terminatedAt    DateTime?
+  terminateReason String?
+  createdBy       User            @relation("PrAgreementCreator", fields: [createdById], references: [id])
+  createdById     String
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  files           PrFile[]
+
+  @@index([orgId])
+  @@index([endDate])
+}
+
+enum PrActivityKind {
+  MEETING // اجتماع
+  VISIT // زيارة
+  CALL // اتصال
+  EMAIL // بريد
+  LETTER // خطاب رسمي
+  GIFT // هدية / تهنئة
+  EVENT // فعالية
+  OTHER
+}
+
+// سجل التواصل مع الجهة + الإجراء التالي
+model PrActivity {
+  id         String         @id @default(cuid())
+  org        PrOrg          @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  orgId      String
+  contact    PrContact?     @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  contactId  String?
+  kind       PrActivityKind
+  date       DateTime
+  summary    String
+  nextAction String?
+  nextDate   DateTime?      @db.Date
+  nextDone   Boolean        @default(false)
+  user       User           @relation("PrActivityUser", fields: [userId], references: [id])
+  userId     String
+  createdAt  DateTime       @default(now())
+
+  @@index([orgId, date])
+  @@index([nextDate])
+}
+
+enum PrEventKind {
+  HOSTED // فعالية تنظمها الشركة
+  ATTENDED // مشاركة في فعالية خارجية
+  CONFERENCE // مؤتمر
+  EXHIBITION // معرض
+  WORKSHOP // ورشة عمل / ندوة
+  SPONSORSHIP // رعاية
+  INTERNAL // فعالية داخلية للموظفين
+  OTHER
+}
+
+enum PrEventStatus {
+  PLANNED
+  DONE
+  CANCELLED
+}
+
+// فعالية أو مؤتمر (EVT-0001)
+model PrEvent {
+  id           String          @id @default(cuid())
+  number       Int             @unique @default(autoincrement())
+  title        String
+  kind         PrEventKind     @default(ATTENDED)
+  status       PrEventStatus   @default(PLANNED)
+  org          PrOrg?          @relation(fields: [orgId], references: [id], onDelete: SetNull)
+  orgId        String? // الجهة المنظمة أو الشريكة
+  location     String?
+  startAt      DateTime
+  endAt        DateTime?
+  budget       Decimal?        @db.Decimal(12, 2)
+  actualCost   Decimal?        @db.Decimal(12, 2)
+  objectives   String?
+  outcome      String? // النتائج والدروس المستفادة
+  leads        Int? // عملاء محتملون من الفعالية
+  rating       Int? // تقييم الفعالية داخلياً 1–5
+  cancelReason String?
+  completedAt  DateTime?
+  owner        User?           @relation("PrEventOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  ownerId      String?
+  createdBy    User            @relation("PrEventCreator", fields: [createdById], references: [id])
+  createdById  String
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  team         PrEventMember[]
+  tasks        PrEventTask[]
+  guests       PrEventGuest[]
+  files        PrFile[]
+
+  @@index([startAt])
+}
+
+model PrEventMember {
+  id      String  @id @default(cuid())
+  event   PrEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  eventId String
+  user    User    @relation("PrEventMember", fields: [userId], references: [id], onDelete: Cascade)
+  userId  String
+  role    String?
+
+  @@unique([eventId, userId])
+}
+
+model PrEventTask {
+  id         String    @id @default(cuid())
+  event      PrEvent   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  eventId    String
+  title      String
+  assignee   User?     @relation("PrEventTaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  assigneeId String?
+  dueDate    DateTime? @db.Date
+  doneAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([eventId])
+  @@index([assigneeId, doneAt])
+}
+
+enum PrGuestStatus {
+  INVITED
+  CONFIRMED
+  ATTENDED
+  DECLINED
+  NO_SHOW
+}
+
+model PrEventGuest {
+  id           String        @id @default(cuid())
+  event        PrEvent       @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  eventId      String
+  name         String
+  organization String?
+  title        String?
+  phone        String?
+  client       Client?       @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  clientId     String?
+  status       PrGuestStatus @default(INVITED)
+  note         String?
+  createdAt    DateTime      @default(now())
+
+  @@index([eventId])
+}
+
+enum PrPlatform {
+  X
+  INSTAGRAM
+  LINKEDIN
+  TIKTOK
+  SNAPCHAT
+  YOUTUBE
+  WHATSAPP
+  WEBSITE
+  PRESS // الصحافة
+  EMAIL
+  OTHER
+}
+
+enum PrCampaignStatus {
+  PLANNED
+  ACTIVE
+  DONE
+  CANCELLED
+}
+
+// حملة إعلامية / تسويقية (CMP-0001)
+model PrCampaign {
+  id          String           @id @default(cuid())
+  number      Int              @unique @default(autoincrement())
+  name        String
+  goal        String?
+  audience    String?
+  channels    PrPlatform[]
+  startDate   DateTime         @db.Date
+  endDate     DateTime?        @db.Date
+  budget      Decimal?         @db.Decimal(12, 2)
+  spent       Decimal?         @db.Decimal(12, 2)
+  status      PrCampaignStatus @default(PLANNED)
+  results     String?
+  reach       Int?
+  leads       Int?
+  owner       User?            @relation("PrCampaignOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  ownerId     String?
+  createdBy   User             @relation("PrCampaignCreator", fields: [createdById], references: [id])
+  createdById String
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  contents    PrContent[]
+  files       PrFile[]
+}
+
+enum PrContentType {
+  POST // منشور
+  VIDEO
+  REEL // مقطع قصير
+  STORY
+  ARTICLE // مقال
+  PRESS_RELEASE // بيان صحفي
+  DESIGN // تصميم
+  NEWSLETTER // نشرة بريدية
+  OTHER
+}
+
+enum PrContentStatus {
+  IDEA // فكرة
+  DRAFT // قيد الإعداد
+  IN_REVIEW // بانتظار الاعتماد
+  APPROVED // معتمد للنشر
+  PUBLISHED // نُشر
+  RETURNED // أُعيد للتعديل
+  CANCELLED
+}
+
+// مادة في تقويم المحتوى (CNT-0001): فكرة ← إعداد ← اعتماد ← نشر
+model PrContent {
+  id           String          @id @default(cuid())
+  number       Int             @unique @default(autoincrement())
+  title        String
+  campaign     PrCampaign?     @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  campaignId   String?
+  platforms    PrPlatform[]
+  type         PrContentType   @default(POST)
+  publishAt    DateTime? // موعد النشر المخطط
+  body         String? // النص المقترح
+  occasion     String? // المناسبة (اليوم الوطني، يوم التأسيس…)
+  status       PrContentStatus @default(IDEA)
+  assignee     User?           @relation("PrContentAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  assigneeId   String?
+  reviewedBy   User?           @relation("PrContentReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedById String?
+  reviewedAt   DateTime?
+  reviewNote   String?
+  publishedAt  DateTime?
+  url          String? // رابط المنشور بعد النشر
+  views        Int?
+  likes        Int?
+  shares       Int?
+  comments     Int?
+  createdBy    User            @relation("PrContentCreator", fields: [createdById], references: [id])
+  createdById  String
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  files        PrFile[]
+
+  @@index([publishAt])
+  @@index([status])
+}
+
+enum PrMentionKind {
+  NEWS // خبر
+  INTERVIEW // مقابلة
+  ARTICLE // مقال
+  SOCIAL // منصات التواصل
+  TV // تلفزيون
+  RADIO // إذاعة
+  OTHER
+}
+
+enum PrSentiment {
+  POSITIVE
+  NEUTRAL
+  NEGATIVE
+}
+
+// سجل التغطية الإعلامية: كل ما نُشر عن الشركة
+model PrMention {
+  id          String        @id @default(cuid())
+  date        DateTime      @db.Date
+  outlet      String // الوسيلة الإعلامية
+  org         PrOrg?        @relation(fields: [orgId], references: [id], onDelete: SetNull)
+  orgId       String?
+  title       String
+  url         String?
+  kind        PrMentionKind @default(NEWS)
+  sentiment   PrSentiment   @default(NEUTRAL)
+  reach       Int? // عدد المشاهدات/الوصول التقريبي
+  notes       String?
+  createdBy   User          @relation("PrMentionCreator", fields: [createdById], references: [id])
+  createdById String
+  createdAt   DateTime      @default(now())
+  files       PrFile[]
+
+  @@index([date])
+}
+
+// مرفقات العلاقات العامة (PDF / صور) — لكل ملف مالك واحد
+model PrFile {
+  id           String       @id @default(cuid())
+  agreement    PrAgreement? @relation(fields: [agreementId], references: [id], onDelete: Cascade)
+  agreementId  String?
+  event        PrEvent?     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  eventId      String?
+  campaign     PrCampaign?  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  campaignId   String?
+  content      PrContent?   @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  contentId    String?
+  mention      PrMention?   @relation(fields: [mentionId], references: [id], onDelete: Cascade)
+  mentionId    String?
+  fileName     String
+  mimeType     String
+  size         Int
+  storageKey   String       @unique
+  uploadedBy   User         @relation("PrFileUploader", fields: [uploadedById], references: [id])
+  uploadedById String
+  createdAt    DateTime     @default(now())
 }

@@ -269,6 +269,40 @@ async function assets(today: Date) {
   );
 }
 
+// —————————————————— العلاقات العامة ——————————————————
+async function pr(today: Date) {
+  const { agreementNumber } = await import("./pr");
+  const [agreements, followups, prManagers] = await Promise.all([
+    db.prAgreement.findMany({
+      where: { terminatedAt: null, endDate: { gte: new Date(today.getTime() - 7 * DAY_MS), lt: new Date(today.getTime() + 366 * DAY_MS) } },
+      select: { id: true, number: true, title: true, endDate: true, noticeDays: true, org: { select: { id: true, name: true, ownerId: true } } },
+    }),
+    db.prActivity.findMany({
+      where: { nextDone: false, nextAction: { not: null }, nextDate: { lte: today } },
+      select: { id: true, nextAction: true, nextDate: true, userId: true, org: { select: { id: true, name: true, ownerId: true } } },
+    }),
+    sectionUsers("pr", "MANAGE"),
+  ]);
+  const ab = new Inbox(), fb = new Inbox();
+  for (const a of agreements) {
+    const left = Math.round((a.endDate!.getTime() - today.getTime()) / DAY_MS);
+    // مرحلتان: دخول مدة التذكير، ثم الانتهاء — كل منهما مرة واحدة
+    const step = left < 0 ? "expired" : left <= a.noticeDays ? "soon" : null;
+    if (!step || !(await once(`pr-agr:${a.id}:${dateKey(a.endDate!)}:${step}`))) continue;
+    const when = left < 0 ? `انتهت في ${formatDate(a.endDate!)}` : left === 0 ? "تنتهي اليوم" : `تنتهي في ${formatDate(a.endDate!)}`;
+    ab.add([a.org.ownerId, ...prManagers], { key: a.id, title: `اتفاقية «${a.title}» مع ${a.org.name} (${agreementNumber(a.number)}): ${when}`, href: `/pr/partnerships/${a.org.id}#agreements` });
+  }
+  // الإجراءات التالية المستحقة اليوم أو المتأخرة: يومياً حتى تُنفَّذ
+  for (const f of followups) {
+    const late = f.nextDate! < today ? " (متأخر)" : "";
+    fb.add([f.userId, f.org.ownerId], { key: f.id, title: `متابعة مع ${f.org.name}: ${f.nextAction}${late}`, href: `/pr/partnerships/${f.org.id}` });
+  }
+  return (
+    (await deliver(ab, "PR", (n) => `${plural(n, ["اتفاقية", "اتفاقيتان", "اتفاقيات", "اتفاقية"])} مع الجهات قاربت على الانتهاء أو انتهت`, "/pr/partnerships?tab=agreements&f=ending")) +
+    (await deliver(fb, "PR", (n) => `${plural(n, ["إجراء متابعة", "إجراءا متابعة", "إجراءات متابعة", "إجراء متابعة"])} مع الجهات مستحقة اليوم`, "/pr/partnerships?tab=followups"))
+  );
+}
+
 let running = false;
 
 // يُشغَّل من المؤقت كل بضع دقائق: لا يعمل إلا مرة واحدة يومياً بعد الساعة 8 صباحاً بتوقيت الرياض
@@ -286,8 +320,8 @@ export async function runDailyReminders(opts: { force?: boolean; now?: Date } = 
       if (last?.value === key) return { skipped: "done" as const };
     }
     await baseDb.appMeta.upsert({ where: { key: LAST_RUN_KEY }, update: { value: key }, create: { key: LAST_RUN_KEY, value: key } });
-    const result = { transactions: 0, clients: 0, hr: 0, assets: 0 };
-    for (const [name, fn] of [["transactions", transactions], ["clients", clients], ["hr", hr], ["assets", assets]] as const) {
+    const result = { transactions: 0, clients: 0, hr: 0, assets: 0, pr: 0 };
+    for (const [name, fn] of [["transactions", transactions], ["clients", clients], ["hr", hr], ["assets", assets], ["pr", pr]] as const) {
       try {
         result[name] = await fn(today);
       } catch (e) {

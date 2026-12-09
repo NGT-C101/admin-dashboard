@@ -40,6 +40,11 @@ const COLUMNS = {
   Announcement: ["title", "body"],
   TrainingCourse: ["title", "provider"],
   EmployeeCertificate: ["name", "issuer"],
+  PrOrg: ["name", "city"],
+  PrEvent: ["title", "location"],
+  PrCampaign: ["name"],
+  PrContent: ["title", "body"],
+  PrMention: ["title", "outlet"],
 } as const;
 export type ArTable = keyof typeof COLUMNS;
 

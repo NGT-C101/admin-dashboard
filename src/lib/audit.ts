@@ -50,7 +50,8 @@ export const MODEL_LABELS: Record<string, string> = {
   ContractTemplate: "صيغة عقد",
   GoalPlan: "خطة أهداف شهرية", Goal: "هدف",
   Signature: "توقيع إلكتروني", TrainingCourse: "دورة تدريبية", TrainingEnrollment: "تسجيل في دورة", EmployeeCertificate: "شهادة موظف",
-  Survey: "استبيان رضا",
+  Survey: "استبيان رضا", PrOrg: "جهة خارجية", PrContact: "مسؤول لدى جهة", PrAgreement: "اتفاقية شراكة", PrActivity: "تواصل مع جهة",
+  PrEvent: "فعالية", PrEventTask: "مهمة فعالية", PrEventGuest: "ضيف فعالية", PrEventMember: "فريق فعالية", PrCampaign: "حملة", PrContent: "مادة محتوى", PrMention: "تغطية إعلامية", PrFile: "مرفق علاقات عامة",
   Violation: "مخالفة", ViolationType: "بند في لائحة الجزاءات", ViolationDeduction: "خصم جزاء",
   SalaryAdvance: "سلفة على الراتب", AdvanceRepayment: "سداد سلفة",
   Supplier: "مورد", PurchaseRequest: "طلب شراء", PurchaseItem: "بند شراء", SupplierQuote: "عرض مورد", PurchaseEvent: "حركة طلب شراء",
@@ -62,7 +63,7 @@ const LINKS: Record<string, string> = {
   Employee: "/employees/profiles/", Letter: "/admin-affairs/correspondence/", Asset: "/admin-affairs/assets/",
   PurchaseRequest: "/admin-affairs/procurement/", User: "/settings/users/", SalaryAdvance: "/employees/advances/", Announcement: "/announcements/", Violation: "/employees/discipline/",
   TrainingCourse: "/employees/training/", EmployeeCertificate: "/employees/training/certs/",
-  Survey: "/pr/surveys/",
+  Survey: "/pr/surveys/", PrOrg: "/pr/partnerships/", PrEvent: "/pr/events/", PrCampaign: "/pr/campaigns/", PrContent: "/pr/campaigns/content/",
 };
 export const recordHref = (model: string | null, id: string | null) => (model && id && LINKS[model] ? LINKS[model] + id : null);
 
