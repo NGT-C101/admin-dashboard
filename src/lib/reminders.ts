@@ -2,7 +2,7 @@
 import "server-only";
 import type { NotificationKind } from "@prisma/client";
 import { baseDb, db } from "./db";
-import { formatDate, txNumber } from "./format";
+import { formatDate, formatDateTime, txNumber } from "./format";
 import { managerUserOf, notify, sectionUsers } from "./notifications";
 import { quoteNumber } from "./quotes";
 import { DAY_MS, dateKey, riyadhToday } from "./time";
@@ -297,7 +297,35 @@ async function pr(today: Date) {
     const late = f.nextDate! < today ? " (متأخر)" : "";
     fb.add([f.userId, f.org.ownerId], { key: f.id, title: `متابعة مع ${f.org.name}: ${f.nextAction}${late}`, href: `/pr/partnerships/${f.org.id}` });
   }
+  // الفعاليات: مهام مستحقة (يومياً)، فعالية غداً (مرة)، فعالية انتهت دون نتائج (مرة)
+  const [tasks, events] = await Promise.all([
+    db.prEventTask.findMany({
+      where: { doneAt: null, assigneeId: { not: null }, dueDate: { lte: today }, event: { status: "PLANNED" } },
+      select: { id: true, title: true, dueDate: true, assigneeId: true, event: { select: { id: true, title: true } } },
+    }),
+    db.prEvent.findMany({
+      where: { status: "PLANNED", startAt: { gte: new Date(today.getTime() - 30 * DAY_MS), lt: new Date(today.getTime() + 2 * DAY_MS) } },
+      select: { id: true, title: true, startAt: true, endAt: true, ownerId: true, team: { select: { userId: true } } },
+    }),
+  ]);
+  const tb = new Inbox(), eb = new Inbox();
+  for (const t of tasks) {
+    const late = t.dueDate! < today ? " (متأخرة)" : "";
+    tb.add([t.assigneeId], { key: t.id, title: `مهمة «${t.title}» لفعالية «${t.event.title}»${late}`, href: `/pr/events/${t.event.id}` });
+  }
+  const tomorrow = new Date(today.getTime() + DAY_MS);
+  for (const e of events) {
+    const local = riyadhToday(e.startAt);
+    const ended = (e.endAt ?? new Date(e.startAt.getTime() + 6 * 3600_000)).getTime() < today.getTime();
+    if (local.getTime() === tomorrow.getTime() && (await once(`pr-evt:${e.id}:${dateKey(local)}:tomorrow`))) {
+      eb.add([e.ownerId, ...e.team.map((m) => m.userId)], { key: e.id, title: `فعالية «${e.title}» غداً — ${formatDateTime(e.startAt)}`, href: `/pr/events/${e.id}` });
+    } else if (ended && (await once(`pr-evt:${e.id}:results`))) {
+      eb.add([e.ownerId, ...prManagers], { key: e.id, title: `انتهت فعالية «${e.title}»: يرجى تسجيل النتائج والتكلفة الفعلية`, href: `/pr/events/${e.id}` });
+    }
+  }
   return (
+    (await deliver(tb, "PR", (n) => `${plural(n, ["مهمة فعاليات", "مهمتا فعاليات", "مهام فعاليات", "مهمة فعاليات"])} مستحقة اليوم`, "/pr/events")) +
+    (await deliver(eb, "PR", (n) => `${plural(n, ["تنبيه", "تنبيهان", "تنبيهات", "تنبيهاً"])} عن الفعاليات`, "/pr/events")) +
     (await deliver(ab, "PR", (n) => `${plural(n, ["اتفاقية", "اتفاقيتان", "اتفاقيات", "اتفاقية"])} مع الجهات قاربت على الانتهاء أو انتهت`, "/pr/partnerships?tab=agreements&f=ending")) +
     (await deliver(fb, "PR", (n) => `${plural(n, ["إجراء متابعة", "إجراءا متابعة", "إجراءات متابعة", "إجراء متابعة"])} مع الجهات مستحقة اليوم`, "/pr/partnerships?tab=followups"))
   );
