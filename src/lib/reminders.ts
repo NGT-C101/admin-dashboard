@@ -150,6 +150,11 @@ async function clients(today: Date) {
     },
     select: { id: true, name: true, iqamaExpiry: true, workPermitExpiry: true, insuranceExpiry: true, company: { select: { id: true, name: true, client: { select: { accountManagerId: true } } } } },
   });
+  // الالتزامات النظامية (رخص البلدية والدفاع المدني والشهادات…) — إلا إن كانت عليها معاملة جارية
+  const compliance = await db.companyCompliance.findMany({
+    where: { notApplicable: false, expiryDate: wRange, company: { client: live }, transactions: { none: { stage: { kind: "OPEN" } } } },
+    select: { id: true, title: true, expiryDate: true, company: { select: { id: true, name: true, client: { select: { accountManagerId: true } } } } },
+  });
   // مدير الحساب، وإن لم يوجد: أصحاب الإدارة الكاملة على العملاء
   const owners = (m: string | null | undefined) => (m ? [m] : managers);
   const box = new Inbox(), fu = new Inbox(), qb = new Inbox();
@@ -169,6 +174,10 @@ async function clients(today: Date) {
       wb.add(owners(w.company.client.accountManagerId), { key: `w:${w.id}:${label}`, title: `${label} — ${w.name} (${w.company.name}): ${whenText(d, today)}`, href: `/clients/companies/${w.company.id}?tab=workers` });
     }
   }
+  for (const x of compliance) {
+    if (!(await once(`compliance:${x.id}:${dateKey(x.expiryDate!)}:${stage(x.expiryDate!, today)}`))) continue;
+    box.add(owners(x.company.client.accountManagerId), { key: `cmp:${x.id}`, title: `${x.title} — ${x.company.name}: ${whenText(x.expiryDate!, today)}`, href: `/clients/companies/${x.company.id}?tab=compliance` });
+  }
   for (const c of crs) {
     if (!(await once(`cr:${c.id}:${dateKey(c.crExpiry!)}:${stage(c.crExpiry!, today)}`))) continue;
     box.add(owners(c.client.accountManagerId), { key: `cr:${c.id}`, title: `السجل التجاري — ${c.name}: ${whenText(c.crExpiry!, today)}`, href: `/clients/companies/${c.id}` });
@@ -186,7 +195,7 @@ async function clients(today: Date) {
   }
 
   return (
-    (await deliver(box, "CLIENT", (n) => `${plural(n, ["تنبيه واحد", "تنبيهان", "تنبيهات", "تنبيهاً"])} لعملائك: مستندات أو سجلات أو عقود قارب موعد انتهائها أو تجاوزته`, "/clients/alerts?mine=1")) +
+    (await deliver(box, "CLIENT", (n) => `${plural(n, ["تنبيه واحد", "تنبيهان", "تنبيهات", "تنبيهاً"])} لعملائك: مستندات أو سجلات أو رخص أو عقود قارب موعد انتهائها أو تجاوزته`, "/clients/alerts?mine=1")) +
     (await deliver(wb, "CLIENT", (n) => `${plural(n, ["وثيقة عامل", "وثيقتا عمال", "وثائق عمال", "وثيقة عامل"])} لدى عملائك قاربت على الانتهاء أو انتهت`, "/clients/workers?f=30&mine=1")) +
     (await deliver(fu, "CLIENT", (n) => `لديك ${plural(n, ["متابعة", "متابعتان", "متابعات", "متابعة"])} مع العملاء اليوم`, "/clients/communications")) +
     (await deliver(qb, "CLIENT", (n) => `${plural(n, ["عرض سعر", "عرضا سعر", "عروض أسعار", "عرض سعر"])} تنتهي صلاحيتها دون رد`, "/requests/quotes"))

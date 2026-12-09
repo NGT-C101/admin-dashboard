@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertTriangle, CalendarClock, FileWarning, FileSignature, Building2, IdCard } from "lucide-react";
+import { AlertTriangle, CalendarClock, FileWarning, FileSignature, Building2, IdCard, ShieldCheck } from "lucide-react";
 import { nearestExpiry } from "@/lib/workers";
 import type { ClientAlerts } from "@/lib/client-alerts";
 import { daysText, daysUntil } from "@/lib/clients";
@@ -81,6 +81,12 @@ export default function ClientAlertsView({ alerts, hideClient }: { alerts: Clien
               sub={[c(w.company.client.name), w.company.name, w.iqamaNumber, w.transactions.length ? "عليها معاملة جارية" : null].filter(Boolean).join(" · ")} />
           );
         })}
+      </Group>
+      <Group title="الالتزامات النظامية (رخص وشهادات) خلال 60 يوماً" icon={ShieldCheck} count={alerts.compliance.length}>
+        {alerts.compliance.map((x) => (
+          <Row key={x.id} href={`/clients/companies/${x.company.id}?tab=compliance`} date={x.expiryDate!} title={x.title}
+            sub={[c(x.company.client.name), x.company.name, x.number, x.transactions.length ? "عليه معاملة جارية" : null].filter(Boolean).join(" · ")} />
+        ))}
       </Group>
     </div>
   );

@@ -20,7 +20,7 @@ export async function getClientAlerts(scope: Scope = {}) {
   const docOwner: Prisma.DocumentWhereInput = { OR: [{ client: clientWhere }, { company: { client: clientWhere } }] };
 
   const workerDocs = [{ iqamaExpiry: { lte: docHorizon } }, { workPermitExpiry: { lte: docHorizon } }, { insuranceExpiry: { lte: docHorizon } }, { passportExpiry: { lte: docHorizon } }];
-  const [followUps, documents, crs, contracts, workers] = await Promise.all([
+  const [followUps, documents, crs, contracts, workers, compliance] = await Promise.all([
     db.interaction.findMany({
       where: {
         ...viaClient,
@@ -59,6 +59,17 @@ export async function getClientAlerts(scope: Scope = {}) {
       },
       take: 300,
     }),
+    // الالتزامات النظامية للشركات (رخص وشهادات)
+    db.companyCompliance.findMany({
+      where: { notApplicable: false, expiryDate: { not: null, lte: docHorizon }, company: viaClient },
+      select: {
+        id: true, title: true, number: true, expiryDate: true,
+        company: { select: { id: true, name: true, client: { select: { id: true, name: true } } } },
+        transactions: { where: { stage: { kind: "OPEN" } }, select: { id: true }, take: 1 },
+      },
+      orderBy: { expiryDate: "asc" },
+      take: 300,
+    }),
   ]);
 
   const today = endOfToday();
@@ -69,11 +80,13 @@ export async function getClientAlerts(scope: Scope = {}) {
     crs,
     contracts,
     workers,
+    compliance,
     counts: {
       followUpsDue: followUps.filter((f) => f.followUpAt! <= today).length,
       expired: documents.filter((d) => d.expiresAt! < now).length + crs.filter((c) => c.crExpiry! < now).length
-        + workers.filter((w) => [w.iqamaExpiry, w.workPermitExpiry, w.insuranceExpiry, w.passportExpiry].some((d) => d && d < now)).length,
-      total: followUps.filter((f) => f.followUpAt! <= today).length + documents.length + crs.length + contracts.length + workers.length,
+        + workers.filter((w) => [w.iqamaExpiry, w.workPermitExpiry, w.insuranceExpiry, w.passportExpiry].some((d) => d && d < now)).length
+        + compliance.filter((x) => x.expiryDate! < now).length,
+      total: followUps.filter((f) => f.followUpAt! <= today).length + documents.length + crs.length + contracts.length + workers.length + compliance.length,
     },
   };
 }

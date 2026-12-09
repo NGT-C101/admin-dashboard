@@ -24,9 +24,11 @@ import WorkersSection from "@/components/clients/WorkersSection";
 import { OPEN_TX, RENEWAL_SERVICE_WORDS, findServiceId } from "@/lib/client-ops";
 import { riyadhToday } from "@/lib/time";
 import { TRACKED_STATUSES } from "@/lib/workers";
+import ComplianceSection, { ScoreRing } from "@/components/clients/ComplianceSection";
+import { STANDARD, companyItems, complianceScore } from "@/lib/compliance";
 import { CompanyFields } from "../../fields";
 
-const TABS = ["overview", "workers", "documents", "contracts", "communications", "transactions"] as const;
+const TABS = ["overview", "compliance", "workers", "documents", "contracts", "communications", "transactions"] as const;
 
 export default async function CompanyPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
@@ -39,7 +41,7 @@ export default async function CompanyPage({ params, searchParams }: {
 
   const company = await db.company.findUnique({
     where: { id },
-    include: { client: true, _count: { select: { documents: true, contracts: true, interactions: true, transactions: true, workers: { where: { status: { in: TRACKED_STATUSES } } } } } },
+    include: { client: true, compliance: true, _count: { select: { documents: true, contracts: true, interactions: true, transactions: true, workers: { where: { status: { in: TRACKED_STATUSES } } } } } },
   });
   if (!company) notFound();
   const base = `/clients/companies/${id}`;
@@ -47,6 +49,9 @@ export default async function CompanyPage({ params, searchParams }: {
   const rate = saudizationRate(company.saudiCount, company.nonSaudiCount);
   const crLeft = company.crExpiry ? daysUntil(company.crExpiry) : null;
   const openTx = await db.transaction.count({ where: { companyId: id, stage: { kind: "OPEN" } } });
+  const cItems = companyItems(company, company.compliance, riyadhToday());
+  const cScore = complianceScore(cItems.map((i) => i.state));
+  const cIssues = cItems.filter((i) => i.state === "expired" || i.state === "soon").length;
 
   return (
     <div className="space-y-6">
@@ -90,13 +95,14 @@ export default async function CompanyPage({ params, searchParams }: {
             </div>
           )}
         </div>
-        <div className="grid grid-cols-2 gap-px border-t border-white/10 bg-white/10 lg:grid-cols-5">
+        <div className="grid grid-cols-2 gap-px border-t border-white/10 bg-white/10 sm:grid-cols-3 lg:grid-cols-6">
           {[
             ["السجل التجاري", company.crNumber ? <span dir="ltr">{company.crNumber}</span> : "—"],
             ["انتهاء السجل", company.crExpiry ? <span className={crLeft! < 0 ? "text-rose-300" : crLeft! <= 60 ? "text-amber-300" : ""}>{formatDate(company.crExpiry)}{crLeft! < 0 ? " (منتهٍ)" : crLeft! <= 60 ? ` (${daysText(crLeft!)})` : ""}</span> : "—"],
             ["الرقم الموحد", company.unifiedNumber ? <span dir="ltr">{company.unifiedNumber}</span> : "—"],
             ["المعاملات", `${openTx} جارية من ${company._count.transactions}`],
             ["العقود والمستندات", `${company._count.contracts} عقد · ${company._count.documents} مستند`],
+            ["الامتثال النظامي", <Link key="c" href={`${base}?tab=compliance`} className="flex items-center gap-2 hover:underline"><ScoreRing score={cScore} size="sm" dark />{cIssues > 0 && <span className="text-xs text-amber-300">{cIssues} بحاجة لتجديد</span>}</Link>],
           ].map(([label, value]) => (
             <div key={label as string} className="bg-navy-900/60 p-4">
               <div className="text-[11px] text-navy-200">{label}</div>
@@ -108,6 +114,7 @@ export default async function CompanyPage({ params, searchParams }: {
 
       <Tabs base={base} current={tab} tabs={[
         { key: "overview", label: "البيانات" },
+        { key: "compliance", label: "الالتزامات", count: cIssues || undefined },
         { key: "workers", label: "العمالة", count: company._count.workers },
         { key: "documents", label: "المستندات", count: company._count.documents },
         { key: "contracts", label: "العقود", count: company._count.contracts },
@@ -116,6 +123,7 @@ export default async function CompanyPage({ params, searchParams }: {
       ]} />
 
       {tab === "overview" && <Overview />}
+      {tab === "compliance" && <Compliance />}
       {tab === "workers" && <Workers />}
       {tab === "documents" && <Documents />}
       {tab === "contracts" && <Contracts />}
@@ -175,6 +183,22 @@ export default async function CompanyPage({ params, searchParams }: {
           </ActionForm>
         </Collapsible>}
       </div>
+    );
+  }
+
+  async function Compliance() {
+    const [records, crOpenTx, ...svc] = await Promise.all([
+      db.companyCompliance.findMany({ where: { companyId: id }, orderBy: { title: "asc" }, include: { transactions: { where: OPEN_TX, select: { id: true, number: true } } } }),
+      db.transaction.findFirst({ where: { companyId: id, ...OPEN_TX, title: { contains: "السجل التجاري" } }, select: { id: true, number: true } }),
+      findServiceId(["تجديد السجل", "السجل التجاري"]),
+      ...STANDARD.map((s) => findServiceId(s.services)),
+    ]);
+    const services: Record<string, string | null> = { CR: svc[0] };
+    STANDARD.forEach((s, i) => { services[s.kind] = svc[i + 1]; });
+    return (
+      <ComplianceSection company={company!} today={riyadhToday()} services={services} editKey={sp.edit} crOpenTx={crOpenTx}
+        records={records.map(({ transactions, ...r }) => ({ ...r, openTx: transactions }))}
+        edit={can(user, "clients", "EDIT")} manage={can(user, "clients", "MANAGE")} canTx={can(user, "requests", "EDIT")} />
     );
   }
 
