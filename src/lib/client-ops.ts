@@ -23,3 +23,17 @@ export async function dealOptions(withClients = true) {
   ]);
   return { clients, services, users };
 }
+
+// أكثر التصنيفات استخداماً (للفلترة والاقتراح)
+export async function clientTags(limit = 30) {
+  const rows = await db.$queryRaw<{ t: string; n: bigint }[]>`SELECT t, count(*) AS n FROM "Client", unnest(tags) AS t WHERE "archivedAt" IS NULL GROUP BY t ORDER BY n DESC, t LIMIT ${limit}`;
+  return rows.map((r) => ({ tag: r.t, count: Number(r.n) }));
+}
+// خيارات نموذج العميل: العملاء (للإحالة) والتصنيفات
+export async function clientFormOptions() {
+  const [clients, tags] = await Promise.all([
+    db.client.findMany({ where: { archivedAt: null }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    clientTags(60),
+  ]);
+  return { clients, tagOptions: tags.map((t) => t.tag) };
+}

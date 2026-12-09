@@ -15,7 +15,7 @@ function SectionTitle({ children, hint }: { children: React.ReactNode; hint?: st
   );
 }
 
-export function ClientFields({ client, users }: { client?: Client; users: Opt[] }) {
+export function ClientFields({ client, users, clients = [], tagOptions = [] }: { client?: Client; users: Opt[]; clients?: Opt[]; tagOptions?: string[] }) {
   return (
     <FieldGrid>
       {client && <input type="hidden" name="id" value={client.id} />}
@@ -50,6 +50,16 @@ export function ClientFields({ client, users }: { client?: Client; users: Opt[] 
       <Field label="مصدر العميل">
         <input name="source" list="client-sources" defaultValue={client?.source ?? ""} className="input" />
         <datalist id="client-sources">{CLIENT_SOURCES.map((s) => <option key={s} value={s} />)}</datalist>
+      </Field>
+      <Field label="أحاله إلينا (عميل)">
+        <select name="referredById" defaultValue={client?.referredById ?? ""} className="input">
+          <option value="">—</option>
+          {clients.filter((c) => c.id !== client?.id).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+      </Field>
+      <Field label="التصنيفات (افصل بينها بفاصلة)" wide>
+        <input name="tags" list="client-tags" defaultValue={client?.tags.join("، ") ?? ""} className="input" placeholder="مثال: قطاع مقاولات، عميل حكومي، يحتاج متابعة دفع" />
+        <datalist id="client-tags">{tagOptions.map((t) => <option key={t} value={t} />)}</datalist>
       </Field>
       <label className="flex items-center gap-2 text-sm sm:col-span-2 lg:col-span-3">
         <input type="checkbox" name="vip" defaultChecked={client?.vip} className="size-4 accent-brand-600" />

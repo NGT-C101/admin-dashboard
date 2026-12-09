@@ -22,6 +22,7 @@ import { visibleTxWhere } from "@/lib/transactions";
 import { formatDate } from "@/lib/format";
 import { updateCompany } from "../../actions";
 import WorkersSection from "@/components/clients/WorkersSection";
+import BranchesSection from "@/components/clients/BranchesSection";
 import { OPEN_TX, RENEWAL_SERVICE_WORDS, findServiceId } from "@/lib/client-ops";
 import { riyadhToday } from "@/lib/time";
 import { TRACKED_STATUSES } from "@/lib/workers";
@@ -29,7 +30,7 @@ import ComplianceSection, { ScoreRing } from "@/components/clients/ComplianceSec
 import { STANDARD, companyItems, complianceScore } from "@/lib/compliance";
 import { CompanyFields } from "../../fields";
 
-const TABS = ["overview", "compliance", "workers", "documents", "contracts", "communications", "transactions"] as const;
+const TABS = ["overview", "compliance", "workers", "branches", "documents", "contracts", "communications", "transactions"] as const;
 
 export default async function CompanyPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
@@ -42,7 +43,7 @@ export default async function CompanyPage({ params, searchParams }: {
 
   const company = await db.company.findUnique({
     where: { id },
-    include: { client: true, compliance: true, _count: { select: { documents: true, contracts: true, interactions: true, transactions: true, workers: { where: { status: { in: TRACKED_STATUSES } } } } } },
+    include: { client: true, compliance: true, _count: { select: { documents: true, contracts: true, interactions: true, transactions: true, branches: true, workers: { where: { status: { in: TRACKED_STATUSES } } } } } },
   });
   if (!company) notFound();
   const base = `/clients/companies/${id}`;
@@ -118,6 +119,7 @@ export default async function CompanyPage({ params, searchParams }: {
         { key: "overview", label: "البيانات" },
         { key: "compliance", label: "الالتزامات", count: cIssues || undefined },
         { key: "workers", label: "العمالة", count: company._count.workers },
+        { key: "branches", label: "الفروع", count: company._count.branches },
         { key: "documents", label: "المستندات", count: company._count.documents },
         { key: "contracts", label: "العقود", count: company._count.contracts },
         { key: "communications", label: "التواصل", count: company._count.interactions },
@@ -127,6 +129,7 @@ export default async function CompanyPage({ params, searchParams }: {
       {tab === "overview" && <Overview />}
       {tab === "compliance" && <Compliance />}
       {tab === "workers" && <Workers />}
+      {tab === "branches" && <Branches />}
       {tab === "documents" && <Documents />}
       {tab === "contracts" && <Contracts />}
       {tab === "communications" && <Communications />}
@@ -136,7 +139,10 @@ export default async function CompanyPage({ params, searchParams }: {
 
   async function Overview() {
     const c = company!;
-    const clients = await db.client.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } });
+    const [clients, reps] = await Promise.all([
+      db.client.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
+      db.clientRepresentative.findMany({ where: { clientId: c.clientId, OR: [{ companyId: null }, { companyId: id }] }, orderBy: [{ primary: "desc" }, { name: "asc" }] }),
+    ]);
     const rate = saudizationRate(c.saudiCount, c.nonSaudiCount);
     const crLeft = c.crExpiry ? daysUntil(c.crExpiry) : null;
     const groups: [string, [string, React.ReactNode][]][] = [
@@ -178,6 +184,14 @@ export default async function CompanyPage({ params, searchParams }: {
             </dl>
           </div>
         ))}
+        {reps.length > 0 && (
+          <div className="card p-5">
+            <div className="mb-3 flex items-center gap-2"><h2 className="font-semibold text-neutral-700">المفوّضون</h2><Link href={`/clients/directory/${c.clientId}?tab=representatives`} className="link ms-auto text-sm">إدارة</Link></div>
+            <ul className="grid gap-2 text-sm sm:grid-cols-2">
+              {reps.map((r) => <li key={r.id}><b>{r.name}</b> <span className="text-xs text-neutral-500">{[r.role, r.canSign ? "مخوّل بالتوقيع" : null].filter(Boolean).join(" · ")}</span>{r.phone && <span dir="ltr" className="block text-xs text-neutral-500 text-right">{r.phone}</span>}</li>)}
+            </ul>
+          </div>
+        )}
         {c.notes && <div className="card p-5 text-sm text-neutral-600 whitespace-pre-line">{c.notes}</div>}
         {can(user, "clients", "EDIT") && <Collapsible label="تعديل بيانات الشركة">
           <ActionForm action={updateCompany} submitLabel="حفظ التعديلات" resetOnSuccess={false}>
@@ -202,6 +216,11 @@ export default async function CompanyPage({ params, searchParams }: {
         records={records.map(({ transactions, ...r }) => ({ ...r, openTx: transactions }))}
         edit={can(user, "clients", "EDIT")} manage={can(user, "clients", "MANAGE")} canTx={can(user, "requests", "EDIT")} />
     );
+  }
+
+  async function Branches() {
+    const branches = await db.companyBranch.findMany({ where: { companyId: id }, orderBy: { name: "asc" } });
+    return <BranchesSection companyId={id} branches={branches} today={riyadhToday()} edit={can(user, "clients", "EDIT")} manage={can(user, "clients", "MANAGE")} editId={sp.edit} />;
   }
 
   async function Workers() {

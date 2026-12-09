@@ -30,7 +30,7 @@ export default function ActivityLog({ items, kinds, placeholder, empty = "لا �
         </div>
       </div>
       {list.length === 0 ? <p className="py-6 text-center text-sm text-[var(--nx-faint)]">{items.length ? "لا توجد نتائج" : empty}</p> : (
-        <ul className="grid gap-2 sm:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {list.slice(0, 40).map((i) => {
             const body = (
               <>
@@ -43,7 +43,7 @@ export default function ActivityLog({ items, kinds, placeholder, empty = "لا �
               </>
             );
             const cls = "flex items-start gap-2.5 rounded-2xl border border-[var(--nx-line)] bg-[var(--nx-card-2)] px-3 py-2.5";
-            return <li key={i.id}>{i.href ? <Link href={i.href} className={`${cls} hover:border-[var(--nx-gold)]`}>{body}</Link> : <div className={cls}>{body}</div>}</li>;
+            return <li key={i.id} className="min-w-0">{i.href ? <Link href={i.href} className={`${cls} hover:border-[var(--nx-gold)]`}>{body}</Link> : <div className={cls}>{body}</div>}</li>;
           })}
         </ul>
       )}

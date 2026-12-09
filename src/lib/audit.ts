@@ -52,7 +52,7 @@ export const MODEL_LABELS: Record<string, string> = {
   Signature: "توقيع إلكتروني", TrainingCourse: "دورة تدريبية", TrainingEnrollment: "تسجيل في دورة", EmployeeCertificate: "شهادة موظف",
   Survey: "استبيان رضا", PrOrg: "جهة خارجية", PrContact: "مسؤول لدى جهة", PrAgreement: "اتفاقية شراكة", PrActivity: "تواصل مع جهة",
   PrEvent: "فعالية", PrEventTask: "مهمة فعالية", PrEventGuest: "ضيف فعالية", PrEventMember: "فريق فعالية", PrCampaign: "حملة", PrContent: "مادة محتوى", PrMention: "تغطية إعلامية", PrFile: "مرفق علاقات عامة",
-  CompanyWorker: "عامل لدى شركة عميل", CompanyCompliance: "التزام نظامي لشركة", Deal: "صفقة", DealStageLog: "مرحلة صفقة", OpportunityDismissal: "إخفاء فرصة بيع",
+  CompanyWorker: "عامل لدى شركة عميل", CompanyCompliance: "التزام نظامي لشركة", Deal: "صفقة", DealStageLog: "مرحلة صفقة", OpportunityDismissal: "إخفاء فرصة بيع", ClientRepresentative: "مفوّض عن عميل", CompanyBranch: "فرع شركة",
   Violation: "مخالفة", ViolationType: "بند في لائحة الجزاءات", ViolationDeduction: "خصم جزاء",
   SalaryAdvance: "سلفة على الراتب", AdvanceRepayment: "سداد سلفة",
   Supplier: "مورد", PurchaseRequest: "طلب شراء", PurchaseItem: "بند شراء", SupplierQuote: "عرض مورد", PurchaseEvent: "حركة طلب شراء",

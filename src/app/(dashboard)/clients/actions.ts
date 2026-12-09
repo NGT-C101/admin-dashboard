@@ -25,6 +25,9 @@ const clientSchema = z.object({
   source: optionalText,
   accountManagerId: optionalText,
   notes: optionalText,
+  // التصنيفات: مفصولة بفاصلة عربية أو إنجليزية
+  tags: z.string().optional().transform((v) => [...new Set((v ?? "").split(/[,،]/).map((t) => t.trim().replace(/\s+/g, " ")).filter((t) => t.length >= 2 && t.length <= 40))].slice(0, 12)),
+  referredById: optionalText,
 });
 
 const companySchema = z.object({
@@ -88,6 +91,7 @@ export async function updateClient(_prev: FormState, formData: FormData): Promis
   const id = String(formData.get("id"));
   const parsed = clientSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: firstError(parsed.error) };
+  if (parsed.data.referredById === id) return { error: "لا يمكن أن يُحيل العميل نفسه" };
   try {
     await db.client.update({ where: { id }, data: parsed.data });
   } catch (e) {

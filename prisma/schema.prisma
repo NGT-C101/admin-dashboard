@@ -152,21 +152,21 @@ enum ClientStatus {
 }
 
 model Client {
-  id               String            @id @default(cuid())
-  number           Int               @unique @default(autoincrement()) // رمز العميل CL-0001
+  id               String                 @id @default(cuid())
+  number           Int                    @unique @default(autoincrement()) // رمز العميل CL-0001
   logoKey          String? // شعار العميل أو صورته
   logoUpdatedAt    DateTime?
   name             String
-  nationalId       String?           @unique // رقم الهوية / الإقامة
+  nationalId       String?                @unique // رقم الهوية / الإقامة
   phone            String?
   phone2           String?
   email            String?
   nationality      String?
   city             String?
-  status           ClientStatus      @default(ACTIVE)
-  vip              Boolean           @default(false) // عميل مميز
+  status           ClientStatus           @default(ACTIVE)
+  vip              Boolean                @default(false) // عميل مميز
   source           String? // جالنا منين (توصية، سوشيال ميديا...)
-  accountManager   User?             @relation("ClientManager", fields: [accountManagerId], references: [id])
+  accountManager   User?                  @relation("ClientManager", fields: [accountManagerId], references: [id])
   accountManagerId String? // الموظف المسؤول عن العميل
   notes            String?
   archivedAt       DateTime? // العميل المؤرشف بيختفي من القوايم من غير ما يتمسح
@@ -175,8 +175,8 @@ model Client {
   contracts        Contract[]
   interactions     Interaction[]
   quotes           Quote[]
-  createdAt        DateTime          @default(now())
-  updatedAt        DateTime          @updatedAt
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
   letters          Letter[]
   surveys          Survey[]
   prEventGuests    PrEventGuest[]
@@ -184,19 +184,24 @@ model Client {
   alertLevel       ClientAlertLevel?
   alertUpdatedAt   DateTime?
   deals            Deal[]
+  tags             String[]               @default([]) // تصنيفات حرة (قطاع مقاولات، عميل حكومي…)
+  representatives  ClientRepresentative[]
+  referredBy       Client?                @relation("ClientReferral", fields: [referredById], references: [id], onDelete: SetNull)
+  referredById     String? // العميل الذي أحال هذا العميل
+  referrals        Client[]               @relation("ClientReferral")
 }
 
 // شركة يملكها العميل
 model Company {
-  id              String              @id @default(cuid())
-  number          Int                 @unique @default(autoincrement()) // رمز الشركة CO-0001
+  id              String                 @id @default(cuid())
+  number          Int                    @unique @default(autoincrement()) // رمز الشركة CO-0001
   logoKey         String? // شعار الشركة
   logoUpdatedAt   DateTime?
-  client          Client              @relation(fields: [clientId], references: [id])
+  client          Client                 @relation(fields: [clientId], references: [id])
   clientId        String
   name            String
-  crNumber        String?             @unique // رقم السجل التجاري
-  unifiedNumber   String?             @unique // الرقم الموحد (700)
+  crNumber        String?                @unique // رقم السجل التجاري
+  unifiedNumber   String?                @unique // الرقم الموحد (700)
   legalForm       String? // الكيان القانوني
   city            String?
   activity        String? // النشاط
@@ -214,11 +219,13 @@ model Company {
   contracts       Contract[]
   interactions    Interaction[]
   quotes          Quote[]
-  createdAt       DateTime            @default(now())
-  updatedAt       DateTime            @updatedAt
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
   surveys         Survey[]
   workers         CompanyWorker[]
   compliance      CompanyCompliance[]
+  branches        CompanyBranch[]
+  representatives ClientRepresentative[]
 
   @@index([clientId])
 }
@@ -315,6 +322,7 @@ model Transaction {
   workerId          String? // معاملة تخص عاملاً من عمالة الشركة (تجديد إقامة…)
   complianceItem    CompanyCompliance? @relation(fields: [complianceId], references: [id], onDelete: SetNull)
   complianceId      String? // معاملة تجديد التزام نظامي
+  trackToken        String?            @unique // رابط «تابع معاملتك» العام للعميل
   deals             Deal[]
 
   @@index([companyId])
@@ -2502,4 +2510,48 @@ model OpportunityDismissal {
   by        User     @relation("OpportunityDismisser", fields: [byId], references: [id])
   byId      String
   createdAt DateTime @default(now())
+}
+
+// المفوّضون والممثلون عن العميل (على مستوى العميل أو شركة بعينها)
+model ClientRepresentative {
+  id         String    @id @default(cuid())
+  client     Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  clientId   String
+  company    Company?  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId  String?
+  name       String
+  role       String? // الصفة: مفوّض، مدير، محاسب، مسؤول موارد بشرية…
+  nationalId String?
+  phone      String?
+  email      String?
+  canSign    Boolean   @default(false) // مخوّل بالتوقيع واعتماد العروض والعقود
+  primary    Boolean   @default(false) // جهة الاتصال الرئيسية
+  scope      String? // حدود التفويض
+  authExpiry DateTime? @db.Date // انتهاء التفويض أو الوكالة
+  notes      String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([clientId])
+}
+
+// فروع الشركة (سجلات فرعية)
+model CompanyBranch {
+  id            String    @id @default(cuid())
+  company       Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId     String
+  name          String
+  crNumber      String?
+  city          String?
+  address       String?
+  crExpiry      DateTime? @db.Date
+  licenseExpiry DateTime? @db.Date // رخصة البلدية للفرع
+  managerName   String?
+  phone         String?
+  workersCount  Int?
+  notes         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([companyId])
 }

@@ -35,7 +35,7 @@ export async function globalSearch(user: CurrentUser, raw: string, take = 5): Pr
   // البحث العربي المرن (أ/إ/ا، ة/ه، ى/ي، التشكيل): معرّفات مطابقة لكل جدول
   const TABLES: ArTable[] = ["Client", "Company", "Transaction", "Quote", "Employee", "Letter", "Asset", "PurchaseRequest", "PurchaseItem", "Announcement"];
   if (can(user, "pr")) TABLES.push("PrOrg", "PrEvent", "PrCampaign", "PrContent");
-  if (can(user, "clients")) TABLES.push("CompanyWorker", "Deal");
+  if (can(user, "clients")) TABLES.push("CompanyWorker", "Deal", "ClientRepresentative");
   const A = await arLookup(q, TABLES);
   const ids = (t: ArTable) => arIn(A, t);
   const fk = <K extends string>(key: K, t: ArTable) => arIn(A, t, key);
@@ -72,6 +72,13 @@ export async function globalSearch(user: CurrentUser, raw: string, take = 5): Pr
     }).then((r) => ({
       key: "workers", label: "العمالة", more: `/clients/workers?f=all&q=${enc}`,
       hits: r.map((w) => ({ id: w.id, title: w.name, sub: [w.iqamaNumber, w.company.name].filter(Boolean).join(" · "), href: `/clients/companies/${w.companyId}?tab=workers` })),
+    })));
+    jobs.push(db.clientRepresentative.findMany({
+      where: { OR: [{ name: i(q) }, { phone: { contains: q.replace(/\s/g, "") } }, { nationalId: { contains: q } }, ...ids("ClientRepresentative")] }, orderBy: { name: "asc" }, take,
+      select: { id: true, name: true, role: true, phone: true, client: { select: { id: true, name: true } } },
+    }).then((r) => ({
+      key: "reps", label: "المفوّضون", more: `/clients/directory?q=${enc}`,
+      hits: r.map((x) => ({ id: x.id, title: x.name, sub: [x.role, x.client.name, x.phone].filter(Boolean).join(" · "), href: `/clients/directory/${x.client.id}?tab=representatives` })),
     })));
     const dn = numFor("DL");
     jobs.push(db.deal.findMany({

@@ -20,7 +20,7 @@ export async function getClientAlerts(scope: Scope = {}) {
   const docOwner: Prisma.DocumentWhereInput = { OR: [{ client: clientWhere }, { company: { client: clientWhere } }] };
 
   const workerDocs = [{ iqamaExpiry: { lte: docHorizon } }, { workPermitExpiry: { lte: docHorizon } }, { insuranceExpiry: { lte: docHorizon } }, { passportExpiry: { lte: docHorizon } }];
-  const [followUps, documents, crs, contracts, workers, compliance] = await Promise.all([
+  const [followUps, documents, crs, contracts, workers, compliance, reps, branches] = await Promise.all([
     db.interaction.findMany({
       where: {
         ...viaClient,
@@ -70,6 +70,16 @@ export async function getClientAlerts(scope: Scope = {}) {
       orderBy: { expiryDate: "asc" },
       take: 300,
     }),
+    db.clientRepresentative.findMany({
+      where: { authExpiry: { not: null, lte: docHorizon }, client: clientWhere },
+      select: { id: true, name: true, role: true, authExpiry: true, client: { select: { id: true, name: true } } },
+      orderBy: { authExpiry: "asc" }, take: 200,
+    }),
+    db.companyBranch.findMany({
+      where: { company: viaClient, OR: [{ crExpiry: { lte: docHorizon } }, { licenseExpiry: { lte: docHorizon } }] },
+      select: { id: true, name: true, crExpiry: true, licenseExpiry: true, company: { select: { id: true, name: true, client: { select: { id: true, name: true } } } } },
+      take: 200,
+    }),
   ]);
 
   const today = endOfToday();
@@ -81,12 +91,16 @@ export async function getClientAlerts(scope: Scope = {}) {
     contracts,
     workers,
     compliance,
+    reps,
+    branches,
     counts: {
       followUpsDue: followUps.filter((f) => f.followUpAt! <= today).length,
       expired: documents.filter((d) => d.expiresAt! < now).length + crs.filter((c) => c.crExpiry! < now).length
         + workers.filter((w) => [w.iqamaExpiry, w.workPermitExpiry, w.insuranceExpiry, w.passportExpiry].some((d) => d && d < now)).length
-        + compliance.filter((x) => x.expiryDate! < now).length,
-      total: followUps.filter((f) => f.followUpAt! <= today).length + documents.length + crs.length + contracts.length + workers.length + compliance.length,
+        + compliance.filter((x) => x.expiryDate! < now).length
+        + reps.filter((r) => r.authExpiry! < now).length
+        + branches.filter((b) => [b.crExpiry, b.licenseExpiry].some((d) => d && d < now)).length,
+      total: followUps.filter((f) => f.followUpAt! <= today).length + documents.length + crs.length + contracts.length + workers.length + compliance.length + reps.length + branches.length,
     },
   };
 }

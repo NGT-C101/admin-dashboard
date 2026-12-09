@@ -18,8 +18,9 @@ import { db } from "@/lib/db";
 import { formatDate, formatSAR } from "@/lib/format";
 import { createClient } from "../actions";
 import { ClientFields } from "../fields";
+import { clientFormOptions, clientTags } from "@/lib/client-ops";
 
-type SP = { q?: string; status?: string; manager?: string; vip?: string; archived?: string; view?: string; health?: string };
+type SP = { q?: string; status?: string; manager?: string; vip?: string; archived?: string; view?: string; health?: string; tag?: string };
 
 export default async function ClientsPage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requireSection("clients");
@@ -33,6 +34,8 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
     { phone: { contains: sp.q } },
     { phone2: { contains: sp.q } },
     { city: { contains: sp.q, mode: "insensitive" } },
+    { tags: { has: sp.q.trim() } },
+    { representatives: { some: { OR: [{ name: { contains: sp.q, mode: "insensitive" } }, { phone: { contains: sp.q.replace(/\s/g, "") } }] } } },
     ...arIn(ar, "Client"), ...arIn(ar, "Company").map((some) => ({ companies: { some } })),
     ...(/^\s*(cl)?[\s-]*\d+\s*$/i.test(sp.q) ? [{ number: Number(sp.q.replace(/\D/g, "")) }] : []),
     { companies: { some: { OR: [
@@ -45,9 +48,10 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
   else if (sp.manager === "none") and.push({ accountManagerId: null });
   else if (sp.manager) and.push({ accountManagerId: sp.manager });
   if (sp.vip) and.push({ vip: true });
+  if (sp.tag) and.push({ tags: { has: sp.tag } });
   and.push({ archivedAt: sp.archived ? { not: null } : null });
 
-  const [clients, users, counts] = await Promise.all([
+  const [clients, users, counts, tags, formOpts] = await Promise.all([
     db.client.findMany({
       where: { AND: and },
       orderBy: [{ vip: "desc" }, { createdAt: "desc" }],
@@ -61,6 +65,8 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
     }),
     db.user.findMany({ where: { active: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
     db.client.groupBy({ by: ["status"], where: { archivedAt: null }, _count: true }),
+    clientTags(),
+    can(user, "clients", "EDIT") ? clientFormOptions() : Promise.resolve(undefined),
   ]);
   const countOf = (s: string) => counts.find((c) => c.status === s)?._count ?? 0;
   const stats = await clientStats(clients);
@@ -107,16 +113,29 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
         </span>
       </div>
 
+      {tags.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <span className="text-navy-100">التصنيفات:</span>
+          {tags.map((t) => (
+            <Link key={t.tag} href={qs({ tag: sp.tag === t.tag ? "" : t.tag })}
+              className={`rounded-full px-2.5 py-1 border ${sp.tag === t.tag ? "bg-gold-500 border-gold-500 text-navy-950 font-semibold" : "border-white/20 text-navy-100 hover:bg-white/10"}`}>
+              # {t.tag} <span className="opacity-70">({t.count})</span>
+            </Link>
+          ))}
+        </div>
+      )}
+
       {can(user, "clients", "EDIT") && (
         <Collapsible label="إضافة عميل جديد">
           <ActionForm action={createClient} submitLabel="حفظ العميل">
-            <ClientFields users={users} />
+            <ClientFields users={users} clients={formOpts?.clients} tagOptions={formOpts?.tagOptions} />
           </ActionForm>
         </Collapsible>
       )}
 
       <SearchBox placeholder="الاسم، الهوية، الجوال، المدينة، الشركة، السجل، الرقم الموحد أو الضريبي" defaultValue={sp.q}>
         {sp.status && <input type="hidden" name="status" value={sp.status} />}
+        {sp.tag && <input type="hidden" name="tag" value={sp.tag} />}
         <select name="manager" defaultValue={sp.manager ?? ""} className="input w-auto">
           <option value="">كل المسؤولين</option>
           <option value="me">عملائي</option>

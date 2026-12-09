@@ -32,23 +32,29 @@ import { surveyNumber, surveyStats } from "@/lib/surveys";
 import { DEAL_STAGE_LABELS, DEAL_STAGE_STYLES, dealCode } from "@/lib/deals";
 import { createCompany, updateClient } from "../../actions";
 import { ClientFields, CompanyFields } from "../../fields";
+import RepsSection from "@/components/clients/RepsSection";
+import { clientFormOptions } from "@/lib/client-ops";
+import { riyadhToday } from "@/lib/time";
 
-const TABS = ["overview", "companies", "documents", "contracts", "communications", "transactions"] as const;
+const TABS = ["overview", "representatives", "companies", "documents", "contracts", "communications", "transactions"] as const;
 
 export default async function ClientPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; edit?: string }>;
 }) {
   const user = await requireSection("clients");
   const { id } = await params;
-  const tab = (TABS as readonly string[]).includes((await searchParams).tab ?? "") ? (await searchParams).tab! : "overview";
+  const sp = await searchParams;
+  const tab = (TABS as readonly string[]).includes(sp.tab ?? "") ? sp.tab! : "overview";
 
   const client = await db.client.findUnique({
     where: { id },
     include: {
       accountManager: { select: { name: true } },
       companies: { orderBy: { createdAt: "asc" }, include: { _count: { select: { transactions: true, documents: true } } } },
-      _count: { select: { documents: true, contracts: true, interactions: true } },
+      referredBy: { select: { id: true, name: true } },
+      referrals: { select: { id: true, name: true, status: true }, orderBy: { createdAt: "desc" } },
+      _count: { select: { documents: true, contracts: true, interactions: true, representatives: true } },
     },
   });
   if (!client) notFound();
@@ -75,6 +81,7 @@ export default async function ClientPage({ params, searchParams }: {
 
       <Tabs base={base} current={tab} tabs={[
         { key: "overview", label: "نظرة عامة" },
+        { key: "representatives", label: "المفوّضون", count: client._count.representatives },
         { key: "companies", label: "الشركات", count: client.companies.length },
         { key: "documents", label: "المستندات", count: client._count.documents },
         { key: "contracts", label: "العقود", count: client._count.contracts },
@@ -83,6 +90,7 @@ export default async function ClientPage({ params, searchParams }: {
       ]} />
 
       {tab === "overview" && <Overview />}
+      {tab === "representatives" && <Representatives />}
       {tab === "companies" && <Companies />}
       {tab === "documents" && <Documents />}
       {tab === "contracts" && <Contracts />}
@@ -90,6 +98,12 @@ export default async function ClientPage({ params, searchParams }: {
       {tab === "transactions" && <Transactions />}
     </div>
   );
+
+  async function Representatives() {
+    const reps = await db.clientRepresentative.findMany({ where: { clientId: id }, include: { company: { select: { id: true, name: true } } }, orderBy: [{ primary: "desc" }, { name: "asc" }] });
+    return <RepsSection clientId={id} reps={reps} companies={client!.companies.map((c) => ({ id: c.id, name: c.name }))} today={riyadhToday()}
+      edit={can(user, "clients", "EDIT")} editId={sp.edit} base={`/clients/directory/${id}?tab=representatives`} />;
+  }
 
   async function Overview() {
     const [alerts, surveys, deals, opps] = await Promise.all([
@@ -111,6 +125,8 @@ export default async function ClientPage({ params, searchParams }: {
       ["الجنسية", client!.nationality],
       ["المدينة", client!.city],
       ["المصدر", client!.source],
+      ["أحاله إلينا", client!.referredBy && <Link key="ref" href={`/clients/directory/${client!.referredBy.id}`} className="link">{client!.referredBy.name}</Link>],
+      ["التصنيفات", client!.tags.length > 0 && <span key="tg" className="flex flex-wrap gap-1">{client!.tags.map((t) => <Link key={t} href={`/clients/directory?tag=${encodeURIComponent(t)}`} className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs text-neutral-700 hover:underline"># {t}</Link>)}</span>],
       ["تاريخ التسجيل", formatDate(client!.createdAt)],
     ];
     return (
@@ -119,6 +135,12 @@ export default async function ClientPage({ params, searchParams }: {
           <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {info.map(([l, v]) => <div key={l}><dt className="text-xs text-neutral-500">{l}</dt><dd className="font-medium">{v || "—"}</dd></div>)}
           </dl>
+          {client!.referrals.length > 0 && (
+            <p className="mt-4 border-t border-neutral-100 pt-4 text-sm">
+              <b>أحال إلينا {client!.referrals.length === 1 ? "عميلاً واحداً" : client!.referrals.length === 2 ? "عميلَين" : `${client!.referrals.length} عملاء`}:</b>{" "}
+              {client!.referrals.map((x, i) => <span key={x.id}>{i > 0 && "، "}<Link href={`/clients/directory/${x.id}`} className="link">{x.name}</Link></span>)}
+            </p>
+          )}
           {client!.notes && <p className="mt-4 text-sm text-neutral-600 whitespace-pre-line border-t border-neutral-100 pt-4">{client!.notes}</p>}
         </div>
         {(deals.length > 0 || can(user, "clients", "EDIT")) && (
@@ -174,7 +196,7 @@ export default async function ClientPage({ params, searchParams }: {
         {can(user, "clients", "EDIT") && (
           <Collapsible label="تعديل بيانات العميل">
             <ActionForm action={updateClient} submitLabel="حفظ التعديلات" resetOnSuccess={false}>
-              <ClientFields client={client!} users={users} />
+              <ClientFields client={client!} users={users} {...(await clientFormOptions())} />
             </ActionForm>
           </Collapsible>
         )}

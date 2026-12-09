@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertTriangle, CalendarClock, FileWarning, FileSignature, Building2, IdCard, ShieldCheck } from "lucide-react";
+import { AlertTriangle, CalendarClock, FileWarning, FileSignature, Building2, IdCard, ShieldCheck, UserCheck, } from "lucide-react";
 import { nearestExpiry } from "@/lib/workers";
 import type { ClientAlerts } from "@/lib/client-alerts";
 import { daysText, daysUntil } from "@/lib/clients";
@@ -87,6 +87,15 @@ export default function ClientAlertsView({ alerts, hideClient }: { alerts: Clien
           <Row key={x.id} href={`/clients/companies/${x.company.id}?tab=compliance`} date={x.expiryDate!} title={x.title}
             sub={[c(x.company.client.name), x.company.name, x.number, x.transactions.length ? "عليه معاملة جارية" : null].filter(Boolean).join(" · ")} />
         ))}
+      </Group>
+      <Group title="تفويضات المفوّضين وسجلات الفروع خلال 60 يوماً" icon={UserCheck} count={alerts.reps.length + alerts.branches.length}>
+        {alerts.reps.map((r) => (
+          <Row key={r.id} href={`/clients/directory/${r.client.id}?tab=representatives`} date={r.authExpiry!} title={`تفويض ${r.name}${r.role ? ` (${r.role})` : ""}`} sub={c(r.client.name)} />
+        ))}
+        {alerts.branches.map((b) => {
+          const [d, what] = [[b.crExpiry, "السجل الفرعي"], [b.licenseExpiry, "رخصة البلدية"]].filter(([x]) => x).sort((x, y) => +(x[0] as Date) - +(y[0] as Date))[0] as [Date, string];
+          return <Row key={b.id} href={`/clients/companies/${b.company.id}?tab=branches`} date={d} title={`${what} — ${b.name}`} sub={[c(b.company.client.name), b.company.name].filter(Boolean).join(" · ")} />;
+        })}
       </Group>
     </div>
   );

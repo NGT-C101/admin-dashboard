@@ -196,6 +196,25 @@ async function clients(today: Date) {
     if (!["no-contract", "nitaqat", "dormant", "lead"].includes(o.kind) || !(await once(`opp:${o.key}`))) continue;
     ob.add(owners(o.managerId), { key: o.key, title: o.title, href: "/clients/opportunities?mine=1" });
   }
+  // تفويضات المفوّضين وسجلات/رخص الفروع
+  const [reps, branches] = await Promise.all([
+    db.clientRepresentative.findMany({ where: { authExpiry: wRange, client: live }, select: { id: true, name: true, authExpiry: true, client: { select: { id: true, name: true, accountManagerId: true } } } }),
+    db.companyBranch.findMany({
+      where: { company: { client: live }, OR: [{ crExpiry: wRange }, { licenseExpiry: wRange }] },
+      select: { id: true, name: true, crExpiry: true, licenseExpiry: true, company: { select: { id: true, name: true, client: { select: { accountManagerId: true } } } } },
+    }),
+  ]);
+  for (const r of reps) {
+    if (!(await once(`rep:${r.id}:${dateKey(r.authExpiry!)}:${stage(r.authExpiry!, today)}`))) continue;
+    box.add(owners(r.client.accountManagerId), { key: `rep:${r.id}`, title: `تفويض ${r.name} — ${r.client.name}: ${whenText(r.authExpiry!, today)}`, href: `/clients/directory/${r.client.id}?tab=representatives` });
+  }
+  for (const b of branches) {
+    for (const [d, label] of [[b.crExpiry, "السجل الفرعي"], [b.licenseExpiry, "رخصة بلدية الفرع"]] as const) {
+      if (!d || d >= horizon || d < new Date(today.getTime() - 7 * DAY_MS)) continue;
+      if (!(await once(`branch:${b.id}:${label}:${dateKey(d)}:${stage(d, today)}`))) continue;
+      box.add(owners(b.company.client.accountManagerId), { key: `br:${b.id}:${label}`, title: `${label} — ${b.name} (${b.company.name}): ${whenText(d, today)}`, href: `/clients/companies/${b.company.id}?tab=branches` });
+    }
+  }
   for (const x of compliance) {
     if (!(await once(`compliance:${x.id}:${dateKey(x.expiryDate!)}:${stage(x.expiryDate!, today)}`))) continue;
     box.add(owners(x.company.client.accountManagerId), { key: `cmp:${x.id}`, title: `${x.title} — ${x.company.name}: ${whenText(x.expiryDate!, today)}`, href: `/clients/companies/${x.company.id}?tab=compliance` });
