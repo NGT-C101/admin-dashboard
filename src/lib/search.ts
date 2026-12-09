@@ -34,6 +34,7 @@ export async function globalSearch(user: CurrentUser, raw: string, take = 5): Pr
   // البحث العربي المرن (أ/إ/ا، ة/ه، ى/ي، التشكيل): معرّفات مطابقة لكل جدول
   const TABLES: ArTable[] = ["Client", "Company", "Transaction", "Quote", "Employee", "Letter", "Asset", "PurchaseRequest", "PurchaseItem", "Announcement"];
   if (can(user, "pr")) TABLES.push("PrOrg", "PrEvent", "PrCampaign", "PrContent");
+  if (can(user, "clients")) TABLES.push("CompanyWorker", "Deal");
   const A = await arLookup(q, TABLES);
   const ids = (t: ArTable) => arIn(A, t);
   const fk = <K extends string>(key: K, t: ArTable) => arIn(A, t, key);
@@ -59,6 +60,17 @@ export async function globalSearch(user: CurrentUser, raw: string, take = 5): Pr
     }).then((r) => ({
       key: "companies", label: "الشركات", more: `/clients/companies?q=${enc}`,
       hits: r.map((c) => ({ id: c.id, title: c.name, sub: [c.client.name, c.crNumber && `س.ت ${c.crNumber}`].filter(Boolean).join(" · "), href: `/clients/companies/${c.id}` })),
+    })));
+  }
+
+  if (can(user, "clients")) {
+    // عمالة الشركات: بالاسم أو رقم الإقامة
+    jobs.push(db.companyWorker.findMany({
+      where: { OR: [{ name: i(q) }, { iqamaNumber: { contains: q } }, ...ids("CompanyWorker")] }, orderBy: { name: "asc" }, take,
+      select: { id: true, name: true, iqamaNumber: true, companyId: true, company: { select: { name: true } } },
+    }).then((r) => ({
+      key: "workers", label: "العمالة", more: `/clients/workers?f=all&q=${enc}`,
+      hits: r.map((w) => ({ id: w.id, title: w.name, sub: [w.iqamaNumber, w.company.name].filter(Boolean).join(" · "), href: `/clients/companies/${w.companyId}?tab=workers` })),
     })));
   }
 

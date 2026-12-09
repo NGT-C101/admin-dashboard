@@ -20,13 +20,17 @@ import { db } from "@/lib/db";
 import { visibleTxWhere } from "@/lib/transactions";
 import { formatDate } from "@/lib/format";
 import { updateCompany } from "../../actions";
+import WorkersSection from "@/components/clients/WorkersSection";
+import { OPEN_TX, RENEWAL_SERVICE_WORDS, findServiceId } from "@/lib/client-ops";
+import { riyadhToday } from "@/lib/time";
+import { TRACKED_STATUSES } from "@/lib/workers";
 import { CompanyFields } from "../../fields";
 
-const TABS = ["overview", "documents", "contracts", "communications", "transactions"] as const;
+const TABS = ["overview", "workers", "documents", "contracts", "communications", "transactions"] as const;
 
 export default async function CompanyPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; edit?: string }>;
 }) {
   const user = await requireSection("clients");
   const { id } = await params;
@@ -35,7 +39,7 @@ export default async function CompanyPage({ params, searchParams }: {
 
   const company = await db.company.findUnique({
     where: { id },
-    include: { client: true, _count: { select: { documents: true, contracts: true, interactions: true, transactions: true } } },
+    include: { client: true, _count: { select: { documents: true, contracts: true, interactions: true, transactions: true, workers: { where: { status: { in: TRACKED_STATUSES } } } } } },
   });
   if (!company) notFound();
   const base = `/clients/companies/${id}`;
@@ -104,6 +108,7 @@ export default async function CompanyPage({ params, searchParams }: {
 
       <Tabs base={base} current={tab} tabs={[
         { key: "overview", label: "البيانات" },
+        { key: "workers", label: "العمالة", count: company._count.workers },
         { key: "documents", label: "المستندات", count: company._count.documents },
         { key: "contracts", label: "العقود", count: company._count.contracts },
         { key: "communications", label: "التواصل", count: company._count.interactions },
@@ -111,6 +116,7 @@ export default async function CompanyPage({ params, searchParams }: {
       ]} />
 
       {tab === "overview" && <Overview />}
+      {tab === "workers" && <Workers />}
       {tab === "documents" && <Documents />}
       {tab === "contracts" && <Contracts />}
       {tab === "communications" && <Communications />}
@@ -169,6 +175,18 @@ export default async function CompanyPage({ params, searchParams }: {
           </ActionForm>
         </Collapsible>}
       </div>
+    );
+  }
+
+  async function Workers() {
+    const [workers, serviceId] = await Promise.all([
+      db.companyWorker.findMany({ where: { companyId: id }, include: { transactions: { where: OPEN_TX, select: { id: true, number: true } } } }),
+      findServiceId(RENEWAL_SERVICE_WORDS.worker),
+    ]);
+    return (
+      <WorkersSection companyId={id} today={riyadhToday()} serviceId={serviceId} editId={sp.edit}
+        workers={workers.map(({ transactions, ...w }) => ({ ...w, openTx: transactions }))}
+        edit={can(user, "clients", "EDIT")} manage={can(user, "clients", "MANAGE")} canTx={can(user, "requests", "EDIT")} />
     );
   }
 

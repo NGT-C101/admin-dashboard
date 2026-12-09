@@ -134,6 +134,12 @@ model User {
   prContentCreated     PrContent[]            @relation("PrContentCreator")
   prMentionsCreated    PrMention[]            @relation("PrMentionCreator")
   prFilesUploaded      PrFile[]               @relation("PrFileUploader")
+  workersCreated       CompanyWorker[]        @relation("WorkerCreator")
+  complianceEdited     CompanyCompliance[]    @relation("ComplianceEditor")
+  dealsOwned           Deal[]                 @relation("DealOwner")
+  dealsCreated         Deal[]                 @relation("DealCreator")
+  dealStageLogs        DealStageLog[]         @relation("DealStageBy")
+  oppDismissals        OpportunityDismissal[] @relation("OpportunityDismisser")
 }
 
 // ======================= العملاء والشركات =======================
@@ -146,21 +152,21 @@ enum ClientStatus {
 }
 
 model Client {
-  id               String         @id @default(cuid())
-  number           Int            @unique @default(autoincrement()) // رمز العميل CL-0001
+  id               String            @id @default(cuid())
+  number           Int               @unique @default(autoincrement()) // رمز العميل CL-0001
   logoKey          String? // شعار العميل أو صورته
   logoUpdatedAt    DateTime?
   name             String
-  nationalId       String?        @unique // رقم الهوية / الإقامة
+  nationalId       String?           @unique // رقم الهوية / الإقامة
   phone            String?
   phone2           String?
   email            String?
   nationality      String?
   city             String?
-  status           ClientStatus   @default(ACTIVE)
-  vip              Boolean        @default(false) // عميل مميز
+  status           ClientStatus      @default(ACTIVE)
+  vip              Boolean           @default(false) // عميل مميز
   source           String? // جالنا منين (توصية، سوشيال ميديا...)
-  accountManager   User?          @relation("ClientManager", fields: [accountManagerId], references: [id])
+  accountManager   User?             @relation("ClientManager", fields: [accountManagerId], references: [id])
   accountManagerId String? // الموظف المسؤول عن العميل
   notes            String?
   archivedAt       DateTime? // العميل المؤرشف بيختفي من القوايم من غير ما يتمسح
@@ -169,24 +175,28 @@ model Client {
   contracts        Contract[]
   interactions     Interaction[]
   quotes           Quote[]
-  createdAt        DateTime       @default(now())
-  updatedAt        DateTime       @updatedAt
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
   letters          Letter[]
   surveys          Survey[]
   prEventGuests    PrEventGuest[]
+  alertNote        String? // تنبيه مثبّت يظهر لكل من يفتح ملف العميل
+  alertLevel       ClientAlertLevel?
+  alertUpdatedAt   DateTime?
+  deals            Deal[]
 }
 
 // شركة يملكها العميل
 model Company {
-  id              String        @id @default(cuid())
-  number          Int           @unique @default(autoincrement()) // رمز الشركة CO-0001
+  id              String              @id @default(cuid())
+  number          Int                 @unique @default(autoincrement()) // رمز الشركة CO-0001
   logoKey         String? // شعار الشركة
   logoUpdatedAt   DateTime?
-  client          Client        @relation(fields: [clientId], references: [id])
+  client          Client              @relation(fields: [clientId], references: [id])
   clientId        String
   name            String
-  crNumber        String?       @unique // رقم السجل التجاري
-  unifiedNumber   String?       @unique // الرقم الموحد (700)
+  crNumber        String?             @unique // رقم السجل التجاري
+  unifiedNumber   String?             @unique // الرقم الموحد (700)
   legalForm       String? // الكيان القانوني
   city            String?
   activity        String? // النشاط
@@ -204,9 +214,11 @@ model Company {
   contracts       Contract[]
   interactions    Interaction[]
   quotes          Quote[]
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
   surveys         Survey[]
+  workers         CompanyWorker[]
+  compliance      CompanyCompliance[]
 
   @@index([clientId])
 }
@@ -224,6 +236,8 @@ model ServiceType {
   transactions    Transaction[]
   quoteItems      QuoteItem[]
   autoAssignUsers User[]        @relation("AssignableServices")
+
+  deals Deal[]
 
   @@unique([name, govEntityId])
   @@index([govEntityId])
@@ -297,6 +311,11 @@ model Transaction {
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt
   survey            Survey?
+  worker            CompanyWorker?     @relation(fields: [workerId], references: [id], onDelete: SetNull)
+  workerId          String? // معاملة تخص عاملاً من عمالة الشركة (تجديد إقامة…)
+  complianceItem    CompanyCompliance? @relation(fields: [complianceId], references: [id], onDelete: SetNull)
+  complianceId      String? // معاملة تجديد التزام نظامي
+  deals             Deal[]
 
   @@index([companyId])
   @@index([stageId])
@@ -820,6 +839,8 @@ model Quote {
   createdById   String
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
+
+  deals Deal[]
 
   @@index([clientId])
   @@index([status])
@@ -2335,4 +2356,150 @@ model PrFile {
   uploadedBy   User         @relation("PrFileUploader", fields: [uploadedById], references: [id])
   uploadedById String
   createdAt    DateTime     @default(now())
+}
+
+// ======================== تطوير قسم العملاء (الجلسة 7) ========================
+
+enum ClientAlertLevel {
+  INFO
+  WARNING
+  DANGER
+}
+
+enum WorkerStatus {
+  ACTIVE // على رأس العمل
+  VACATION // في إجازة
+  ABSCONDED // بلاغ تغيب
+  TRANSFERRED // نُقلت خدماته
+  EXITED // خروج نهائي
+}
+
+// عمالة الشركات التي نخدمها: الإقامات ورخص العمل والتأمين الطبي
+model CompanyWorker {
+  id               String        @id @default(cuid())
+  company          Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId        String
+  name             String
+  iqamaNumber      String? // رقم الإقامة (يبدأ بـ 2)
+  nationality      String?
+  occupation       String? // المهنة في الإقامة
+  phone            String?
+  passportNumber   String?
+  passportExpiry   DateTime?     @db.Date
+  iqamaExpiry      DateTime?     @db.Date
+  workPermitExpiry DateTime?     @db.Date // رخصة العمل
+  insuranceExpiry  DateTime?     @db.Date // التأمين الطبي
+  status           WorkerStatus  @default(ACTIVE)
+  notes            String?
+  createdBy        User          @relation("WorkerCreator", fields: [createdById], references: [id])
+  createdById      String
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  transactions     Transaction[]
+
+  @@unique([companyId, iqamaNumber])
+  @@index([iqamaExpiry])
+}
+
+enum ComplianceKind {
+  MUNICIPAL // رخصة البلدية
+  CIVIL_DEFENSE // ترخيص الدفاع المدني
+  ZAKAT // شهادة الزكاة
+  GOSI // شهادة التأمينات الاجتماعية
+  SAUDIZATION // شهادة السعودة
+  CHAMBER // اشتراك الغرفة التجارية
+  NATIONAL_ADDRESS // العنوان الوطني
+  VAT // شهادة ضريبة القيمة المضافة
+  WAGE_PROTECTION // الالتزام بحماية الأجور
+  OTHER
+}
+
+// الالتزامات النظامية للشركة: بند لكل شهادة/رخصة بتاريخها
+model CompanyCompliance {
+  id            String         @id @default(cuid())
+  company       Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId     String
+  kind          ComplianceKind
+  title         String // للبنود الأخرى؛ وللثابتة يساوي اسمها
+  number        String?
+  issueDate     DateTime?      @db.Date
+  expiryDate    DateTime?      @db.Date
+  notApplicable Boolean        @default(false) // لا ينطبق على هذه الشركة
+  notes         String?
+  updatedBy     User?          @relation("ComplianceEditor", fields: [updatedById], references: [id], onDelete: SetNull)
+  updatedById   String?
+  updatedAt     DateTime       @updatedAt
+  createdAt     DateTime       @default(now())
+  transactions  Transaction[]
+
+  @@unique([companyId, title])
+  @@index([expiryDate])
+}
+
+enum DealStage {
+  NEW // عميل محتمل
+  CONTACTED // تم التواصل
+  PROPOSAL // عرض سعر
+  NEGOTIATION // تفاوض
+  WON
+  LOST
+}
+
+// مسار المبيعات (DL-0001)
+model Deal {
+  id             String         @id @default(cuid())
+  number         Int            @unique @default(autoincrement())
+  title          String
+  client         Client         @relation(fields: [clientId], references: [id])
+  clientId       String
+  stage          DealStage      @default(NEW)
+  value          Decimal?       @db.Decimal(12, 2) // القيمة المتوقعة
+  expectedClose  DateTime?      @db.Date
+  source         String?
+  serviceType    ServiceType?   @relation(fields: [serviceTypeId], references: [id], onDelete: SetNull)
+  serviceTypeId  String?
+  quote          Quote?         @relation(fields: [quoteId], references: [id], onDelete: SetNull)
+  quoteId        String?
+  transaction    Transaction?   @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+  transactionId  String? // المعاملة الناتجة عند الكسب
+  owner          User?          @relation("DealOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  ownerId        String?
+  nextStep       String?
+  nextStepAt     DateTime?      @db.Date
+  lostReason     String?
+  notes          String?
+  stageChangedAt DateTime       @default(now())
+  closedAt       DateTime?
+  opportunityKey String? // إن نشأت من فرصة بيع تلقائية
+  createdBy      User           @relation("DealCreator", fields: [createdById], references: [id])
+  createdById    String
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  history        DealStageLog[]
+
+  @@index([stage])
+  @@index([clientId])
+}
+
+model DealStageLog {
+  id     String     @id @default(cuid())
+  deal   Deal       @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  dealId String
+  from   DealStage?
+  to     DealStage
+  at     DateTime   @default(now())
+  by     User?      @relation("DealStageBy", fields: [byId], references: [id], onDelete: SetNull)
+  byId   String?
+
+  @@index([dealId])
+}
+
+// فرص البيع التلقائية التي أخفاها موظف مؤقتاً
+model OpportunityDismissal {
+  key       String   @id // مثل cr:<companyId>:<date>
+  until     DateTime
+  reason    String?
+  by        User     @relation("OpportunityDismisser", fields: [byId], references: [id])
+  byId      String
+  createdAt DateTime @default(now())
 }

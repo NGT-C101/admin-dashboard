@@ -19,7 +19,8 @@ export async function getClientAlerts(scope: Scope = {}) {
   const viaClient = { client: clientWhere };
   const docOwner: Prisma.DocumentWhereInput = { OR: [{ client: clientWhere }, { company: { client: clientWhere } }] };
 
-  const [followUps, documents, crs, contracts] = await Promise.all([
+  const workerDocs = [{ iqamaExpiry: { lte: docHorizon } }, { workPermitExpiry: { lte: docHorizon } }, { insuranceExpiry: { lte: docHorizon } }, { passportExpiry: { lte: docHorizon } }];
+  const [followUps, documents, crs, contracts, workers] = await Promise.all([
     db.interaction.findMany({
       where: {
         ...viaClient,
@@ -48,6 +49,16 @@ export async function getClientAlerts(scope: Scope = {}) {
       include: { client: { select: { id: true, name: true } }, company: { select: { name: true } } },
       orderBy: { endDate: "asc" },
     }),
+    // وثائق عمالة الشركات (إقامة، رخصة عمل، تأمين، جواز)
+    db.companyWorker.findMany({
+      where: { status: { in: ["ACTIVE", "VACATION", "ABSCONDED"] }, company: viaClient, OR: workerDocs },
+      select: {
+        id: true, name: true, iqamaNumber: true, iqamaExpiry: true, workPermitExpiry: true, insuranceExpiry: true, passportExpiry: true,
+        company: { select: { id: true, name: true, client: { select: { id: true, name: true } } } },
+        transactions: { where: { stage: { kind: "OPEN" } }, select: { id: true }, take: 1 },
+      },
+      take: 300,
+    }),
   ]);
 
   const today = endOfToday();
@@ -57,10 +68,12 @@ export async function getClientAlerts(scope: Scope = {}) {
     documents,
     crs,
     contracts,
+    workers,
     counts: {
       followUpsDue: followUps.filter((f) => f.followUpAt! <= today).length,
-      expired: documents.filter((d) => d.expiresAt! < now).length + crs.filter((c) => c.crExpiry! < now).length,
-      total: followUps.filter((f) => f.followUpAt! <= today).length + documents.length + crs.length + contracts.length,
+      expired: documents.filter((d) => d.expiresAt! < now).length + crs.filter((c) => c.crExpiry! < now).length
+        + workers.filter((w) => [w.iqamaExpiry, w.workPermitExpiry, w.insuranceExpiry, w.passportExpiry].some((d) => d && d < now)).length,
+      total: followUps.filter((f) => f.followUpAt! <= today).length + documents.length + crs.length + contracts.length + workers.length,
     },
   };
 }

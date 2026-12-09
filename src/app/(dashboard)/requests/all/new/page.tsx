@@ -8,9 +8,10 @@ import TransactionFields, { loadTxOptions } from "../../fields";
 
 export default async function NewTransactionPage({
   searchParams,
-}: { searchParams: Promise<{ companyId?: string; clientId?: string }> }) {
+}: { searchParams: Promise<{ companyId?: string; clientId?: string; title?: string; description?: string; serviceId?: string; workerId?: string; complianceId?: string; dealId?: string }> }) {
   await requireSection("requests", "EDIT");
-  const { companyId, clientId } = await searchParams;
+  const { companyId, clientId, title, description, serviceId, workerId, complianceId, dealId } = await searchParams;
+  const clip = (v: string | undefined, n: number) => v?.slice(0, n);
   const options = await loadTxOptions(db, clientId);
 
   return (
@@ -23,7 +24,11 @@ export default async function NewTransactionPage({
           </p>
         ) : (
           <ActionForm action={createTransaction} submitLabel="إنشاء المعاملة">
-            <TransactionFields options={options} companyId={companyId} />
+            {workerId && <input type="hidden" name="workerId" value={workerId} />}
+            {complianceId && <input type="hidden" name="complianceId" value={complianceId} />}
+            {dealId && <input type="hidden" name="dealId" value={dealId} />}
+            <TransactionFields options={options} companyId={companyId}
+              preset={{ title: clip(title, 200), description: clip(description, 2000), serviceId: clip(serviceId, 40) }} />
           </ActionForm>
         )}
       </div>

@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { AlertTriangle, CalendarClock, FileWarning, FileSignature, Building2 } from "lucide-react";
+import { AlertTriangle, CalendarClock, FileWarning, FileSignature, Building2, IdCard } from "lucide-react";
+import { nearestExpiry } from "@/lib/workers";
 import type { ClientAlerts } from "@/lib/client-alerts";
 import { daysText, daysUntil } from "@/lib/clients";
 import { DOC_TYPE_LABELS } from "@/lib/documents";
@@ -70,6 +71,16 @@ export default function ClientAlertsView({ alerts, hideClient }: { alerts: Clien
         {alerts.crs.map((co) => (
           <Row key={co.id} href={`/clients/companies/${co.id}`} date={co.crExpiry!} title={co.name} sub={[c(co.client.name), co.crNumber].filter(Boolean).join(" · ")} />
         ))}
+      </Group>
+      <Group title="وثائق العمالة (إقامات ورخص عمل وتأمين) خلال 60 يوماً" icon={IdCard} count={alerts.workers.length}>
+        {alerts.workers.map((w) => {
+          const near = nearestExpiry(w)!;
+          return (
+            <Row key={w.id} href={`/clients/companies/${w.company.id}?tab=workers`} date={near.date}
+              title={`${near.label} — ${w.name}`}
+              sub={[c(w.company.client.name), w.company.name, w.iqamaNumber, w.transactions.length ? "عليها معاملة جارية" : null].filter(Boolean).join(" · ")} />
+          );
+        })}
       </Group>
     </div>
   );

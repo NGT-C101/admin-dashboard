@@ -141,6 +141,15 @@ async function clients(today: Date) {
     }),
     sectionUsers("clients", "MANAGE"),
   ]);
+  // وثائق عمالة الشركات: الإقامة ورخصة العمل والتأمين (قبل 30 يوماً ثم عند الانتهاء) — إلا إن كانت عليها معاملة جارية
+  const wRange = { lt: horizon, gte: new Date(today.getTime() - 7 * DAY_MS) };
+  const workers = await db.companyWorker.findMany({
+    where: {
+      status: { in: ["ACTIVE", "VACATION", "ABSCONDED"] }, company: { client: live }, transactions: { none: { stage: { kind: "OPEN" } } },
+      OR: [{ iqamaExpiry: wRange }, { workPermitExpiry: wRange }, { insuranceExpiry: wRange }],
+    },
+    select: { id: true, name: true, iqamaExpiry: true, workPermitExpiry: true, insuranceExpiry: true, company: { select: { id: true, name: true, client: { select: { accountManagerId: true } } } } },
+  });
   // مدير الحساب، وإن لم يوجد: أصحاب الإدارة الكاملة على العملاء
   const owners = (m: string | null | undefined) => (m ? [m] : managers);
   const box = new Inbox(), fu = new Inbox(), qb = new Inbox();
@@ -151,6 +160,14 @@ async function clients(today: Date) {
     if (!owner || !(await once(`doc:${d.id}:${dateKey(d.expiresAt!)}:${stage(d.expiresAt!, today)}`))) continue;
     const href = d.client ? `/clients/directory/${d.client.id}` : `/clients/companies/${d.company!.id}`;
     box.add(owners(mgr), { key: `doc:${d.id}`, title: `${DOC_TYPE_LABELS[d.type]}${d.title ? ` (${d.title})` : ""} — ${owner.name}: ${whenText(d.expiresAt!, today)}`, href });
+  }
+  const wb = new Inbox();
+  for (const w of workers) {
+    for (const [d, label] of [[w.iqamaExpiry, "الإقامة"], [w.workPermitExpiry, "رخصة العمل"], [w.insuranceExpiry, "التأمين الطبي"]] as const) {
+      if (!d || d >= horizon || d < new Date(today.getTime() - 7 * DAY_MS)) continue;
+      if (!(await once(`worker:${w.id}:${label}:${dateKey(d)}:${stage(d, today)}`))) continue;
+      wb.add(owners(w.company.client.accountManagerId), { key: `w:${w.id}:${label}`, title: `${label} — ${w.name} (${w.company.name}): ${whenText(d, today)}`, href: `/clients/companies/${w.company.id}?tab=workers` });
+    }
   }
   for (const c of crs) {
     if (!(await once(`cr:${c.id}:${dateKey(c.crExpiry!)}:${stage(c.crExpiry!, today)}`))) continue;
@@ -170,6 +187,7 @@ async function clients(today: Date) {
 
   return (
     (await deliver(box, "CLIENT", (n) => `${plural(n, ["تنبيه واحد", "تنبيهان", "تنبيهات", "تنبيهاً"])} لعملائك: مستندات أو سجلات أو عقود قارب موعد انتهائها أو تجاوزته`, "/clients/alerts?mine=1")) +
+    (await deliver(wb, "CLIENT", (n) => `${plural(n, ["وثيقة عامل", "وثيقتا عمال", "وثائق عمال", "وثيقة عامل"])} لدى عملائك قاربت على الانتهاء أو انتهت`, "/clients/workers?f=30&mine=1")) +
     (await deliver(fu, "CLIENT", (n) => `لديك ${plural(n, ["متابعة", "متابعتان", "متابعات", "متابعة"])} مع العملاء اليوم`, "/clients/communications")) +
     (await deliver(qb, "CLIENT", (n) => `${plural(n, ["عرض سعر", "عرضا سعر", "عروض أسعار", "عرض سعر"])} تنتهي صلاحيتها دون رد`, "/requests/quotes"))
   );

@@ -45,6 +45,8 @@ const COLUMNS = {
   PrCampaign: ["name"],
   PrContent: ["title", "body"],
   PrMention: ["title", "outlet"],
+  CompanyWorker: ["name", "occupation", "nationality"],
+  Deal: ["title"],
 } as const;
 export type ArTable = keyof typeof COLUMNS;
 

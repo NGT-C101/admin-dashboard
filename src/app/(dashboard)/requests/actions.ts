@@ -47,9 +47,18 @@ export async function createTransaction(_prev: FormState, formData: FormData): P
     if (!assignee) return { error: "الموظف المختار غير موجود" };
   }
 
+  // معاملة ناشئة من عامل (تجديد إقامة) أو التزام نظامي أو صفقة — نربطها بشرط أن تكون لنفس الشركة/العميل
+  const link = async () => {
+    const workerId = String(formData.get("workerId") ?? "") || null;
+    const complianceId = String(formData.get("complianceId") ?? "") || null;
+    const w = workerId ? await db.companyWorker.findFirst({ where: { id: workerId, companyId: parsed.data.companyId }, select: { id: true } }) : null;
+    const c = complianceId ? await db.companyCompliance.findFirst({ where: { id: complianceId, companyId: parsed.data.companyId }, select: { id: true } }) : null;
+    return { workerId: w?.id ?? null, complianceId: c?.id ?? null };
+  };
   const tx = await db.transaction.create({
     data: {
       ...parsed.data,
+      ...(await link()),
       assigneeId: assignee?.id ?? null,
       stageId: firstStage.id,
       createdById: user.id,
@@ -69,6 +78,11 @@ export async function createTransaction(_prev: FormState, formData: FormData): P
       to: [assignee.id], actorId: user.id, kind: "TRANSACTION", href: `/requests/all/${tx.id}`,
       title: `أُسندت إليك المعاملة ${txNumber(tx.number)} — بانتظار استلامك`, body: tx.title,
     });
+  }
+  const dealId = String(formData.get("dealId") ?? "");
+  if (dealId) {
+    const company = await db.company.findUnique({ where: { id: tx.companyId }, select: { clientId: true } });
+    await db.deal.updateMany({ where: { id: dealId, clientId: company?.clientId, transactionId: null }, data: { transactionId: tx.id } });
   }
   redirect(`/requests/all/${tx.id}`);
 }

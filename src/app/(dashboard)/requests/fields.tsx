@@ -13,8 +13,9 @@ export type TxFormOptions = {
   users: Opt[];
 };
 
-export default function TransactionFields({ tx, options, companyId, canEditDue = true }: {
+export default function TransactionFields({ tx, options, companyId, canEditDue = true, preset }: {
   tx?: Transaction; options: TxFormOptions; companyId?: string;
+  preset?: { title?: string; description?: string; serviceId?: string }; // قيم مقترحة عند الإنشاء من مكان آخر (تجديد إقامة…)
   canEditDue?: boolean; // بعد الإنشاء يتغيّر الموعد بطلب تأجيل، إلا لصاحب الإدارة الكاملة
 }) {
   // الشركات متجمّعة تحت اسم العميل
@@ -37,13 +38,13 @@ export default function TransactionFields({ tx, options, companyId, canEditDue =
         </select>
       </Field>
       <Field label="عنوان المعاملة *">
-        <input name="title" required placeholder="مثال: إصدار ترخيص صناعي لمصنع الرياض" defaultValue={tx?.title} className="input" />
+        <input name="title" required placeholder="مثال: إصدار ترخيص صناعي لمصنع الرياض" defaultValue={tx?.title ?? preset?.title} className="input" />
       </Field>
       <ServicePicker
         entities={options.govEntities}
         services={options.serviceTypes}
-        defaultEntityId={tx?.govEntityId}
-        defaultServiceId={tx?.serviceTypeId}
+        defaultEntityId={tx?.govEntityId ?? options.serviceTypes.find((x) => x.id === preset?.serviceId)?.govEntityId}
+        defaultServiceId={tx?.serviceTypeId ?? preset?.serviceId}
       />
       {!tx && (
         <Field label="الموظف المسؤول">
@@ -74,7 +75,7 @@ export default function TransactionFields({ tx, options, companyId, canEditDue =
         </Field>
       )}
       <Field label="التفاصيل" wide>
-        <textarea name="description" rows={3} defaultValue={tx?.description ?? ""} className="input" />
+        <textarea name="description" rows={3} defaultValue={tx?.description ?? preset?.description ?? ""} className="input" />
       </Field>
       <label className="flex items-center gap-2 text-sm sm:col-span-2 lg:col-span-3">
         <input type="checkbox" name="confidential" defaultChecked={tx?.confidential} className="size-4 accent-brand-600" />
