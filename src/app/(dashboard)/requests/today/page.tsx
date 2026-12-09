@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ShieldAlert, AlarmClock, Clock, FileSignature, ClipboardCheck, FileUp, Hourglass, ListChecks, PackageOpen, Timer, TriangleAlert, Undo2, UserCheck, Building2, CalendarClock } from "lucide-react";
+import { Inbox, ShieldAlert, AlarmClock, Clock, FileSignature, ClipboardCheck, FileUp, Hourglass, ListChecks, PackageOpen, Timer, TriangleAlert, Undo2, UserCheck, Building2, CalendarClock } from "lucide-react";
 import PageHeader from "@/components/ui/PageHeader";
 import { can, requireSection } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -68,6 +68,8 @@ export default async function TodayPage() {
   const reviews = [];
   for (const r of reviewsRaw) if (manage || (await isManagerOf(db, user, r.transaction.assigneeId))) reviews.push(r);
   const stuck = stuckRaw.filter((t) => stuckLevel(t) > 0);
+  // طلبات خدمة إلكترونية جديدة من عملائي (أو من الكل لصاحب الإدارة الكاملة)
+  const intakes = can(user, "requests", "EDIT") ? await db.txIntake.count({ where: { status: "NEW", ...(manage ? {} : { client: { accountManagerId: user.id } }) } }) : 0;
   // خطر التأخير العالي في معاملاتي (قبل تجاوز الموعد)
   const myOpen = await db.transaction.findMany({ where: { AND: [mine, open] }, select: { ...sel, ...RISK_SELECT } });
   const durStats = await durationStats(db, myOpen.map((t) => t.serviceTypeId));
@@ -106,6 +108,11 @@ export default async function TodayPage() {
       {timer && (
         <Link href={`/requests/all/${timer.transaction.id}`} className="card flex items-center gap-2 p-3 text-sm text-emerald-700 hover:underline">
           <Clock size={16} /> مؤقت الوقت يعمل على <b dir="ltr">{txNumber(timer.transaction.number)}</b> {timer.transaction.title} — منذ {formatDateTime(timer.startedAt!)}
+        </Link>
+      )}
+      {intakes > 0 && (
+        <Link href="/requests/intake" className="card flex items-center gap-2 p-3 text-sm text-gold-500 hover:underline">
+          <Inbox size={16} /> {intakes === 1 ? "طلب خدمة إلكتروني جديد" : intakes === 2 ? "طلبا خدمة إلكترونيان جديدان" : `${intakes} طلبات خدمة إلكترونية جديدة`} من العملاء بانتظار التحويل إلى معاملة
         </Link>
       )}
       {total === 0 ? (

@@ -162,6 +162,7 @@ model User {
   txBackupFor          User[]                 @relation("TxBackup")
   txHandoversFrom      TxHandover[]           @relation("TxHandoverFrom")
   txHandoversTo        TxHandover[]           @relation("TxHandoverTo")
+  txRulesCreated       TxRule[]               @relation("TxRuleCreator")
 }
 
 // ======================= العملاء والشركات =======================
@@ -218,6 +219,8 @@ model Client {
   lostAt           DateTime?
   wonBackAt        DateTime? // تاريخ استرجاعه بعد التوقف
   onboardedAt      DateTime? // اكتمال استلام العميل الجديد
+  requestToken     String?                @unique // رابط «اطلب خدمة» العام للعميل
+  intakes          TxIntake[]
 }
 
 // شركة يملكها العميل
@@ -256,6 +259,7 @@ model Company {
   branches        CompanyBranch[]
   representatives ClientRepresentative[]
   txRecurring     TxRecurring[]
+  intakes         TxIntake[]
 
   @@index([clientId])
 }
@@ -320,6 +324,7 @@ model Stage {
   requireOutput      Boolean            @default(false) // لا يُنقل إليها إلا بعد رفع مخرج
   clientNote         String? // رسالة جاهزة للعميل عند دخول المرحلة (واتساب)
   requireReview      Boolean            @default(false) // لا يُنقل إليها إلا بعد موافقة المراجع
+  wipLimit           Int? // حد العمل الجاري: أقصى عدد معاملات في المرحلة
 }
 
 // ======================= المعاملات =======================
@@ -474,6 +479,8 @@ model Document {
   uploadedBy    User              @relation(fields: [uploadedById], references: [id])
   uploadedById  String
   createdAt     DateTime          @default(now())
+  intake        TxIntake?         @relation(fields: [intakeId], references: [id], onDelete: SetNull)
+  intakeId      String? // مرفق طلب خدمة إلكتروني من العميل
 
   @@index([clientId])
   @@index([companyId])
@@ -2935,4 +2942,77 @@ model TxHandover {
 
   @@index([transactionId])
   @@index([returnedAt])
+}
+
+enum RuleTrigger {
+  CREATED // عند إنشاء معاملة
+  STAGE_CHANGED // عند نقلها إلى مرحلة
+  OVERDUE // متأخرة عن موعدها (بعدد أيام)
+  WAITING // بانتظار العميل (بعدد أيام)
+  CLIENT_UPLOAD // رفع العميل مستنداً
+  CLIENT_DECISION // قرار العميل على طلب موافقة
+}
+
+enum RuleAction {
+  ASSIGN
+  SET_PRIORITY
+  ADD_PARTICIPANT
+  ADD_STEP
+  NOTIFY_USER
+  NOTIFY_MANAGER
+  MOVE_STAGE
+}
+
+// قاعدة أتمتة بلا برمجة: عند (حدث) إذا (شروط) ← نفّذ (إجراء). القواعد لا تُطلق بعضها (منعاً للحلقات)
+model TxRule {
+  id            String      @id @default(cuid())
+  name          String
+  active        Boolean     @default(true)
+  order         Int         @default(0)
+  trigger       RuleTrigger
+  days          Int? // للمتأخرة وبانتظار العميل
+  stageId       String? // للنقل إلى مرحلة: المرحلة المقصودة
+  serviceTypeId String? // شرط: الخدمة
+  govEntityId   String? // شرط: الجهة
+  priority      TxPriority? // شرط: الأولوية
+  action        RuleAction
+  userId        String? // للإسناد والمشاركة والإشعار
+  value         String? // الأولوية / عنوان الخطوة / نص الإشعار / المرحلة الهدف
+  runCount      Int         @default(0)
+  lastRunAt     DateTime?
+  createdBy     User        @relation("TxRuleCreator", fields: [createdById], references: [id])
+  createdById   String
+  createdAt     DateTime    @default(now())
+}
+
+enum IntakeStatus {
+  NEW
+  CONVERTED
+  REJECTED
+}
+
+// طلب خدمة إلكتروني يقدّمه العميل من رابطه، ويحوّله الموظف إلى معاملة
+model TxIntake {
+  id            String       @id @default(cuid())
+  number        Int          @unique @default(autoincrement())
+  client        Client       @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  clientId      String
+  company       Company?     @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  companyId     String?
+  serviceTypeId String?
+  serviceName   String // الخدمة المطلوبة (أو وصف العميل لها)
+  details       String
+  contactName   String
+  contactPhone  String?
+  status        IntakeStatus @default(NEW)
+  transactionId String? // المعاملة الناتجة
+  note          String? // سبب الاعتذار
+  handledByName String?
+  handledAt     DateTime?
+  ip            String?
+  documents     Document[]
+  createdAt     DateTime     @default(now())
+
+  @@index([clientId])
+  @@index([status])
 }

@@ -8,7 +8,10 @@ import { formatDate, formatSAR, txNumber } from "@/lib/format";
 import { DAY_MS, GREGORIAN_MONTHS } from "@/lib/time";
 import { visibleTxWhere } from "@/lib/transactions";
 import { txProfit } from "@/lib/tx-finance";
-import { overdueWhere } from "@/lib/tx-workflow";
+import { daysAr, daysSince, overdueWhere } from "@/lib/tx-workflow";
+const within = (d: number) => `خلال ${daysAr(Math.max(1, Math.ceil(d)))}`;
+import { stageColor } from "@/lib/stage-colors";
+import { AGE_BUCKETS, type CauseTx, ageBucket, cumulativeFlow, daysPerStage, percentile, rootCauses } from "@/lib/tx-flow";
 
 export const metadata = { title: "تحليلات المعاملات" };
 
@@ -39,11 +42,16 @@ export default async function TxAnalyticsPage({ searchParams }: { searchParams: 
   const money = can(user, "requests", "EDIT");
   const sixAgo = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() - 5, 1));
 
+  const openList = await db.transaction.findMany({
+    where: { AND: [scope, { stage: { kind: "OPEN" } }] }, take: 5000,
+    select: { id: true, number: true, title: true, createdAt: true, pausedDays: true, waitingSince: true, serviceTypeId: true, stageId: true },
+  });
   const [done, opened, openNow, overdue, waiting, load, events, stages, monthly, unreimbursed] = await Promise.all([
     db.transaction.findMany({
       where: { AND: [scope, { stage: { kind: "DONE" }, stageChangedAt: { gte: since } }] }, take: 5000,
       select: {
-        createdAt: true, stageChangedAt: true, pausedDays: true, dueDate: true, fee: true, assigneeId: true,
+        id: true, createdAt: true, stageChangedAt: true, pausedDays: true, dueDate: true, fee: true, assigneeId: true,
+        _count: { select: { govNotes: true, extensionRequests: true } },
         serviceType: { select: { id: true, name: true } }, govEntity: { select: { id: true, name: true } },
         externals: { select: { cost: true, status: true } }, payments: { select: { amount: true, payer: true, reimbursedAt: true } },
       },
@@ -57,7 +65,7 @@ export default async function TxAnalyticsPage({ searchParams }: { searchParams: 
       where: { stageId: { not: null }, transaction: { AND: [scope, { OR: [{ stage: { kind: "OPEN" } }, { stageChangedAt: { gte: since } }] }] } },
       orderBy: { createdAt: "asc" }, take: 30000, select: { transactionId: true, stageId: true, createdAt: true },
     }),
-    db.stage.findMany({ orderBy: { order: "asc" }, select: { id: true, name: true, kind: true, maxDays: true } }),
+    db.stage.findMany({ orderBy: { order: "asc" }, select: { id: true, name: true, kind: true, maxDays: true, color: true, order: true, wipLimit: true } }),
     db.$queryRaw<{ m: string; opened: bigint; closed: bigint }[]>`
       SELECT to_char(m, 'YYYY-MM') AS m,
         (SELECT COUNT(*) FROM "Transaction" t WHERE date_trunc('month', t."createdAt" AT TIME ZONE 'Asia/Riyadh') = m) AS opened,
@@ -119,6 +127,34 @@ export default async function TxAnalyticsPage({ searchParams }: { searchParams: 
   const bottlenecks = stages.filter((s) => s.kind === "OPEN" && stageDays.get(s.id)?.length)
     .map((s) => ({ ...s, avg: avg(stageDays.get(s.id)!)!, n: stageDays.get(s.id)!.length }));
   const maxStage = Math.max(1, ...bottlenecks.map((b) => b.avg));
+
+  // ===== تحليلات التدفق =====
+  const openStages = stages.filter((s) => s.kind === "OPEN");
+  const doneColor = stageColor({ kind: "DONE" }).solid;
+  const cfd = cumulativeFlow(byTx, stages, 12, now);
+  const maxCfd = Math.max(1, ...cfd.map((c) => [...c.counts.values()].reduce((a, b) => a + b, 0) + c.done));
+  // توقع مستوى الخدمة: 85% من المعاملات المنجزة خلال X يوم (لكل خدمة بها 3 معاملات فأكثر)
+  const sleAll = percentile(allDays, 85);
+  const sleBySvc = new Map([...bySvc.entries()].filter(([, a]) => a.days.length >= 3).map(([k, a]) => [k, percentile(a.days, 85)!]));
+  // أعمار العمل الجاري
+  const aged = openList.map((t) => ({ ...t, age: Math.max(0, daysSince(t.createdAt, now) - t.pausedDays) }));
+  const buckets = AGE_BUCKETS.map(() => 0);
+  for (const t of aged) buckets[ageBucket(t.age)]++;
+  const maxBucket = Math.max(1, ...buckets);
+  const beyond = aged.filter((t) => { const sle = (t.serviceTypeId ? sleBySvc.get(t.serviceTypeId) : undefined) ?? sleAll; return sle !== null && t.age > sle; }).sort((a, b) => b.age - a.age);
+  // أين ضاع الوقت: المتأخرة مقابل الملتزمة بالموعد
+  const order = new Map(stages.map((s) => [s.id, s.order]));
+  const openIds = new Set(openStages.map((s) => s.id));
+  const causeList: CauseTx[] = done.filter((t) => t.dueDate).map((t) => {
+    const list = byTx.get(t.id) ?? [];
+    let back = 0;
+    list.forEach((e, i) => { if (i && openIds.has(e.stageId) && (order.get(e.stageId) ?? 0) < (order.get(list[i - 1].stageId) ?? 0)) back++; });
+    return {
+      late: t.stageChangedAt.getTime() > t.dueDate!.getTime() + DAY_MS, stageDays: daysPerStage(list, openIds), paused: t.pausedDays,
+      govNotes: t._count.govNotes, extensions: t._count.extensionRequests, backMoves: back,
+    };
+  });
+  const causes = rootCauses(causeList, openStages);
   const maxSvc = Math.max(1, ...services.map((s) => avg(s.days) ?? 0));
   const months = monthly.map((m) => ({ label: `${GREGORIAN_MONTHS[Number(m.m.slice(5)) - 1]} ${m.m.slice(2, 4)}`, opened: Number(m.opened), closed: Number(m.closed) }));
   const maxMonth = Math.max(1, ...months.flatMap((m) => [m.opened, m.closed]));
@@ -149,7 +185,7 @@ export default async function TxAnalyticsPage({ searchParams }: { searchParams: 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <Kpi label="فُتحت خلال الفترة" value={opened} />
         <Kpi label="أُنجزت خلال الفترة" value={done.length} />
-        <Kpi label="متوسط مدة الإنجاز" value={d1(avg(allDays))} hint="بعد خصم أيام انتظار العميل" />
+        <Kpi label="متوسط مدة الإنجاز" value={d1(avg(allDays))} hint={sleAll !== null ? `85% تُنجز ${within(sleAll)}` : "بعد خصم أيام انتظار العميل"} />
         <Kpi label="الالتزام بالموعد" value={pct(onTime, withDue) === null ? "—" : `${pct(onTime, withDue)}%`} hint={`${onTime} من ${withDue} لها موعد`} />
         <Kpi label="جارية الآن" value={openNow} hint={waiting ? `منها ${waiting} بانتظار العميل` : undefined} />
         <Kpi label="متأخرة الآن" value={overdue} tone={overdue ? "text-rose-300" : undefined} />
@@ -192,21 +228,99 @@ export default async function TxAnalyticsPage({ searchParams }: { searchParams: 
       <section className="card overflow-x-auto">
         <h2 className="p-4 pb-2 font-semibold">حسب الخدمة</h2>
         <table className="table">
-          <thead><tr><th>الخدمة</th><th>أُنجزت</th><th>متوسط المدة</th><th>الالتزام</th>{money && <><th>الأتعاب</th><th>صافي الربح</th><th>متوسط الربح</th></>}</tr></thead>
+          <thead><tr><th>الخدمة</th><th>أُنجزت</th><th>متوسط المدة</th><th title="85% من معاملات الخدمة أُنجزت خلال هذه المدة أو أقل">توقع 85%</th><th>الالتزام</th>{money && <><th>الأتعاب</th><th>صافي الربح</th><th>متوسط الربح</th></>}</tr></thead>
           <tbody>
             {services.map((s) => (
               <tr key={s.name}>
                 <td>{s.name}</td><td className="tabular-nums">{s.n}</td>
                 <td><div className="flex items-center gap-2"><span className="w-16 tabular-nums">{d1(avg(s.days))}</span><Bar value={avg(s.days) ?? 0} max={maxSvc} /></div></td>
+                <td className="tabular-nums">{s.days.length >= 3 ? within(percentile(s.days, 85)!) : "—"}</td>
                 <td className="tabular-nums">{pct(s.onTime, s.withDue) === null ? "—" : `${pct(s.onTime, s.withDue)}%`}</td>
                 {money && <><td className="tabular-nums">{formatSAR(s.fee)}</td><td className={`tabular-nums ${s.profit < 0 ? "text-rose-600" : ""}`}>{formatSAR(s.profit)}</td><td className="tabular-nums">{formatSAR(s.profit / s.n)}</td></>}
               </tr>
             ))}
-            {services.length === 0 && <tr><td colSpan={7} className="py-8 text-center text-neutral-500">لا توجد معاملات منجزة في هذه الفترة</td></tr>}
+            {services.length === 0 && <tr><td colSpan={8} className="py-8 text-center text-neutral-500">لا توجد معاملات منجزة في هذه الفترة</td></tr>}
           </tbody>
-          {money && services.length > 0 && <tfoot><tr className="font-semibold"><td>الإجمالي</td><td>{done.length}</td><td>{d1(avg(allDays))}</td><td /><td className="tabular-nums">{formatSAR(revenue)}</td><td className="tabular-nums">{formatSAR(profit)}</td><td /></tr></tfoot>}
+          {money && services.length > 0 && <tfoot><tr className="font-semibold"><td>الإجمالي</td><td>{done.length}</td><td>{d1(avg(allDays))}</td><td>{sleAll !== null ? within(sleAll) : "—"}</td><td /><td className="tabular-nums">{formatSAR(revenue)}</td><td className="tabular-nums">{formatSAR(profit)}</td><td /></tr></tfoot>}
         </table>
       </section>
+
+      <section className="card p-4">
+        <h2 className="font-semibold">التدفق التراكمي (آخر 12 أسبوعاً)</h2>
+        <p className="mb-3 text-xs text-neutral-500">عدد المعاملات في كل مرحلة نهاية كل أسبوع، والمنجزة تراكمياً. اتساع شريحة مرحلة مع الوقت يعني تراكم العمل فيها (اختناق)، وثبات شريحة «أُنجزت» يعني توقف الإنجاز.</p>
+        <div className="flex items-end gap-1.5 overflow-x-auto pb-1" style={{ height: 190 }}>
+          {cfd.map((c) => (
+            <div key={c.at.getTime()} className="flex min-w-9 flex-1 flex-col items-center gap-1">
+              <div className="flex h-36 w-full flex-col-reverse overflow-hidden rounded-t" title={`${formatDate(c.at)}: ${openStages.map((s) => `${s.name} ${c.counts.get(s.id) ?? 0}`).join(" · ")} · أُنجزت ${c.done}`}>
+                {openStages.map((s) => { const v = c.counts.get(s.id) ?? 0; return v ? <div key={s.id} style={{ height: `${(v / maxCfd) * 100}%`, background: stageColor(s).solid }} /> : null; })}
+                {c.done > 0 && <div style={{ height: `${(c.done / maxCfd) * 100}%`, background: doneColor, opacity: 0.55 }} />}
+              </div>
+              <span className="text-[10px] text-neutral-500">{c.at.getUTCDate()}/{c.at.getUTCMonth() + 1}</span>
+            </div>
+          ))}
+        </div>
+        <p className="mt-2 flex flex-wrap gap-3 text-xs text-neutral-500">
+          {openStages.map((s) => <span key={s.id} className="flex items-center gap-1"><span className="size-2.5 rounded-sm" style={{ background: stageColor(s).solid }} /> {s.name}</span>)}
+          <span className="flex items-center gap-1"><span className="size-2.5 rounded-sm" style={{ background: doneColor, opacity: 0.55 }} /> أُنجزت</span>
+        </p>
+      </section>
+
+      <div className="grid gap-6 xl:grid-cols-2 [&>*]:min-w-0">
+        <section className="card p-4">
+          <h2 className="font-semibold">أعمار المعاملات الجارية</h2>
+          <p className="mb-3 text-xs text-neutral-500">منذ فتحها بعد خصم أيام انتظار العميل. العمل الأقدم أولى بالإنهاء قبل سحب عمل جديد.</p>
+          <ul className="space-y-2">
+            {AGE_BUCKETS.map(([, , label], i) => (
+              <li key={label} className="text-sm">
+                <div className="flex justify-between gap-2"><span>{label}</span><span className="tabular-nums">{buckets[i]}</span></div>
+                <Bar value={buckets[i]} max={maxBucket} tone={i >= 3 ? "bg-rose-500" : i === 2 ? "bg-amber-500" : "bg-brand-600"} />
+              </li>
+            ))}
+          </ul>
+          {beyond.length > 0 && (
+            <div className="mt-4">
+              <p className="text-sm font-semibold text-rose-300">تجاوزت توقع الـ 85% لخدمتها ({beyond.length})</p>
+              <ul className="mt-1 space-y-1 text-sm">
+                {beyond.slice(0, 6).map((t) => (
+                  <li key={t.id} className="flex justify-between gap-2">
+                    <Link href={`/requests/all/${t.id}`} className="link min-w-0 truncate"><bdi dir="ltr">{txNumber(t.number)}</bdi> {t.title}</Link>
+                    <span className="shrink-0 tabular-nums text-rose-300">{t.age} يوم</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+
+        <section className="card p-4">
+          <h2 className="font-semibold">أين ضاع الوقت؟ (أسباب التأخير)</h2>
+          <p className="mb-3 text-xs text-neutral-500">مقارنة المعاملات المنجزة متأخرةً عن موعدها ({causes.late}) بالملتزمة ({causes.ok}) خلال الفترة: متوسط كل عامل في كل مجموعة، والفرق يكشف موضع الهدر.</p>
+          {causes.late === 0 || causes.ok === 0 ? <p className="text-sm text-neutral-500">{causes.late === 0 ? "لا توجد معاملات منجزة متأخرة في هذه الفترة 👏" : "لا توجد بيانات كافية للمقارنة."}</p> : (
+            <>
+              {causes.dayRows[0] && causes.dayRows[0].diff > 0 && (
+                <p className="mb-3 rounded-lg bg-rose-500/10 p-2 text-sm">
+                  المتأخرة استغرقت في المتوسط <b>{Math.round(causes.lost * 10) / 10} يوم</b> زيادة، أكثرها في <b>{causes.dayRows[0].label}</b> (+{Math.round(causes.dayRows[0].diff * 10) / 10} يوم).
+                </p>
+              )}
+              <table className="table">
+                <thead><tr><th>العامل</th><th>المتأخرة</th><th>الملتزمة</th><th>الفرق</th></tr></thead>
+                <tbody>
+                  {[...causes.dayRows, ...causes.countRows].map((r) => {
+                    const f = (v: number) => r.unit === "day" ? `${Math.round(v * 10) / 10} يوم` : `${Math.round(v * 10) / 10}`;
+                    return (
+                      <tr key={r.key}>
+                        <td>{r.label}</td><td className="tabular-nums">{f(r.late)}</td><td className="tabular-nums">{f(r.ok)}</td>
+                        <td className={`tabular-nums ${r.diff > 0 ? "font-semibold text-rose-300" : "text-emerald-300"}`}><bdi dir="ltr">{r.diff > 0 ? "+" : ""}{Math.round(r.diff * 10) / 10}</bdi>{r.unit === "day" ? " يوم" : ""}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              <p className="mt-2 text-[11px] text-neutral-500">ملاحظات الجهة وطلبات التأجيل والرجوع للخلف: متوسط العدد لكل معاملة.</p>
+            </>
+          )}
+        </section>
+      </div>
 
       <div className="grid gap-6 xl:grid-cols-2 [&>*]:min-w-0">
         <section className="card overflow-x-auto">

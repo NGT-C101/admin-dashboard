@@ -13,6 +13,8 @@ import { MAX_FILE_BYTES, deleteStoredFile, detectType, saveFile } from "@/lib/st
 import { awaitingAcceptance, canSeeTx, isParticipant, pickAssignee } from "@/lib/transactions";
 import { resumeData, serviceDefaults, stageBlock } from "@/lib/tx-workflow";
 import { logTxChanges } from "@/lib/tx-changes";
+import { runRules } from "@/lib/tx-rules";
+import { newTrackToken } from "@/lib/track";
 
 const MAX_COMMENT_FILES = 3;
 
@@ -94,6 +96,27 @@ export async function createTransaction(_prev: FormState, formData: FormData): P
     const company = await db.company.findUnique({ where: { id: tx.companyId }, select: { clientId: true } });
     await db.deal.updateMany({ where: { id: dealId, clientId: company?.clientId, transactionId: null }, data: { transactionId: tx.id } });
   }
+  // طلب خدمة إلكتروني من العميل: يُغلق محوّلاً وتنتقل مرفقاته إلى المعاملة
+  const intakeId = String(formData.get("intakeId") ?? "");
+  if (intakeId) {
+    const company = await db.company.findUnique({ where: { id: tx.companyId }, select: { clientId: true } });
+    const done = await db.txIntake.updateMany({
+      where: { id: intakeId, clientId: company?.clientId, status: "NEW" },
+      data: { status: "CONVERTED", transactionId: tx.id, handledByName: user.name, handledAt: new Date() },
+    });
+    if (done.count) {
+      // رابط «تابع معاملتك» جاهز ليظهر للعميل في صفحة طلباته
+      if (!tx.trackToken) await db.transaction.update({ where: { id: tx.id }, data: { trackToken: newTrackToken() } });
+      const docs = await db.document.findMany({ where: { intakeId }, select: { id: true } });
+      await db.transactionEvent.create({
+        data: {
+          transactionId: tx.id, userId: user.id, byClient: true, note: "أُنشئت من طلب خدمة إلكتروني قدّمه العميل",
+          attachments: { connect: docs.map((d) => ({ id: d.id })) },
+        },
+      });
+    }
+  }
+  await runRules(db, "CREATED", tx.id);
   redirect(`/requests/all/${tx.id}`);
 }
 
@@ -185,6 +208,7 @@ export async function addTransactionEvent(_prev: FormState, formData: FormData):
     throw e;
   }
 
+  if (stageChanged) await runRules(db, "STAGE_CHANGED", id);
   // إشعار المسؤول والزملاء المشاركين عندما يحدّثها شخص آخر
   await notify({
     to: [tx.assigneeId, ...tx.participants.map((p) => p.userId)], actorId: user.id, kind: "TRANSACTION", href: `/requests/all/${id}`,

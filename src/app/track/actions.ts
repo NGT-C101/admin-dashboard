@@ -11,6 +11,7 @@ import { notify } from "@/lib/notifications";
 import { MAX_FILE_BYTES, deleteStoredFile, detectType, saveFile } from "@/lib/storage";
 import { DAY_MS } from "@/lib/time";
 import { validTrackToken } from "@/lib/track";
+import { runRules } from "@/lib/tx-rules";
 
 const DAILY_LIMIT = 10;
 
@@ -61,6 +62,7 @@ export async function clientUpload(_prev: FormState, fd: FormData): Promise<Form
     to: [tx.assigneeId, ...tx.participants.map((p) => p.userId)], kind: "TRANSACTION", href: `/requests/all/${tx.id}`,
     title: `رفع العميل مستنداً على المعاملة ${txNumber(tx.number)}`, body: `${DOC_TYPE_LABELS[type]} — ${tx.title}`,
   });
+  await runRules(db, "CLIENT_UPLOAD", tx.id);
   revalidatePath(`/track/${token}`);
   return { success: "تم استلام المستند، شكراً لكم. سيراجعه فريقنا ويواصل العمل على معاملتكم." };
 }
@@ -100,6 +102,7 @@ export async function clientDecideApproval(_prev: FormState, fd: FormData): Prom
     to: [owner, a.requestedById, ...a.transaction.participants.map((p) => p.userId)], kind: "TRANSACTION", href: `/requests/all/${a.transactionId}`,
     title: `${approve ? "وافق" : "لم يوافق"} العميل على «${a.title}» — ${txNumber(a.transaction.number)}`, body: note ?? `بواسطة ${name}`,
   });
+  await runRules(db, "CLIENT_DECISION", a.transactionId);
   revalidatePath(`/track/${token}`);
   revalidatePath(`/requests/all/${a.transactionId}`);
   return { success: approve ? "شكراً لكم، تم تسجيل موافقتكم وسيواصل فريقنا العمل." : "تم تسجيل ردكم، وسيتواصل معكم فريقنا قريباً." };

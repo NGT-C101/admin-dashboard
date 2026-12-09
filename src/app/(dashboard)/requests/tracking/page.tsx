@@ -28,6 +28,8 @@ export default async function TrackingPage({ searchParams }: { searchParams: Pro
     },
   });
   const visible = stages.filter((s) => s.active || s.transactions.length > 0);
+  // حد العمل الجاري (WIP) يُقاس على كل معاملات المرحلة لا على الظاهر للمستخدم فقط
+  const totals = new Map((await db.transaction.groupBy({ by: ["stageId"], where: { stageId: { in: stages.filter((s) => s.wipLimit).map((s) => s.id) } }, _count: true })).map((g) => [g.stageId, g._count]));
 
   return (
     <div className="space-y-6">
@@ -46,7 +48,16 @@ export default async function TrackingPage({ searchParams }: { searchParams: Pro
           <DropColumn key={s.id} stageId={s.id} className="w-64 shrink-0 rounded-xl bg-neutral-200/60 p-3">
             <div className="flex items-center justify-between mb-3 px-1">
               <h2 className="flex items-center gap-2 text-sm font-semibold"><span aria-hidden="true" className="size-2.5 rounded-full" style={{ background: stageColor(s).solid }} />{s.name}</h2>
-              <span className="text-xs rounded-full bg-white px-2 py-0.5">{s.transactions.length}</span>
+              {s.wipLimit ? (() => {
+                const total = totals.get(s.id) ?? 0;
+                const over = total > s.wipLimit, full = total === s.wipLimit;
+                return (
+                  <span title={`حد العمل الجاري: ${s.wipLimit} معاملة${over ? " — تجاوزت المرحلة حدها، يُفضَّل إنهاء معاملات قبل سحب المزيد" : ""}`}
+                    className={`text-xs rounded-full px-2 py-0.5 ${over ? "bg-red-600 text-white font-semibold" : full ? "bg-amber-400 text-navy-950" : "bg-white"}`}>
+                    {total} من {s.wipLimit}
+                  </span>
+                );
+              })() : <span className="text-xs rounded-full bg-white px-2 py-0.5">{s.transactions.length}</span>}
             </div>
             <div className="space-y-2">
               {s.transactions.map((t) => (

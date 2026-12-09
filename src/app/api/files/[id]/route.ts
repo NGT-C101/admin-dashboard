@@ -24,6 +24,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     : doc.payment ? can(user, "requests", "VIEW") && canSeeTx(user, doc.payment.transaction)
     : doc.purchase ? can(user, "admin-affairs", "VIEW") || doc.purchase.requestedById === user.id
     : doc.letterId || doc.assetId ? can(user, "admin-affairs", "VIEW")
+    : doc.intakeId ? can(user, "requests", "VIEW") // مرفق طلب خدمة إلكتروني لم يُحوَّل بعد
     : can(user, "clients", "VIEW");
   if (!allowed) return new Response("غير مسموح", { status: 403 });
 

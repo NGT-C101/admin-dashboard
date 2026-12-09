@@ -13,6 +13,7 @@ import { getTrainingSettings } from "./training";
 import { daysAr, daysSince, stuckLevel } from "./tx-workflow";
 import { runRecurring } from "./tx-finance";
 import { runHandovers } from "./tx-handover";
+import { runTimedRules } from "./tx-rules";
 import { RISK_SELECT, durationStats, riskInput, statsFor, txRisk } from "./tx-insights";
 
 export const REMINDER_HOUR = 8; // الساعة 8 صباحاً
@@ -66,6 +67,25 @@ async function transactions(today: Date) {
   const recurringCreated = await runRecurring(db, today).catch((e) => { console.error("recurring failed", e); return 0; });
   // البديل أثناء الإجازة: التحويل والإعادة قبل بقية التنبيهات (لتصل للمسؤول الفعلي)
   const handed = await runHandovers(db, today).catch((e) => { console.error("handovers failed", e); return 0; });
+  // قواعد الأتمتة الزمنية (متأخرة / بانتظار العميل لعدد أيام)
+  const ruled = await runTimedRules(db, today, once).catch((e) => { console.error("timed rules failed", e); return 0; });
+  // طلبات الخدمة الإلكترونية التي مضى عليها يوم دون تحويل أو اعتذار: تذكير واحد لمسؤول العميل والإدارة
+  let intakeAlerts = 0;
+  const staleIntakes = await db.txIntake.findMany({
+    where: { status: "NEW", createdAt: { lt: new Date(Date.now() - DAY_MS) } }, take: 100,
+    select: { id: true, number: true, serviceName: true, client: { select: { name: true, accountManagerId: true } } },
+  });
+  if (staleIntakes.length) {
+    const managers = await sectionUsers("requests", "MANAGE");
+    for (const i of staleIntakes) {
+      if (!(await once(`intake-stale:${i.id}`))) continue;
+      await notify({
+        to: [i.client.accountManagerId, ...managers], kind: "TRANSACTION", href: "/requests/intake",
+        title: `طلب خدمة إلكتروني من ${i.client.name} لم يُعالَج منذ أكثر من يوم`, body: `REQ-${String(i.number).padStart(4, "0")} — ${i.serviceName}`,
+      });
+      intakeAlerts++;
+    }
+  }
   const tomorrow = new Date(today.getTime() + DAY_MS);
   const open = { stage: { kind: "OPEN" as const }, assigneeId: { not: null } };
   const select = { id: true, number: true, title: true, dueDate: true, assigneeId: true, confidential: true, assignee: { select: { name: true } } };
@@ -161,7 +181,7 @@ async function transactions(today: Date) {
   }
 
   return (
-    recurringCreated + handed +
+    recurringCreated + handed + ruled + intakeAlerts +
     (await deliver(late, "TRANSACTION", (n) => `لديك ${plural(n, ["معاملة متأخرة", "معاملتان متأخرتان", "معاملات متأخرة", "معاملة متأخرة"])} عن موعدها`, "/requests/all?status=overdue&assignee=me")) +
     (await deliver(soon, "TRANSACTION", (n) => `${plural(n, ["معاملة", "معاملتان", "معاملات", "معاملة"])} موعدها غداً`, "/requests/all?assignee=me")) +
     (await deliver(accept, "TRANSACTION", (n) => `${plural(n, ["معاملة", "معاملتان", "معاملات", "معاملة"])} بانتظار استلامك بتعهد`, "/requests/all?status=accept")) +

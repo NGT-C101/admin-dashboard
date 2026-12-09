@@ -23,6 +23,12 @@ const schema = z.object({
     if (!Number.isInteger(n) || n < 1 || n > 365) { ctx.addIssue({ code: "custom", message: "الحد الأقصى لأيام المرحلة من 1 إلى 365" }); return z.NEVER; }
     return n;
   }),
+  wipLimit: z.string().optional().transform((v, ctx) => {
+    if (!v?.trim()) return null;
+    const n = Number(v);
+    if (!Number.isInteger(n) || n < 1 || n > 999) { ctx.addIssue({ code: "custom", message: "حد العمل الجاري من 1 إلى 999 معاملة" }); return z.NEVER; }
+    return n;
+  }),
   requirePlatformRef: z.string().optional().transform((v) => v === "on"),
   requireOutput: z.string().optional().transform((v) => v === "on"),
   requireReview: z.string().optional().transform((v) => v === "on"),
@@ -33,9 +39,9 @@ export async function saveListItem(_prev: FormState, formData: FormData): Promis
   await requireAdmin();
   const parsed = schema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: firstError(parsed.error) };
-  const { list, id, kind, govEntityId, readyForDelivery, color, maxDays, requirePlatformRef, requireOutput, requireReview, clientNote, ...data } = parsed.data;
+  const { list, id, kind, govEntityId, readyForDelivery, color, maxDays, wipLimit, requirePlatformRef, requireOutput, requireReview, clientNote, ...data } = parsed.data;
   const full =
-    list === "stage" ? { ...data, kind: kind ?? "OPEN", readyForDelivery, color, maxDays, requirePlatformRef, requireOutput, requireReview, clientNote }
+    list === "stage" ? { ...data, kind: kind ?? "OPEN", readyForDelivery, color, maxDays, wipLimit, requirePlatformRef, requireOutput, requireReview, clientNote }
     : list === "serviceType" ? { ...data, govEntityId }
     : data;
 

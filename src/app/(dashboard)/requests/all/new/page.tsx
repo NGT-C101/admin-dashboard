@@ -12,15 +12,23 @@ import { validDocTypesByCompany } from "@/lib/client-service";
 
 export default async function NewTransactionPage({
   searchParams,
-}: { searchParams: Promise<{ companyId?: string; clientId?: string; title?: string; description?: string; serviceId?: string; workerId?: string; complianceId?: string; dealId?: string; template?: string }> }) {
+}: { searchParams: Promise<{ companyId?: string; clientId?: string; title?: string; description?: string; serviceId?: string; workerId?: string; complianceId?: string; dealId?: string; template?: string; intake?: string }> }) {
   await requireSection("requests", "EDIT");
-  const { companyId, clientId, title, description, serviceId, workerId, complianceId, dealId, template } = await searchParams;
+  const sp = await searchParams;
+  const { workerId, complianceId, dealId, template } = sp;
+  // طلب خدمة إلكتروني من العميل: يعبّئ النموذج ويُغلق محوّلاً عند الإنشاء
+  const intake = sp.intake ? await db.txIntake.findFirst({ where: { id: sp.intake, status: "NEW" }, include: { client: { select: { name: true } }, _count: { select: { documents: true } } } }) : null;
+  const clientId = intake?.clientId ?? sp.clientId;
+  const companyId = intake?.companyId ?? sp.companyId;
+  const title = intake ? `${intake.serviceName} — ${intake.client.name}` : sp.title;
+  const description = intake ? `${intake.details}\n\nمقدّم الطلب: ${intake.contactName}${intake.contactPhone ? ` — ${intake.contactPhone}` : ""}` : sp.description;
+  const serviceId = intake?.serviceTypeId ?? sp.serviceId;
   const clip = (v: string | undefined, n: number) => v?.slice(0, n);
   const options = await loadTxOptions(db, clientId);
   // قوالب المعاملات: الأكثر استخداماً أولاً؛ القالب المختار يعبّئ النموذج
   const templates = await db.txTemplate.findMany({ where: { active: true }, orderBy: [{ useCount: "desc" }, { name: "asc" }], select: { id: true, name: true } });
   const tpl = template ? await db.txTemplate.findFirst({ where: { id: template, active: true } }) : null;
-  const keep = new URLSearchParams(Object.entries({ companyId, clientId, workerId, complianceId, dealId }).filter((e): e is [string, string] => !!e[1]));
+  const keep = new URLSearchParams(Object.entries({ companyId: sp.companyId, clientId: sp.clientId, workerId, complianceId, dealId, intake: intake?.id }).filter((e): e is [string, string] => !!e[1]));
   const tplHref = (id?: string) => { const q = new URLSearchParams(keep); if (id) q.set("template", id); const s = q.toString(); return `/requests/all/new${s ? `?${s}` : ""}`; };
   // المستندات المطلوبة لكل خدمة وما هو متوفر لكل شركة (للتلميح الفوري)
   const [reqDocs, available, slaRows, openTx] = await Promise.all([
@@ -37,6 +45,11 @@ export default async function NewTransactionPage({
   return (
     <div className="space-y-6">
       <PageHeader title="معاملة جديدة" crumbs={[{ label: "المعاملات", href: "/requests/all" }, { label: "جديدة" }]} />
+      {intake && (
+        <p className="card border-s-4 border-gold-500 p-3 text-sm">
+          تحويل طلب العميل الإلكتروني <b>{intake.client.name}</b> إلى معاملة{intake._count.documents === 1 ? " — وينتقل مرفقه إلى سجل المعاملة" : intake._count.documents > 1 ? ` — وتنتقل مرفقاته (${intake._count.documents}) إلى سجل المعاملة` : ""}، ويصله رابط المتابعة في صفحة طلباته.
+        </p>
+      )}
       {templates.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className="text-navy-100">ابدأ من قالب:</span>
@@ -58,6 +71,7 @@ export default async function NewTransactionPage({
             {workerId && <input type="hidden" name="workerId" value={workerId} />}
             {complianceId && <input type="hidden" name="complianceId" value={complianceId} />}
             {dealId && <input type="hidden" name="dealId" value={dealId} />}
+            {intake && <input type="hidden" name="intakeId" value={intake.id} />}
             <TransactionFields options={options} companyId={companyId}
               preset={tpl ? {
                 title: tpl.title, description: tpl.description ?? undefined, serviceId: tpl.serviceTypeId ?? undefined, priority: tpl.priority,

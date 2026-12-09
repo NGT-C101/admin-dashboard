@@ -11,6 +11,7 @@ import { notify } from "@/lib/notifications";
 import { text } from "@/lib/pr-form";
 import { awaitingAcceptance, canSeeTx, isParticipant, visibleTxWhere } from "@/lib/transactions";
 import { daysAr, resumeData, stageBlock } from "@/lib/tx-workflow";
+import { runRules } from "@/lib/tx-rules";
 import { logTxChanges } from "@/lib/tx-changes";
 
 const href = (id: string) => `/requests/all/${id}`;
@@ -185,6 +186,7 @@ export async function bulkTransactions(fd: FormData) {
         to: [t.assigneeId, ...t.participants.map((p) => p.userId)], actorId: user.id, kind: "TRANSACTION", href: href(t.id),
         title: `نقل ${user.name} المعاملة ${txNumber(t.number)} إلى مرحلة «${stage!.name}»`, body: t.title,
       });
+      await runRules(db, "STAGE_CHANGED", t.id);
       done++;
     }
   } else if (op === "assign") {
@@ -255,6 +257,12 @@ export async function moveTxStage(id: string, stageId: string): Promise<{ error?
     to: [tx.assigneeId, ...tx.participants.map((p) => p.userId)], actorId: user.id, kind: "TRANSACTION", href: href(id),
     title: `نقل ${user.name} المعاملة ${txNumber(tx.number)} إلى مرحلة «${stage.name}»`, body: tx.title,
   });
+  await runRules(db, "STAGE_CHANGED", id);
   refresh(id);
+  // حد العمل الجاري: تنبيه لطيف عند تجاوزه (لا يمنع النقل)
+  if (stage.wipLimit) {
+    const n = await db.transaction.count({ where: { stageId, stage: { kind: "OPEN" } } });
+    if (n > stage.wipLimit) return { ok: `نُقلت ${txNumber(tx.number)} إلى «${stage.name}» — تنبيه: المرحلة تجاوزت حدها (${n} من ${stage.wipLimit})، يُفضَّل إنهاء معاملات قائمة قبل سحب المزيد` };
+  }
   return { ok: `نُقلت ${txNumber(tx.number)} إلى «${stage.name}»` };
 }
