@@ -3,16 +3,22 @@ import type { Prisma } from "@prisma/client";
 import { type ArHits, type ArTable, arIn } from "./ar-search";
 import type { CurrentUser } from "./auth";
 import { DAY_MS, parseDateKey } from "./time";
+import { overdueWhere } from "./tx-workflow";
 import { awaitingAcceptanceWhere, decidableExtensionsWhere, visibleTxWhere } from "./transactions";
 
 export type TxListParams = {
   q?: string; stage?: string; entity?: string; service?: string; assignee?: string; status?: string; priority?: string;
-  client?: string; from?: string; to?: string;
+  client?: string; from?: string; to?: string; ids?: string;
 };
+
+// حدود المراحل (للفلتر «المتعثرة في مرحلتها»)
+export type StageLimit = { id: string; maxDays: number | null };
 
 export const STATUS_OPTIONS: [string, string][] = [
   ["open", "الجارية"],
   ["overdue", "المتأخرة"],
+  ["stuck", "المتعثرة في مرحلتها"],
+  ["waiting", "بانتظار العميل"],
   ["accept", "بانتظار استلامي"],
   ["extension", "طلبات تأجيل بانتظار قراري"],
   ["warned", "معاملات عليها لفت نظر"],
@@ -27,9 +33,12 @@ const day = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? parseDateKey(v
 // الجداول التي يُبحث فيها بالتطبيع العربي (تُمرَّر نتيجتها من arLookup)
 export const TX_AR_TABLES: ArTable[] = ["Transaction", "Company", "Client"];
 
-export function txListWhere(user: CurrentUser, sp: TxListParams, ar: ArHits = {}): Prisma.TransactionWhereInput {
-  const status = sp.status ?? "open";
+export function txListWhere(user: CurrentUser, sp: TxListParams, ar: ArHits = {}, limits: StageLimit[] = []): Prisma.TransactionWhereInput {
+  // التحديد اليدوي من القائمة (تصدير المحدد) يتجاوز فلتر الحالة
+  const ids = sp.ids ? sp.ids.split(",").filter(Boolean).slice(0, 500) : null;
+  const status = ids ? "all" : sp.status ?? "open";
   const and: Prisma.TransactionWhereInput[] = [visibleTxWhere(user)];
+  if (ids) and.push({ id: { in: ids } });
   if (sp.q) {
     const n = Number(sp.q.replace(/\D/g, ""));
     and.push({ OR: [
@@ -53,7 +62,13 @@ export function txListWhere(user: CurrentUser, sp: TxListParams, ar: ArHits = {}
   if (from || to) and.push({ createdAt: { ...(from ? { gte: from } : {}), ...(to ? { lt: new Date(to.getTime() + DAY_MS) } : {}) } });
   if (status === "open") and.push({ stage: { kind: "OPEN" } });
   if (status === "closed") and.push({ stage: { kind: { not: "OPEN" } } });
-  if (status === "overdue") and.push({ stage: { kind: "OPEN" }, dueDate: { lt: new Date() } });
+  if (status === "overdue") and.push(overdueWhere());
+  if (status === "waiting") and.push({ stage: { kind: "OPEN" }, waitingSince: { not: null } });
+  if (status === "stuck") {
+    const now = Date.now();
+    const lim = limits.filter((l) => l.maxDays);
+    and.push({ stage: { kind: "OPEN" }, waitingSince: null, OR: lim.length ? lim.map((l) => ({ stageId: l.id, stageChangedAt: { lt: new Date(now - l.maxDays! * DAY_MS) } })) : [{ id: "-" }] });
+  }
   if (status === "accept") and.push(awaitingAcceptanceWhere(user.id));
   if (status === "extension") and.push({ extensionRequests: { some: decidableExtensionsWhere(user) } });
   if (status === "warned") and.push({ events: { some: { type: "WARNING" } } });

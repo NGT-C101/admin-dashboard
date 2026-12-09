@@ -1,5 +1,6 @@
 "use server";
 
+import { serviceDefaults } from "@/lib/tx-workflow";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -166,6 +167,7 @@ export async function convertQuoteToTransaction(_prev: FormState, fd: FormData):
       stageId: firstStage.id,
       createdById: user.id,
       assigneeId: assignee?.id ?? null,
+      ...(await serviceDefaults(db, service?.id)),
       events: {
         create: [
           { stageId: firstStage.id, note: `تم إنشاء المعاملة من عرض السعر ${quoteNumber(q.number)}`, userId: user.id },

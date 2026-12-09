@@ -6,6 +6,20 @@ import { ConfidentialBadge, OverdueBadge } from "@/components/ui/TxFlags";
 import { stageColor } from "@/lib/stage-colors";
 import { formatDate, txNumber } from "@/lib/format";
 import { PRIORITY_LABELS, PRIORITY_STYLES } from "@/lib/transactions";
+import { daysSince, stuckLevel } from "@/lib/tx-workflow";
+import { StepsProgress, StuckBadge, WaitingBadge } from "@/components/TxWorkflow";
+
+// شارات سير العمل الموحّدة للقائمة ولوحة المتابعة: بانتظار العميل، التعثر، تقدّم الخطوات
+export function TxFlowFlags({ t }: { t: TxRow }) {
+  const open = t.stage.kind === "OPEN";
+  return (
+    <>
+      {open && t.waitingSince && <> <WaitingBadge since={t.waitingSince} /></>}
+      {stuckLevel(t) > 0 && <> <StuckBadge days={daysSince(t.stageChangedAt)} /></>}
+      {t.steps.length > 0 && <> <StepsProgress done={t.steps.filter((x) => x.doneAt).length} total={t.steps.length} /></>}
+    </>
+  );
+}
 
 export const TX_INCLUDE = {
   company: { select: { id: true, name: true, client: { select: { id: true, name: true } } } },
@@ -13,20 +27,24 @@ export const TX_INCLUDE = {
   serviceType: { select: { name: true } },
   govEntity: { select: { name: true } },
   assignee: { select: { name: true } },
+  steps: { select: { doneAt: true } },
 } satisfies Prisma.TransactionInclude;
 
 export type TxRow = Prisma.TransactionGetPayload<{ include: typeof TX_INCLUDE }>;
 
-export function isOverdue(t: Pick<TxRow, "dueDate" | "stage">) {
-  return !!t.dueDate && t.stage.kind === "OPEN" && t.dueDate < new Date();
+export function isOverdue(t: Pick<TxRow, "dueDate" | "stage"> & { waitingSince?: Date | null }) {
+  // المعاملة بانتظار العميل لا تُحتسب متأخرة
+  return !!t.dueDate && t.stage.kind === "OPEN" && !t.waitingSince && t.dueDate < new Date();
 }
 
-export default function TransactionsTable({ transactions, showCompany, newIds }: { transactions: TxRow[]; showCompany?: boolean; newIds?: Set<string> }) {
+// selectForm: معرّف نموذج الإجراءات الجماعية — يُظهر عمود اختيار مرتبطاً به
+export default function TransactionsTable({ transactions, showCompany, newIds, selectForm }: { transactions: TxRow[]; showCompany?: boolean; newIds?: Set<string>; selectForm?: string }) {
   return (
     <div className="card overflow-x-auto">
       <table className="table">
         <thead>
           <tr>
+            {selectForm && <th className="w-8 print:hidden"><span className="sr-only">تحديد</span></th>}
             <th>الرقم</th><th>المعاملة</th>{showCompany && <th>الشركة</th>}
             <th>الجهة</th><th>المرحلة</th><th>المسؤول</th><th>الموعد</th>
           </tr>
@@ -35,6 +53,11 @@ export default function TransactionsTable({ transactions, showCompany, newIds }:
           {transactions.map((t) => (
             // خط جانبي بلون المرحلة، وإطار أحمر للمتأخرة
             <tr key={t.id} className={isOverdue(t) ? "outline-2 outline-red-500 -outline-offset-2" : ""}>
+              {selectForm && (
+                <td className="print:hidden">
+                  <input type="checkbox" name="ids" value={t.id} form={selectForm} className="size-4 accent-brand-600" aria-label={`تحديد ${txNumber(t.number)}`} />
+                </td>
+              )}
               <td dir="ltr" className="text-right whitespace-nowrap" style={{ borderRight: `4px solid ${stageColor(t.stage).solid}` }}>
                 <Link href={`/requests/all/${t.id}`} className="link">{txNumber(t.number)}</Link>
               </td>
@@ -44,6 +67,7 @@ export default function TransactionsTable({ transactions, showCompany, newIds }:
                 {t.confidential && <> <ConfidentialBadge /></>}
                 {isOverdue(t) && <> <OverdueBadge due={t.dueDate!} /></>}
                 {t.priority !== "NORMAL" && <> <Badge className={PRIORITY_STYLES[t.priority]}>{PRIORITY_LABELS[t.priority]}</Badge></>}
+                <TxFlowFlags t={t} />
                 {t.serviceType && <div className="text-xs text-neutral-500">{t.serviceType.name}</div>}
               </td>
               {showCompany && (
@@ -64,7 +88,7 @@ export default function TransactionsTable({ transactions, showCompany, newIds }:
             </tr>
           ))}
           {transactions.length === 0 && (
-            <tr><td colSpan={7} className="text-center text-neutral-500 py-10">لا توجد معاملات</td></tr>
+            <tr><td colSpan={8} className="text-center text-neutral-500 py-10">لا توجد معاملات</td></tr>
           )}
         </tbody>
       </table>

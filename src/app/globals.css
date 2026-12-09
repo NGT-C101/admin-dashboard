@@ -380,3 +380,8 @@ a.nx-chip:hover, button.nx-chip:hover { border-color: var(--nx-gold); color: var
 @keyframes slogan-twinkle { 0%, 35%, 100% { opacity: 0; transform: scale(0.3) rotate(0deg); } 50% { opacity: 1; transform: scale(1) rotate(45deg); } 65% { opacity: 0; transform: scale(0.4) rotate(90deg); } }
 @media (prefers-reduced-motion: reduce) { .slogan-live, .slogan-live::after { animation: none; } }
 @media print { .slogan-live { animation: none; filter: none; } .slogan-live::after { display: none; } }
+
+/* طباعة المعاملات المحددة فقط من قائمة المعاملات */
+@media print {
+  body[data-print-sel] tr:has(> td input[name="ids"]:not(:checked)) { display: none; }
+}

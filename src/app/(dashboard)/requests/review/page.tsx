@@ -28,7 +28,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
 
   const [open, overdue, waiting, warnings, extensions, ratings, doneEvents] = await Promise.all([
     db.transaction.groupBy({ by: ["assigneeId"], where: { assigneeId: { in: ids }, stage: { kind: "OPEN" } }, _count: true }),
-    db.transaction.groupBy({ by: ["assigneeId"], where: { assigneeId: { in: ids }, stage: { kind: "OPEN" }, dueDate: { lt: now } }, _count: true }),
+    db.transaction.groupBy({ by: ["assigneeId"], where: { assigneeId: { in: ids }, stage: { kind: "OPEN" }, dueDate: { lt: now }, waitingSince: null }, _count: true }),
     db.transaction.groupBy({ by: ["assigneeId"], where: { assigneeId: { in: ids }, stage: { kind: "OPEN" }, acceptedAt: null }, _count: true }),
     db.transactionEvent.groupBy({ by: ["targetUserId"], where: { type: "WARNING", targetUserId: { in: ids }, createdAt: { gte: start } }, _count: true }),
     db.extensionRequest.groupBy({ by: ["requestedById"], where: { requestedById: { in: ids }, createdAt: { gte: start } }, _count: true }),

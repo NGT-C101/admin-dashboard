@@ -77,7 +77,7 @@ export async function computeMetrics(e: { id: string; hireDate: Date; userId: st
     onTime = done.filter((t) => !t.dueDate || (t.events[0] && t.events[0].createdAt <= new Date(t.dueDate.getTime() + DAY_MS))).length;
     [openNow, overdueNow] = await Promise.all([
       db.transaction.count({ where: { assigneeId: e.userId, stage: { kind: "OPEN" } } }),
-      db.transaction.count({ where: { assigneeId: e.userId, stage: { kind: "OPEN" }, dueDate: { lt: new Date() } } }),
+      db.transaction.count({ where: { assigneeId: e.userId, stage: { kind: "OPEN" }, dueDate: { lt: new Date() }, waitingSince: null } }),
     ]);
     const range = { gte: start, lt: new Date(end.getTime() + DAY_MS) };
     const [r, w, cs] = await Promise.all([

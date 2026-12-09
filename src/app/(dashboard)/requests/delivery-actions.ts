@@ -60,7 +60,7 @@ export async function recordDelivery(_prev: FormState, formData: FormData): Prom
         documents: { connect: docs.map((x) => ({ id: x.id })) },
       },
     });
-    if (doneStage) await t.transaction.update({ where: { id: transactionId }, data: { stageId: doneStage.id } });
+    if (doneStage) await t.transaction.update({ where: { id: transactionId }, data: { stageId: doneStage.id, stageChangedAt: new Date(), waitingSince: null, waitingReason: null } });
     await t.transactionEvent.create({
       data: {
         transactionId, userId: user.id, stageId: doneStage?.id ?? null, type: "DELIVERY",

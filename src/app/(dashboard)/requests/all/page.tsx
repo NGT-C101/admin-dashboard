@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ArrowLeftRight, FileDown, Plus, UserSearch } from "lucide-react";
+import { ArrowLeftRight, FileDown, Landmark, Plus, Timer, UserSearch } from "lucide-react";
+import TxBulkBar from "@/components/TxBulkBar";
 import DateField from "@/components/ui/DateField";
 import PrintButton from "@/components/PrintButton";
 import PageHeader from "@/components/ui/PageHeader";
@@ -11,17 +12,17 @@ import { PRIORITY_LABELS } from "@/lib/transactions";
 import { arLookup } from "@/lib/ar-search";
 import { STATUS_OPTIONS, TX_AR_TABLES, type TxListParams, txListQuery, txListWhere } from "@/lib/tx-list";
 
-type SP = TxListParams;
+type SP = TxListParams & { bulk?: string; bulkSkip?: string; bulkWhy?: string };
 
 export default async function TransactionsPage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requireSection("requests");
-  const sp = await searchParams;
+  const { bulk, bulkSkip, bulkWhy, ...sp } = await searchParams;
   const status = sp.status ?? "open";
   const ar = await arLookup(sp.q, TX_AR_TABLES);
 
-  const [transactions, stages, entities, services, users, clients] = await Promise.all([
-    db.transaction.findMany({ where: txListWhere(user, sp, ar), include: TX_INCLUDE, orderBy: { createdAt: "desc" }, take: 300 }),
-    db.stage.findMany({ orderBy: { order: "asc" } }),
+  const stages = await db.stage.findMany({ orderBy: { order: "asc" } });
+  const [transactions, entities, services, users, clients] = await Promise.all([
+    db.transaction.findMany({ where: txListWhere(user, sp, ar, stages), include: TX_INCLUDE, orderBy: { createdAt: "desc" }, take: 300 }),
     db.govEntity.findMany({ orderBy: { order: "asc" } }),
     db.serviceType.findMany({ orderBy: [{ govEntity: { order: "asc" } }, { order: "asc" }], include: { govEntity: { select: { name: true } } } }),
     db.user.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
@@ -35,7 +36,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
   const newIds = new Set(unread.map((n) => n.href.split("/").pop()!));
   const qs = txListQuery({ ...sp, status });
 
-  const sel = (name: keyof SP, label: string, opts: { id: string; name: string }[], extra?: React.ReactNode) => (
+  const sel = (name: keyof TxListParams, label: string, opts: { id: string; name: string }[], extra?: React.ReactNode) => (
     <select name={name} defaultValue={sp[name] ?? ""} className="input w-auto">
       <option value="">{label}</option>
       {extra}
@@ -77,13 +78,23 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
       <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
         <p className="text-sm text-neutral-500">{transactions.length === 300 ? "أول 300 معاملة — استخدم الفلاتر أو التصدير للكل" : `${transactions.length} معاملة`}</p>
         <div className="flex flex-wrap gap-2">
+          <Link href="/requests/services" className="btn-secondary"><Timer size={16} /> مدد الخدمات وخطواتها</Link>
+          <Link href="/requests/gov-notes" className="btn-secondary"><Landmark size={16} /> ملاحظات الجهات</Link>
           {can(user, "requests", "MANAGE") && <Link href="/requests/transfer" className="btn-secondary"><ArrowLeftRight size={16} /> نقل معاملات موظف</Link>}
           <Link href="/requests/review" className="btn-secondary"><UserSearch size={16} /> مراجعة معاملات الموظفين</Link>
           <a href={`/api/export/transactions?${qs}`} className="btn-secondary"><FileDown size={16} /> تصدير Excel</a>
           <PrintButton />
         </div>
       </div>
-      <TransactionsTable transactions={transactions} showCompany newIds={newIds} />
+      {bulk !== undefined && (
+        <p role="status" className={`card p-3 text-sm font-semibold ${Number(bulk) ? "text-emerald-700" : "text-amber-800"}`}>
+          {Number(bulk) ? `تم تطبيق الإجراء على ${bulk} من المعاملات المحددة.` : "لم يُطبَّق الإجراء على أي معاملة."}
+          {Number(bulkSkip) > 0 && ` لم يُطبَّق على ${bulkSkip}.`}
+          {bulkWhy && <span className="block font-normal">{bulkWhy}</span>}
+        </p>
+      )}
+      <TxBulkBar stages={stages.filter((s) => s.active)} users={users} canEdit={can(user, "requests", "EDIT")} canManage={can(user, "requests", "MANAGE")} back={qs} />
+      <TransactionsTable transactions={transactions} showCompany newIds={newIds} selectForm="tx-bulk" />
     </div>
   );
 }

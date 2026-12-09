@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
   if (!user || !can(user, "requests")) return new Response("غير مسموح", { status: 403 });
   const sp = Object.fromEntries(req.nextUrl.searchParams) as TxListParams;
   const rows = await db.transaction.findMany({
-    where: txListWhere(user, sp, await arLookup(sp.q, TX_AR_TABLES)), orderBy: { createdAt: "desc" }, take: 5000,
+    where: txListWhere(user, sp, await arLookup(sp.q, TX_AR_TABLES), await db.stage.findMany({ select: { id: true, maxDays: true } })), orderBy: { createdAt: "desc" }, take: 5000,
     include: {
       company: { select: { name: true, crNumber: true, client: { select: { name: true, phone: true } } } },
       stage: { select: { name: true, kind: true } }, serviceType: { select: { name: true } }, govEntity: { select: { name: true } },
@@ -39,7 +39,7 @@ export async function GET(req: NextRequest) {
     number: txNumber(t.number), title: t.title, company: t.company.name, cr: t.company.crNumber, client: t.company.client.name,
     phone: t.company.client.phone, entity: t.govEntity?.name, service: t.serviceType?.name, stage: t.stage.name, assignee: t.assignee?.name,
     accepted: t.assigneeId ? (t.acceptedAt ? "نعم" : "لا") : "", priority: PRIORITY_LABELS[t.priority], confidential: t.confidential ? "نعم" : "",
-    due: t.dueDate, overdue: t.dueDate && t.stage.kind === "OPEN" && t.dueDate < new Date() ? "نعم" : "", ref: t.platformRef,
+    due: t.dueDate, overdue: t.dueDate && t.stage.kind === "OPEN" && !t.waitingSince && t.dueDate < new Date() ? "نعم" : t.waitingSince && t.stage.kind === "OPEN" ? "بانتظار العميل" : "", ref: t.platformRef,
     fee: num(t.fee), govFees: num(t.govFees), creator: t.createdBy.name, createdAt: t.createdAt,
   })));
   return xlsxResponse(wb, `transactions-${new Date().toISOString().slice(0, 10)}.xlsx`);

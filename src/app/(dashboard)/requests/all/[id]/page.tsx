@@ -29,6 +29,8 @@ import {
   PRIORITY_LABELS, PRIORITY_STYLES, awaitingAcceptance, canAssign, canSeeTx, externalCommentWhatsapp, isManagerOf, isParticipant,
 } from "@/lib/transactions";
 import { addTransactionEvent, updateTransaction } from "../../actions";
+import { GovNotesCard, StepsCard, StuckBadge, WaitingBadge, WaitingCard } from "@/components/TxWorkflow";
+import { daysAr, daysSince, stuckLevel, waitingWhatsapp } from "@/lib/tx-workflow";
 import TransactionFields, { loadTxOptions } from "../../fields";
 
 // شكل كل نوع حدث في سجل المتابعة
@@ -46,6 +48,8 @@ const EVENT_STYLE: Record<TxEventType, { label?: string; tone: Tone }> = {
   SHARE: { label: "مشاركة", tone: tone("#E3E8F3", "#C9D3EA", "#0B1733", "#4A5875", false) },
   EXTERNAL: { label: "إسناد خارجي", tone: tone("#7A4A12", "#A8692A", "#FFFFFF", "#F3DDC0", true) },
   RATING: { label: "تقييم", tone: tone("#8A6416", "#C0912F", "#FFFFFF", "#F8EBC8", true) },
+  WAITING: { label: "بانتظار العميل", tone: tone("#E6EEF5", "#C7D8E8", "#0B2440", "#4A6178", false) },
+  GOV_NOTE: { label: "ملاحظة الجهة", tone: tone("#4A1D5E", "#6E3388", "#FFFFFF", "#E5D2EE", true) },
 };
 // التعليق الخارجي للعميل ذهبي، وتغيير المرحلة عنابي
 const STAGE_TONE = tone("#5E1414", "#8E2424", "#FFFFFF", "#F1CFCF", true);
@@ -75,6 +79,8 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
       acceptances: { orderBy: { createdAt: "desc" }, take: 1, include: { user: { select: { name: true } } } },
       extensionRequests: { where: { status: "PENDING" }, include: { requestedBy: { select: { name: true } } } },
       survey: true,
+      steps: { orderBy: { order: "asc" }, include: { doneBy: { select: { name: true } } } },
+      govNotes: { orderBy: { createdAt: "desc" }, include: { createdBy: { select: { name: true } } } },
     },
   });
   if (!tx || !canSeeTx(user, tx)) notFound();
@@ -82,14 +88,21 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
   const pendingExt = tx.extensionRequests[0];
   // فتح المعاملة يُعلِّم إشعاراتها كمقروءة لهذا المستخدم
   await db.notification.updateMany({ where: { userId: user.id, href: `/requests/all/${tx.id}`, readAt: null }, data: { readAt: new Date() } });
-  const [stages, options, doneStage, canDecideExt, canWarn, managesAssignee] = await Promise.all([
+  const [stages, options, doneStage, canDecideExt, canWarn, managesAssignee, pastReasons] = await Promise.all([
     db.stage.findMany({ where: { OR: [{ active: true }, { id: tx.stageId }] }, orderBy: { order: "asc" } }),
     loadTxOptions(db, undefined, tx),
     db.stage.findFirst({ where: { active: true, kind: "DONE" }, orderBy: { order: "asc" }, select: { name: true } }),
     pendingExt ? isManagerOf(db, user, pendingExt.requestedById) : false,
     tx.stage.kind === "OPEN" ? isManagerOf(db, user, tx.assigneeId) : false,
     isManagerOf(db, user, tx.assigneeId),
+    // أسباب الرفض السابقة لنفس الجهة لتوحيد الصياغة في التقارير
+    db.txGovNote.findMany({
+      where: tx.govEntityId ? { transaction: { govEntityId: tx.govEntityId } } : {}, distinct: ["reason"], orderBy: { createdAt: "desc" }, take: 30, select: { reason: true },
+    }),
   ]);
+  const open = tx.stage.kind === "OPEN";
+  const inStage = daysSince(tx.stageChangedAt);
+  const stuck = stuckLevel(tx);
   const edit = can(user, "requests", "EDIT");
   const waiting = awaitingAcceptance(tx);
   const isAssignee = tx.assigneeId === user.id;
@@ -114,7 +127,10 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
     ["الجهة الحكومية", tx.govEntity?.name],
     ["رقم الطلب على المنصة", tx.platformRef],
     ["الموظف المسؤول", tx.assignee && <span key="a">{tx.assignee.name}{waiting && <span className="block text-xs text-amber-700">بانتظار الاستلام</span>}</span>],
-    ["الموعد المستهدف", tx.dueDate && <span key="d" className={isOverdue(tx) ? "text-rose-600" : ""}>{formatDate(tx.dueDate)}{isOverdue(tx) && " (متأخرة)"}</span>],
+    ["الموعد المستهدف", tx.dueDate && <span key="d" className={isOverdue(tx) ? "text-rose-600" : ""}>{formatDate(tx.dueDate)}{isOverdue(tx) && " (متأخرة)"}
+      {tx.pausedDays > 0 && <span className="block text-xs text-sky-700">مُدِّد {daysAr(tx.pausedDays)} بسبب انتظار العميل</span>}</span>],
+    ["المدة المعيارية للخدمة", tx.serviceType?.slaDays ? daysAr(tx.serviceType.slaDays) : null],
+    ["في المرحلة الحالية منذ", open && <span key="st" className={stuck ? "font-semibold text-orange-700" : ""}>{daysAr(inStage)}{tx.stage.maxDays && <span className="text-xs text-neutral-500"> (الحد {daysAr(tx.stage.maxDays)})</span>}</span>],
     ["الأولوية", <Badge key="p" className={PRIORITY_STYLES[tx.priority]}>{PRIORITY_LABELS[tx.priority]}</Badge>],
     ["أتعاب المكتب", formatSAR(tx.fee)],
     ["الرسوم الحكومية", formatSAR(tx.govFees)],
@@ -131,7 +147,9 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {tx.confidential && <ConfidentialBadge />}
-            {tx.dueDate && tx.stage.kind === "OPEN" && tx.dueDate < new Date() && <OverdueBadge due={tx.dueDate} />}
+            {isOverdue(tx) && <OverdueBadge due={tx.dueDate!} />}
+            {open && tx.waitingSince && <WaitingBadge since={tx.waitingSince} />}
+            {stuck > 0 && <StuckBadge days={inStage} />}
             {tx.priority !== "NORMAL" && <Badge className={PRIORITY_STYLES[tx.priority]}>{PRIORITY_LABELS[tx.priority]}</Badge>}
             <StageBadge name={tx.stage.name} kind={tx.stage.kind} color={tx.stage.color} />
             <Link href={`/requests/all/${tx.id}/print`} className="btn-secondary !py-1.5"><Printer size={15} /> طباعة / PDF</Link>
@@ -166,6 +184,9 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
             </dl>
             {tx.description && <p className="mt-4 text-sm text-neutral-600 whitespace-pre-line border-t border-neutral-100 pt-4">{tx.description}</p>}
           </div>
+          {open && <WaitingCard txId={tx.id} since={tx.waitingSince} reason={tx.waitingReason} pausedDays={tx.pausedDays} canEdit={edit}
+            whatsapp={tx.waitingSince ? waitingWhatsapp(tx.company.client.phone, { clientName: tx.company.client.name, title: tx.title, txNo: txNumber(tx.number), reason: tx.waitingReason }) : null} />}
+          <StepsCard txId={tx.id} steps={tx.steps} canToggle={canComment} canEdit={edit} />
           {tx.serviceType && tx.serviceType.requiredDocs.length > 0 && tx.stage.kind === "OPEN" && (
             <RequiredDocsCard companyId={tx.company.id} clientId={tx.company.client.id} serviceId={tx.serviceType.id} serviceName={tx.serviceType.name}
               required={tx.serviceType.requiredDocs} canRequest={edit} />
@@ -186,7 +207,7 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
               <div className="grid gap-3 sm:grid-cols-2">
                 {edit && <Field label="المرحلة">
                   <select name="stageId" defaultValue={tx.stageId} disabled={waiting} className="input">
-                    {stages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                    {stages.map((s) => <option key={s.id} value={s.id}>{s.name}{s.id !== tx.stageId && (s.requirePlatformRef || s.requireOutput) ? ` (تتطلب ${[s.requirePlatformRef && "رقم المنصة", s.requireOutput && "مخرَجاً مرفوعاً"].filter(Boolean).join(" و")})` : ""}</option>)}
                   </select>
                 </Field>}
                 <Field label="مرفقات (حتى 3 ملفات PDF أو صور، 10 ميجا إجمالاً)">
@@ -257,6 +278,7 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
             canShare={edit && (isAssignee || can(user, "requests", "MANAGE"))}
           />
           <ExternalCard txId={tx.id} externals={tx.externals} canEdit={edit} open={tx.stage.kind === "OPEN"} />
+          <GovNotesCard txId={tx.id} notes={tx.govNotes} reasons={pastReasons.map((r) => r.reason)} canEdit={edit} entityName={tx.govEntity?.name} />
           {showRating && <RatingCard txId={tx.id} rating={rating} canRate={canRate} assigneeName={tx.assignee?.name} />}
           <TrackLinkCard txId={tx.id} url={tUrl} whatsapp={tWa} canEdit={edit} />
           <TxSurveyCard txId={tx.id} survey={tx.survey} canSend={canSendSurvey(user)}

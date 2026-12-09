@@ -11,6 +11,7 @@ import { notify } from "@/lib/notifications";
 import { checkPackageAfterTx } from "@/lib/client-service";
 import { MAX_FILE_BYTES, deleteStoredFile, detectType, saveFile } from "@/lib/storage";
 import { awaitingAcceptance, canSeeTx, isParticipant, pickAssignee } from "@/lib/transactions";
+import { resumeData, serviceDefaults, stageBlock } from "@/lib/tx-workflow";
 
 const MAX_COMMENT_FILES = 3;
 
@@ -59,6 +60,7 @@ export async function createTransaction(_prev: FormState, formData: FormData): P
   const tx = await db.transaction.create({
     data: {
       ...parsed.data,
+      ...(await serviceDefaults(db, parsed.data.serviceTypeId, parsed.data.dueDate)), // المدة المعيارية وخطوات العمل
       ...(await link()),
       assigneeId: assignee?.id ?? null,
       stageId: firstStage.id,
@@ -94,8 +96,15 @@ export async function updateTransaction(_prev: FormState, formData: FormData): P
   const id = String(formData.get("id"));
   const parsed = txSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: firstError(parsed.error) };
-  const tx = await db.transaction.findUnique({ where: { id }, select: { confidential: true, assigneeId: true, participants: { select: { userId: true } } } });
+  const tx = await db.transaction.findUnique({
+    where: { id }, select: { confidential: true, assigneeId: true, serviceTypeId: true, participants: { select: { userId: true } }, _count: { select: { steps: true } } },
+  });
   if (!tx || !canSeeTx(user, tx)) return { error: "المعاملة غير موجودة" };
+  // عند تحديد الخدمة لأول مرة أو تغييرها: تُنسخ خطوات عملها إن لم تكن للمعاملة خطوات
+  if (parsed.data.serviceTypeId && parsed.data.serviceTypeId !== tx.serviceTypeId && tx._count.steps === 0) {
+    const { steps } = await serviceDefaults(db, parsed.data.serviceTypeId, new Date());
+    if (steps) await db.txStep.createMany({ data: steps.create.map((x) => ({ ...x, transactionId: id })) });
+  }
   // الموعد المستهدف يتغيّر بطلب تأجيل، إلا لصاحب الإدارة الكاملة
   const { dueDate, ...data } = parsed.data;
   await db.transaction.update({ where: { id }, data: can(user, "requests", "MANAGE") ? { ...data, dueDate } : data });
@@ -120,7 +129,7 @@ export async function addTransactionEvent(_prev: FormState, formData: FormData):
   const edit = can(user, "requests", "EDIT");
   if (!edit && !isParticipant(user.id, tx)) return { error: "ليست لديك صلاحية التعليق على هذه المعاملة" };
   const stageChanged = edit && stageId !== "" && stageId !== tx.stageId;
-  const newStage = stageChanged ? await db.stage.findUnique({ where: { id: stageId }, select: { name: true } }) : null;
+  const newStage = stageChanged ? await db.stage.findUnique({ where: { id: stageId }, select: { name: true, requirePlatformRef: true, requireOutput: true } }) : null;
 
   // المرفقات: حتى 3 ملفات PDF أو صور، بإجمالي 10 ميجابايت
   const files = formData.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);
@@ -140,12 +149,18 @@ export async function addTransactionEvent(_prev: FormState, formData: FormData):
     return { error: "لا يمكن تغيير المرحلة قبل أن يستلم الموظف المسؤول المعاملة بتعهد" };
   }
   if (stageChanged && !newStage) return { error: "مرحلة غير صحيحة" };
+  if (stageChanged) {
+    const block = await stageBlock(db, tx, newStage!);
+    if (block) return { error: block };
+  }
+  // نقل المرحلة يعني استئناف العمل إن كانت بانتظار العميل
+  const resumed = stageChanged ? resumeData(tx) : null;
 
   const keys: string[] = [];
   try {
     for (const u of uploads) keys.push(await saveFile(u.buf, u.ext));
     await db.$transaction([
-      ...(stageChanged ? [db.transaction.update({ where: { id }, data: { stageId } })] : []),
+      ...(stageChanged ? [db.transaction.update({ where: { id }, data: { stageId, stageChangedAt: new Date(), ...resumed?.data } })] : []),
       db.transactionEvent.create({
         data: {
           transactionId: id, stageId: stageChanged ? stageId : null, note: note || null, external, userId: user.id,

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import PageHeader from "@/components/ui/PageHeader";
-import { TX_INCLUDE, isOverdue } from "@/components/TransactionsTable";
+import { TX_INCLUDE, TxFlowFlags, isOverdue } from "@/components/TransactionsTable";
+import { stuckLevel } from "@/lib/tx-workflow";
 import { requireSection } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { formatDate, txNumber } from "@/lib/format";
@@ -49,13 +50,14 @@ export default async function TrackingPage({ searchParams }: { searchParams: Pro
               {s.transactions.map((t) => (
                 <Link key={t.id} href={`/requests/all/${t.id}`}
                   style={{ borderRightColor: stageColor(s).solid }}
-                  className={`block rounded-lg border-r-4 bg-white p-3 shadow-sm hover:ring-2 hover:ring-brand-600/30 ${isOverdue(t) ? "outline-2 outline-red-500 -outline-offset-1" : ""}`}>
+                  className={`block rounded-lg border-r-4 bg-white p-3 shadow-sm hover:ring-2 hover:ring-brand-600/30 ${isOverdue(t) ? "outline-2 outline-red-500 -outline-offset-1" : stuckLevel({ ...t, stage: s }) ? "outline-2 outline-orange-500 -outline-offset-1" : t.waitingSince ? "opacity-75" : ""}`}>
                   <div className="flex items-center justify-between gap-1">
                     <span className="text-xs text-neutral-500" dir="ltr">{txNumber(t.number)}</span>
                     {t.priority !== "NORMAL" && <Badge className={PRIORITY_STYLES[t.priority]}>{PRIORITY_LABELS[t.priority]}</Badge>}
                   </div>
                   <div className="text-sm font-medium">{t.title}</div>
                   {(t.confidential || isOverdue(t)) && <div className="mt-1 flex flex-wrap gap-1">{t.confidential && <ConfidentialBadge />}{isOverdue(t) && <OverdueBadge due={t.dueDate!} />}</div>}
+                  <div className="mt-1 flex flex-wrap items-center gap-1"><TxFlowFlags t={t} /></div>
                   <div className="text-xs text-neutral-500 mt-1">{t.company.name}</div>
                   <div className="flex justify-between text-xs mt-2 text-neutral-500">
                     <span>{t.assignee?.name ?? "—"}{t.assignee && !t.acceptedAt && <span className="block text-amber-700">بانتظار الاستلام</span>}</span>

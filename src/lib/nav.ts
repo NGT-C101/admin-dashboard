@@ -67,6 +67,8 @@ export const SECTIONS: Section[] = [
       { slug: "tracking", title: "لوحة المتابعة" },
       { slug: "quotes", title: "عروض الأسعار" },
       { slug: "deliverables", title: "تسليم المخرجات" },
+      { slug: "gov-notes", title: "ملاحظات الجهات" },
+      { slug: "services", title: "مدد الخدمات وخطواتها" },
     ],
   },
   {

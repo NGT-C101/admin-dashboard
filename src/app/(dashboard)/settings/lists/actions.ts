@@ -17,15 +17,23 @@ const schema = z.object({
   readyForDelivery: z.string().optional().transform((v) => v === "on"),
   color: z.string().optional().transform((v) => (v && v in STAGE_PALETTE ? v : null)),
   govEntityId: z.string().optional().transform((v) => (v ? v : null)),
+  maxDays: z.string().optional().transform((v, ctx) => {
+    if (!v?.trim()) return null;
+    const n = Number(v);
+    if (!Number.isInteger(n) || n < 1 || n > 365) { ctx.addIssue({ code: "custom", message: "الحد الأقصى لأيام المرحلة من 1 إلى 365" }); return z.NEVER; }
+    return n;
+  }),
+  requirePlatformRef: z.string().optional().transform((v) => v === "on"),
+  requireOutput: z.string().optional().transform((v) => v === "on"),
 });
 
 export async function saveListItem(_prev: FormState, formData: FormData): Promise<FormState> {
   await requireAdmin();
   const parsed = schema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: firstError(parsed.error) };
-  const { list, id, kind, govEntityId, readyForDelivery, color, ...data } = parsed.data;
+  const { list, id, kind, govEntityId, readyForDelivery, color, maxDays, requirePlatformRef, requireOutput, ...data } = parsed.data;
   const full =
-    list === "stage" ? { ...data, kind: kind ?? "OPEN", readyForDelivery, color }
+    list === "stage" ? { ...data, kind: kind ?? "OPEN", readyForDelivery, color, maxDays, requirePlatformRef, requireOutput }
     : list === "serviceType" ? { ...data, govEntityId }
     : data;
 

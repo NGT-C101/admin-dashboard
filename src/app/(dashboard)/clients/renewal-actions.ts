@@ -1,6 +1,7 @@
 "use server";
 
 // خطة التجديدات: عرض سعر واحد للبنود المختارة، أو فتح معاملاتها دفعة واحدة؛ وعرض تجديد العقد
+import { serviceDefaults } from "@/lib/tx-workflow";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireSection } from "@/lib/auth";
@@ -58,10 +59,12 @@ export async function renewalTransactions(fd: FormData) {
   for (const i of todo) {
     const sid = svc(i);
     const assignee = await pickAssignee(db, sid);
+    const due = i.due > new Date() ? i.due : null;
     const tx = await db.transaction.create({
       data: {
+        ...(await serviceDefaults(db, sid, due)),
         title: i.title, companyId: i.companyId!, serviceTypeId: sid, govEntityId: services.find((s) => s.id === sid)?.govEntityId ?? null,
-        workerId: i.workerId ?? null, complianceId: i.complianceId ?? null, dueDate: i.due > new Date() ? i.due : null,
+        workerId: i.workerId ?? null, complianceId: i.complianceId ?? null, ...(due ? { dueDate: due } : {}),
         stageId: firstStage!.id, createdById: user.id, assigneeId: assignee?.id ?? null,
         events: { create: [
           { stageId: firstStage!.id, note: "تم إنشاء المعاملة من خطة التجديدات", userId: user.id },

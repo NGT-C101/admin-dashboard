@@ -6,7 +6,8 @@ import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { saveListItem } from "./actions";
 
-type Item = { id: string; name: string; order: number; active: boolean; kind?: string; govEntityId?: string | null; readyForDelivery?: boolean; color?: string | null };
+type Item = { id: string; name: string; order: number; active: boolean; kind?: string; govEntityId?: string | null; readyForDelivery?: boolean; color?: string | null;
+  maxDays?: number | null; requirePlatformRef?: boolean; requireOutput?: boolean };
 type ListKey = "serviceType" | "govEntity" | "stage";
 type Entity = { id: string; name: string };
 
@@ -37,6 +38,22 @@ function ItemFields({ list, item, nextOrder, entities, entityId }: {
         <select name="readyForDelivery" defaultValue={item?.readyForDelivery ? "on" : "off"} className="input w-auto" title="هل المخرجات جاهزة للتسليم في هذه المرحلة؟">
           <option value="off">—</option>
           <option value="on">جاهزة للتسليم</option>
+        </select>
+      )}
+      {list === "stage" && (item?.kind ?? "OPEN") === "OPEN" && (
+        <input name="maxDays" type="number" min={1} max={365} defaultValue={item?.maxDays ?? ""} placeholder="أقصى أيام" aria-label="الحد الأقصى لأيام المرحلة"
+          title="الحد الأقصى للبقاء في المرحلة بالأيام — بعده يُنبَّه المسؤول، وعند ضعفه المدير المباشر، وعند ثلاثة أضعافه الإدارة" className="input w-28" />
+      )}
+      {list === "stage" && (
+        <select name="requirePlatformRef" defaultValue={item?.requirePlatformRef ? "on" : "off"} className="input w-auto" aria-label="شرط رقم المنصة" title="لا يُسمح بالانتقال لهذه المرحلة قبل إدخال رقم الطلب على المنصة">
+          <option value="off">بلا شرط رقم المنصة</option>
+          <option value="on">تتطلب رقم المنصة</option>
+        </select>
+      )}
+      {list === "stage" && (
+        <select name="requireOutput" defaultValue={item?.requireOutput ? "on" : "off"} className="input w-auto" aria-label="شرط المخرجات" title="لا يُسمح بالانتقال لهذه المرحلة قبل رفع مستند مخرَج">
+          <option value="off">بلا شرط مخرجات</option>
+          <option value="on">تتطلب رفع مخرَج</option>
         </select>
       )}
       {list === "serviceType" && entities && (

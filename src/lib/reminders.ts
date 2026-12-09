@@ -10,6 +10,7 @@ import { getOpportunities } from "./opportunities";
 import { DAY_MS, dateKey, riyadhToday } from "./time";
 import { DOC_TYPE_LABELS } from "./documents";
 import { getTrainingSettings } from "./training";
+import { daysAr, daysSince, stuckLevel } from "./tx-workflow";
 
 export const REMINDER_HOUR = 8; // الساعة 8 صباحاً
 export const SOON_DAYS = 30; // المستندات والسجلات والعقود والإقامات: قبل 30 يوماً
@@ -62,7 +63,7 @@ async function transactions(today: Date) {
   const open = { stage: { kind: "OPEN" as const }, assigneeId: { not: null } };
   const select = { id: true, number: true, title: true, dueDate: true, assigneeId: true, confidential: true, assignee: { select: { name: true } } };
   const [overdue, dueTomorrow, notAccepted, readyWaiting] = await Promise.all([
-    db.transaction.findMany({ where: { ...open, dueDate: { lt: today } }, select, orderBy: { dueDate: "asc" } }),
+    db.transaction.findMany({ where: { ...open, dueDate: { lt: today }, waitingSince: null }, select, orderBy: { dueDate: "asc" } }),
     db.transaction.findMany({ where: { ...open, dueDate: { gte: tomorrow, lt: new Date(tomorrow.getTime() + DAY_MS) } }, select }),
     db.transaction.findMany({ where: { ...open, acceptedAt: null, updatedAt: { lt: new Date(Date.now() - DAY_MS) } }, select }),
     db.transaction.findMany({
@@ -88,6 +89,33 @@ async function transactions(today: Date) {
       deliverBox.add([t.assigneeId], { key: t.id, title: `${txNumber(t.number)} — ${t.title}: جاهزة ولم تُسلَّم للعميل منذ أكثر من 3 أيام`, href: href(t.id) });
   }
 
+  // التعثر في مرحلة: يتجاوز الحد الأقصى لأيامها → المسؤول، ضعفه → المدير المباشر، ثلاثة أضعافه → الإدارة الكاملة
+  const stuckBox = new Inbox(), waitBox = new Inbox();
+  const stuckRows = await db.transaction.findMany({
+    where: { stage: { kind: "OPEN", maxDays: { not: null } }, waitingSince: null },
+    select: { ...select, stageId: true, stageChangedAt: true, waitingSince: true, stage: { select: { name: true, kind: true, maxDays: true } } },
+  });
+  const managers = stuckRows.length ? await sectionUsers("requests", "MANAGE") : [];
+  for (const t of stuckRows) {
+    const level = stuckLevel(t);
+    if (!level) continue;
+    const d = daysSince(t.stageChangedAt);
+    const title = `${txNumber(t.number)} — ${t.title}: في مرحلة «${t.stage.name}» منذ ${daysAr(d)} (الحد ${daysAr(t.stage.maxDays!)})`;
+    for (let l = 1; l <= level; l++) {
+      if (!(await once(`tx-stuck:${t.id}:${t.stageId}:${t.stageChangedAt.getTime()}:${l}`))) continue;
+      const mgr = t.assigneeId ? await managerUserOf(t.assigneeId) : null;
+      const to = l === 1 ? [t.assigneeId ?? managers[0]] : l === 2 ? [mgr ?? managers[0]] : t.confidential ? [] : managers;
+      stuckBox.add(to.filter((x): x is string => !!x), { key: t.id, title: l === 1 ? title : `تصعيد: ${title}${t.assignee ? ` — ${t.assignee.name}` : ""}`, href: href(t.id) });
+    }
+  }
+  // بانتظار العميل: تذكير المسؤول كل 3 أيام بمتابعة العميل
+  const waitingRows = await db.transaction.findMany({ where: { ...open, waitingSince: { lt: new Date(Date.now() - 3 * DAY_MS) } }, select: { ...select, waitingSince: true, waitingReason: true } });
+  for (const t of waitingRows) {
+    const d = daysSince(t.waitingSince!);
+    if (await once(`tx-waiting:${t.id}:${t.waitingSince!.getTime()}:${Math.floor(d / 3)}`))
+      waitBox.add([t.assigneeId], { key: t.id, title: `${txNumber(t.number)} — ${t.title}: بانتظار العميل منذ ${daysAr(d)}${t.waitingReason ? ` (${t.waitingReason})` : ""}`, href: href(t.id) });
+  }
+
   // ملخص للمدير المباشر: المتأخرات غير السرية لفريقه (لمن لديه صلاحية عرض المعاملات)
   const viewers = new Set(await sectionUsers("requests", "VIEW"));
   const byAssignee = new Map<string, typeof overdue>();
@@ -103,7 +131,9 @@ async function transactions(today: Date) {
     (await deliver(soon, "TRANSACTION", (n) => `${plural(n, ["معاملة", "معاملتان", "معاملات", "معاملة"])} موعدها غداً`, "/requests/all?assignee=me")) +
     (await deliver(accept, "TRANSACTION", (n) => `${plural(n, ["معاملة", "معاملتان", "معاملات", "معاملة"])} بانتظار استلامك بتعهد`, "/requests/all?status=accept")) +
     (await deliver(deliverBox, "TRANSACTION", (n) => `${plural(n, ["معاملة جاهزة", "معاملتان جاهزتان", "معاملات جاهزة", "معاملة جاهزة"])} لم تُسلَّم للعميل بعد`, "/requests/deliverables?mine=1")) +
-    (await deliver(team, "TRANSACTION", () => "معاملات متأخرة لدى فريقك", "/requests/all?status=overdue"))
+    (await deliver(team, "TRANSACTION", () => "معاملات متأخرة لدى فريقك", "/requests/all?status=overdue")) +
+    (await deliver(stuckBox, "TRANSACTION", (n) => `${plural(n, ["معاملة متعثرة", "معاملتان متعثرتان", "معاملات متعثرة", "معاملة متعثرة"])} في مرحلتها`, "/requests/all?status=stuck")) +
+    (await deliver(waitBox, "TRANSACTION", (n) => `${plural(n, ["معاملة", "معاملتان", "معاملات", "معاملة"])} بانتظار العميل — يرجى متابعته`, "/requests/all?status=waiting&assignee=me"))
   );
 }
 

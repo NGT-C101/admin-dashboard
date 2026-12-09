@@ -40,7 +40,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
 
   const [overdueTx, clientAlerts, myFollowUps, hrAlerts, me,
     pendingApprovals, myUpcoming, draftPayroll, awaitingDelivery, toAccept, toDecide, lettersQueue, lettersAssigned, myCustodyAck, purchaseQueue, advanceQueue, myViolations, violationQueue, goalsToAgree, lowSurveys, contentReview, myContent] = await Promise.all([
-    db.transaction.count({ where: { ...open, dueDate: { lt: new Date() } } }),
+    db.transaction.count({ where: { ...open, dueDate: { lt: new Date() }, waitingSince: null } }),
     getClientAlerts(),
     db.interaction.count({ where: { assigneeId: user.id, followUpDone: false, followUpAt: { not: null, lte: endOfToday() } } }),
     getHrAlerts(),

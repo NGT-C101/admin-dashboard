@@ -67,7 +67,7 @@ export default async function HomeNx({ user, sp, actions }: { user: CurrentUser;
       db.transaction.count({ where: { AND: [scope, { createdAt: inRange(start, end), company: { client: { createdAt: inRange(start, end) } } }] } }),
       db.transaction.groupBy({ by: ["govEntityId"], where: { AND: [scope, { createdAt: inRange(start, end) }] }, _count: true }),
       db.transaction.groupBy({ by: ["govEntityId"], where: { AND: [scope, { createdAt: inRange(prevStart, start) }] }, _count: true }),
-      db.transaction.findMany({ where: { AND: [scope, { stage: { kind: "OPEN" }, dueDate: { lt: new Date() } }] }, select: { govEntity: { select: { name: true } } } }),
+      db.transaction.findMany({ where: { AND: [scope, { stage: { kind: "OPEN" }, dueDate: { lt: new Date() }, waitingSince: null }] }, select: { govEntity: { select: { name: true } } } }),
       db.transaction.count({ where: { AND: [scope, { stage: { kind: "OPEN" }, assigneeId: { not: null }, acceptedAt: null }] } }),
       doneIn(start, end), doneIn(prevStart, start), doneIn(weekStart, new Date(today.getTime() + DAY_MS)),
       db.transaction.count({ where: { AND: [scope, { stage: { kind: "OPEN" } }] } }),

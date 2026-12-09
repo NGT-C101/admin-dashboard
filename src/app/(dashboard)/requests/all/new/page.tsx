@@ -6,6 +6,8 @@ import { db } from "@/lib/db";
 import { createTransaction } from "../../actions";
 import TransactionFields, { loadTxOptions } from "../../fields";
 import RequiredDocsHint from "@/components/clients/RequiredDocsHint";
+import TxServiceHint from "@/components/TxServiceHint";
+import { txNumber } from "@/lib/format";
 import { validDocTypesByCompany } from "@/lib/client-service";
 
 export default async function NewTransactionPage({
@@ -16,9 +18,15 @@ export default async function NewTransactionPage({
   const clip = (v: string | undefined, n: number) => v?.slice(0, n);
   const options = await loadTxOptions(db, clientId);
   // المستندات المطلوبة لكل خدمة وما هو متوفر لكل شركة (للتلميح الفوري)
-  const [reqDocs, available] = await Promise.all([
+  const [reqDocs, available, slaRows, openTx] = await Promise.all([
     db.serviceType.findMany({ where: { active: true, requiredDocs: { isEmpty: false } }, select: { id: true, requiredDocs: true } }),
     validDocTypesByCompany(options.companies.map((c) => c.id)),
+    db.serviceType.findMany({ where: { active: true, slaDays: { not: null } }, select: { id: true, slaDays: true } }),
+    // المعاملات الجارية (للتنبيه عند فتح معاملة مكررة لنفس الشركة والخدمة)
+    db.transaction.findMany({
+      where: { stage: { kind: "OPEN" }, serviceTypeId: { not: null }, companyId: { in: options.companies.map((c) => c.id) } },
+      select: { id: true, number: true, title: true, companyId: true, serviceTypeId: true }, take: 3000,
+    }),
   ]);
 
   return (
@@ -36,6 +44,8 @@ export default async function NewTransactionPage({
             {dealId && <input type="hidden" name="dealId" value={dealId} />}
             <TransactionFields options={options} companyId={companyId}
               preset={{ title: clip(title, 200), description: clip(description, 2000), serviceId: clip(serviceId, 40) }} />
+            <TxServiceHint sla={Object.fromEntries(slaRows.map((s) => [s.id, s.slaDays!]))}
+              open={openTx.map((t) => ({ id: t.id, no: txNumber(t.number), title: t.title, companyId: t.companyId, serviceTypeId: t.serviceTypeId! }))} />
             <RequiredDocsHint required={Object.fromEntries(reqDocs.map((s) => [s.id, s.requiredDocs]))} available={available} />
           </ActionForm>
         )}
