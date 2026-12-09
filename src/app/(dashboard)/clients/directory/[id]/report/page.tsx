@@ -14,6 +14,9 @@ import { db } from "@/lib/db";
 import { visibleTxWhere } from "@/lib/transactions";
 import { DOC_TYPE_LABELS } from "@/lib/documents";
 import { formatDate, txNumber } from "@/lib/format";
+import { companyItems, complianceScore } from "@/lib/compliance";
+import { riyadhToday } from "@/lib/time";
+import { WORKER_DOCS, nearestExpiry } from "@/lib/workers";
 
 // حدود الشهر بتوقيت السعودية
 function monthRange(m: string) {
@@ -39,11 +42,11 @@ export default async function ClientReport({ params, searchParams }: {
   const month = /^\d{4}-\d{2}$/.test(sp.month ?? "") ? sp.month! : currentMonth();
   const { start, end } = monthRange(month);
 
-  const client = await db.client.findUnique({ where: { id }, include: { companies: { orderBy: { name: "asc" } } } });
+  const client = await db.client.findUnique({ where: { id }, include: { companies: { orderBy: { name: "asc" }, include: { compliance: true, branches: true } } } });
   if (!client) notFound();
   const txWhere = { company: { clientId: id } };
 
-  const [txs, created, completedEvents, interactions, contracts, alerts] = await Promise.all([
+  const [txs, created, completedEvents, interactions, contracts, alerts, workers] = await Promise.all([
     // المعاملات اللي حصل فيها أي حاجة الشهر ده أو لسه جارية
     db.transaction.findMany({
       where: { ...txWhere, AND: [visibleTxWhere(user), { OR: [{ stage: { kind: "OPEN" } }, { events: { some: { createdAt: { gte: start, lt: end } } } }] }] },
@@ -62,8 +65,21 @@ export default async function ClientReport({ params, searchParams }: {
     db.interaction.findMany({ where: { clientId: id, occurredAt: { gte: start, lt: end } }, orderBy: { occurredAt: "asc" } }),
     db.contract.findMany({ where: { clientId: id, cancelledAt: null }, orderBy: { startDate: "desc" }, include: { company: { select: { name: true } } } }),
     getClientAlerts({ clientId: id }),
+    db.companyWorker.findMany({
+      where: { company: { clientId: id }, status: { in: ["ACTIVE", "VACATION", "ABSCONDED"] }, OR: WORKER_DOCS.filter(([k]) => k !== "passportExpiry").map(([k]) => ({ [k]: { lte: new Date(Date.now() + 61 * 86400000) } })) },
+      select: { id: true, name: true, iqamaNumber: true, iqamaExpiry: true, workPermitExpiry: true, insuranceExpiry: true, passportExpiry: true, company: { select: { name: true } }, transactions: { where: { stage: { kind: "OPEN" } }, select: { id: true }, take: 1 } },
+      take: 200,
+    }),
   ]);
   const open = txs.filter((t) => t.stage.kind === "OPEN").length;
+  const today = riyadhToday();
+  const cos = client.companies.map((co) => {
+    const items = companyItems(co, co.compliance, today);
+    return { co, score: complianceScore(items.map((i) => i.state)), issues: items.filter((i) => i.state === "expired" || i.state === "soon" || i.state === "missing") };
+  });
+  const horizon = new Date(today.getTime() + 61 * 86400000);
+  const branchIssues = client.companies.flatMap((co) => co.branches.flatMap((b) =>
+    ([[b.crExpiry, "السجل الفرعي"], [b.licenseExpiry, "رخصة البلدية"]] as const).filter(([d]) => d && d <= horizon).map(([d, l]) => ({ id: `${b.id}${l}`, text: `${l} — ${b.name} (${co.name})`, d: d! }))));
   const liveContracts = contracts.filter((c) => ["active", "ending"].includes(contractState(c)));
 
   const H = ({ children }: { children: React.ReactNode }) => (
@@ -126,7 +142,7 @@ export default async function ClientReport({ params, searchParams }: {
         <H>حالة المنشآت</H>
         <table className="w-full text-sm border-collapse">
           <thead><tr className="bg-neutral-100 text-right">
-            <th className="p-2">المنشأة</th><th className="p-2">السجل التجاري</th><th className="p-2">انتهاء السجل</th><th className="p-2">النطاق</th><th className="p-2">السعودة</th>
+            <th className="p-2">المنشأة</th><th className="p-2">السجل التجاري</th><th className="p-2">انتهاء السجل</th><th className="p-2">النطاق</th><th className="p-2">السعودة</th><th className="p-2">الامتثال</th>
           </tr></thead>
           <tbody>
             {client.companies.map((co) => {
@@ -141,12 +157,47 @@ export default async function ClientReport({ params, searchParams }: {
                   </td>
                   <td className="p-2"><NitaqatBadge value={co.nitaqat} /></td>
                   <td className="p-2">{rate === null ? "—" : `${rate}%`}</td>
+                  <td className="p-2 font-semibold">{(() => { const sc = cos.find((x) => x.co.id === co.id)?.score; return sc == null ? "—" : <span className={sc >= 80 ? "text-emerald-700" : sc >= 50 ? "text-amber-700" : "text-rose-700"}>{sc}%</span>; })()}</td>
                 </tr>
               );
             })}
-            {client.companies.length === 0 && <tr><td colSpan={5} className="p-2 text-neutral-500">لا توجد منشآت مسجّلة</td></tr>}
+            {client.companies.length === 0 && <tr><td colSpan={6} className="p-2 text-neutral-500">لا توجد منشآت مسجّلة</td></tr>}
           </tbody>
         </table>
+
+        <H>الالتزامات النظامية</H>
+        {cos.every((x) => x.issues.length === 0) && branchIssues.length === 0 ? <p className="text-emerald-700">✅ جميع الرخص والشهادات المسجّلة سارية.</p> : (
+          <ul className="space-y-1 text-sm">
+            {cos.flatMap((x) => x.issues.map((i) => (
+              <li key={`${x.co.id}${i.key}`} className={`rounded px-3 py-1.5 ${i.state === "expired" ? "bg-rose-50 text-rose-800" : i.state === "soon" ? "bg-amber-50 text-amber-900" : "bg-neutral-50 text-neutral-700"}`}>
+                <b>{i.title}</b> — {x.co.name} — {i.state === "missing" ? "غير مسجّل لدينا (يرجى تزويدنا به)" : `${formatDate(i.view?.expiryDate)} · ${i.state === "expired" ? "منتهٍ ويحتاج إلى تجديد" : "ينتهي قريباً"}`}
+              </li>
+            )))}
+            {branchIssues.map((b) => <li key={b.id} className={`rounded px-3 py-1.5 ${b.d < today ? "bg-rose-50 text-rose-800" : "bg-amber-50 text-amber-900"}`}><b>{b.text}</b> — {formatDate(b.d)}</li>)}
+          </ul>
+        )}
+
+        {workers.length > 0 && (
+          <>
+            <H>وثائق العمالة التي تتطلب التجديد</H>
+            <table className="w-full text-sm border-collapse">
+              <thead><tr className="bg-neutral-100 text-right"><th className="p-2">العامل</th><th className="p-2">المنشأة</th><th className="p-2">الوثيقة</th><th className="p-2">الانتهاء</th></tr></thead>
+              <tbody>
+                {workers.map((w) => {
+                  const n = nearestExpiry(w)!;
+                  return (
+                    <tr key={w.id} className="border-b border-neutral-100 break-inside-avoid">
+                      <td className="p-2">{w.name}{w.iqamaNumber && <span className="block text-xs text-neutral-500" dir="ltr">{w.iqamaNumber}</span>}</td>
+                      <td className="p-2">{w.company.name}</td>
+                      <td className="p-2">{n.label}</td>
+                      <td className={`p-2 ${n.date < today ? "text-rose-700 font-semibold" : "text-amber-700"}`}>{formatDate(n.date)}{w.transactions.length > 0 && <span className="block text-xs text-emerald-700">قيد التجديد لدينا</span>}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </>
+        )}
 
         <H>مستندات وشهادات تتطلب المتابعة</H>
         {alerts.documents.length === 0 ? <p className="text-emerald-700">✅ جميع المستندات سارية.</p> : (

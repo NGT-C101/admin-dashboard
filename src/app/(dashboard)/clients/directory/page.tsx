@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
-import { FileDown, FileUp, Handshake, HeartPulse, LayoutGrid, List, MessageCircle, Sparkles, Wallet } from "lucide-react";
+import { Copy, FileDown, FileUp, Handshake, HeartPulse, LayoutGrid, List, MessageCircle, Sparkles, Wallet } from "lucide-react";
 import OrgSquare from "@/components/clients/OrgSquare";
 import OrgTile from "@/components/clients/OrgTile";
 import Kpi from "@/components/ui/Kpi";
@@ -87,6 +87,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
           {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
           <a href="/api/export/clients" className="btn-secondary"><FileDown size={16} /> تصدير Excel</a>
           {can(user, "clients", "EDIT") && <Link href="/clients/import" className="btn-secondary"><FileUp size={16} /> استيراد</Link>}
+          {can(user, "clients", "MANAGE") && <Link href="/clients/duplicates" className="btn-secondary"><Copy size={16} /> المكررون</Link>}
         </>
       } />
 

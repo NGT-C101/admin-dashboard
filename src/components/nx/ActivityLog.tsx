@@ -9,7 +9,7 @@ export type ActivityItem = { id: string; kind: string; title: string; sub?: stri
 const norm = (s: string) => s.replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").toLowerCase();
 const TONE: Record<string, string> = { ok: "var(--nx-ok)", bad: "var(--nx-bad)", gold: "var(--nx-gold)", muted: "var(--nx-faint)" };
 
-export default function ActivityLog({ items, kinds, placeholder, empty = "لا يوجد نشاط مسجّل" }: { items: ActivityItem[]; kinds: string[]; placeholder: string; empty?: string }) {
+export default function ActivityLog({ items, kinds, placeholder, empty = "لا يوجد نشاط مسجّل", limit = 40, wide }: { items: ActivityItem[]; kinds: string[]; placeholder: string; empty?: string; limit?: number; wide?: boolean }) {
   const [q, setQ] = useState("");
   const [kind, setKind] = useState<string | null>(null);
   const list = useMemo(() => items.filter((i) => (!kind || i.kind === kind) && (!q || norm(`${i.title} ${i.sub ?? ""} ${i.kind}`).includes(norm(q)))), [items, q, kind]);
@@ -30,8 +30,8 @@ export default function ActivityLog({ items, kinds, placeholder, empty = "لا �
         </div>
       </div>
       {list.length === 0 ? <p className="py-6 text-center text-sm text-[var(--nx-faint)]">{items.length ? "لا توجد نتائج" : empty}</p> : (
-        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {list.slice(0, 40).map((i) => {
+        <ul className={`grid grid-cols-1 gap-2 ${wide ? "" : "sm:grid-cols-2"}`}>
+          {list.slice(0, limit).map((i) => {
             const body = (
               <>
                 <span className="mt-1.5 size-2 shrink-0 rounded-full" style={{ background: TONE[i.tone ?? "muted"] }} aria-hidden="true" />

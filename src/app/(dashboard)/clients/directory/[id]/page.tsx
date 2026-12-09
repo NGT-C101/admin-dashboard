@@ -33,10 +33,12 @@ import { DEAL_STAGE_LABELS, DEAL_STAGE_STYLES, dealCode } from "@/lib/deals";
 import { createCompany, updateClient } from "../../actions";
 import { ClientFields, CompanyFields } from "../../fields";
 import RepsSection from "@/components/clients/RepsSection";
+import ActivityLog from "@/components/nx/ActivityLog";
+import { clientTimeline } from "@/lib/client-timeline";
 import { clientFormOptions } from "@/lib/client-ops";
 import { riyadhToday } from "@/lib/time";
 
-const TABS = ["overview", "representatives", "companies", "documents", "contracts", "communications", "transactions"] as const;
+const TABS = ["overview", "timeline", "representatives", "companies", "documents", "contracts", "communications", "transactions"] as const;
 
 export default async function ClientPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
@@ -81,6 +83,7 @@ export default async function ClientPage({ params, searchParams }: {
 
       <Tabs base={base} current={tab} tabs={[
         { key: "overview", label: "نظرة عامة" },
+        { key: "timeline", label: "السجل الزمني" },
         { key: "representatives", label: "المفوّضون", count: client._count.representatives },
         { key: "companies", label: "الشركات", count: client.companies.length },
         { key: "documents", label: "المستندات", count: client._count.documents },
@@ -90,6 +93,7 @@ export default async function ClientPage({ params, searchParams }: {
       ]} />
 
       {tab === "overview" && <Overview />}
+      {tab === "timeline" && <Timeline />}
       {tab === "representatives" && <Representatives />}
       {tab === "companies" && <Companies />}
       {tab === "documents" && <Documents />}
@@ -98,6 +102,16 @@ export default async function ClientPage({ params, searchParams }: {
       {tab === "transactions" && <Transactions />}
     </div>
   );
+
+  async function Timeline() {
+    const { items, kinds } = await clientTimeline(id, user);
+    return (
+      <div className="nx nx-frame space-y-3">
+        <div className="flex items-center gap-2"><h2 className="nx-h">كل ما جرى مع العميل</h2><span className="nx-label ms-auto">{items.length} حدثاً</span></div>
+        <ActivityLog items={items} kinds={kinds} limit={500} wide placeholder="ابحث في المعاملات والتواصل والعروض والصفقات والمستندات…" />
+      </div>
+    );
+  }
 
   async function Representatives() {
     const reps = await db.clientRepresentative.findMany({ where: { clientId: id }, include: { company: { select: { id: true, name: true } } }, orderBy: [{ primary: "desc" }, { name: "asc" }] });

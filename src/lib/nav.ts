@@ -52,6 +52,7 @@ export const SECTIONS: Section[] = [
       { slug: "contracts", title: "العقود والاتفاقيات" },
       { slug: "communications", title: "سجل التواصل والمتابعات" },
       { slug: "alerts", title: "التنبيهات والمواعيد" },
+      { slug: "analytics", title: "تحليلات العملاء" },
     ],
   },
   {
