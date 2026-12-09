@@ -54,7 +54,8 @@ export default async function CompaniesPage({ searchParams }: { searchParams: Pr
 
   return (
     <div className="space-y-6">
-      <PageHeader title="الشركات" crumbs={[{ label: "العملاء", href: "/clients/directory" }, { label: "الشركات" }]} />
+      <PageHeader title="الشركات" crumbs={[{ label: "العملاء", href: "/clients/directory" }, { label: "الشركات" }]}
+        actions={<Link href="/clients/required-docs" className="btn-secondary !py-1.5">المستندات المطلوبة لكل خدمة</Link>} />
 
       {can(user, "clients", "EDIT") && <Collapsible label="إضافة شركة جديدة">
         {clients.length === 0 ? (

@@ -8,6 +8,7 @@ import { db } from "@/lib/db";
 import { type FormState, firstError, optionalDate, optionalMoney, optionalText } from "@/lib/forms";
 import { txNumber } from "@/lib/format";
 import { notify } from "@/lib/notifications";
+import { checkPackageAfterTx } from "@/lib/client-service";
 import { MAX_FILE_BYTES, deleteStoredFile, detectType, saveFile } from "@/lib/storage";
 import { awaitingAcceptance, canSeeTx, isParticipant, pickAssignee } from "@/lib/transactions";
 
@@ -79,6 +80,7 @@ export async function createTransaction(_prev: FormState, formData: FormData): P
       title: `أُسندت إليك المعاملة ${txNumber(tx.number)} — بانتظار استلامك`, body: tx.title,
     });
   }
+  await checkPackageAfterTx(tx.companyId, user.id);
   const dealId = String(formData.get("dealId") ?? "");
   if (dealId) {
     const company = await db.company.findUnique({ where: { id: tx.companyId }, select: { clientId: true } });

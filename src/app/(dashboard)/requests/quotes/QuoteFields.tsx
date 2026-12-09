@@ -1,7 +1,7 @@
 "use client";
 
 // حقول عرض السعر: العميل، الصلاحية، البنود بحساب مباشر للإجمالي والضريبة
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import ClientCompanyPicker from "@/components/ClientCompanyPicker";
 import DateField from "@/components/ui/DateField";
@@ -20,7 +20,12 @@ const money = (v: number) => v.toLocaleString("en-US", { minimumFractionDigits: 
 const num = (v: string) => (/^\d+(\.\d+)?$/.test(v.trim()) ? Number(v) : 0);
 const emptyRow = () => ({ key: Math.random(), description: "", quantity: "1", unitPrice: "", serviceTypeId: "" });
 
-export default function QuoteFields({ clients, services, draft }: { clients: Client[]; services: Service[]; draft: QuoteDraft }) {
+export default function QuoteFields({ clients, services, draft, special = {} }: {
+  clients: Client[]; services: Service[]; draft: QuoteDraft;
+  special?: Record<string, Record<string, number>>; // الأسعار الخاصة: عميل ← خدمة ← سعر
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  const clientNow = () => box.current?.querySelector<HTMLSelectElement>('select[name="clientId"]')?.value ?? "";
   const [rows, setRows] = useState(() =>
     draft.items.length
       ? draft.items.map((i) => ({ key: Math.random(), ...i, serviceTypeId: i.serviceTypeId ?? "" }))
@@ -28,17 +33,22 @@ export default function QuoteFields({ clients, services, draft }: { clients: Cli
   );
   const set = (key: number, patch: Partial<ReturnType<typeof emptyRow>>) =>
     setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
-  // اختيار خدمة من الكتالوج يملأ الوصف إن كان فارغاً
+  // اختيار خدمة من الكتالوج يملأ الوصف إن كان فارغاً، والسعر الخاص المتفق عليه مع العميل إن وُجد
   const pickService = (key: number, id: string) => {
     const s = services.find((x) => x.id === id);
-    setRows((rs) => rs.map((r) => (r.key === key ? { ...r, serviceTypeId: id, description: r.description || (s?.name ?? "") } : r)));
+    const sp = special[clientNow()]?.[id];
+    setRows((rs) => rs.map((r) => (r.key === key ? {
+      ...r, serviceTypeId: id, description: r.description || (s?.name ?? ""),
+      unitPrice: sp != null && (!r.unitPrice.trim() || r.serviceTypeId !== id) ? String(sp) : r.unitPrice,
+    } : r)));
   };
+  const [, rerender] = useState(0);
   const lines = rows.map((r) => ({ quantity: num(r.quantity), unitPrice: num(r.unitPrice) }));
   const totals = quoteTotals(lines);
   const groups = Object.entries(Object.groupBy(services, (s) => s.group));
 
   return (
-    <div className="space-y-6">
+    <div ref={box} className="space-y-6" onChange={(e) => { if ((e.target as HTMLElement).getAttribute("name") === "clientId") rerender((n) => n + 1); }}>
       {draft.id && <input type="hidden" name="id" value={draft.id} />}
       <FieldGrid>
         <ClientCompanyPicker clients={clients} clientId={draft.clientId} companyId={draft.companyId} />
@@ -78,7 +88,12 @@ export default function QuoteFields({ clients, services, draft }: { clients: Cli
                   </td>
                   <td><input name="item_desc" value={r.description} onChange={(e) => set(r.key, { description: e.target.value })} className="input min-w-56" aria-label={`وصف البند ${i + 1}`} /></td>
                   <td><input name="item_qty" value={r.quantity} onChange={(e) => set(r.key, { quantity: e.target.value })} inputMode="decimal" dir="ltr" className="input" aria-label={`كمية البند ${i + 1}`} /></td>
-                  <td><input name="item_price" value={r.unitPrice} onChange={(e) => set(r.key, { unitPrice: e.target.value })} inputMode="decimal" dir="ltr" placeholder="0.00" className="input" aria-label={`سعر البند ${i + 1}`} /></td>
+                  <td>
+                    <input name="item_price" value={r.unitPrice} onChange={(e) => set(r.key, { unitPrice: e.target.value })} inputMode="decimal" dir="ltr" placeholder="0.00" className="input" aria-label={`سعر البند ${i + 1}`} />
+                    {r.serviceTypeId && special[clientNow()]?.[r.serviceTypeId] != null && (
+                      <span className="mt-0.5 block text-[11px] text-emerald-700">سعر خاص للعميل: {special[clientNow()][r.serviceTypeId]}</span>
+                    )}
+                  </td>
                   <td dir="ltr" className="text-right font-semibold tabular-nums">{money(lineTotal(lines[i]))}</td>
                   <td>
                     <button type="button" onClick={() => setRows((rs) => (rs.length > 1 ? rs.filter((x) => x.key !== r.key) : rs))}

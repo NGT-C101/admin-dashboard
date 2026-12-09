@@ -37,8 +37,14 @@ import ActivityLog from "@/components/nx/ActivityLog";
 import { clientTimeline } from "@/lib/client-timeline";
 import { clientFormOptions } from "@/lib/client-ops";
 import { riyadhToday } from "@/lib/time";
+import PackageMeter from "@/components/clients/PackageMeter";
+import ConfirmForm from "@/components/ui/ConfirmForm";
+import { Field, FieldGrid } from "@/components/ui/Field";
+import { packageUsage } from "@/lib/client-service";
+import { COMPLAINT_SEVERITY_LABELS, COMPLAINT_SEVERITY_STYLES, COMPLAINT_STATUS_LABELS, COMPLAINT_STATUS_STYLES, complaintCode } from "@/lib/client-service-labels";
+import { deletePrice, savePrice } from "../../price-actions";
 
-const TABS = ["overview", "timeline", "representatives", "companies", "documents", "contracts", "communications", "transactions"] as const;
+const TABS = ["overview", "timeline", "representatives", "companies", "documents", "contracts", "communications", "complaints", "transactions"] as const;
 
 export default async function ClientPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
@@ -56,7 +62,7 @@ export default async function ClientPage({ params, searchParams }: {
       companies: { orderBy: { createdAt: "asc" }, include: { _count: { select: { transactions: true, documents: true } } } },
       referredBy: { select: { id: true, name: true } },
       referrals: { select: { id: true, name: true, status: true }, orderBy: { createdAt: "desc" } },
-      _count: { select: { documents: true, contracts: true, interactions: true, representatives: true } },
+      _count: { select: { documents: true, contracts: true, interactions: true, representatives: true, complaints: { where: { status: { not: "RESOLVED" } } } } },
     },
   });
   if (!client) notFound();
@@ -89,6 +95,7 @@ export default async function ClientPage({ params, searchParams }: {
         { key: "documents", label: "المستندات", count: client._count.documents },
         { key: "contracts", label: "العقود", count: client._count.contracts },
         { key: "communications", label: "التواصل", count: client._count.interactions },
+        { key: "complaints", label: "الشكاوى", count: client._count.complaints || undefined },
         { key: "transactions", label: "المعاملات", count: txCount },
       ]} />
 
@@ -99,6 +106,7 @@ export default async function ClientPage({ params, searchParams }: {
       {tab === "documents" && <Documents />}
       {tab === "contracts" && <Contracts />}
       {tab === "communications" && <Communications />}
+      {tab === "complaints" && <Complaints />}
       {tab === "transactions" && <Transactions />}
     </div>
   );
@@ -109,6 +117,80 @@ export default async function ClientPage({ params, searchParams }: {
       <div className="nx nx-frame space-y-3">
         <div className="flex items-center gap-2"><h2 className="nx-h">كل ما جرى مع العميل</h2><span className="nx-label ms-auto">{items.length} حدثاً</span></div>
         <ActivityLog items={items} kinds={kinds} limit={500} wide placeholder="ابحث في المعاملات والتواصل والعروض والصفقات والمستندات…" />
+      </div>
+    );
+  }
+
+  async function Complaints() {
+    const rows = await db.clientComplaint.findMany({ where: { clientId: id }, orderBy: [{ status: "asc" }, { createdAt: "desc" }], include: { assignee: { select: { name: true } } } });
+    const today = riyadhToday();
+    return (
+      <div className="card space-y-3 p-5">
+        <div className="flex items-center gap-2">
+          <h2 className="font-semibold">شكاوى العميل</h2>
+          {can(user, "clients", "EDIT") && <Link href={`/clients/complaints?clientId=${id}`} className="link ms-auto text-sm">+ تسجيل شكوى</Link>}
+        </div>
+        {rows.length === 0 ? <p className="text-sm text-neutral-500">لا توجد شكاوى مسجّلة لهذا العميل.</p> : (
+          <ul className="divide-y divide-neutral-100 text-sm">
+            {rows.map((c) => (
+              <li key={c.id} className="flex flex-wrap items-center gap-2 py-2">
+                <Link href={`/clients/complaints/${c.id}`} className="link" dir="ltr">{complaintCode(c.number)}</Link>
+                <span className="min-w-40 flex-1 font-medium">{c.subject}</span>
+                <Badge className={COMPLAINT_SEVERITY_STYLES[c.severity]}>{COMPLAINT_SEVERITY_LABELS[c.severity]}</Badge>
+                <Badge className={COMPLAINT_STATUS_STYLES[c.status]}>{COMPLAINT_STATUS_LABELS[c.status]}</Badge>
+                <span className={`text-xs ${c.status !== "RESOLVED" && c.dueAt && c.dueAt < today ? "text-rose-600" : "text-neutral-500"}`}>
+                  {[c.assignee?.name, c.status === "RESOLVED" ? `حُلّت ${formatDate(c.resolvedAt)}` : c.dueAt && `الموعد ${formatDate(c.dueAt)}`].filter(Boolean).join(" · ")}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    );
+  }
+
+  // الباقة الشهرية والأسعار الخاصة المتفق عليها
+  async function ServiceCard() {
+    const [usage, prices, services] = await Promise.all([
+      packageUsage({ clientId: id }),
+      db.clientPrice.findMany({ where: { clientId: id }, include: { serviceType: { select: { name: true } } }, orderBy: { serviceType: { name: "asc" } } }),
+      can(user, "clients", "MANAGE") ? db.serviceType.findMany({ where: { active: true }, select: { id: true, name: true }, orderBy: { order: "asc" } }) : [],
+    ]);
+    const manage = can(user, "clients", "MANAGE");
+    if (!usage.length && !prices.length && !manage) return null;
+    return (
+      <div className="card space-y-4 p-5">
+        <h2 className="font-semibold">الباقة والأسعار الخاصة</h2>
+        {usage.map((u) => <PackageMeter key={u.contractId} u={u} link />)}
+        {prices.length > 0 ? (
+          <ul className="divide-y divide-neutral-100 text-sm">
+            {prices.map((p) => (
+              <li key={p.id} className="flex flex-wrap items-center gap-2 py-2">
+                <span className="font-medium">{p.serviceType.name}</span>
+                <span dir="ltr" className="tabular-nums">{formatSAR(p.price)}</span>
+                {p.note && <span className="text-xs text-neutral-500">{p.note}</span>}
+                {manage && <span className="ms-auto"><ConfirmForm action={deletePrice} fields={{ id: p.id }} confirm={`حذف السعر الخاص لخدمة «${p.serviceType.name}»؟`} label="حذف" className="text-xs text-rose-600 hover:underline" /></span>}
+              </li>
+            ))}
+          </ul>
+        ) : <p className="text-sm text-neutral-500">لا توجد أسعار خاصة؛ تُستخدم الأسعار المعتادة. السعر الخاص يُقترح تلقائياً في عروض الأسعار.</p>}
+        {manage && (
+          <Collapsible label="إضافة أو تعديل سعر خاص">
+            <ActionForm action={savePrice} submitLabel="حفظ السعر">
+              <input type="hidden" name="clientId" value={id} />
+              <FieldGrid>
+                <Field label="الخدمة *">
+                  <select name="serviceTypeId" required defaultValue="" className="input">
+                    <option value="" disabled>اختر الخدمة</option>
+                    {services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                  </select>
+                </Field>
+                <Field label="السعر قبل الضريبة (ريال) *"><input name="price" required inputMode="decimal" dir="ltr" className="input" /></Field>
+                <Field label="ملاحظة"><input name="note" maxLength={200} placeholder="مثال: خصم 20% لعقد سنوي" className="input" /></Field>
+              </FieldGrid>
+            </ActionForm>
+          </Collapsible>
+        )}
       </div>
     );
   }
@@ -157,6 +239,7 @@ export default async function ClientPage({ params, searchParams }: {
           )}
           {client!.notes && <p className="mt-4 text-sm text-neutral-600 whitespace-pre-line border-t border-neutral-100 pt-4">{client!.notes}</p>}
         </div>
+        <ServiceCard />
         {(deals.length > 0 || can(user, "clients", "EDIT")) && (
           <div className="card p-5 space-y-3">
             <div className="flex items-center gap-2">

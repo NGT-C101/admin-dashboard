@@ -235,7 +235,32 @@ async function clients(today: Date) {
     qb.add([q.createdById, q.client.accountManagerId], { key: q.id, title: `عرض السعر ${quoteNumber(q.number)} — ${q.client.name}: تنتهي صلاحيته قريباً دون رد من العميل`, href: `/requests/quotes/${q.id}` });
   }
 
+  // الشكاوى التي تجاوزت موعد حلها (مرة لكل موعد)
+  const cb = new Inbox();
+  const late = await db.clientComplaint.findMany({
+    where: { status: { not: "RESOLVED" }, dueAt: { lt: today } },
+    select: { id: true, number: true, subject: true, dueAt: true, assigneeId: true, severity: true, client: { select: { name: true, accountManagerId: true } } },
+  });
+  for (const c of late) {
+    if (!(await once(`complaint-late:${c.id}:${dateKey(c.dueAt!)}`))) continue;
+    cb.add([...(c.assigneeId ? [c.assigneeId] : owners(c.client.accountManagerId)), ...(c.severity === "HIGH" ? managers : [])],
+      { key: c.id, title: `الشكوى CP-${String(c.number).padStart(4, "0")} — ${c.client.name}: تجاوزت موعد حلها (${c.subject})`, href: `/clients/complaints/${c.id}` });
+  }
+  // التقرير الأسبوعي لمدير القسم: صباح كل أحد
+  let weekly = 0;
+  if (today.getUTCDay() === 0 && (await once(`clients-weekly:${dateKey(today)}`))) {
+    const { weeklyReport } = await import("./client-weekly");
+    const r = await weeklyReport();
+    await notify({
+      to: managers, kind: "CLIENT", href: "/clients/weekly", title: "التقرير الأسبوعي لقسم العملاء جاهز",
+      body: `عملاء جدد ${r.newClients} · صفقات مكسوبة ${r.dealsWon} · معاملات جديدة ${r.txNew} · شكاوى ${r.compOpened} · معرّضون للفقد ${r.atRisk}`,
+    });
+    weekly = managers.length ? 1 : 0;
+  }
+
   return (
+    weekly +
+    (await deliver(cb, "CLIENT", (n) => `${plural(n, ["شكوى تجاوزت", "شكويان تجاوزتا", "شكاوى تجاوزت", "شكوى تجاوزت"])} موعد حلها`, "/clients/complaints?mine=1")) +
     (await deliver(box, "CLIENT", (n) => `${plural(n, ["تنبيه واحد", "تنبيهان", "تنبيهات", "تنبيهاً"])} لعملائك: مستندات أو سجلات أو رخص أو عقود قارب موعد انتهائها أو تجاوزته`, "/clients/alerts?mine=1")) +
     (await deliver(wb, "CLIENT", (n) => `${plural(n, ["وثيقة عامل", "وثيقتا عمال", "وثائق عمال", "وثيقة عامل"])} لدى عملائك قاربت على الانتهاء أو انتهت`, "/clients/workers?f=30&mine=1")) +
     (await deliver(db2, "CLIENT", (n) => `${plural(n, ["صفقة تحتاج", "صفقتان تحتاجان", "صفقات تحتاج", "صفقة تحتاج"])} إلى متابعتك اليوم`, "/clients/pipeline?mine=1")) +

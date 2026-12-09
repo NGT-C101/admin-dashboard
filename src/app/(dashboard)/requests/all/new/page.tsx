@@ -5,6 +5,8 @@ import { requireSection } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { createTransaction } from "../../actions";
 import TransactionFields, { loadTxOptions } from "../../fields";
+import RequiredDocsHint from "@/components/clients/RequiredDocsHint";
+import { validDocTypesByCompany } from "@/lib/client-service";
 
 export default async function NewTransactionPage({
   searchParams,
@@ -13,6 +15,11 @@ export default async function NewTransactionPage({
   const { companyId, clientId, title, description, serviceId, workerId, complianceId, dealId } = await searchParams;
   const clip = (v: string | undefined, n: number) => v?.slice(0, n);
   const options = await loadTxOptions(db, clientId);
+  // المستندات المطلوبة لكل خدمة وما هو متوفر لكل شركة (للتلميح الفوري)
+  const [reqDocs, available] = await Promise.all([
+    db.serviceType.findMany({ where: { active: true, requiredDocs: { isEmpty: false } }, select: { id: true, requiredDocs: true } }),
+    validDocTypesByCompany(options.companies.map((c) => c.id)),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -29,6 +36,7 @@ export default async function NewTransactionPage({
             {dealId && <input type="hidden" name="dealId" value={dealId} />}
             <TransactionFields options={options} companyId={companyId}
               preset={{ title: clip(title, 200), description: clip(description, 2000), serviceId: clip(serviceId, 40) }} />
+            <RequiredDocsHint required={Object.fromEntries(reqDocs.map((s) => [s.id, s.requiredDocs]))} available={available} />
           </ActionForm>
         )}
       </div>

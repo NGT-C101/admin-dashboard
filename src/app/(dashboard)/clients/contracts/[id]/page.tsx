@@ -19,6 +19,8 @@ import { db } from "@/lib/db";
 import { formatDate, formatSAR } from "@/lib/format";
 import { renewContract, toggleCancelContract, updateContract } from "../../contract-actions";
 import ContractFields, { loadContractClients } from "../fields";
+import PackageMeter from "@/components/clients/PackageMeter";
+import { packageUsage } from "@/lib/client-service";
 
 export default async function ContractPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireSection("clients");
@@ -31,10 +33,11 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
     },
   });
   if (!c) notFound();
-  const [clients, templates, profile] = await Promise.all([
+  const [clients, templates, profile, usage] = await Promise.all([
     loadContractClients(db, c.clientId),
     db.contractTemplate.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true, services: true } }),
     getCompanyProfile(),
+    packageUsage({ id }),
   ]);
   const canEdit = can(user, "clients", "EDIT");
   const content = c.content as ContractContent | null;
@@ -49,6 +52,7 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
     ["الشركة", c.company ? <Link key="co" href={`/clients/companies/${c.company.id}`} className="link">{c.company.name}</Link> : "جميع شركات العميل"],
     ["النوع", CONTRACT_TYPE_LABELS[c.type] + (c.autoRenew ? " · تجديد تلقائي" : "")],
     ["القيمة", formatSAR(c.value) + (c.type === "MONTHLY" && c.value ? " / شهر" : "")],
+    ...(c.monthlyQuota && c.type === "MONTHLY" ? [["المعاملات المشمولة", `${c.monthlyQuota} معاملة شهرياً`] as [string, React.ReactNode]] : []),
     ["البداية", formatDate(c.startDate)],
     ["النهاية", c.endDate ? `${formatDate(c.endDate)}${left !== null && left >= 0 && !c.cancelledAt ? ` (متبقٍ ${daysText(left)})` : ""}` : "مفتوح"],
     ["أنشأه", `${c.createdBy.name} — ${formatDate(c.createdAt)}`],
@@ -65,6 +69,7 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
         <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {info.map(([l, v]) => <div key={l}><dt className="text-xs text-neutral-500">{l}</dt><dd className="font-medium">{v}</dd></div>)}
         </dl>
+        {usage[0] && <div className="border-t border-neutral-100 pt-4"><PackageMeter u={usage[0]} /></div>}
         {c.terms && <p className="text-sm text-neutral-700 whitespace-pre-line border-t border-neutral-100 pt-4">{c.terms}</p>}
         {can(user, "clients", "MANAGE") && (
           <div className="flex flex-wrap gap-2 border-t border-neutral-100 pt-4">

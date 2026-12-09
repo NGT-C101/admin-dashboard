@@ -14,12 +14,19 @@ const schema = z
     title: z.string().trim().min(3, "يرجى إدخال عنوان العقد"),
     type: z.enum(["ONE_TIME", "MONTHLY", "ANNUAL"]),
     value: optionalMoney,
+    monthlyQuota: z.string().optional().transform((v, ctx) => {
+      if (!v?.trim()) return null;
+      const n = Number(v);
+      if (!Number.isInteger(n) || n < 1 || n > 10000) { ctx.addIssue({ code: "custom", message: "عدد المعاملات الشهرية غير صحيح" }); return z.NEVER; }
+      return n;
+    }),
     startDate: z.string().min(1, "يرجى تحديد تاريخ البداية").transform((v) => new Date(v)),
     endDate: optionalText.transform((v) => (v ? new Date(v) : null)),
     autoRenew: z.string().optional().transform((v) => v === "on"),
     terms: optionalText,
   })
-  .refine((d) => !d.endDate || d.endDate > d.startDate, { message: "يجب أن يكون تاريخ النهاية بعد تاريخ البداية" });
+  .refine((d) => !d.endDate || d.endDate > d.startDate, { message: "يجب أن يكون تاريخ النهاية بعد تاريخ البداية" })
+  .transform((d) => ({ ...d, monthlyQuota: d.type === "MONTHLY" ? d.monthlyQuota : null }));
 
 async function check(d: z.infer<typeof schema>) {
   if (!d.companyId) return null;

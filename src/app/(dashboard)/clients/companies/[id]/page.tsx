@@ -29,12 +29,13 @@ import { TRACKED_STATUSES } from "@/lib/workers";
 import ComplianceSection, { ScoreRing } from "@/components/clients/ComplianceSection";
 import { STANDARD, companyItems, complianceScore } from "@/lib/compliance";
 import { CompanyFields } from "../../fields";
+import RequiredDocsCard from "@/components/clients/RequiredDocsCard";
 
 const TABS = ["overview", "compliance", "workers", "branches", "documents", "contracts", "communications", "transactions"] as const;
 
 export default async function CompanyPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ tab?: string; edit?: string }>;
+  searchParams: Promise<{ tab?: string; edit?: string; svc?: string }>;
 }) {
   const user = await requireSection("clients");
   const { id } = await params;
@@ -236,8 +237,33 @@ export default async function CompanyPage({ params, searchParams }: {
   }
 
   async function Documents() {
-    const documents = await db.document.findMany({ where: { companyId: id }, orderBy: { createdAt: "desc" }, include: { uploadedBy: { select: { name: true } } } });
-    return <DocumentsSection ownerType="company" ownerId={id} documents={documents} userId={user.id} canUpload={can(user, "clients", "EDIT")} canManage={can(user, "clients", "MANAGE")} />;
+    const [documents, services] = await Promise.all([
+      db.document.findMany({ where: { companyId: id }, orderBy: { createdAt: "desc" }, include: { uploadedBy: { select: { name: true } } } }),
+      db.serviceType.findMany({ where: { active: true, requiredDocs: { isEmpty: false } }, orderBy: { order: "asc" }, select: { id: true, name: true, requiredDocs: true } }),
+    ]);
+    const svc = services.find((s) => s.id === sp.svc);
+    return (
+      <div className="space-y-6">
+        {services.length > 0 && (
+          <div className="card space-y-3 p-5">
+            <form className="flex flex-wrap items-end gap-2">
+              <input type="hidden" name="tab" value="documents" />
+              <label className="min-w-0 flex-1 space-y-1 text-sm">
+                <span className="font-semibold">هل مستندات الشركة جاهزة لخدمة معيّنة؟</span>
+                <select name="svc" defaultValue={svc?.id ?? ""} className="input">
+                  <option value="">اختر الخدمة</option>
+                  {services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                </select>
+              </label>
+              <button className="btn-secondary">تحقق</button>
+              <Link href="/clients/required-docs" className="link text-xs">ضبط المستندات المطلوبة</Link>
+            </form>
+            {svc && <RequiredDocsCard compact companyId={id} clientId={company!.clientId} serviceId={svc.id} serviceName={svc.name} required={svc.requiredDocs} canRequest={can(user, "clients", "EDIT")} />}
+          </div>
+        )}
+        <DocumentsSection ownerType="company" ownerId={id} documents={documents} userId={user.id} canUpload={can(user, "clients", "EDIT")} canManage={can(user, "clients", "MANAGE")} />
+      </div>
+    );
   }
 
   async function Contracts() {

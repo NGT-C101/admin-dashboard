@@ -88,6 +88,8 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
           <a href="/api/export/clients" className="btn-secondary"><FileDown size={16} /> تصدير Excel</a>
           {can(user, "clients", "EDIT") && <Link href="/clients/import" className="btn-secondary"><FileUp size={16} /> استيراد</Link>}
           {can(user, "clients", "MANAGE") && <Link href="/clients/duplicates" className="btn-secondary"><Copy size={16} /> المكررون</Link>}
+          {can(user, "clients", "MANAGE") && <Link href="/clients/weekly" className="btn-secondary">التقرير الأسبوعي</Link>}
+          {can(user, "clients", "MANAGE") && <Link href="/clients/transfer" className="btn-secondary">نقل العملاء</Link>}
         </>
       } />
 

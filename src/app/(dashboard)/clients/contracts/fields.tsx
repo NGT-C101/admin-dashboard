@@ -35,6 +35,9 @@ export default function ContractFields({ contract, clients, clientId, companyId 
       <Field label="القيمة بالريال (للباقة الشهرية: قيمة الشهر)">
         <input name="value" inputMode="decimal" dir="ltr" defaultValue={contract?.value?.toString() ?? ""} className="input" />
       </Field>
+      <Field label="معاملات مشمولة شهرياً (للباقة الشهرية)">
+        <input name="monthlyQuota" inputMode="numeric" dir="ltr" placeholder="مثال: 10" defaultValue={contract?.monthlyQuota ?? ""} className="input" />
+      </Field>
       <Field label="تاريخ البداية *">
         <DateField name="startDate" defaultValue={dateInputValue(contract?.startDate ?? new Date())} required />
       </Field>

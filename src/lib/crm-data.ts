@@ -10,7 +10,7 @@ export type ClientStats = { openTx: number; overdueTx: number; lastContact: Date
 export async function clientStats(clients: { id: string; status: string; createdAt: Date }[]): Promise<Map<string, ClientStats>> {
   const ids = clients.map((c) => c.id);
   const now = new Date(), soon = new Date(Date.now() + 30 * DAY_MS);
-  const [companies, contacts, txs, docs, contracts] = await Promise.all([
+  const [companies, contacts, txs, docs, contracts, complaints, lowSurveys] = await Promise.all([
     db.company.findMany({ where: { clientId: { in: ids } }, select: { id: true, clientId: true, crExpiry: true } }),
     db.interaction.groupBy({ by: ["clientId"], where: { clientId: { in: ids } }, _max: { occurredAt: true } }),
     db.transaction.findMany({
@@ -22,6 +22,9 @@ export async function clientStats(clients: { id: string; status: string; created
       select: { clientId: true, company: { select: { clientId: true } }, expiresAt: true },
     }),
     db.contract.findMany({ where: { clientId: { in: ids } }, select: { clientId: true, startDate: true, endDate: true, cancelledAt: true } }),
+    db.clientComplaint.groupBy({ by: ["clientId"], where: { clientId: { in: ids }, status: { not: "RESOLVED" } }, _count: true }),
+    // تقييم إجمالي 2 أو أقل خلال آخر 180 يوماً
+    db.survey.groupBy({ by: ["clientId"], where: { clientId: { in: ids }, status: "ANSWERED", overall: { lte: 2 }, answeredAt: { gte: new Date(Date.now() - 180 * DAY_MS) } }, _count: true }),
   ]);
   const out = new Map<string, ClientStats>();
   for (const c of clients) {
@@ -41,6 +44,7 @@ export async function clientStats(clients: { id: string; status: string; created
       health: clientHealth({
         status: c.status, lastContact, lastActivity, overdueTx: overdue, openTx: open.length, expiredDocs: expired, expiringDocs: expiring,
         activeContracts: ks.filter((k) => k === "active" || k === "ending").length, endedContracts: ks.filter((k) => k === "expired").length, createdAt: c.createdAt,
+        openComplaints: complaints.find((x) => x.clientId === c.id)?._count ?? 0, lowSurveys: lowSurveys.find((x) => x.clientId === c.id)?._count ?? 0,
       }),
     });
   }

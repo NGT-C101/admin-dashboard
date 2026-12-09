@@ -1,5 +1,6 @@
 import Link from "next/link";
 import ClientAlertBanner from "@/components/clients/ClientAlertBanner";
+import RequiredDocsCard from "@/components/clients/RequiredDocsCard";
 import TrackLinkCard from "@/components/TrackLinkCard";
 import { trackUrl, trackWhatsapp } from "@/lib/track";
 import { ConfidentialBadge, OverdueBadge } from "@/components/ui/TxFlags";
@@ -165,6 +166,15 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
             </dl>
             {tx.description && <p className="mt-4 text-sm text-neutral-600 whitespace-pre-line border-t border-neutral-100 pt-4">{tx.description}</p>}
           </div>
+          {tx.serviceType && tx.serviceType.requiredDocs.length > 0 && tx.stage.kind === "OPEN" && (
+            <RequiredDocsCard companyId={tx.company.id} clientId={tx.company.client.id} serviceId={tx.serviceType.id} serviceName={tx.serviceType.name}
+              required={tx.serviceType.requiredDocs} canRequest={edit} />
+          )}
+          {can(user, "clients", "EDIT") && (
+            <Link href={`/clients/complaints?${new URLSearchParams({ clientId: tx.company.client.id, companyId: tx.company.id, transactionId: tx.id })}`} className="link block text-xs">
+              تسجيل شكوى من العميل على هذه المعاملة
+            </Link>
+          )}
         </aside>
 
         <section className="order-first space-y-4 lg:order-none" aria-label="التعليقات وسجل المتابعة">

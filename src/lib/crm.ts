@@ -40,6 +40,7 @@ export type Health = { score: number; level: "good" | "watch" | "risk"; reasons:
 export function clientHealth(x: {
   status: string; lastContact: Date | null; lastActivity: Date | null; overdueTx: number; openTx: number;
   expiredDocs: number; expiringDocs: number; activeContracts: number; endedContracts: number; createdAt: Date;
+  openComplaints?: number; lowSurveys?: number;
 }): Health | null {
   if (x.status === "LEAD") return null;
   let score = 100;
@@ -52,6 +53,8 @@ export function clientHealth(x: {
   if (x.overdueTx) { score -= Math.min(30, x.overdueTx * 10); reasons.push(`${x.overdueTx} معاملة متأخرة`); }
   if (x.expiredDocs) { score -= 15; reasons.push(`${x.expiredDocs} مستند أو سجل منتهٍ`); }
   else if (x.expiringDocs) { score -= 5; reasons.push(`${x.expiringDocs} مستند ينتهي قريباً`); }
+  if (x.openComplaints) { score -= Math.min(30, x.openComplaints * 15); reasons.push(x.openComplaints === 1 ? "شكوى مفتوحة" : `${x.openComplaints} شكاوى مفتوحة`); }
+  if (x.lowSurveys) { score -= Math.min(20, x.lowSurveys * 10); reasons.push(x.lowSurveys === 1 ? "تقييم منخفض في استبيان حديث" : `${x.lowSurveys} تقييمات منخفضة حديثة`); }
   if (x.endedContracts && !x.activeContracts) { score -= 10; reasons.push("انتهى العقد دون تجديد"); }
   if (x.activeContracts) score += 5;
   if (x.openTx) score += 3;
