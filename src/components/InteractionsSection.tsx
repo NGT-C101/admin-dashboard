@@ -4,16 +4,17 @@ import Link from "next/link";
 import { Building2, CalendarClock, Check, Mail, MapPin, MessageCircle, Phone, Trash2, Users } from "lucide-react";
 import ActionForm from "@/components/ui/ActionForm";
 import { Field, FieldGrid } from "@/components/ui/Field";
-import { createInteraction, deleteInteraction, toggleFollowUp } from "@/app/(dashboard)/clients/interaction-actions";
+import { createInteraction, deleteInteraction, toggleFollowUp, toggleMeetingAction } from "@/app/(dashboard)/clients/interaction-actions";
 import { can, type CurrentUser } from "@/lib/auth";
 import { INTERACTION_TYPE_LABELS, endOfToday } from "@/lib/clients";
-import { formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime } from "@/lib/format";
 
 export const INTERACTION_INCLUDE = {
   client: { select: { id: true, name: true } },
   company: { select: { id: true, name: true } },
   createdBy: { select: { name: true } },
   assignee: { select: { name: true } },
+  actions: { orderBy: { createdAt: "asc" }, include: { assignee: { select: { name: true } } } },
 } satisfies Prisma.InteractionInclude;
 export type InteractionRow = Prisma.InteractionGetPayload<{ include: typeof INTERACTION_INCLUDE }>;
 
@@ -74,6 +75,26 @@ export function InteractionForm({ clients, clientId, companies, users }: {
           <input name="followUpNote" placeholder="مثال: التواصل للتأكد من استلام العرض" className="input" />
         </Field>
       </FieldGrid>
+      <details className="rounded-lg border border-neutral-200">
+        <summary className="cursor-pointer select-none p-3 text-sm font-medium">محضر اجتماع أو زيارة (اختياري)</summary>
+        <div className="space-y-3 border-t border-neutral-100 p-3">
+          <FieldGrid>
+            <Field label="الحضور" wide><input name="attendees" maxLength={500} placeholder="مثال: أ. محمد (المدير العام)، أ. سارة (الموارد البشرية)، ومن طرفنا: خالد" className="input" /></Field>
+            <Field label="ما نوقش وما اتُّفق عليه" wide><textarea name="minutes" rows={4} maxLength={5000} className="input" /></Field>
+          </FieldGrid>
+          <p className="text-sm font-medium">بنود العمل (المطلوب، المسؤول، الموعد)</p>
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
+              <input name="act_title" maxLength={300} placeholder={`البند ${i + 1}`} aria-label={`بند العمل ${i + 1}`} className="input" />
+              <select name="act_user" defaultValue="" aria-label={`مسؤول البند ${i + 1}`} className="input">
+                <option value="">المسؤول —</option>
+                {users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+              </select>
+              <input name="act_due" type="date" aria-label={`موعد البند ${i + 1}`} className="input" dir="ltr" />
+            </div>
+          ))}
+        </div>
+      </details>
     </ActionForm>
   );
 }
@@ -103,6 +124,30 @@ export function InteractionList({ items, user, showClient }: { items: Interactio
                 <span className="text-xs text-neutral-500">{formatDateTime(it.occurredAt)} · {it.createdBy.name}</span>
               </div>
               <p className="text-sm whitespace-pre-line">{it.summary}</p>
+              {(it.attendees || it.minutes) && (
+                <details className="rounded-lg bg-neutral-50 p-2 text-sm">
+                  <summary className="cursor-pointer select-none text-xs font-semibold text-neutral-600">محضر {it.type === "VISIT" ? "الزيارة" : "الاجتماع"}</summary>
+                  {it.attendees && <p className="mt-1 text-xs text-neutral-600"><b>الحضور:</b> {it.attendees}</p>}
+                  {it.minutes && <p className="mt-1 whitespace-pre-line break-words">{it.minutes}</p>}
+                </details>
+              )}
+              {it.actions.length > 0 && (
+                <ul className="space-y-1 text-xs">
+                  {it.actions.map((a) => {
+                    const lateA = !a.doneAt && a.dueAt && a.dueAt < new Date();
+                    return (
+                      <li key={a.id} className="flex flex-wrap items-center gap-2">
+                        <form action={toggleMeetingAction}>
+                          <input type="hidden" name="id" value={a.id} />
+                          <button aria-label={a.doneAt ? "إلغاء الإنجاز" : "تم الإنجاز"} className={`flex size-4 items-center justify-center rounded border ${a.doneAt ? "border-emerald-500 bg-emerald-500 text-white" : "border-neutral-300"}`}>{a.doneAt && <Check size={11} />}</button>
+                        </form>
+                        <span className={a.doneAt ? "text-neutral-400 line-through" : ""}>{a.title}</span>
+                        <span className={lateA ? "text-rose-600" : "text-neutral-500"}>{[a.assignee?.name, a.dueAt && formatDate(a.dueAt)].filter(Boolean).join(" · ")}{lateA && " (متأخر)"}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
               {it.followUpAt && (
                 <div className={`mt-2 flex flex-wrap items-center gap-2 rounded-lg px-3 py-2 text-xs ${
                   it.followUpDone ? "bg-neutral-50 text-neutral-500 line-through"

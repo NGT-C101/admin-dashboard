@@ -41,14 +41,19 @@ import PackageMeter from "@/components/clients/PackageMeter";
 import ConfirmForm from "@/components/ui/ConfirmForm";
 import { Field, FieldGrid } from "@/components/ui/Field";
 import { packageUsage } from "@/lib/client-service";
-import { COMPLAINT_SEVERITY_LABELS, COMPLAINT_SEVERITY_STYLES, COMPLAINT_STATUS_LABELS, COMPLAINT_STATUS_STYLES, complaintCode } from "@/lib/client-service-labels";
+import { countAr, COMPLAINT_SEVERITY_LABELS, COMPLAINT_SEVERITY_STYLES, COMPLAINT_STATUS_LABELS, COMPLAINT_STATUS_STYLES, complaintCode } from "@/lib/client-service-labels";
 import { deletePrice, savePrice } from "../../price-actions";
+import RenewalList from "@/components/clients/RenewalList";
+import { renewalPlan } from "@/lib/renewals";
+import { renewalQuote, renewalTransactions } from "../../renewal-actions";
+import OnboardingCard from "@/components/clients/OnboardingCard";
+import { QUALITY_FIELDS, clientCheck } from "@/lib/client-quality";
 
-const TABS = ["overview", "timeline", "representatives", "companies", "documents", "contracts", "communications", "complaints", "transactions"] as const;
+const TABS = ["overview", "timeline", "representatives", "companies", "documents", "contracts", "communications", "complaints", "renewals", "transactions"] as const;
 
 export default async function ClientPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ tab?: string; edit?: string }>;
+  searchParams: Promise<{ tab?: string; edit?: string; done?: string; err?: string }>;
 }) {
   const user = await requireSection("clients");
   const { id } = await params;
@@ -96,6 +101,7 @@ export default async function ClientPage({ params, searchParams }: {
         { key: "contracts", label: "العقود", count: client._count.contracts },
         { key: "communications", label: "التواصل", count: client._count.interactions },
         { key: "complaints", label: "الشكاوى", count: client._count.complaints || undefined },
+        { key: "renewals", label: "خطة التجديدات" },
         { key: "transactions", label: "المعاملات", count: txCount },
       ]} />
 
@@ -107,6 +113,7 @@ export default async function ClientPage({ params, searchParams }: {
       {tab === "contracts" && <Contracts />}
       {tab === "communications" && <Communications />}
       {tab === "complaints" && <Complaints />}
+      {tab === "renewals" && <Renewals />}
       {tab === "transactions" && <Transactions />}
     </div>
   );
@@ -117,6 +124,34 @@ export default async function ClientPage({ params, searchParams }: {
       <div className="nx nx-frame space-y-3">
         <div className="flex items-center gap-2"><h2 className="nx-h">كل ما جرى مع العميل</h2><span className="nx-label ms-auto">{items.length} حدثاً</span></div>
         <ActivityLog items={items} kinds={kinds} limit={500} wide placeholder="ابحث في المعاملات والتواصل والعروض والصفقات والمستندات…" />
+      </div>
+    );
+  }
+
+  async function Renewals() {
+    const items = await renewalPlan({ clientId: id, pastDays: 90 });
+    const tx = can(user, "requests", "EDIT");
+    const err = { pick: "اختر بنداً واحداً على الأقل", none: "لا توجد بنود مختارة يمكن فتح معاملة لها (العقود والبنود التي عليها معاملة جارية لا تُفتح لها معاملات)", stage: "لا توجد مراحل معاملات معرّفة" }[sp.err ?? ""];
+    return (
+      <div className="card space-y-4 p-5">
+        <div>
+          <h2 className="font-semibold">خطة التجديدات للأشهر الاثني عشر القادمة</h2>
+          <p className="text-sm text-neutral-500">كل ما ينتهي لدى العميل وشركاته وعمالته: السجلات والالتزامات النظامية والإقامات والعقود والمستندات والفروع. اختر البنود ثم أنشئ عرض سعر تجديد واحداً بها (بالأسعار الخاصة إن وُجدت)، أو افتح معاملاتها دفعة واحدة.</p>
+        </div>
+        {sp.done && <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">تم فتح {countAr(Number(sp.done) || 0, ["معاملة تجديد واحدة", "معاملتَي تجديد", "معاملات تجديد", "معاملة تجديد"])} ✅ <Link href={`/clients/directory/${id}?tab=transactions`} className="link">عرض المعاملات</Link></p>}
+        {err && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">{err}</p>}
+        {items.length === 0 ? <p className="text-sm text-neutral-500">لا يوجد ما ينتهي خلال السنة القادمة، أو لم تُسجَّل تواريخ الانتهاء بعد.</p> : (
+          <form className="space-y-4">
+            <input type="hidden" name="clientId" value={id} />
+            <RenewalList items={items} selectable={tx} />
+            {tx && (
+              <div className="flex flex-wrap gap-2 border-t border-neutral-100 pt-4">
+                <button formAction={renewalQuote} className="btn-primary">عرض سعر تجديد للبنود المختارة</button>
+                <button formAction={renewalTransactions} className="btn-secondary">فتح معاملات التجديد للبنود المختارة</button>
+              </div>
+            )}
+          </form>
+        )}
       </div>
     );
   }
@@ -202,7 +237,7 @@ export default async function ClientPage({ params, searchParams }: {
   }
 
   async function Overview() {
-    const [alerts, surveys, deals, opps] = await Promise.all([
+    const [alerts, surveys, deals, opps, check] = await Promise.all([
       getClientAlerts({ clientId: id }),
       db.survey.findMany({
         where: { clientId: id, status: { not: "CANCELLED" }, ...(user.isAdmin ? {} : { OR: [{ transactionId: null }, { transaction: visibleTxWhere(user) }] }) },
@@ -211,6 +246,7 @@ export default async function ClientPage({ params, searchParams }: {
       }),
       db.deal.findMany({ where: { clientId: id }, orderBy: [{ closedAt: { sort: "desc", nulls: "first" } }, { createdAt: "desc" }], take: 8, include: { owner: { select: { name: true } } } }),
       getOpportunities({ clientId: id }),
+      clientCheck(id),
     ]);
     const sst = surveyStats(surveys.filter((x) => x.status === "ANSWERED"));
     const info: [string, React.ReactNode][] = [
@@ -227,7 +263,13 @@ export default async function ClientPage({ params, searchParams }: {
     ];
     return (
       <div className="space-y-6">
+        {check && !check.onboardedAt && client!.status !== "LEAD" && <OnboardingCard c={check} edit={can(user, "clients", "EDIT")} />}
         <div className="card p-5">
+          {check && check.score < 100 && (
+            <p className="mb-4 rounded-lg bg-amber-50 p-2.5 text-xs text-amber-800">
+              اكتمال البيانات {check.score}% — ينقص: {check.missing.map((k) => QUALITY_FIELDS[k]).join("، ")}
+            </p>
+          )}
           <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {info.map(([l, v]) => <div key={l}><dt className="text-xs text-neutral-500">{l}</dt><dd className="font-medium">{v || "—"}</dd></div>)}
           </dl>

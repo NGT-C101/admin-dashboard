@@ -28,6 +28,8 @@ const clientSchema = z.object({
   // التصنيفات: مفصولة بفاصلة عربية أو إنجليزية
   tags: z.string().optional().transform((v) => [...new Set((v ?? "").split(/[,،]/).map((t) => t.trim().replace(/\s+/g, " ")).filter((t) => t.length >= 2 && t.length <= 40))].slice(0, 12)),
   referredById: optionalText,
+  lostReason: optionalText,
+  lostNote: optionalText,
 });
 
 const companySchema = z.object({
@@ -92,8 +94,17 @@ export async function updateClient(_prev: FormState, formData: FormData): Promis
   const parsed = clientSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: firstError(parsed.error) };
   if (parsed.data.referredById === id) return { error: "لا يمكن أن يُحيل العميل نفسه" };
+  // توقف العميل يتطلب سبباً (لتقرير أسباب الخسارة)، وعودته تُسجَّل كاسترجاع
+  const old = await db.client.findUnique({ where: { id }, select: { status: true } });
+  const { lostReason, lostNote, ...data } = parsed.data;
+  const extra: { lostReason?: string | null; lostNote?: string | null; lostAt?: Date; wonBackAt?: Date | null } = {};
+  if (data.status === "INACTIVE" && old?.status !== "INACTIVE") {
+    if (!lostReason) return { error: "يرجى اختيار سبب توقف العميل" };
+    Object.assign(extra, { lostReason, lostNote, lostAt: new Date(), wonBackAt: null });
+  } else if (data.status === "INACTIVE") Object.assign(extra, lostReason ? { lostReason, lostNote } : {});
+  else if (old?.status === "INACTIVE") Object.assign(extra, { wonBackAt: new Date() });
   try {
-    await db.client.update({ where: { id }, data: parsed.data });
+    await db.client.update({ where: { id }, data: { ...data, ...extra } });
   } catch (e) {
     return { error: uniqueError(e, CLIENT_UNIQUE) ?? "حدث خطأ، يرجى المحاولة مرة أخرى" };
   }

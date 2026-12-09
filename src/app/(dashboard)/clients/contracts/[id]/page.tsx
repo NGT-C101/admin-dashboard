@@ -21,6 +21,8 @@ import { renewContract, toggleCancelContract, updateContract } from "../../contr
 import ContractFields, { loadContractClients } from "../fields";
 import PackageMeter from "@/components/clients/PackageMeter";
 import { packageUsage } from "@/lib/client-service";
+import { renewContractQuote } from "../../renewal-actions";
+import { QUOTE_STATUS_LABELS, QUOTE_STATUS_STYLES, quoteNumber, quoteView } from "@/lib/quotes";
 
 export default async function ContractPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireSection("clients");
@@ -29,6 +31,7 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
     where: { id },
     include: {
       client: true, company: true, createdBy: { select: { name: true } },
+      renewalQuotes: { orderBy: { createdAt: "desc" }, select: { id: true, number: true, status: true, validUntil: true, total: true, createdAt: true } },
       documents: { orderBy: { createdAt: "desc" }, include: { uploadedBy: { select: { name: true } } } },
     },
   });
@@ -86,6 +89,31 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
           </div>
         )}
       </div>
+      {(c.renewalQuotes.length > 0 || (can(user, "requests", "EDIT") && !c.cancelledAt && c.type !== "ONE_TIME")) && (
+        <div className="card space-y-3 p-5">
+          <h2 className="font-semibold">عروض التجديد</h2>
+          {c.renewalQuotes.length > 0 ? (
+            <ul className="divide-y divide-neutral-100 text-sm">
+              {c.renewalQuotes.map((q) => (
+                <li key={q.id} className="flex flex-wrap items-center gap-2 py-2">
+                  <Link href={`/requests/quotes/${q.id}`} className="link" dir="ltr">{quoteNumber(q.number)}</Link>
+                  <Badge className={QUOTE_STATUS_STYLES[quoteView(q)]}>{QUOTE_STATUS_LABELS[quoteView(q)]}</Badge>
+                  <span className="text-neutral-600">{formatSAR(q.total)}</span>
+                  <span className="ms-auto text-xs text-neutral-500">{formatDate(q.createdAt)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="text-sm text-neutral-500">يُجهَّز عرض التجديد تلقائياً كمسودة قبل انتهاء العقد بـ 30 يوماً، ويمكنك إنشاؤه الآن. عند قبول العرض يُمدَّد العقد سنة وتُحدَّث قيمته.</p>}
+          {can(user, "requests", "EDIT") && !c.cancelledAt && (
+            <form action={renewContractQuote} className="flex flex-wrap items-end gap-2">
+              <input type="hidden" name="id" value={c.id} />
+              <label className="space-y-1 text-sm"><span className="block text-xs text-neutral-500">نسبة الزيادة على السعر الحالي %</span>
+                <input name="pct" inputMode="decimal" dir="ltr" defaultValue="0" className="input w-32" /></label>
+              <button className="btn-secondary">إنشاء عرض تجديد</button>
+            </form>
+          )}
+        </div>
+      )}
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-bold text-white">نص العقد</h2>

@@ -143,6 +143,7 @@ model User {
   messageTemplates     MessageTemplate[]      @relation("MessageTemplateCreator")
   complaintsAssigned   ClientComplaint[]      @relation("ComplaintAssignee")
   complaintsCreated    ClientComplaint[]      @relation("ComplaintCreator")
+  meetingActions       MeetingAction[]        @relation("MeetingActionAssignee")
 }
 
 // ======================= العملاء والشركات =======================
@@ -194,6 +195,11 @@ model Client {
   referrals        Client[]               @relation("ClientReferral")
   prices           ClientPrice[]
   complaints       ClientComplaint[]
+  lostReason       String? // سبب توقف العميل أو خسارته
+  lostNote         String?
+  lostAt           DateTime?
+  wonBackAt        DateTime? // تاريخ استرجاعه بعد التوقف
+  onboardedAt      DateTime? // اكتمال استلام العميل الجديد
 }
 
 // شركة يملكها العميل
@@ -466,6 +472,8 @@ model Contract {
   createdAt    DateTime          @default(now())
   updatedAt    DateTime          @updatedAt
 
+  renewalQuotes Quote[] @relation("ContractRenewalQuotes")
+
   @@index([clientId])
   @@index([endDate])
 }
@@ -499,6 +507,10 @@ model Interaction {
   createdById  String
   createdAt    DateTime        @default(now())
   survey       Survey?
+
+  attendees String? // حضور الاجتماع أو الزيارة
+  minutes   String? // محضر الاجتماع: ما نوقش وما اتُّفق عليه
+  actions   MeetingAction[]
 
   @@index([clientId])
   @@index([followUpAt])
@@ -859,6 +871,9 @@ model Quote {
   updatedAt     DateTime     @updatedAt
 
   deals Deal[]
+
+  renewalOf   Contract? @relation("ContractRenewalQuotes", fields: [renewalOfId], references: [id], onDelete: SetNull)
+  renewalOfId String? // عرض تجديد لعقد
 
   @@index([clientId])
   @@index([status])
@@ -2633,4 +2648,20 @@ model ClientComplaint {
 
   @@index([clientId])
   @@index([status])
+}
+
+// بند عمل من محضر اجتماع أو زيارة: المطلوب ومسؤوله وموعده
+model MeetingAction {
+  id            String      @id @default(cuid())
+  interaction   Interaction @relation(fields: [interactionId], references: [id], onDelete: Cascade)
+  interactionId String
+  title         String
+  assignee      User?       @relation("MeetingActionAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  assigneeId    String?
+  dueAt         DateTime?   @db.Date
+  doneAt        DateTime?
+  createdAt     DateTime    @default(now())
+
+  @@index([interactionId])
+  @@index([assigneeId, doneAt])
 }

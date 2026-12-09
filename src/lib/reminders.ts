@@ -235,6 +235,34 @@ async function clients(today: Date) {
     qb.add([q.createdById, q.client.accountManagerId], { key: q.id, title: `عرض السعر ${quoteNumber(q.number)} — ${q.client.name}: تنتهي صلاحيته قريباً دون رد من العميل`, href: `/requests/quotes/${q.id}` });
   }
 
+  // بنود العمل من محاضر الاجتماعات: يوم موعدها ثم مرة عند التأخر
+  const acts = await db.meetingAction.findMany({
+    where: { doneAt: null, assigneeId: { not: null }, dueAt: { lte: today, gte: new Date(today.getTime() - 7 * DAY_MS) } },
+    select: { id: true, title: true, dueAt: true, assigneeId: true, interaction: { select: { client: { select: { id: true, name: true } } } } },
+  });
+  for (const a of acts) {
+    if (!(await once(`meeting-action:${a.id}:${stage(a.dueAt!, today)}`))) continue;
+    fu.add([a.assigneeId], { key: `ma:${a.id}`, title: `${a.title} — ${a.interaction.client.name} (${a.dueAt! < today ? "متأخر" : "اليوم"})`, href: `/clients/directory/${a.interaction.client.id}?tab=communications` });
+  }
+  // عملاء جدد لم يكتمل استلامهم بعد 14 يوماً (مرة واحدة)
+  const stalled = await db.client.findMany({ where: { ...live, status: { not: "LEAD" }, onboardedAt: null, createdAt: { lt: new Date(today.getTime() - 14 * DAY_MS) } }, select: { id: true, name: true, accountManagerId: true } });
+  for (const c of stalled) {
+    if (!(await once(`onboarding:${c.id}`))) continue;
+    box.add(owners(c.accountManagerId), { key: `onb:${c.id}`, title: `لم يكتمل استلام العميل ${c.name} منذ أكثر من 14 يوماً`, href: `/clients/directory/${c.id}` });
+  }
+  // عروض تجديد العقود: مسودة تلقائية قبل الانتهاء بـ 30 يوماً (إن لم يوجد عرض تجديد مفتوح أو مقبول)
+  const rb = new Inbox();
+  const renew = await db.contract.findMany({
+    where: { client: live, cancelledAt: null, autoRenew: false, type: { not: "ONE_TIME" }, value: { not: null }, endDate: { gte: today, lt: new Date(today.getTime() + 31 * DAY_MS) },
+      renewalQuotes: { none: { status: { in: ["DRAFT", "SENT", "ACCEPTED"] } } } },
+    select: { id: true, title: true, createdById: true, client: { select: { name: true, accountManagerId: true } } },
+  });
+  for (const k of renew) {
+    if (!(await once(`renewal-quote:${k.id}:${dateKey(today).slice(0, 7)}`))) continue;
+    const { contractRenewalQuote } = await import("./renewal-quotes");
+    const q = await contractRenewalQuote(k.id, 0, k.client.accountManagerId ?? k.createdById);
+    if (q) rb.add(owners(k.client.accountManagerId), { key: q.id, title: `جُهّز عرض تجديد (مسودة) لعقد «${k.title}» — ${k.client.name}`, href: `/requests/quotes/${q.id}` });
+  }
   // الشكاوى التي تجاوزت موعد حلها (مرة لكل موعد)
   const cb = new Inbox();
   const late = await db.clientComplaint.findMany({
@@ -260,6 +288,7 @@ async function clients(today: Date) {
 
   return (
     weekly +
+    (await deliver(rb, "CLIENT", (n) => `جُهّزت ${plural(n, ["مسودة عرض تجديد", "مسودتا عرض تجديد", "مسودات عروض تجديد", "مسودة عرض تجديد"])} لعقود تنتهي قريباً`, "/requests/quotes")) +
     (await deliver(cb, "CLIENT", (n) => `${plural(n, ["شكوى تجاوزت", "شكويان تجاوزتا", "شكاوى تجاوزت", "شكوى تجاوزت"])} موعد حلها`, "/clients/complaints?mine=1")) +
     (await deliver(box, "CLIENT", (n) => `${plural(n, ["تنبيه واحد", "تنبيهان", "تنبيهات", "تنبيهاً"])} لعملائك: مستندات أو سجلات أو رخص أو عقود قارب موعد انتهائها أو تجاوزته`, "/clients/alerts?mine=1")) +
     (await deliver(wb, "CLIENT", (n) => `${plural(n, ["وثيقة عامل", "وثيقتا عمال", "وثائق عمال", "وثيقة عامل"])} لدى عملائك قاربت على الانتهاء أو انتهت`, "/clients/workers?f=30&mine=1")) +

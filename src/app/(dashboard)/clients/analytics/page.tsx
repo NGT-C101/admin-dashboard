@@ -82,7 +82,8 @@ export default async function ClientAnalyticsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="تحليلات العملاء" crumbs={[{ label: "العملاء", href: "/clients/directory" }, { label: "التحليلات" }]} />
+      <PageHeader title="تحليلات العملاء" crumbs={[{ label: "العملاء", href: "/clients/directory" }, { label: "التحليلات" }]}
+        actions={<Link href="/clients/lost" className="btn-secondary !py-1.5">المتوقفون والاسترجاع</Link>} />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
         <Kpi label="إجمالي العملاء" value={clients.length} icon={Users} hint={`${clients.filter((c) => c.status === "LEAD").length} محتمل`} />
         <Kpi label="جدد هذا الشهر" value={newThisMonth} icon={UserPlus} tone="text-sky-300" />

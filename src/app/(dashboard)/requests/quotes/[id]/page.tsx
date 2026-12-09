@@ -23,6 +23,7 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
       client: { select: { id: true, name: true, companies: { select: { id: true, name: true }, orderBy: { name: "asc" } } } },
       company: { select: { id: true, name: true } },
       items: { orderBy: { order: "asc" }, include: { serviceType: { select: { name: true } } } },
+      renewalOf: { select: { id: true, title: true } },
       transaction: { select: { id: true, number: true } },
       createdBy: { select: { name: true } },
     },
@@ -42,6 +43,7 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
 
   const info: [string, React.ReactNode][] = [
     ["العميل", <Link key="c" href={`/clients/directory/${q.client.id}`} className="link">{q.client.name}</Link>],
+    ...(q.renewalOf ? [["تجديد للعقد", <Link key="rn" href={`/clients/contracts/${q.renewalOf.id}`} className="link">{q.renewalOf.title}</Link>] as [string, React.ReactNode]] : []),
     ["الشركة", q.company ? <Link key="co" href={`/clients/companies/${q.company.id}`} className="link">{q.company.name}</Link> : "—"],
     ["تاريخ العرض", formatDate(q.issueDate)],
     ["صالح حتى", formatDate(q.validUntil)],

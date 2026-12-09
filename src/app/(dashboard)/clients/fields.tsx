@@ -1,4 +1,5 @@
 // حقول فورم العميل والشركة (مستخدمة في الإضافة والتعديل)
+import { LOST_REASONS } from "@/lib/client-service-labels";
 import DateField from "@/components/ui/DateField";
 import type { Client, Company } from "@prisma/client";
 import { Field, FieldGrid } from "@/components/ui/Field";
@@ -41,6 +42,19 @@ export function ClientFields({ client, users, clients = [], tagOptions = [] }: {
           {Object.entries(CLIENT_STATUS_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
       </Field>
+      {client && (
+        <Field label="سبب التوقف (مطلوب عند تغيير الحالة إلى «متوقف»)">
+          <select name="lostReason" defaultValue={client.lostReason ?? ""} className="input">
+            <option value="">—</option>
+            {LOST_REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
+          </select>
+        </Field>
+      )}
+      {client && (
+        <Field label="تفاصيل سبب التوقف">
+          <input name="lostNote" maxLength={300} defaultValue={client.lostNote ?? ""} className="input" />
+        </Field>
+      )}
       <Field label="الموظف المسؤول عن العميل">
         <select name="accountManagerId" defaultValue={client?.accountManagerId ?? ""} className="input">
           <option value="">غير محدد</option>

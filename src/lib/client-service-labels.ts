@@ -52,3 +52,6 @@ export function countAr(n: number, [one, two, few, many]: [string, string, strin
   return n === 1 ? one : n === 2 ? two : n >= 3 && n <= 10 ? `${n} ${few}` : `${n} ${many}`;
 }
 export const CLIENTS_AR: [string, string, string, string] = ["عميل واحد", "عميلان", "عملاء", "عميلاً"];
+
+// أسباب توقف العميل أو خسارته
+export const LOST_REASONS = ["السعر", "تأخر الإنجاز", "جودة الخدمة", "انتقل إلى مكتب آخر", "أصبح ينجز معاملاته بنفسه", "أغلق نشاطه", "لم يعد بحاجة للخدمة", "صعوبة التواصل", "أخرى"];

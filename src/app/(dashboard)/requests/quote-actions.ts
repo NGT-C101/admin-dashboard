@@ -117,6 +117,11 @@ export async function changeQuoteStatus(_prev: FormState, fd: FormData): Promise
   } else if (op === "accept" && open) {
     await db.quote.update({ where: { id }, data: { status: "ACCEPTED", decidedAt: now } });
     await winDealsOf(id, user.id);
+    if (q.renewalOfId) {
+      const { applyRenewalAccepted } = await import("@/lib/renewal-quotes");
+      await applyRenewalAccepted(id);
+      revalidatePath(`/clients/contracts/${q.renewalOfId}`);
+    }
   } else if (op === "reject" && open) {
     const reason = String(fd.get("rejectReason") ?? "").trim();
     await db.quote.update({ where: { id }, data: { status: "REJECTED", decidedAt: now, rejectReason: reason || null } });

@@ -122,7 +122,7 @@ export async function importClients(_prev: ImportState, formData: FormData): Pro
       if (p.existingId) {
         for (const co of p.companies) await tx.company.create({ data: { ...co, clientId: p.existingId } as never });
       } else {
-        await tx.client.create({ data: { ...(p.data as object), accountManagerId: user.id, companies: { create: p.companies } } as never });
+        await tx.client.create({ data: { ...(p.data as object), accountManagerId: user.id, onboardedAt: new Date(), companies: { create: p.companies } } as never }); // المستورد عميل قائم: لا يدخل قائمة الاستلام
       }
     }
   }, { timeout: 60000 });
