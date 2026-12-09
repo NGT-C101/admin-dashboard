@@ -22,9 +22,10 @@ import { saudizationRate } from "@/lib/clients";
 import { db } from "@/lib/db";
 import { visibleTxWhere } from "@/lib/transactions";
 import { CHANNEL_LABELS, CHANNEL_STYLES, deliveryNumber, itemLines } from "@/lib/deliveries";
-import { formatDate, formatDateTime, txNumber } from "@/lib/format";
+import { formatDate, formatDateTime, formatSAR, txNumber } from "@/lib/format";
 import { LowBadge, ScoreDots, SurveyBadge } from "@/components/pr/SurveyParts";
 import { surveyNumber, surveyStats } from "@/lib/surveys";
+import { DEAL_STAGE_LABELS, DEAL_STAGE_STYLES, dealCode } from "@/lib/deals";
 import { createCompany, updateClient } from "../../actions";
 import { ClientFields, CompanyFields } from "../../fields";
 
@@ -86,13 +87,14 @@ export default async function ClientPage({ params, searchParams }: {
   );
 
   async function Overview() {
-    const [alerts, surveys] = await Promise.all([
+    const [alerts, surveys, deals] = await Promise.all([
       getClientAlerts({ clientId: id }),
       db.survey.findMany({
         where: { clientId: id, status: { not: "CANCELLED" }, ...(user.isAdmin ? {} : { OR: [{ transactionId: null }, { transaction: visibleTxWhere(user) }] }) },
         orderBy: { createdAt: "desc" }, take: 6,
         include: { transaction: { select: { title: true } } },
       }),
+      db.deal.findMany({ where: { clientId: id }, orderBy: [{ closedAt: { sort: "desc", nulls: "first" } }, { createdAt: "desc" }], take: 8, include: { owner: { select: { name: true } } } }),
     ]);
     const sst = surveyStats(surveys.filter((x) => x.status === "ANSWERED"));
     const info: [string, React.ReactNode][] = [
@@ -113,6 +115,26 @@ export default async function ClientPage({ params, searchParams }: {
           </dl>
           {client!.notes && <p className="mt-4 text-sm text-neutral-600 whitespace-pre-line border-t border-neutral-100 pt-4">{client!.notes}</p>}
         </div>
+        {(deals.length > 0 || can(user, "clients", "EDIT")) && (
+          <div className="card p-5 space-y-3">
+            <div className="flex items-center gap-2">
+              <h2 className="font-semibold">الصفقات</h2>
+              {can(user, "clients", "EDIT") && <Link href={`/clients/pipeline/new?clientId=${id}`} className="link ms-auto text-sm">+ صفقة جديدة</Link>}
+            </div>
+            {deals.length === 0 ? <p className="text-sm text-neutral-500">لا توجد صفقات مسجّلة لهذا العميل.</p> : (
+              <ul className="divide-y divide-neutral-100 text-sm">
+                {deals.map((d) => (
+                  <li key={d.id} className="flex flex-wrap items-center gap-2 py-2">
+                    <Link href={`/clients/pipeline/${d.id}`} className="link font-medium">{d.title}</Link>
+                    <span dir="ltr" className="text-[11px] text-neutral-400">{dealCode(d.number)}</span>
+                    <Badge className={DEAL_STAGE_STYLES[d.stage]}>{DEAL_STAGE_LABELS[d.stage]}</Badge>
+                    <span className="ms-auto text-xs text-neutral-500">{[d.value != null ? formatSAR(d.value) : null, d.owner?.name].filter(Boolean).join(" · ")}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
         {can(user, "clients", "EDIT") && (
           <Collapsible label="تعديل بيانات العميل">
             <ActionForm action={updateClient} submitLabel="حفظ التعديلات" resetOnSuccess={false}>

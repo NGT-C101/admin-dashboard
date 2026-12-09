@@ -5,6 +5,7 @@ import { baseDb, db } from "./db";
 import { formatDate, formatDateTime, txNumber } from "./format";
 import { managerUserOf, notify, sectionUsers } from "./notifications";
 import { quoteNumber } from "./quotes";
+import { STALE_DAYS, dealCode } from "./deals";
 import { DAY_MS, dateKey, riyadhToday } from "./time";
 import { DOC_TYPE_LABELS } from "./documents";
 import { getTrainingSettings } from "./training";
@@ -174,6 +175,20 @@ async function clients(today: Date) {
       wb.add(owners(w.company.client.accountManagerId), { key: `w:${w.id}:${label}`, title: `${label} — ${w.name} (${w.company.name}): ${whenText(d, today)}`, href: `/clients/companies/${w.company.id}?tab=workers` });
     }
   }
+  // الصفقات: خطوة تالية حلّ موعدها (مرة يومياً) أو صفقة راكدة بلا تحريك (مرة لكل مرحلة)
+  const openDeals = await db.deal.findMany({
+    where: { stage: { in: ["NEW", "CONTACTED", "PROPOSAL", "NEGOTIATION"] }, OR: [{ nextStepAt: { lt: new Date(today.getTime() + DAY_MS) } }, { stageChangedAt: { lt: new Date(today.getTime() - STALE_DAYS * DAY_MS) } }] },
+    select: { id: true, number: true, title: true, ownerId: true, nextStep: true, nextStepAt: true, stageChangedAt: true, client: { select: { name: true, accountManagerId: true } } },
+  });
+  const db2 = new Inbox();
+  for (const d of openDeals) {
+    const to = d.ownerId ? [d.ownerId] : owners(d.client.accountManagerId);
+    if (d.nextStepAt && d.nextStepAt.getTime() < today.getTime() + DAY_MS && (await once(`deal-step:${d.id}:${dateKey(today)}`))) {
+      db2.add(to, { key: `ds:${d.id}`, title: `${dealCode(d.number)} — ${d.client.name}: ${d.nextStep ?? "الخطوة التالية"} ${d.nextStepAt < today ? "(متأخرة)" : "(اليوم)"}`, href: `/clients/pipeline/${d.id}` });
+    } else if (d.stageChangedAt.getTime() < today.getTime() - STALE_DAYS * DAY_MS && (await once(`deal-stale:${d.id}:${d.stageChangedAt.getTime()}`))) {
+      db2.add(to, { key: `dst:${d.id}`, title: `${dealCode(d.number)} — ${d.client.name}: لم تتحرك منذ أكثر من ${STALE_DAYS} يوماً`, href: `/clients/pipeline/${d.id}` });
+    }
+  }
   for (const x of compliance) {
     if (!(await once(`compliance:${x.id}:${dateKey(x.expiryDate!)}:${stage(x.expiryDate!, today)}`))) continue;
     box.add(owners(x.company.client.accountManagerId), { key: `cmp:${x.id}`, title: `${x.title} — ${x.company.name}: ${whenText(x.expiryDate!, today)}`, href: `/clients/companies/${x.company.id}?tab=compliance` });
@@ -197,6 +212,7 @@ async function clients(today: Date) {
   return (
     (await deliver(box, "CLIENT", (n) => `${plural(n, ["تنبيه واحد", "تنبيهان", "تنبيهات", "تنبيهاً"])} لعملائك: مستندات أو سجلات أو رخص أو عقود قارب موعد انتهائها أو تجاوزته`, "/clients/alerts?mine=1")) +
     (await deliver(wb, "CLIENT", (n) => `${plural(n, ["وثيقة عامل", "وثيقتا عمال", "وثائق عمال", "وثيقة عامل"])} لدى عملائك قاربت على الانتهاء أو انتهت`, "/clients/workers?f=30&mine=1")) +
+    (await deliver(db2, "CLIENT", (n) => `${plural(n, ["صفقة تحتاج", "صفقتان تحتاجان", "صفقات تحتاج", "صفقة تحتاج"])} إلى متابعتك اليوم`, "/clients/pipeline?mine=1")) +
     (await deliver(fu, "CLIENT", (n) => `لديك ${plural(n, ["متابعة", "متابعتان", "متابعات", "متابعة"])} مع العملاء اليوم`, "/clients/communications")) +
     (await deliver(qb, "CLIENT", (n) => `${plural(n, ["عرض سعر", "عرضا سعر", "عروض أسعار", "عرض سعر"])} تنتهي صلاحيتها دون رد`, "/requests/quotes"))
   );

@@ -74,6 +74,16 @@ export async function createQuote(_prev: FormState, fd: FormData): Promise<FormS
   const q = await db.quote.create({
     data: { ...v.data, issueDate: riyadhToday(), createdById: user.id, items: { create: v.items } },
   });
+  // عرض صادر من صفقة: يُربط بها وتنتقل الصفقة لمرحلة «عرض سعر» إن كانت قبلها
+  const dealId = String(fd.get("dealId") ?? "");
+  if (dealId) {
+    const deal = await db.deal.findFirst({ where: { id: dealId, clientId: q.clientId } });
+    if (deal) {
+      const early = deal.stage === "NEW" || deal.stage === "CONTACTED";
+      await db.deal.update({ where: { id: deal.id }, data: { quoteId: q.id, value: deal.value ?? q.subtotal, ...(early ? { stage: "PROPOSAL", stageChangedAt: new Date() } : {}) } });
+      if (early) await db.dealStageLog.create({ data: { dealId: deal.id, from: deal.stage, to: "PROPOSAL", byId: user.id } });
+    }
+  }
   redirect(`/requests/quotes/${q.id}`);
 }
 
@@ -95,7 +105,7 @@ export async function updateQuote(_prev: FormState, fd: FormData): Promise<FormS
 
 // إرسال / قبول / رفض / إلغاء / إعادة لمسودة
 export async function changeQuoteStatus(_prev: FormState, fd: FormData): Promise<FormState> {
-  await requireSection("requests", "EDIT");
+  const user = await requireSection("requests", "EDIT");
   const id = String(fd.get("id"));
   const op = String(fd.get("op"));
   const q = await db.quote.findUnique({ where: { id } });
@@ -106,6 +116,7 @@ export async function changeQuoteStatus(_prev: FormState, fd: FormData): Promise
     await db.quote.update({ where: { id }, data: { status: "SENT", sentAt: now } });
   } else if (op === "accept" && open) {
     await db.quote.update({ where: { id }, data: { status: "ACCEPTED", decidedAt: now } });
+    await winDealsOf(id, user.id);
   } else if (op === "reject" && open) {
     const reason = String(fd.get("rejectReason") ?? "").trim();
     await db.quote.update({ where: { id }, data: { status: "REJECTED", decidedAt: now, rejectReason: reason || null } });
@@ -159,6 +170,7 @@ export async function convertQuoteToTransaction(_prev: FormState, fd: FormData):
     },
   });
   await db.quote.update({ where: { id }, data: { transactionId: tx.id, companyId } });
+  await db.deal.updateMany({ where: { quoteId: id, transactionId: null }, data: { transactionId: tx.id } });
   if (assignee) {
     await notify({
       to: [assignee.id], actorId: user.id, kind: "TRANSACTION", href: `/requests/all/${tx.id}`,
@@ -197,4 +209,17 @@ export async function deleteQuote(_prev: FormState, fd: FormData): Promise<FormS
   if (q.status !== "DRAFT") return { error: "يمكن حذف المسودات فقط؛ استخدم الإلغاء للعروض المرسلة" };
   await db.quote.delete({ where: { id } });
   redirect("/requests/quotes");
+}
+
+// قبول العرض = كسب الصفقات المفتوحة المرتبطة به (وتفعيل العميل المحتمل)
+async function winDealsOf(quoteId: string, userId: string) {
+  const deals = await db.deal.findMany({ where: { quoteId, stage: { in: ["NEW", "CONTACTED", "PROPOSAL", "NEGOTIATION"] } } });
+  for (const d of deals) {
+    await db.$transaction([
+      db.deal.update({ where: { id: d.id }, data: { stage: "WON", stageChangedAt: new Date(), closedAt: new Date() } }),
+      db.dealStageLog.create({ data: { dealId: d.id, from: d.stage, to: "WON", byId: userId } }),
+      db.client.updateMany({ where: { id: d.clientId, status: "LEAD" }, data: { status: "ACTIVE" } }),
+    ]);
+  }
+  if (deals.length) revalidatePath("/clients/pipeline");
 }

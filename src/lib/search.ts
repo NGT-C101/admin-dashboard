@@ -5,6 +5,7 @@ import { type CurrentUser, can } from "./auth";
 import { type ArTable, arIn, arLookup, latinDigits } from "./ar-search";
 import { assetNumber } from "./assets";
 import { db } from "./db";
+import { DEAL_STAGE_LABELS, dealCode } from "./deals";
 import { txNumber } from "./format";
 import { SECTION as AA, letterNumber } from "./letters";
 import { purchaseNumber } from "./purchases";
@@ -71,6 +72,14 @@ export async function globalSearch(user: CurrentUser, raw: string, take = 5): Pr
     }).then((r) => ({
       key: "workers", label: "العمالة", more: `/clients/workers?f=all&q=${enc}`,
       hits: r.map((w) => ({ id: w.id, title: w.name, sub: [w.iqamaNumber, w.company.name].filter(Boolean).join(" · "), href: `/clients/companies/${w.companyId}?tab=workers` })),
+    })));
+    const dn = numFor("DL");
+    jobs.push(db.deal.findMany({
+      where: { OR: [{ title: i(q) }, { client: { name: i(q) } }, ...ids("Deal"), ...fk("clientId", "Client"), ...(dn ? [{ number: dn }] : [])] }, orderBy: { createdAt: "desc" }, take,
+      select: { id: true, number: true, title: true, stage: true, client: { select: { name: true } } },
+    }).then((r) => ({
+      key: "deals", label: "الصفقات", more: `/clients/pipeline?tab=closed&p=365&q=${enc}`,
+      hits: r.map((d) => ({ id: d.id, title: `${dealCode(d.number)} — ${d.title}`, sub: d.client.name, href: `/clients/pipeline/${d.id}`, tag: DEAL_STAGE_LABELS[d.stage] })),
     })));
   }
 
