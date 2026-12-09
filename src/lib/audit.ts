@@ -63,7 +63,7 @@ const LINKS: Record<string, string> = {
   Employee: "/employees/profiles/", Letter: "/admin-affairs/correspondence/", Asset: "/admin-affairs/assets/",
   PurchaseRequest: "/admin-affairs/procurement/", User: "/settings/users/", SalaryAdvance: "/employees/advances/", Announcement: "/announcements/", Violation: "/employees/discipline/",
   TrainingCourse: "/employees/training/", EmployeeCertificate: "/employees/training/certs/",
-  Survey: "/pr/surveys/", PrOrg: "/pr/partnerships/", PrEvent: "/pr/events/", PrCampaign: "/pr/campaigns/", PrContent: "/pr/campaigns/content/",
+  Survey: "/pr/surveys/", PrOrg: "/pr/partnerships/", PrEvent: "/pr/events/", PrCampaign: "/pr/campaigns/", PrContent: "/pr/campaigns/content/", PrMention: "/pr/media?id=",
 };
 export const recordHref = (model: string | null, id: string | null) => (model && id && LINKS[model] ? LINKS[model] + id : null);
 

@@ -33,6 +33,7 @@ export async function globalSearch(user: CurrentUser, raw: string, take = 5): Pr
   if (q.length < MIN_QUERY) return [];
   // البحث العربي المرن (أ/إ/ا، ة/ه، ى/ي، التشكيل): معرّفات مطابقة لكل جدول
   const TABLES: ArTable[] = ["Client", "Company", "Transaction", "Quote", "Employee", "Letter", "Asset", "PurchaseRequest", "PurchaseItem", "Announcement"];
+  if (can(user, "pr")) TABLES.push("PrOrg", "PrEvent", "PrCampaign", "PrContent");
   const A = await arLookup(q, TABLES);
   const ids = (t: ArTable) => arIn(A, t);
   const fk = <K extends string>(key: K, t: ArTable) => arIn(A, t, key);
@@ -148,6 +149,26 @@ export async function globalSearch(user: CurrentUser, raw: string, take = 5): Pr
     }).then((r) => ({
       key: "purchases", label: "طلبات الشراء", more: all ? `/admin-affairs/procurement?q=${enc}` : "/admin-affairs/procurement/mine",
       hits: r.map((p) => ({ id: p.id, title: `${purchaseNumber(p.number)} — ${p.title}`, sub: p.requestedBy.name, href: `/admin-affairs/procurement/${p.id}` })),
+    })));
+  }
+
+  // العلاقات العامة: الجهات، والفعاليات، والحملات ومواد المحتوى
+  if (can(user, "pr")) {
+    const { campaignNumber, contentNumber, eventNumber, orgNumber } = await import("./pr");
+    const withNum = (prefix: string, or: object[]) => { const n = numFor(prefix); return n ? [...or, { number: n }] : or; };
+    jobs.push(Promise.all([
+      db.prOrg.findMany({ where: { OR: withNum("ORG", [{ name: i(q) }, ...ids("PrOrg")]) }, orderBy: { name: "asc" }, take, select: { id: true, number: true, name: true, city: true } }),
+      db.prEvent.findMany({ where: { OR: withNum("EVT", [{ title: i(q) }, { location: i(q) }, ...ids("PrEvent")]) }, orderBy: { startAt: "desc" }, take, select: { id: true, number: true, title: true, startAt: true } }),
+      db.prCampaign.findMany({ where: { OR: withNum("CMP", [{ name: i(q) }, ...ids("PrCampaign")]) }, orderBy: { startDate: "desc" }, take, select: { id: true, number: true, name: true } }),
+      db.prContent.findMany({ where: { OR: withNum("CNT", [{ title: i(q) }, { occasion: i(q) }, ...ids("PrContent")]) }, orderBy: { createdAt: "desc" }, take, select: { id: true, number: true, title: true } }),
+    ]).then(([orgs, events, campaigns, contents]) => ({
+      key: "pr", label: "العلاقات العامة", more: `/pr/partnerships?q=${enc}`,
+      hits: [
+        ...orgs.map((o) => ({ id: o.id, title: o.name, sub: [orgNumber(o.number), o.city].filter(Boolean).join(" · "), href: `/pr/partnerships/${o.id}`, tag: "جهة" })),
+        ...events.map((e) => ({ id: e.id, title: e.title, sub: eventNumber(e.number), href: `/pr/events/${e.id}`, tag: "فعالية" })),
+        ...campaigns.map((c) => ({ id: c.id, title: c.name, sub: campaignNumber(c.number), href: `/pr/campaigns/${c.id}`, tag: "حملة" })),
+        ...contents.map((c) => ({ id: c.id, title: c.title, sub: contentNumber(c.number), href: `/pr/campaigns/content/${c.id}`, tag: "محتوى" })),
+      ].slice(0, take * 2),
     })));
   }
 

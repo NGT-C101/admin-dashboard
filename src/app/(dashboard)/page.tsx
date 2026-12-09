@@ -39,7 +39,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const manageHr = can(user, "employees", "MANAGE");
 
   const [overdueTx, clientAlerts, myFollowUps, hrAlerts, me,
-    pendingApprovals, myUpcoming, draftPayroll, awaitingDelivery, toAccept, toDecide, lettersQueue, lettersAssigned, myCustodyAck, purchaseQueue, advanceQueue, myViolations, violationQueue, goalsToAgree, lowSurveys] = await Promise.all([
+    pendingApprovals, myUpcoming, draftPayroll, awaitingDelivery, toAccept, toDecide, lettersQueue, lettersAssigned, myCustodyAck, purchaseQueue, advanceQueue, myViolations, violationQueue, goalsToAgree, lowSurveys, contentReview, myContent] = await Promise.all([
     db.transaction.count({ where: { ...open, dueDate: { lt: new Date() } } }),
     getClientAlerts(),
     db.interaction.count({ where: { assigneeId: user.id, followUpDone: false, followUpAt: { not: null, lte: endOfToday() } } }),
@@ -69,10 +69,18 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     user.employeeId ? db.goalPlan.count({ where: { employeeId: user.employeeId, status: "SENT" } }) : 0,
     // تقييمات العملاء المنخفضة بانتظار المعالجة: لمسؤول المتابعة، ولمسؤولي العلاقات العامة كلها
     db.survey.count({ where: { low: true, resolvedAt: null, status: "ANSWERED", ...(can(user, "pr", "MANAGE") ? {} : { followUp: { assigneeId: user.id } }) } }),
+    // العلاقات العامة: مواد بانتظار الاعتماد (للمدير)، ومواد مسندة إليّ أُعيدت أو اعتُمدت أو اقترب موعدها
+    can(user, "pr", "MANAGE") ? db.prContent.count({ where: { status: "IN_REVIEW" } }) : 0,
+    db.prContent.findMany({
+      where: { assigneeId: user.id, OR: [{ status: { in: ["RETURNED", "APPROVED"] } }, { status: { in: ["IDEA", "DRAFT"] }, publishAt: { lt: new Date(Date.now() + 3 * 86400000) } }] },
+      select: { id: true }, take: 50,
+    }),
   ]);
 
   // الأمور التي تحتاج إجراء — كل بند يظهر لصاحب الصلاحية وعند وجود عدد فقط
   const actions = [
+    contentReview > 0 && { tone: "amber", title: `${countText(contentReview, ["مادة محتوى واحدة", "مادتا محتوى", "مواد محتوى", "مادة محتوى"])} بانتظار اعتمادك`, href: "/pr/campaigns?tab=content&f=review" },
+    myContent.length > 0 && { tone: "sky", title: `${countText(myContent.length, ["مادة محتوى واحدة مسندة", "مادتا محتوى مسندتان", "مواد محتوى مسندة", "مادة محتوى مسندة"])} إليك تحتاج إجراء`, href: myContent.length === 1 || !can(user, "pr") ? `/pr/campaigns/content/${myContent[0].id}` : "/pr/campaigns?tab=content&f=mine" },
     lowSurveys > 0 && { tone: "rose", title: `${countText(lowSurveys, ["تقييم منخفض واحد من عميل", "تقييمان منخفضان من العملاء", "تقييمات منخفضة من العملاء", "تقييماً منخفضاً من العملاء"])} بانتظار المعالجة`, href: can(user, "pr") ? "/pr/surveys?f=low" : "/clients/communications" },
     seeRequests && overdueTx > 0 && { tone: "rose", title: `${countText(overdueTx, ["معاملة واحدة متأخرة", "معاملتان متأخرتان", "معاملات متأخرة", "معاملة متأخرة"])} عن موعدها`, href: "/requests/all?status=overdue" },
     seeRequests && toAccept > 0 && { tone: "amber", title: `${countText(toAccept, ["معاملة واحدة مسندة", "معاملتان مسندتان", "معاملات مسندة", "معاملة مسندة"])} إليك بانتظار استلامك بتعهد`, href: "/requests/all?status=accept" },
