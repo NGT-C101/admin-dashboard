@@ -102,6 +102,7 @@ export const SECTIONS: Section[] = [
       { slug: "cashflow", title: "التدفق النقدي" },
       { slug: "expenses", title: "المصروفات" },
       { slug: "reports", title: "التقارير المالية" },
+      { slug: "ledger", title: "القيود والقوائم المالية" },
     ],
   },
   {

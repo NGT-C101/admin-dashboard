@@ -62,6 +62,7 @@ model User {
   bankLinesImported    BankLine[]             @relation("BankLineImporter")
   bankLinesMatched     BankLine[]             @relation("BankLineMatcher")
   recurringExpenses    RecurringExpense[]     @relation("RecurringExpenseCreator")
+  journalEntries       JournalEntry[]         @relation("JournalCreator")
   proofsReviewed       PaymentProof[]         @relation("ProofReviewer")
   zatcaDevicesCreated  ZatcaDevice[]          @relation("ZatcaDeviceCreator")
   invoicePayments      InvoicePayment[]
@@ -3393,4 +3394,80 @@ model PaymentProof {
 
   @@index([status, createdAt])
   @@index([clientId])
+}
+
+// ======================= الحسابات (6): شجرة الحسابات والقيود =======================
+
+enum AccountType {
+  ASSET // أصول
+  LIABILITY // خصوم
+  EQUITY // حقوق ملكية
+  REVENUE // إيرادات
+  EXPENSE // مصروفات
+}
+
+enum JournalSource {
+  MANUAL // قيد يدوي (افتتاحي، تسوية…)
+  INVOICE // فاتورة / إشعار مدين / إشعار دائن
+  PAYMENT // دفعة على فاتورة
+  GOV_FEE // رسوم حكومية دفعها المكتب عن العميل
+  GOV_REFUND // استرداد الرسوم الحكومية من العميل
+  EXPENSE // مصروف تشغيلي
+  PAYROLL // اعتماد مسير الرواتب
+  PAYROLL_PAID // صرف مسير الرواتب
+  ADVANCE // صرف سلفة موظف
+  ADVANCE_REPAY // سداد سلفة نقداً
+  PURCHASE // مشتريات مستلمة
+}
+
+// شجرة الحسابات: حسابات النظام (key) تُنشأ تلقائياً، ويضيف المدير حساباته
+model LedgerAccount {
+  id        String          @id @default(cuid())
+  code      String          @unique // 1110
+  name      String
+  type      AccountType
+  key       String?         @unique // مفتاح حساب النظام: cash, bank, ar, exp:<الفئة>…
+  parent    LedgerAccount?  @relation("AccountTree", fields: [parentId], references: [id])
+  parentId  String?
+  children  LedgerAccount[] @relation("AccountTree")
+  isGroup   Boolean         @default(false) // حساب تجميعي لا يُرحَّل عليه
+  active    Boolean         @default(true)
+  lines     JournalLine[]
+  createdAt DateTime        @default(now())
+
+  @@index([parentId])
+}
+
+// قيد يومية (JV-0001): القيود الآلية تُولَّد من المستندات وتُحدَّث عند تغيّرها
+model JournalEntry {
+  id          String        @id @default(cuid())
+  number      Int           @unique @default(autoincrement())
+  date        DateTime      @db.Date
+  memo        String
+  source      JournalSource
+  sourceId    String? // معرّف المستند (null للقيود اليدوية)
+  hash        String? // بصمة السطور لاكتشاف تغيّر المستند
+  lines       JournalLine[]
+  createdBy   User?         @relation("JournalCreator", fields: [createdById], references: [id])
+  createdById String? // للقيود اليدوية
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@unique([source, sourceId])
+  @@index([date])
+}
+
+model JournalLine {
+  id        String        @id @default(cuid())
+  entry     JournalEntry  @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  entryId   String
+  account   LedgerAccount @relation(fields: [accountId], references: [id])
+  accountId String
+  debit     Decimal       @default(0) @db.Decimal(14, 2)
+  credit    Decimal       @default(0) @db.Decimal(14, 2)
+  note      String?
+  clientId  String? // للتحليل حسب العميل
+
+  @@index([entryId])
+  @@index([accountId])
 }
