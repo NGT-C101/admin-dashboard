@@ -175,6 +175,7 @@ model User {
   txRulesCreated       TxRule[]               @relation("TxRuleCreator")
   fawziLogs            TxAiLog[]              @relation("TxAiLogUser")
   expenses             Expense[]
+  incentivesApproved   IncentiveAward[]       @relation("IncentiveApprover")
 }
 
 // ======================= العملاء والشركات =======================
@@ -698,6 +699,7 @@ model Employee {
   notes              String?
   leaveCarryover     Int                 @default(0) // رصيد إجازة سنوية مرحّل (أيام)
   position           Position? // المنصب القيادي اللي بيشغله
+  incentives IncentiveAward[]
   payslips           Payslip[]
   reviews            PerformanceReview[]
   documents          Document[]
@@ -869,6 +871,7 @@ model Payslip {
   overtime           Decimal              @default(0) @db.Decimal(12, 2) // من العمل الإضافي المعتمد (قابل للتعديل)
   overtimeMinutes    Int                  @default(0) // دقائق العمل الإضافي المعتمدة في الشهر
   bonus              Decimal              @default(0) @db.Decimal(12, 2) // يدوي
+  incentive          Decimal              @default(0) @db.Decimal(12, 2) // الحوافز المعتمدة للشهر (تلقائي)
   absenceDays        Int                  @default(0) // غياب + إجازة بدون راتب
   absenceDeduction   Decimal              @default(0) @db.Decimal(12, 2)
   lateMinutes        Int                  @default(0)
@@ -3470,4 +3473,24 @@ model JournalLine {
 
   @@index([entryId])
   @@index([accountId])
+}
+
+// ======================= حوافز الموظفين =======================
+
+// حافز شهري معتمد لموظف (يُضاف لمسير ذلك الشهر)
+model IncentiveAward {
+  id           String   @id @default(cuid())
+  month        String // YYYY-MM
+  employee     Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  employeeId   String
+  computed     Decimal  @db.Decimal(12, 2) // المحسوب من القواعد
+  amount       Decimal  @db.Decimal(12, 2) // المعتمد (قد يُعدَّل)
+  details      Json // تفصيل الاحتساب وقت الاعتماد
+  note         String? // سبب التعديل
+  approvedBy   User     @relation("IncentiveApprover", fields: [approvedById], references: [id])
+  approvedById String
+  approvedAt   DateTime @default(now())
+
+  @@unique([month, employeeId])
+  @@index([month])
 }

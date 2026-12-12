@@ -89,13 +89,14 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
                 <input type="hidden" name="id" value={s.id} />
                 <label className="text-xs space-y-1"><span className="block text-neutral-500">عمل إضافي</span><input name="overtime" inputMode="decimal" dir="ltr" defaultValue={n(s.overtime) || ""} className="input !py-1 w-28" /></label>
                 <label className="text-xs space-y-1"><span className="block text-neutral-500">مكافأة</span><input name="bonus" inputMode="decimal" dir="ltr" defaultValue={n(s.bonus) || ""} className="input !py-1 w-28" /></label>
+                {n(s.incentive) > 0 && <span className="text-xs text-emerald-700 self-center">حوافز معتمدة: {formatSAR(s.incentive)} (<Link href={`/employees/incentives?month=${run.month}`} className="link">الحوافز</Link>)</span>}
                 <label className="text-xs space-y-1"><span className="block text-neutral-500">خصم آخر</span><input name="otherDeduction" inputMode="decimal" dir="ltr" defaultValue={n(s.otherDeduction) || ""} className="input !py-1 w-28" /></label>
                 <label className="text-xs space-y-1"><span className="block text-neutral-500">سبب الخصم</span><input name="otherDeductionNote" defaultValue={s.otherDeductionNote ?? ""} placeholder="مثال: جزاء أو تلفيات" className="input !py-1 w-40" /></label>
                 <label className="text-xs space-y-1 flex-1 min-w-40"><span className="block text-neutral-500">ملاحظة على القسيمة</span><input name="note" defaultValue={s.note ?? ""} className="input !py-1" /></label>
               </ActionForm>
-            ) : (n(s.overtime) || n(s.bonus) || n(s.otherDeduction)) ? (
+            ) : (n(s.overtime) || n(s.bonus) || n(s.incentive) || n(s.otherDeduction)) ? (
               <div className="mt-3 border-t border-neutral-100 pt-3 text-xs text-neutral-600 flex flex-wrap gap-4">
-                {n(s.overtime) > 0 && <span>إضافي: {formatSAR(s.overtime)}</span>}{n(s.bonus) > 0 && <span>مكافأة: {formatSAR(s.bonus)}</span>}
+                {n(s.overtime) > 0 && <span>إضافي: {formatSAR(s.overtime)}</span>}{n(s.bonus) > 0 && <span>مكافأة: {formatSAR(s.bonus)}</span>}{n(s.incentive) > 0 && <span>حوافز: {formatSAR(s.incentive)}</span>}
                 {n(s.otherDeduction) > 0 && <span className="text-rose-700">خصم: {formatSAR(s.otherDeduction)}{s.otherDeductionNote && ` (${s.otherDeductionNote})`}</span>}
               </div>
             ) : null}

@@ -20,7 +20,7 @@ export default async function SlipPage({ params }: { params: Promise<{ id: strin
   const own = user.employeeId === s.employeeId && s.run.status !== "DRAFT";
   if (!own && !can(user, "employees", "MANAGE")) redirect("/");
 
-  const earnings: [string, unknown][] = [["الراتب الأساسي", s.basic], ["بدل السكن", s.housing], ["بدل النقل", s.transport], ["بدلات أخرى", s.otherAllowances], ["عمل إضافي", s.overtime], ["مكافأة", s.bonus]];
+  const earnings: [string, unknown][] = [["الراتب الأساسي", s.basic], ["بدل السكن", s.housing], ["بدل النقل", s.transport], ["بدلات أخرى", s.otherAllowances], ["عمل إضافي", s.overtime], ["مكافأة", s.bonus], ["حوافز", s.incentive]];
   const deductions: [string, unknown][] = [
     [`غياب / إجازة بدون راتب (${daysText(s.absenceDays)})`, s.absenceDeduction], [`تأخير (${minutesText(s.lateMinutes)})`, s.lateDeduction],
     ["التأمينات الاجتماعية", s.gosiDeduction], ["قسط سلفة على الراتب", s.advanceDeduction], ["جزاءات (حسب قرارات الجزاء)", s.penaltyDeduction], [`خصومات أخرى${s.otherDeductionNote ? ` — ${s.otherDeductionNote}` : ""}`, s.otherDeduction],

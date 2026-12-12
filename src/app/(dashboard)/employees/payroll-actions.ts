@@ -16,13 +16,15 @@ import { getSchedule } from "@/lib/schedule";
 const reval = (id?: string) => { revalidatePath("/employees/payroll"); if (id) revalidatePath(`/employees/payroll/${id}`); revalidatePath("/me"); };
 
 async function generate(runId: string, month: string, keepManual: boolean) {
-  const [s, schedule, emps, old, advances, penalties] = await Promise.all([
+  const [s, schedule, emps, old, advances, penalties, awards] = await Promise.all([
     getPayrollSettings(), getSchedule(),
     db.employee.findMany({ where: eligibleWhere(month) }),
     db.payslip.findMany({ where: { runId } }),
     db.salaryAdvance.findMany({ where: { status: "ACTIVE", startMonth: { lte: month } }, include: { repayments: true } }),
     db.violation.findMany({ where: { status: "DECIDED", deductionAmount: { gt: 0 }, deductFrom: { lte: month } }, include: { deductions: true } }),
+    db.incentiveAward.findMany({ where: { month }, select: { employeeId: true, amount: true } }),
   ]);
+  const incentiveOf = new Map(awards.map((a) => [a.employeeId, Number(a.amount)]));
   const prev = new Map(old.map((p) => [p.employeeId, p]));
   // أقساط السلف الجارية لهذا الشهر (لا تُحتسب أقساط هذا المسير نفسه كمسددة)
   const thisRun = new Set(old.map((p) => p.id));
@@ -41,7 +43,8 @@ async function generate(runId: string, month: string, keepManual: boolean) {
       const advanceDeduction = Math.round((advanceDue.get(e.id) ?? 0) * 100) / 100;
       const penaltyCap = Math.round((totalWage(e) / 30) * MAX_DAYS_PER_MONTH * 100) / 100;
       const penaltyDeduction = Math.min(Math.round((penaltyDue.get(e.id) ?? 0) * 100) / 100, penaltyCap);
-      const data = { ...auto, ...manual, advanceDeduction, penaltyDeduction, ...totals({ ...auto, ...manual, advanceDeduction, penaltyDeduction }) };
+      const incentive = incentiveOf.get(e.id) ?? 0; // الحوافز المعتمدة للشهر (صفحة «حوافز الموظفين»)
+      const data = { ...auto, ...manual, incentive, advanceDeduction, penaltyDeduction, ...totals({ ...auto, ...manual, incentive, advanceDeduction, penaltyDeduction }) };
       await tx.payslip.upsert({ where: { runId_employeeId: { runId, employeeId: e.id } }, update: data, create: { runId, employeeId: e.id, ...data } });
     }
   }, { timeout: 60000 });

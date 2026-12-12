@@ -86,11 +86,11 @@ export async function computeSlip(e: Employee, month: string, s: PayrollSettings
 
 // المجاميع بعد إضافة المدخلات اليدوية
 export function totals(x: {
-  basic: unknown; housing: unknown; transport: unknown; otherAllowances: unknown; overtime: unknown; bonus: unknown;
+  basic: unknown; housing: unknown; transport: unknown; otherAllowances: unknown; overtime: unknown; bonus: unknown; incentive?: unknown;
   absenceDeduction: unknown; lateDeduction: unknown; gosiDeduction: unknown; otherDeduction: unknown; advanceDeduction?: unknown; penaltyDeduction?: unknown;
 }) {
   const n = (v: unknown) => Number(String(v ?? 0));
-  const gross = r2(n(x.basic) + n(x.housing) + n(x.transport) + n(x.otherAllowances) + n(x.overtime) + n(x.bonus));
+  const gross = r2(n(x.basic) + n(x.housing) + n(x.transport) + n(x.otherAllowances) + n(x.overtime) + n(x.bonus) + n(x.incentive));
   const totalDeductions = r2(n(x.absenceDeduction) + n(x.lateDeduction) + n(x.gosiDeduction) + n(x.otherDeduction) + n(x.advanceDeduction) + n(x.penaltyDeduction));
   return { gross, totalDeductions, net: r2(gross - totalDeductions) };
 }
