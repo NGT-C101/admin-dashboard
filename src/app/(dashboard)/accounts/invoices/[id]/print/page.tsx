@@ -24,7 +24,11 @@ export default async function InvoicePrintPage({ params }: { params: Promise<{ i
   const s = inv.seller as PartySnapshot, b = inv.buyer as PartySnapshot;
   const isCN = inv.kind === "CREDIT_NOTE";
   const no = invoiceNumber(inv.kind, inv.number);
-  const qr = await QRCode.toDataURL(zatcaQr({ seller: s.name, vat: s.vat, time: inv.issuedAt ?? inv.createdAt, total: inv.total, vatAmount: inv.vatAmount }), { margin: 1, width: 220 });
+  // المرحلة الثانية: رمز الهيئة من المستند المعتمد؛ المعلّق/المرفوض بلا رمز حتى الاعتماد. وما قبل الربط: رمز المرحلة الأولى
+  const phase2 = inv.zatcaStatus !== null;
+  const qrText = phase2 ? (inv.zatcaStatus === "CLEARED" ? inv.zatcaQr : null)
+    : zatcaQr({ seller: s.name, vat: s.vat, time: inv.issuedAt ?? inv.createdAt, total: inv.total, vatAmount: inv.vatAmount });
+  const qr = qrText ? await QRCode.toDataURL(qrText, { margin: 1, width: 260 }) : null;
 
   const party = (title: string, en: string, p: PartySnapshot) => (
     <div className="rounded-xl bg-neutral-50 p-4 text-sm leading-relaxed">
@@ -55,12 +59,15 @@ export default async function InvoicePrintPage({ params }: { params: Promise<{ i
             <p className="text-sm"><span className="text-neutral-500">تاريخ الإصدار Issue date: </span>{formatDate(inv.issueDate)}</p>
             {inv.supplyDate && <p className="text-sm"><span className="text-neutral-500">تاريخ التوريد Supply date: </span>{formatDate(inv.supplyDate)}</p>}
             {!isCN && inv.dueDate && <p className="text-sm"><span className="text-neutral-500">تاريخ الاستحقاق Due date: </span><b>{formatDate(inv.dueDate)}</b></p>}
+            {phase2 && <p className="text-[10px] text-neutral-500" dir="ltr">UUID {inv.uuid}</p>}
             {isCN && inv.original && <p className="text-sm"><span className="text-neutral-500">على الفاتورة Original invoice: </span><b dir="ltr">{invoiceNumber(inv.original.kind, inv.original.number)}</b> ({formatDate(inv.original.issueDate)})</p>}
           </div>
           <div className="flex flex-col items-end gap-2 text-left">
             <Image src={BRAND.logoOnLight} alt={BRAND.short} width={140} height={78} className="h-auto w-28" />
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={qr} alt="رمز QR للفاتورة" width={110} height={110} />
+            {qr
+              // eslint-disable-next-line @next/next/no-img-element
+              ? <img src={qr} alt="رمز QR للفاتورة" width={phase2 ? 130 : 110} height={phase2 ? 130 : 110} />
+              : <div className="w-36 rounded-lg border-2 border-dashed border-amber-400 p-2 text-center text-xs font-bold text-amber-800">لم تعتمدها «فاتورة» بعد — ليست للتسليم</div>}
           </div>
         </header>
 

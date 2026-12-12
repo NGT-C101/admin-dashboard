@@ -49,6 +49,10 @@ const companySchema = z.object({
     .refine((v) => v === null || /^[A-Z]{4}\d{4}$/.test(v), {
       message: "العنوان الوطني المختصر: 4 أحرف إنجليزية و4 أرقام (مثال: RRRD2929)",
     }),
+  streetName: optionalText,
+  buildingNumber: optionalText.refine((v) => v === null || /^\d{4}$/.test(v), { message: "رقم المبنى 4 أرقام" }),
+  district: optionalText,
+  postalCode: optionalText.refine((v) => v === null || /^\d{5}$/.test(v), { message: "الرمز البريدي 5 أرقام" }),
   molFileNumber: optionalText,
   gosiNumber: optionalText,
   nitaqat: optionalText,

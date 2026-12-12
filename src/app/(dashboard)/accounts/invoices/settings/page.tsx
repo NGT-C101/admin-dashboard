@@ -44,9 +44,13 @@ export default async function InvoiceSettingsPage() {
           </FieldGrid>
         </ActionForm>
       </div>
-      <p className="text-xs text-neutral-500">
-        الفواتير الصادرة هنا فواتير ضريبية للشركات بصيغة المرحلة الأولى (رمز QR). الربط الإلكتروني المباشر مع منصة «فاتورة» (المرحلة الثانية) يُضاف لاحقاً قبل موعد إلزام المنشأة.
-      </p>
+      <div className="card flex flex-wrap items-center justify-between gap-3 p-5 text-sm">
+        <div>
+          <b>الربط مع منصة «فاتورة» (المرحلة الثانية)</b>
+          <p className="text-neutral-600">ربط جهاز الفوترة بالهيئة واعتماد كل فاتورة وإشعار دائن عند الإصدار.</p>
+        </div>
+        <Link href="/accounts/invoices/zatca" className="btn-secondary">إعدادات الربط</Link>
+      </div>
     </div>
   );
 }

@@ -17,7 +17,8 @@ import { formatIban } from "@/lib/hr";
 import { METHOD_LABELS, VIEW_LABELS, VIEW_STYLES, balanceOf, invoiceNumber, invoiceView, num, type PartySnapshot } from "@/lib/invoices";
 import { dateKey, riyadhToday } from "@/lib/time";
 import { loadQuoteOptions } from "../../../requests/quotes/options";
-import { addPayment, createCreditNote, deleteInvoice, deletePayment, issueInvoice, updateInvoice } from "../../invoice-actions";
+import { addPayment, createCreditNote, deleteInvoice, deletePayment, issueInvoice, retryZatca, updateInvoice } from "../../invoice-actions";
+import { ZATCA_STATUS_LABELS, ZATCA_STATUS_STYLES } from "@/lib/zatca";
 import InvoiceFields from "../InvoiceFields";
 
 export default async function InvoicePage({ params }: { params: Promise<{ id: string }> }) {
@@ -67,7 +68,8 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
         actions={<div className="flex flex-wrap items-center gap-2">
           <Badge className={VIEW_STYLES[v]}>{VIEW_LABELS[v]}</Badge>
           {!draft && <Link href={`/accounts/invoices/${inv.id}/print`} className="btn-secondary"><Printer size={16} /> طباعة / PDF</Link>}
-          {wa && waText && <a href={`${wa}?text=${encodeURIComponent(waText)}`} target="_blank" rel="noopener noreferrer" className="btn-secondary"><MessageCircle size={16} /> إرسال للعميل</a>}
+          {inv.zatcaStatus && <Badge className={ZATCA_STATUS_STYLES[inv.zatcaStatus]}>{ZATCA_STATUS_LABELS[inv.zatcaStatus]}</Badge>}
+          {wa && waText && inv.zatcaStatus !== "PENDING" && <a href={`${wa}?text=${encodeURIComponent(waText)}`} target="_blank" rel="noopener noreferrer" className="btn-secondary"><MessageCircle size={16} /> إرسال للعميل</a>}
         </div>}
       />
 
@@ -89,6 +91,38 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
           {inv.contract && <> — من العقد <Link href={`/clients/contracts/${inv.contract.id}`} className="link">{inv.contract.title}</Link>{inv.period ? ` (${inv.period})` : ""}</>}
         </div>
       </div>
+
+      {inv.zatcaStatus && (() => {
+        const msgs = (Array.isArray(inv.zatcaMessages) ? inv.zatcaMessages : []) as { type?: string; code?: string; message?: string }[];
+        return (
+          <div className={`card space-y-3 p-5 text-sm ${inv.zatcaStatus === "CLEARED" ? "" : "ring-1 ring-amber-200"}`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-semibold">منصة «فاتورة»</h2>
+              <div className="flex flex-wrap items-center gap-2">
+                {inv.zatcaXml && !draft && <a href={`/api/accounts/invoices/${inv.id}/xml`} className="btn-secondary">تنزيل XML</a>}
+                {inv.zatcaStatus === "PENDING" && !draft && edit && (
+                  <ActionForm action={retryZatca} submitLabel="إعادة الإرسال الآن" resetOnSuccess={false}><input type="hidden" name="id" value={inv.id} /></ActionForm>
+                )}
+              </div>
+            </div>
+            <p className="text-neutral-600">
+              {inv.zatcaStatus === "CLEARED" && <>اعتمدت الهيئة المستند{inv.zatcaAt ? ` ${formatDateTime(inv.zatcaAt)}` : ""}، ورمز QR في النسخة المطبوعة هو رمز الهيئة.</>}
+              {inv.zatcaStatus === "PENDING" && <>صدر المستند ولم يصل اعتماد الهيئة بعد — يُعاد الإرسال تلقائياً يومياً. لا يُسلَّم للعميل قبل الاعتماد.</>}
+              {inv.zatcaStatus === "REJECTED" && (draft ? <>رفضت الهيئة آخر محاولة إصدار وأُعيدت الفاتورة مسودة — صحّح البيانات المذكورة أدناه ثم أصدرها من جديد.</> : <>رفضت الهيئة المستند. صحّح البيانات ثم أصدر إشعاراً دائناً وفاتورة جديدة.</>)}
+              {inv.zatcaIcv ? <span className="text-xs text-neutral-500"> (العدّاد {inv.zatcaIcv})</span> : null}
+            </p>
+            {msgs.length > 0 && (
+              <ul className="space-y-1">
+                {msgs.map((m, k) => (
+                  <li key={k} className={m.type === "WARNING" ? "text-amber-800" : "text-rose-700"}>
+                    {m.type === "WARNING" ? "تحذير" : "خطأ"}{m.code ? <span dir="ltr"> [{m.code}]</span> : null}: {m.message}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        );
+      })()}
 
       {draft && edit && opts ? (
         <>

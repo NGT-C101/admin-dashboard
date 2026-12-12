@@ -141,6 +141,18 @@ export function CompanyFields({ company, clients, clientId }: {
       <Field label="العنوان الوطني المختصر">
         <input name="nationalAddress" dir="ltr" maxLength={8} placeholder="RRRD2929" defaultValue={company?.nationalAddress ?? ""} className="input uppercase" />
       </Field>
+      <Field label="الشارع (للفاتورة الإلكترونية)">
+        <input name="streetName" defaultValue={company?.streetName ?? ""} className="input" />
+      </Field>
+      <Field label="رقم المبنى (4 أرقام)">
+        <input name="buildingNumber" inputMode="numeric" maxLength={4} dir="ltr" defaultValue={company?.buildingNumber ?? ""} className="input" />
+      </Field>
+      <Field label="الحي">
+        <input name="district" defaultValue={company?.district ?? ""} className="input" />
+      </Field>
+      <Field label="الرمز البريدي (5 أرقام)">
+        <input name="postalCode" inputMode="numeric" maxLength={5} dir="ltr" defaultValue={company?.postalCode ?? ""} className="input" />
+      </Field>
       <Field label="رقم ملف مكتب العمل">
         <input name="molFileNumber" dir="ltr" defaultValue={company?.molFileNumber ?? ""} className="input" />
       </Field>

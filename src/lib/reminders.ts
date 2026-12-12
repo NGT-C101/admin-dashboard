@@ -614,6 +614,14 @@ export async function runDailyReminders(opts: { force?: boolean; now?: Date } = 
     } catch (e) {
       console.error("invoice alerts failed", e);
     }
+    // «فاتورة»: إعادة إرسال المستندات المعلّقة وتنبيه الحسابات
+    try {
+      const { zatcaDaily } = await import("./zatca");
+      const n = await zatcaDaily(today, once);
+      if (n) console.log(`🧾 فاتورة: ${n}`);
+    } catch (e) {
+      console.error("zatca daily failed", e);
+    }
     // ملخص فوزي الصباحي لكل موظف (أيام العمل)
     try {
       const { morningBriefs } = await import("./fawzi-brief");

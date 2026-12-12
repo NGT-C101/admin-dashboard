@@ -55,10 +55,12 @@ export async function sellerSnapshot(): Promise<{ snap: PartySnapshot; missing: 
 export async function buyerSnapshot(companyId: string): Promise<PartySnapshot | null> {
   const c = await db.company.findUnique({
     where: { id: companyId },
-    select: { name: true, vatNumber: true, unifiedNumber: true, crNumber: true, nationalAddress: true, city: true },
+    select: { name: true, vatNumber: true, unifiedNumber: true, crNumber: true, nationalAddress: true, city: true, streetName: true, buildingNumber: true, district: true, postalCode: true },
   });
   if (!c) return null;
-  return { name: c.name, vat: c.vatNumber ?? "", cr: c.unifiedNumber ?? c.crNumber ?? "", address: [c.city, c.nationalAddress].filter(Boolean).join(" — ") };
+  const street = [c.buildingNumber, c.streetName].filter(Boolean).join(" ");
+  const address = [street, c.district, [c.city, c.postalCode].filter(Boolean).join(" "), c.nationalAddress].filter(Boolean).join("، ");
+  return { name: c.name, vat: c.vatNumber ?? "", cr: c.unifiedNumber ?? c.crNumber ?? "", address };
 }
 
 // المعاملات المنجزة بأتعاب ولم تصدر لها فاتورة (أو أُلغيت فاتورتها كاملة بإشعار دائن)

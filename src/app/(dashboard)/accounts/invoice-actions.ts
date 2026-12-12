@@ -13,6 +13,7 @@ import { parseItems } from "@/lib/line-items";
 import { notify } from "@/lib/notifications";
 import { lineTotal, quoteTotals } from "@/lib/quotes";
 import { parseDateKey, riyadhToday } from "@/lib/time";
+import { submitToZatca, zatcaReadiness, type ClearOutcome } from "@/lib/zatca";
 
 const dateRe = /^\d{4}-\d{2}-\d{2}$/;
 const headSchema = z.object({
@@ -105,6 +106,8 @@ export async function issueInvoice(_prev: FormState, fd: FormData): Promise<Form
   if (buyer.vat && !validVat(buyer.vat)) return { error: `الرقم الضريبي للشركة «${buyer.name}» غير صحيح — صحّحه من ملف الشركة` };
   const today = riyadhToday();
   if (inv.dueDate && inv.dueDate < today) return { error: "تاريخ الاستحقاق في الماضي — عدّله قبل الإصدار" };
+  const ready = await zatcaReadiness(inv.companyId);
+  if (ready.problems.length) return { error: `لا يمكن الإصدار قبل استكمال متطلبات «فاتورة»: ${ready.problems.join(" — ")}` };
 
   for (let attempt = 0; ; attempt++) {
     try {
@@ -117,8 +120,9 @@ export async function issueInvoice(_prev: FormState, fd: FormData): Promise<Form
         if (!done.count) throw new Error("ALREADY");
         return n;
       });
+      const z = await submitToZatca(id);
       refresh(id);
-      return { success: `صدرت الفاتورة ${invoiceNumber("INVOICE", number)}` };
+      return zatcaReply(z, `صدرت الفاتورة ${invoiceNumber("INVOICE", number)}`, "الفاتورة");
     } catch (e) {
       if (e instanceof Error && e.message === "ALREADY") return { error: "الفاتورة صادرة بالفعل" };
       if (!isUniqueClash(e) || attempt === 2) throw e;
@@ -208,6 +212,8 @@ export async function createCreditNote(_prev: FormState, fd: FormData): Promise<
   if (totals.total > remaining + 0.01) return { error: `قيمة الإشعار (${totals.total.toFixed(2)}) أكبر من المتبقي القابل للإلغاء (${remaining.toFixed(2)} ر.س شامل الضريبة)` };
   const seller = await sellerSnapshot();
   if (seller.missing.length) return { error: `أكمل بيانات المنشأة أولاً (${seller.missing.join("، ")})` };
+  const ready = await zatcaReadiness(inv.companyId);
+  if (ready.problems.length) return { error: `لا يمكن الإصدار قبل استكمال متطلبات «فاتورة»: ${ready.problems.join(" — ")}` };
 
   for (let attempt = 0; ; attempt++) {
     try {
@@ -225,13 +231,34 @@ export async function createCreditNote(_prev: FormState, fd: FormData): Promise<
         await recalcInvoice(tx, inv.id);
         return note;
       });
+      const z = await submitToZatca(cn.id);
       refresh(inv.id);
       revalidatePath(path(cn.id));
-      return { success: `صدر الإشعار الدائن ${invoiceNumber("CREDIT_NOTE", cn.number)}` };
+      return zatcaReply(z, `صدر الإشعار الدائن ${invoiceNumber("CREDIT_NOTE", cn.number)}`, "الإشعار الدائن");
     } catch (e) {
       if (!isUniqueClash(e) || attempt === 2) throw e;
     }
   }
+}
+
+// رسالة الإصدار حسب رد «فاتورة»
+function zatcaReply(z: ClearOutcome, issued: string, what: string): FormState {
+  if (z.status === "SKIPPED") return { success: issued };
+  if (z.status === "CLEARED") return { success: `${issued} واعتمدته منصة «فاتورة»` };
+  if (z.status === "PENDING") return { success: `${issued} — لم يصل اعتماد «فاتورة» بعد (${z.message})، وستُعاد المحاولة تلقائياً. لا تُرسل ${what} للعميل قبل الاعتماد.` };
+  return { error: `رفضت منصة «فاتورة» ${what}${what === "الفاتورة" ? " وأُعيدت مسودة للتصحيح" : " ولم يُعتمد"}: ${z.message}` };
+}
+
+// إعادة إرسال مستند معلّق يدوياً
+export async function retryZatca(_prev: FormState, fd: FormData): Promise<FormState> {
+  await requireSection("accounts", "EDIT");
+  const id = String(fd.get("id"));
+  const inv = await db.invoice.findUnique({ where: { id }, select: { kind: true, number: true, originalId: true, zatcaStatus: true, status: true } });
+  if (!inv || inv.status !== "ISSUED" || inv.zatcaStatus !== "PENDING") return { error: "المستند ليس بانتظار الاعتماد" };
+  const z = await submitToZatca(id);
+  refresh(id);
+  if (inv.originalId) refresh(inv.originalId);
+  return zatcaReply(z, `أُعيد إرسال ${invoiceNumber(inv.kind, inv.number)}`, inv.kind === "INVOICE" ? "الفاتورة" : "الإشعار الدائن");
 }
 
 const settingsSchema = z.object({

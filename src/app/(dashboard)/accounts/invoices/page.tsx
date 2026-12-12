@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { FilePlus2, Settings } from "lucide-react";
+import { ZATCA_STATUS_LABELS, ZATCA_STATUS_STYLES } from "@/lib/zatca";
 import Badge from "@/components/ui/Badge";
 import PageHeader from "@/components/ui/PageHeader";
 import SearchBox from "@/components/ui/SearchBox";
@@ -145,7 +146,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
                     <td className="whitespace-nowrap">{i.kind === "INVOICE" ? formatDate(i.dueDate) : "—"}</td>
                     <td className="whitespace-nowrap font-semibold">{i.kind === "CREDIT_NOTE" ? "−" : ""}{formatSAR(i.total)}</td>
                     <td className="whitespace-nowrap">{i.kind === "INVOICE" && i.status === "ISSUED" ? (bal > 0 ? <b className={v === "OVERDUE" ? "text-rose-700" : ""}>{formatSAR(bal)}</b> : "—") : "—"}</td>
-                    <td><Badge className={VIEW_STYLES[v]}>{VIEW_LABELS[v]}</Badge></td>
+                    <td><Badge className={VIEW_STYLES[v]}>{VIEW_LABELS[v]}</Badge>{i.zatcaStatus && i.zatcaStatus !== "CLEARED" && <Badge className={`ms-1 ${ZATCA_STATUS_STYLES[i.zatcaStatus]}`}>{ZATCA_STATUS_LABELS[i.zatcaStatus]}</Badge>}</td>
                   </tr>
                 );
               })}

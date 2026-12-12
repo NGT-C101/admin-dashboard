@@ -58,6 +58,7 @@ model User {
   createdQuotes        Quote[]
   invoicesCreated      Invoice[]              @relation("InvoiceCreator")
   invoicesIssued       Invoice[]              @relation("InvoiceIssuer")
+  zatcaDevicesCreated  ZatcaDevice[]          @relation("ZatcaDeviceCreator")
   invoicePayments      InvoicePayment[]
   deliveries           Delivery[]             @relation("DeliveredBy")
   // التوزيع التلقائي للمعاملات
@@ -246,6 +247,11 @@ model Company {
   crExpiry        DateTime? // تاريخ انتهاء السجل
   vatNumber       String? // الرقم الضريبي (15 رقم)
   nationalAddress String? // العنوان الوطني المختصر
+  // العنوان الوطني المفصّل (مطلوب في الفاتورة الإلكترونية — المرحلة الثانية)
+  streetName      String?
+  buildingNumber  String? // 4 أرقام
+  district        String? // الحي
+  postalCode      String? // 5 أرقام
   molFileNumber   String? // رقم ملف مكتب العمل
   gosiNumber      String? // رقم الاشتراك في التأمينات
   nitaqat         String? // نطاق المنشأة
@@ -3115,10 +3121,21 @@ model Invoice {
   issuedBy      User?            @relation("InvoiceIssuer", fields: [issuedById], references: [id])
   issuedById    String?
   issuedAt      DateTime?
+  // الربط مع «فاتورة» (المرحلة الثانية): الاعتماد المسبق (Clearance)
+  zatcaStatus   ZatcaStatus?
+  zatcaIcv      Int? // عدّاد الجهاز لهذا المستند
+  zatcaHash     String? // بصمة المستند (تصبح «الفاتورة السابقة» للمستند التالي)
+  zatcaXml      String? // المستند المعتمد من الهيئة (أو المُرسَل ما لم يُعتمد بعد)
+  zatcaQr       String? // رمز QR من المستند المعتمد
+  zatcaMessages Json? // تحذيرات/أخطاء الهيئة
+  zatcaAt       DateTime?
+  zatcaDevice   ZatcaDevice?     @relation(fields: [zatcaDeviceId], references: [id])
+  zatcaDeviceId String?
   createdAt     DateTime         @default(now())
   updatedAt     DateTime         @updatedAt
 
   @@unique([kind, number])
+  @@index([zatcaStatus])
   @@index([clientId])
   @@index([companyId])
   @@index([transactionId])
@@ -3184,4 +3201,36 @@ model Expense {
 
   @@index([date])
   @@index([category])
+}
+
+enum ZatcaStatus {
+  CLEARED // معتمدة من الهيئة
+  PENDING // أُنشئت ولم يصل رد الهيئة (تُعاد المحاولة)
+  REJECTED // رفضتها الهيئة (تعود مسودة للتصحيح)
+}
+
+// وحدة الفوترة الإلكترونية (EGS) المسجّلة لدى «فاتورة» — المفاتيح والأسرار مشفّرة ولا تغادر الخادم
+model ZatcaDevice {
+  id                  String    @id @default(cuid())
+  env                 String // sandbox / simulation / production
+  status              String    @default("NEW") // NEW → COMPLIANCE → ACTIVE (أو RETIRED)
+  serial              String // 1-الحل|2-الإصدار|3-المعرّف
+  commonName          String
+  privateKey          String // مشفّر
+  csr                 String
+  complianceToken     String?
+  complianceSecret    String? // مشفّر
+  complianceRequestId String?
+  productionToken     String?
+  productionSecret    String? // مشفّر
+  certExpiry          DateTime?
+  icv                 Int       @default(0) // آخر عدّاد مستخدم
+  lastHash            String? // بصمة آخر مستند (null = البداية)
+  lastError           String?
+  createdBy           User      @relation("ZatcaDeviceCreator", fields: [createdById], references: [id])
+  createdById         String
+  activatedAt         DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+  invoices            Invoice[]
 }

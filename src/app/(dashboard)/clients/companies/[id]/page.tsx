@@ -161,6 +161,7 @@ export default async function CompanyPage({ params, searchParams }: {
         ["الرقم الموحد", c.unifiedNumber && <span dir="ltr">{c.unifiedNumber}</span>],
         ["الرقم الضريبي", c.vatNumber && <span dir="ltr">{c.vatNumber}</span>],
         ["العنوان الوطني", c.nationalAddress && <span dir="ltr">{c.nationalAddress}</span>],
+        ["العنوان التفصيلي", (c.streetName || c.buildingNumber || c.district || c.postalCode) && [c.buildingNumber, c.streetName, c.district, c.postalCode].filter(Boolean).join("، ")],
         ["ملف مكتب العمل", c.molFileNumber && <span dir="ltr">{c.molFileNumber}</span>],
         ["رقم التأمينات", c.gosiNumber && <span dir="ltr">{c.gosiNumber}</span>],
       ]],
