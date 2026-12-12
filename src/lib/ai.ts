@@ -79,8 +79,9 @@ export async function runFawzi(o: {
   const run: FawziRun = { ok: false, inputTokens: 0, outputTokens: 0, cacheTokens: 0, tools: [] };
   if (!aiEnabled()) return { ...run, error: "المساعد الذكي غير مفعّل على هذا الخادم" };
   const messages = [...o.messages];
-  let wrote = false, gap = false;
+  let wrote = false, gap = false, stepText = false, nudged = false;
   const onText = (t: string) => {
+    stepText = true;
     if (gap && wrote) { o.onText("\n\n"); }
     gap = false; wrote = true; o.onText(t);
   };
@@ -98,6 +99,7 @@ export async function runFawzi(o: {
         messages,
       }, { signal: o.signal });
       stream.on("text", onText);
+      stepText = false;
       const msg = await stream.finalMessage();
       run.inputTokens += msg.usage.input_tokens + (msg.usage.cache_creation_input_tokens ?? 0);
       run.cacheTokens += msg.usage.cache_read_input_tokens ?? 0;
@@ -111,6 +113,16 @@ export async function runFawzi(o: {
         return { ...run, ok: true };
       }
       if (msg.stop_reason === "pause_turn") { messages.push({ role: "assistant", content: msg.content }); continue; }
+      // أحياناً ينهي النموذج الرد فارغاً بعد نتائج الأدوات (خصوصاً إن كتب جملة تمهيدية قبل طلب الأداة):
+      // نطلب منه مرة واحدة أن يكمل إجابته من النتائج بدل أن يتوقف الرد عند «…:»
+      if (msg.stop_reason === "end_turn" && !calls.length && !stepText && !nudged && run.tools.length) {
+        const last = messages[messages.length - 1];
+        if (last?.role === "user" && Array.isArray(last.content)) {
+          nudged = true;
+          messages[messages.length - 1] = { role: "user", content: [...last.content, { type: "text", text: "أكمل إجابتك للمستخدم الآن كاملةً بناءً على نتائج الأدوات أعلاه." }] };
+          continue;
+        }
+      }
       if (msg.stop_reason !== "tool_use" || !calls.length) return { ...run, ok: wrote || calls.length > 0, ...(wrote ? {} : { error: "لم يُرجع فوزي إجابة، حاول مرة أخرى" }) };
 
       messages.push({ role: "assistant", content: msg.content });

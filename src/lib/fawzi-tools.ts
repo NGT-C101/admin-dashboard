@@ -37,7 +37,7 @@ const DEFS: Record<string, { section?: string; label: string; def: Tool }> = {
     label: "يحسب أرقام المعاملات",
     def: {
       name: "transactions_overview",
-      description: "أرقام إجمالية عن المعاملات التي يراها المستخدم: الجارية، المتأخرة، بانتظار العميل، المستحقة خلال 7 أيام، الجديدة هذا الأسبوع، المنجزة هذا الشهر، وتوزيع الجارية على المراحل. استخدمها لأسئلة «كم».",
+      description: "أرقام إجمالية عن المعاملات التي يراها المستخدم مع قائمة المتأخرة منها ببياناتها (حتى 10): الجارية، المتأخرة، بانتظار العميل، المستحقة خلال 7 أيام، الجديدة هذا الأسبوع، المنجزة هذا الشهر، وتوزيع الجارية على المراحل. استخدمها لأسئلة «كم».",
       input_schema: { type: "object", properties: {}, additionalProperties: false },
     },
   },
@@ -171,9 +171,11 @@ async function overview(user: CurrentUser) {
     db.transaction.count({ where: { AND: [vis, { stage: { kind: "DONE" } }, { updatedAt: { gte: monthStart } }] } }),
     db.transaction.groupBy({ by: ["stageId"], where: open, _count: true }),
   ]);
+  const late = overdueN ? await db.transaction.findMany({ where: { AND: [vis, overdueWhere()] }, select: TX_SELECT, orderBy: { dueDate: "asc" }, take: 10 }) : [];
   const stages = await db.stage.findMany({ where: { id: { in: byStage.map((s) => s.stageId) } }, select: { id: true, name: true } });
   return [
-    `الجارية: ${openN} (المسندة لي: ${mineN})`, `المتأخرة: ${overdueN} — الرابط: /requests/all?status=overdue`,
+    `الجارية: ${openN} (المسندة لي: ${mineN})`, `المتأخرة: ${overdueN} — القائمة كاملة: /requests/all?status=overdue`,
+    ...late.map(txLine), ...(overdueN > late.length ? [`• …و${overdueN - late.length} أخرى`] : []),
     `بانتظار العميل: ${waitingN}`, `المستحقة خلال 7 أيام: ${soonN}`, `الجديدة آخر 7 أيام: ${newN}`, `المنجزة هذا الشهر (تقريبي): ${doneN}`,
     "الجارية حسب المرحلة:", ...byStage.sort((a, b) => b._count - a._count).map((s) => `• ${stages.find((x) => x.id === s.stageId)?.name ?? "—"}: ${s._count}`),
   ].join("\n");
