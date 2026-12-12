@@ -195,11 +195,12 @@ export async function createCreditNote(_prev: FormState, fd: FormData): Promise<
   const c = parsed.data;
   const inv = await db.invoice.findUnique({ where: { id: c.id }, include: { items: { orderBy: { order: "asc" } } } });
   if (!inv || inv.status !== "ISSUED" || inv.kind !== "INVOICE") return { error: "الإشعار الدائن يكون على فاتورة صادرة فقط" };
-  const remaining = Math.round((num(inv.total) - num(inv.credited)) * 100) / 100;
+  if (inv.zatcaStatus && inv.zatcaStatus !== "CLEARED") return { error: "لا يصدر إشعار على فاتورة لم تعتمدها «فاتورة» بعد" };
+  const remaining = Math.round((num(inv.total) + num(inv.debited) - num(inv.credited)) * 100) / 100;
   if (remaining <= 0) return { error: "الفاتورة مُلغاة بالكامل بإشعارات دائنة سابقة" };
 
   let items: { description: string; quantity: number; unitPrice: number; serviceTypeId: string | null; order: number; lineTotal: number }[];
-  if (c.mode === "full" && num(inv.credited) === 0) {
+  if (c.mode === "full" && num(inv.credited) === 0 && num(inv.debited) === 0) {
     items = inv.items.map((it) => ({ description: it.description, quantity: num(it.quantity), unitPrice: num(it.unitPrice), serviceTypeId: it.serviceTypeId, order: it.order, lineTotal: num(it.lineTotal) }));
   } else {
     // مبلغ قبل الضريبة (الكامل بعد إشعار سابق = المتبقي القابل للإلغاء)
@@ -241,6 +242,57 @@ export async function createCreditNote(_prev: FormState, fd: FormData): Promise<
   }
 }
 
+// الإشعار المدين: مبلغ إضافي على فاتورة صادرة (خدمة إضافية، فرق سعر، رسوم لم تُحتسب) — يزيد المتبقي على الفاتورة
+const debitSchema = z.object({
+  id: z.string().min(1),
+  description: z.string().trim().min(3, "يرجى وصف البند الإضافي").max(300),
+  amount: z.string().trim().regex(/^\d+(\.\d{1,2})?$/, "يرجى إدخال المبلغ قبل الضريبة (مثال: 250)"),
+  reason: z.string().trim().min(5, "يرجى كتابة سبب الإشعار المدين (5 أحرف على الأقل)").max(300),
+});
+
+export async function createDebitNote(_prev: FormState, fd: FormData): Promise<FormState> {
+  const user = await requireSection("accounts", "MANAGE");
+  const parsed = debitSchema.safeParse(Object.fromEntries(fd));
+  if (!parsed.success) return { error: firstError(parsed.error) };
+  const d = parsed.data;
+  const base = Number(d.amount);
+  if (!(base > 0)) return { error: "المبلغ يجب أن يكون أكبر من صفر" };
+  const inv = await db.invoice.findUnique({ where: { id: d.id }, select: { id: true, kind: true, status: true, number: true, clientId: true, companyId: true, transactionId: true, vatRate: true, buyer: true, zatcaStatus: true } });
+  if (!inv || inv.status !== "ISSUED" || inv.kind !== "INVOICE") return { error: "الإشعار المدين يكون على فاتورة صادرة فقط" };
+  if (inv.zatcaStatus && inv.zatcaStatus !== "CLEARED") return { error: "لا يصدر إشعار على فاتورة لم تعتمدها «فاتورة» بعد" };
+  const seller = await sellerSnapshot();
+  if (seller.missing.length) return { error: `أكمل بيانات المنشأة أولاً (${seller.missing.join("، ")})` };
+  const ready = await zatcaReadiness(inv.companyId);
+  if (ready.problems.length) return { error: `لا يمكن الإصدار قبل استكمال متطلبات «فاتورة»: ${ready.problems.join(" — ")}` };
+  const items = [{ description: d.description, quantity: 1, unitPrice: base, serviceTypeId: null, order: 0, lineTotal: base }];
+  const totals = quoteTotals(items, num(inv.vatRate));
+
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const dn = await db.$transaction(async (tx) => {
+        const n = await nextInvoiceNumber(tx, "DEBIT_NOTE");
+        const note = await tx.invoice.create({
+          data: {
+            kind: "DEBIT_NOTE", status: "ISSUED", number: n, originalId: inv.id, reason: d.reason,
+            clientId: inv.clientId, companyId: inv.companyId, transactionId: inv.transactionId,
+            issueDate: riyadhToday(), issuedAt: new Date(), issuedById: user.id, createdById: user.id,
+            vatRate: inv.vatRate, ...totals, seller: seller.snap, buyer: inv.buyer ?? undefined,
+            items: { create: items },
+          },
+        });
+        await recalcInvoice(tx, inv.id);
+        return note;
+      });
+      const z = await submitToZatca(dn.id);
+      refresh(inv.id);
+      revalidatePath(path(dn.id));
+      return zatcaReply(z, `صدر الإشعار المدين ${invoiceNumber("DEBIT_NOTE", dn.number)} وأُضيف ${totals.total.toFixed(2)} ر.س إلى المتبقي على الفاتورة`, "الإشعار المدين");
+    } catch (e) {
+      if (!isUniqueClash(e) || attempt === 2) throw e;
+    }
+  }
+}
+
 // رسالة الإصدار حسب رد «فاتورة»
 function zatcaReply(z: ClearOutcome, issued: string, what: string): FormState {
   if (z.status === "SKIPPED") return { success: issued };
@@ -258,7 +310,7 @@ export async function retryZatca(_prev: FormState, fd: FormData): Promise<FormSt
   const z = await submitToZatca(id);
   refresh(id);
   if (inv.originalId) refresh(inv.originalId);
-  return zatcaReply(z, `أُعيد إرسال ${invoiceNumber(inv.kind, inv.number)}`, inv.kind === "INVOICE" ? "الفاتورة" : "الإشعار الدائن");
+  return zatcaReply(z, `أُعيد إرسال ${invoiceNumber(inv.kind, inv.number)}`, inv.kind === "INVOICE" ? "الفاتورة" : inv.kind === "CREDIT_NOTE" ? "الإشعار الدائن" : "الإشعار المدين");
 }
 
 const settingsSchema = z.object({

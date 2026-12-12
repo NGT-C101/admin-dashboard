@@ -11,7 +11,7 @@ export async function invoiceAlerts(today: Date, once: (key: string) => Promise<
   const [late, ready] = await Promise.all([
     db.invoice.findMany({
       where: { kind: "INVOICE", status: "ISSUED", dueDate: { lt: today } },
-      select: { id: true, kind: true, number: true, total: true, paid: true, credited: true, client: { select: { name: true } } },
+      select: { id: true, kind: true, number: true, total: true, paid: true, credited: true, debited: true, client: { select: { name: true } } },
       orderBy: { dueDate: "asc" },
     }),
     db.transaction.findMany({

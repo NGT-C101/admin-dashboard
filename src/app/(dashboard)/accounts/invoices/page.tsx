@@ -17,7 +17,7 @@ import { currentMonthKey, monthBounds, riyadhToday } from "@/lib/time";
 type SP = { q?: string; status?: string };
 const TABS: [string, string][] = [
   ["open", "غير مسددة"], ["overdue", "متأخرة السداد"], ["ready", "جاهزة للفوترة"], ["draft", "المسودات"],
-  ["paid", "المدفوعة"], ["credit", "الإشعارات الدائنة"], ["all", "الكل"],
+  ["paid", "المدفوعة"], ["credit", "الإشعارات"], ["all", "الكل"],
 ];
 
 export default async function InvoicesPage({ searchParams }: { searchParams: Promise<SP> }) {
@@ -40,7 +40,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
     AND: [
       ...search,
       status === "draft" ? { status: "DRAFT" } :
-      status === "credit" ? { kind: "CREDIT_NOTE" } :
+      status === "credit" ? { kind: { in: ["CREDIT_NOTE", "DEBIT_NOTE"] } } :
       status === "all" ? {} :
       status === "overdue" ? { ...issuedInv, dueDate: { lt: today } } : issuedInv,
     ],
@@ -51,7 +51,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
       where, orderBy: [{ status: "asc" }, { number: "desc" }, { createdAt: "desc" }], take: 400,
       include: { client: { select: { name: true } }, company: { select: { name: true } }, transaction: { select: { id: true, number: true } } },
     }),
-    db.invoice.findMany({ where: issuedInv, select: { total: true, paid: true, credited: true, dueDate: true } }),
+    db.invoice.findMany({ where: issuedInv, select: { total: true, paid: true, credited: true, debited: true, dueDate: true } }),
     db.invoicePayment.aggregate({ where: { paidOn: { gte: start, lt: end } }, _sum: { amount: true }, _count: { _all: true } }),
     db.invoice.aggregate({ where: { ...issuedInv, issueDate: { gte: start, lt: end } }, _sum: { total: true }, _count: { _all: true } }),
     db.transaction.findMany({
@@ -144,7 +144,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
                     <td>{i.transaction ? <Link href={`/requests/all/${i.transaction.id}`} className="link" dir="ltr">{txNumber(i.transaction.number)}</Link> : "—"}</td>
                     <td className="whitespace-nowrap">{formatDate(i.issueDate ?? i.createdAt)}</td>
                     <td className="whitespace-nowrap">{i.kind === "INVOICE" ? formatDate(i.dueDate) : "—"}</td>
-                    <td className="whitespace-nowrap font-semibold">{i.kind === "CREDIT_NOTE" ? "−" : ""}{formatSAR(i.total)}</td>
+                    <td className="whitespace-nowrap font-semibold">{i.kind === "CREDIT_NOTE" ? "−" : i.kind === "DEBIT_NOTE" ? "+" : ""}{formatSAR(i.total)}</td>
                     <td className="whitespace-nowrap">{i.kind === "INVOICE" && i.status === "ISSUED" ? (bal > 0 ? <b className={v === "OVERDUE" ? "text-rose-700" : ""}>{formatSAR(bal)}</b> : "—") : "—"}</td>
                     <td><Badge className={VIEW_STYLES[v]}>{VIEW_LABELS[v]}</Badge>{i.zatcaStatus && i.zatcaStatus !== "CLEARED" && <Badge className={`ms-1 ${ZATCA_STATUS_STYLES[i.zatcaStatus]}`}>{ZATCA_STATUS_LABELS[i.zatcaStatus]}</Badge>}</td>
                   </tr>

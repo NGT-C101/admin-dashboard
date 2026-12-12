@@ -11,7 +11,7 @@ export default async function TxInvoicesCard({ txId, done, fee, canCreate }: { t
   const list = await db.invoice.findMany({
     where: { transactionId: txId },
     orderBy: [{ kind: "asc" }, { createdAt: "asc" }],
-    select: { id: true, kind: true, status: true, number: true, total: true, paid: true, credited: true, dueDate: true },
+    select: { id: true, kind: true, status: true, number: true, total: true, paid: true, credited: true, debited: true, dueDate: true },
   });
   const today = riyadhToday();
   const hasInvoice = list.some((i) => i.kind === "INVOICE");

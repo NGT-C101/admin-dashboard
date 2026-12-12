@@ -14,10 +14,10 @@ import { getCompanyProfile } from "@/lib/company";
 import { db } from "@/lib/db";
 import { dateInputValue, formatDate, formatDateTime, formatSAR, txNumber } from "@/lib/format";
 import { formatIban } from "@/lib/hr";
-import { METHOD_LABELS, VIEW_LABELS, VIEW_STYLES, balanceOf, invoiceNumber, invoiceView, num, type PartySnapshot } from "@/lib/invoices";
+import { KIND_LABELS, METHOD_LABELS, VIEW_LABELS, VIEW_STYLES, balanceOf, invoiceNumber, invoiceView, num, type PartySnapshot } from "@/lib/invoices";
 import { dateKey, riyadhToday } from "@/lib/time";
 import { loadQuoteOptions } from "../../../requests/quotes/options";
-import { addPayment, createCreditNote, deleteInvoice, deletePayment, issueInvoice, retryZatca, updateInvoice } from "../../invoice-actions";
+import { addPayment, createCreditNote, createDebitNote, deleteInvoice, deletePayment, issueInvoice, retryZatca, updateInvoice } from "../../invoice-actions";
 import { ZATCA_STATUS_LABELS, ZATCA_STATUS_STYLES } from "@/lib/zatca";
 import InvoiceFields from "../InvoiceFields";
 
@@ -63,7 +63,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   return (
     <div className="space-y-6">
       <PageHeader
-        title={`${isInv ? "فاتورة ضريبية" : "إشعار دائن"} ${draft ? "(مسودة)" : no}`}
+        title={`${KIND_LABELS[inv.kind]} ${draft ? "(مسودة)" : no}`}
         crumbs={[{ label: "الفواتير", href: "/accounts/invoices" }, { label: no }]}
         actions={<div className="flex flex-wrap items-center gap-2">
           <Badge className={VIEW_STYLES[v]}>{VIEW_LABELS[v]}</Badge>
@@ -82,7 +82,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
           : <div><div className="text-neutral-500">الاستحقاق</div><b className={v === "OVERDUE" ? "text-rose-700" : ""}>{formatDate(inv.dueDate)}</b></div>}
         <div><div className="text-neutral-500">تاريخ الإصدار</div>{draft ? "—" : formatDate(inv.issueDate)}</div>
         <div><div className="text-neutral-500">الإجمالي شامل الضريبة</div><b className="text-base">{formatSAR(inv.total)}</b></div>
-        {isInv && !draft && <div><div className="text-neutral-500">المدفوع</div>{formatSAR(inv.paid)}{num(inv.credited) > 0 && <div className="text-xs text-violet-700">مخصوم بإشعارات دائنة: {formatSAR(inv.credited)}</div>}</div>}
+        {isInv && !draft && <div><div className="text-neutral-500">المدفوع</div>{formatSAR(inv.paid)}{num(inv.credited) > 0 && <div className="text-xs text-violet-700">مخصوم بإشعارات دائنة: {formatSAR(inv.credited)}</div>}{num(inv.debited) > 0 && <div className="text-xs text-orange-700">مضاف بإشعارات مدينة: {formatSAR(inv.debited)}</div>}</div>}
         {isInv && !draft && <div><div className="text-neutral-500">المتبقي</div><b className={`text-base ${bal > 0 ? "text-rose-700" : "text-emerald-700"}`}>{formatSAR(Math.max(bal, 0))}</b>{bal < 0 && <div className="text-xs text-emerald-700">رصيد دائن للعميل: {formatSAR(-bal)}</div>}</div>}
         {inv.reason && <div className="sm:col-span-2 lg:col-span-4"><div className="text-neutral-500">سبب الإشعار</div>{inv.reason}</div>}
         <div className="text-xs text-neutral-500 sm:col-span-2 lg:col-span-4">
@@ -204,13 +204,26 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
 
       {isInv && !draft && (inv.creditNotes.length > 0 || manage) && (
         <div className="card space-y-3 p-5">
-          <h2 className="font-semibold">الإشعارات الدائنة</h2>
+          <h2 className="font-semibold">الإشعارات الدائنة والمدينة</h2>
           {inv.creditNotes.map((c) => (
             <p key={c.id} className="text-sm">
-              <Link href={`/accounts/invoices/${c.id}`} className="link font-semibold" dir="ltr">{invoiceNumber(c.kind, c.number)}</Link> — {formatDate(c.issueDate)} — {formatSAR(c.total)} — {c.reason}
+              <Badge className={VIEW_STYLES[c.kind === "DEBIT_NOTE" ? "DEBIT_NOTE" : "CREDIT_NOTE"]}>{KIND_LABELS[c.kind]}</Badge>{" "}
+              <Link href={`/accounts/invoices/${c.id}`} className="link font-semibold" dir="ltr">{invoiceNumber(c.kind, c.number)}</Link> — {formatDate(c.issueDate)} — {c.kind === "DEBIT_NOTE" ? "+" : "−"}{formatSAR(c.total)} — {c.reason}
             </p>
           ))}
-          {manage && num(inv.total) - num(inv.credited) > 0 && (
+          {manage && (!inv.zatcaStatus || inv.zatcaStatus === "CLEARED") && (
+            <Collapsible label="إصدار إشعار مدين (مبلغ إضافي على الفاتورة)">
+              <ActionForm action={createDebitNote} submitLabel="إصدار الإشعار المدين" confirm="إصدار إشعار مدين نهائي يُضاف إلى المتبقي على هذه الفاتورة؟">
+                <input type="hidden" name="id" value={inv.id} />
+                <FieldGrid>
+                  <Field label="البند الإضافي *" wide><input name="description" required className="input" placeholder="مثال: رسوم خدمة إضافية — تعديل مهنة" /></Field>
+                  <Field label="المبلغ قبل الضريبة *"><input name="amount" required inputMode="decimal" dir="ltr" className="input" placeholder="0.00" /></Field>
+                  <Field label="السبب *"><input name="reason" required minLength={5} className="input" placeholder="مثال: خدمة إضافية بطلب العميل" /></Field>
+                </FieldGrid>
+              </ActionForm>
+            </Collapsible>
+          )}
+          {manage && num(inv.total) + num(inv.debited) - num(inv.credited) > 0 && (!inv.zatcaStatus || inv.zatcaStatus === "CLEARED") && (
             <Collapsible label="إصدار إشعار دائن (إلغاء أو تخفيض)">
               <ActionForm action={createCreditNote} submitLabel="إصدار الإشعار الدائن" confirm="إصدار إشعار دائن نهائي على هذه الفاتورة؟">
                 <input type="hidden" name="id" value={inv.id} />

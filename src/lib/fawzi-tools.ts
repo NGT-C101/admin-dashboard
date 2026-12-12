@@ -287,7 +287,7 @@ async function accountsOverview({ client }: { client?: string }) {
   const who = client?.trim() ? { OR: [{ client: { name: { contains: client.trim(), mode: "insensitive" as const } } }, { company: { name: { contains: client.trim(), mode: "insensitive" as const } } }] } : {};
   const mStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1)), yStart = new Date(Date.UTC(today.getUTCFullYear(), 0, 1));
   const [open, paidM, revM, revY, ready] = await Promise.all([
-    db.invoice.findMany({ where: { kind: "INVOICE", status: "ISSUED", ...who }, select: { id: true, kind: true, number: true, total: true, paid: true, credited: true, dueDate: true, issueDate: true, client: { select: { name: true } } }, orderBy: { dueDate: "asc" } }),
+    db.invoice.findMany({ where: { kind: "INVOICE", status: "ISSUED", ...who }, select: { id: true, kind: true, number: true, total: true, paid: true, credited: true, debited: true, dueDate: true, issueDate: true, client: { select: { name: true } } }, orderBy: { dueDate: "asc" } }),
     db.invoicePayment.aggregate({ where: { paidOn: { gte: mStart }, invoice: who }, _sum: { amount: true } }),
     db.invoice.findMany({ where: { status: "ISSUED", issueDate: { gte: mStart }, ...who }, select: { kind: true, subtotal: true } }),
     db.invoice.findMany({ where: { status: "ISSUED", issueDate: { gte: yStart }, ...who }, select: { kind: true, subtotal: true } }),
@@ -305,6 +305,12 @@ async function accountsOverview({ client }: { client?: string }) {
     `الإيرادات قبل الضريبة: هذا الشهر ${formatSAR(net(revM))}، ومنذ بداية السنة ${formatSAR(net(revY))}`,
     client ? "" : `معاملات منجزة لم تُفوتر: ${ready} (/accounts/invoices?status=ready)`,
   ];
+  if (!client) {
+    const { collectionBoard } = await import("@/lib/collections");
+    const board = await collectionBoard(today);
+    const st = (k: string) => board.filter((r) => r.promise?.state === k).length;
+    L.push(`متابعة التحصيل: وعود سداد اليوم ${st("TODAY")}، وعود لم تُوفَ ${st("BROKEN")}، اعتراضات قائمة ${board.filter((r) => r.disputed).length} (/accounts/collections)`);
+  }
   return L.filter(Boolean).join("\n");
 }
 

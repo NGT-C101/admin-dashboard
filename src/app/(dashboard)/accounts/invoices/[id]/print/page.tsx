@@ -23,6 +23,7 @@ export default async function InvoicePrintPage({ params }: { params: Promise<{ i
   const profile = await getCompanyProfile();
   const s = inv.seller as PartySnapshot, b = inv.buyer as PartySnapshot;
   const isCN = inv.kind === "CREDIT_NOTE";
+  const isNote = inv.kind !== "INVOICE"; // إشعار دائن أو مدين
   const no = invoiceNumber(inv.kind, inv.number);
   // المرحلة الثانية: رمز الهيئة من المستند المعتمد؛ المعلّق/المرفوض بلا رمز حتى الاعتماد. وما قبل الربط: رمز المرحلة الأولى
   const phase2 = inv.zatcaStatus !== null;
@@ -53,14 +54,14 @@ export default async function InvoicePrintPage({ params }: { params: Promise<{ i
         </div>
         <header className="flex items-start justify-between gap-6 border-b-4 border-navy-800 pb-4">
           <div className="space-y-1">
-            <h1 className="text-3xl font-extrabold text-navy-900">{isCN ? "إشعار دائن" : "فاتورة ضريبية"}</h1>
-            <p className="text-sm text-neutral-600">{isCN ? "Credit Note" : "Tax Invoice"}</p>
+            <h1 className="text-3xl font-extrabold text-navy-900">{isCN ? "إشعار دائن" : isNote ? "إشعار مدين" : "فاتورة ضريبية"}</h1>
+            <p className="text-sm text-neutral-600">{isCN ? "Credit Note" : isNote ? "Debit Note" : "Tax Invoice"}</p>
             <p className="pt-2 text-sm"><span className="text-neutral-500">الرقم No.: </span><b dir="ltr">{no}</b></p>
             <p className="text-sm"><span className="text-neutral-500">تاريخ الإصدار Issue date: </span>{formatDate(inv.issueDate)}</p>
             {inv.supplyDate && <p className="text-sm"><span className="text-neutral-500">تاريخ التوريد Supply date: </span>{formatDate(inv.supplyDate)}</p>}
-            {!isCN && inv.dueDate && <p className="text-sm"><span className="text-neutral-500">تاريخ الاستحقاق Due date: </span><b>{formatDate(inv.dueDate)}</b></p>}
+            {!isNote && inv.dueDate && <p className="text-sm"><span className="text-neutral-500">تاريخ الاستحقاق Due date: </span><b>{formatDate(inv.dueDate)}</b></p>}
             {phase2 && <p className="text-[10px] text-neutral-500" dir="ltr">UUID {inv.uuid}</p>}
-            {isCN && inv.original && <p className="text-sm"><span className="text-neutral-500">على الفاتورة Original invoice: </span><b dir="ltr">{invoiceNumber(inv.original.kind, inv.original.number)}</b> ({formatDate(inv.original.issueDate)})</p>}
+            {isNote && inv.original && <p className="text-sm"><span className="text-neutral-500">على الفاتورة Original invoice: </span><b dir="ltr">{invoiceNumber(inv.original.kind, inv.original.number)}</b> ({formatDate(inv.original.issueDate)})</p>}
           </div>
           <div className="flex flex-col items-end gap-2 text-left">
             <Image src={BRAND.logoOnLight} alt={BRAND.short} width={140} height={78} className="h-auto w-28" />
@@ -75,7 +76,7 @@ export default async function InvoicePrintPage({ params }: { params: Promise<{ i
           {party("البائع", "Seller", s)}
           {party("المشتري", "Buyer", b)}
         </section>
-        {isCN && inv.reason && <p className="mt-4 text-sm"><b>سبب الإشعار Reason: </b>{inv.reason}</p>}
+        {isNote && inv.reason && <p className="mt-4 text-sm"><b>سبب الإشعار Reason: </b>{inv.reason}</p>}
 
         <table className="mt-5 w-full border-collapse text-sm">
           <thead>

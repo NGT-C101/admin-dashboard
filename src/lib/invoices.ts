@@ -7,34 +7,38 @@ const halalas = (v: Money) => Math.round(num(v) * 100);
 
 export function invoiceNumber(kind: InvoiceKind, n: number | null) {
   if (n == null) return "مسودة";
-  return `${kind === "CREDIT_NOTE" ? "CN" : "INV"}-${String(n).padStart(4, "0")}`;
+  return `${KIND_PREFIX[kind]}-${String(n).padStart(4, "0")}`;
 }
-export const KIND_LABELS: Record<InvoiceKind, string> = { INVOICE: "فاتورة ضريبية", CREDIT_NOTE: "إشعار دائن" };
+const KIND_PREFIX: Record<InvoiceKind, string> = { INVOICE: "INV", CREDIT_NOTE: "CN", DEBIT_NOTE: "DN" };
+export const KIND_LABELS: Record<InvoiceKind, string> = { INVOICE: "فاتورة ضريبية", CREDIT_NOTE: "إشعار دائن", DEBIT_NOTE: "إشعار مدين" };
+// أثر المستند على الإيراد والضريبة: الدائن يُخصم والمدين يُضاف
+export const kindSign = (k: InvoiceKind | string) => (k === "CREDIT_NOTE" ? -1 : 1);
 
 export const METHOD_LABELS: Record<PaymentMethod, string> = {
   BANK_TRANSFER: "تحويل بنكي", CASH: "نقداً", CARD: "بطاقة / مدى", CHEQUE: "شيك", OTHER: "أخرى",
 };
 
-// المتبقي على الفاتورة = الإجمالي − المدفوع − الإشعارات الدائنة
-export function balanceOf(i: { total: Money; paid: Money; credited: Money }) {
-  return (halalas(i.total) - halalas(i.paid) - halalas(i.credited)) / 100;
+// المتبقي على الفاتورة = الإجمالي + الإشعارات المدينة − المدفوع − الإشعارات الدائنة
+export function balanceOf(i: { total: Money; paid: Money; credited: Money; debited?: Money }) {
+  return (halalas(i.total) + halalas(i.debited) - halalas(i.paid) - halalas(i.credited)) / 100;
 }
 
-export type InvoiceView = "DRAFT" | "UNPAID" | "PARTIAL" | "OVERDUE" | "PAID" | "CREDITED" | "CREDIT_NOTE";
+export type InvoiceView = "DRAFT" | "UNPAID" | "PARTIAL" | "OVERDUE" | "PAID" | "CREDITED" | "CREDIT_NOTE" | "DEBIT_NOTE";
 export function invoiceView(
-  i: { kind: InvoiceKind; status: InvoiceStatus; total: Money; paid: Money; credited: Money; dueDate: Date | null },
+  i: { kind: InvoiceKind; status: InvoiceStatus; total: Money; paid: Money; credited: Money; debited?: Money; dueDate: Date | null },
   today: Date,
 ): InvoiceView {
   if (i.status === "DRAFT") return "DRAFT";
   if (i.kind === "CREDIT_NOTE") return "CREDIT_NOTE";
+  if (i.kind === "DEBIT_NOTE") return "DEBIT_NOTE";
   const bal = balanceOf(i);
-  if (bal <= 0) return halalas(i.credited) >= halalas(i.total) ? "CREDITED" : "PAID";
+  if (bal <= 0) return halalas(i.credited) >= halalas(i.total) + halalas(i.debited) ? "CREDITED" : "PAID";
   if (i.dueDate && i.dueDate < today) return "OVERDUE";
   return num(i.paid) > 0 || num(i.credited) > 0 ? "PARTIAL" : "UNPAID";
 }
 export const VIEW_LABELS: Record<InvoiceView, string> = {
   DRAFT: "مسودة", UNPAID: "غير مدفوعة", PARTIAL: "مدفوعة جزئياً", OVERDUE: "متأخرة السداد",
-  PAID: "مدفوعة", CREDITED: "ملغاة بإشعار دائن", CREDIT_NOTE: "إشعار دائن",
+  PAID: "مدفوعة", CREDITED: "ملغاة بإشعار دائن", CREDIT_NOTE: "إشعار دائن", DEBIT_NOTE: "إشعار مدين",
 };
 export const VIEW_STYLES: Record<InvoiceView, string> = {
   DRAFT: "bg-neutral-100 text-neutral-700 ring-neutral-200",
@@ -44,6 +48,7 @@ export const VIEW_STYLES: Record<InvoiceView, string> = {
   PAID: "bg-emerald-50 text-emerald-700 ring-emerald-200",
   CREDITED: "bg-neutral-100 text-neutral-600 ring-neutral-200",
   CREDIT_NOTE: "bg-violet-50 text-violet-700 ring-violet-200",
+  DEBIT_NOTE: "bg-orange-50 text-orange-700 ring-orange-200",
 };
 
 // الرقم الضريبي السعودي: 15 رقماً يبدأ وينتهي بـ 3

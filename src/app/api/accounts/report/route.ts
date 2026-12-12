@@ -3,7 +3,7 @@ import { can, getCurrentUser } from "@/lib/auth";
 import { ExcelJS, addSheet, xlsxResponse } from "@/lib/excel";
 import { financeReport, monthName, parsePeriod } from "@/lib/finance-report";
 import { expenseNumber } from "@/lib/expenses";
-import { METHOD_LABELS, invoiceNumber } from "@/lib/invoices";
+import { KIND_LABELS, METHOD_LABELS, invoiceNumber } from "@/lib/invoices";
 import { riyadhToday } from "@/lib/time";
 
 export async function GET(req: Request) {
@@ -28,7 +28,7 @@ export async function GET(req: Request) {
     { header: "الشركة", key: "company", width: 28 }, { header: "قبل الضريبة", key: "sub", money: true }, { header: "الضريبة", key: "vat", money: true }, { header: "الإجمالي", key: "total", money: true },
   ], r.rows.invoices.map((i) => {
     const s = i.kind === "CREDIT_NOTE" ? -1 : 1;
-    return { no: invoiceNumber(i.kind, i.number), kind: i.kind === "CREDIT_NOTE" ? "إشعار دائن" : "فاتورة", date: i.issueDate, client: i.client.name, company: i.company.name, sub: s * Number(i.subtotal), vat: s * Number(i.vatAmount), total: s * Number(i.total) };
+    return { no: invoiceNumber(i.kind, i.number), kind: KIND_LABELS[i.kind], date: i.issueDate, client: i.client.name, company: i.company.name, sub: s * Number(i.subtotal), vat: s * Number(i.vatAmount), total: s * Number(i.total) };
   }));
   addSheet(wb, "الدفعات", [{ header: "التاريخ", key: "date", date: true }, { header: "الفاتورة", key: "inv" }, { header: "العميل", key: "client", width: 28 }, { header: "المبلغ", key: "amount", money: true }, { header: "الطريقة", key: "method" }, { header: "المرجع", key: "ref" }],
     r.rows.payments.map((x) => ({ date: x.paidOn, inv: invoiceNumber(x.invoice.kind, x.invoice.number), client: x.invoice.client.name, amount: Number(x.amount), method: METHOD_LABELS[x.method], ref: x.reference ?? "" })));

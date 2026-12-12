@@ -39,11 +39,12 @@ export const isUniqueClash = (e: unknown) => typeof e === "object" && e !== null
 
 // إعادة احتساب المدفوع والمخصوم بإشعارات دائنة من السجلات (مصدر الحقيقة)
 export async function recalcInvoice(tx: Tx, id: string) {
-  const [p, c] = await Promise.all([
+  const [p, c, d] = await Promise.all([
     tx.invoicePayment.aggregate({ where: { invoiceId: id }, _sum: { amount: true } }),
     tx.invoice.aggregate({ where: { originalId: id, kind: "CREDIT_NOTE", status: "ISSUED" }, _sum: { total: true } }),
+    tx.invoice.aggregate({ where: { originalId: id, kind: "DEBIT_NOTE", status: "ISSUED" }, _sum: { total: true } }),
   ]);
-  await tx.invoice.update({ where: { id }, data: { paid: p._sum.amount ?? 0, credited: c._sum.total ?? 0 } });
+  await tx.invoice.update({ where: { id }, data: { paid: p._sum.amount ?? 0, credited: c._sum.total ?? 0, debited: d._sum.total ?? 0 } });
 }
 
 // بيانات الطرفين لحظة الإصدار

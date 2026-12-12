@@ -250,7 +250,7 @@ async function buildInput(tx: Prisma.TransactionClient, id: string, device: Zatc
       icv: device.icv + 1,
       pih: device.lastHash ?? FIRST_PIH,
       billingRef: inv.original ? invoiceNumber(inv.original.kind, inv.original.number) : undefined,
-      reason: inv.kind === "CREDIT_NOTE" ? inv.reason ?? "تصحيح الفاتورة" : undefined,
+      reason: inv.kind !== "INVOICE" ? inv.reason ?? "تصحيح الفاتورة" : undefined,
       paymentCode: PAYMENT_CODE,
       seller: seller.party,
       buyer: buyer.party,
@@ -325,18 +325,18 @@ export async function submitToZatca(id: string): Promise<ClearOutcome> {
 
 /**
  * بعد الرفض: الفاتورة تعود مسودة للتصحيح (يُحرَّر رقمها وتأخذ معرّفاً جديداً) ما لم تُسجَّل عليها دفعات أو إشعارات،
- * والإشعار الدائن المرفوض يُحذف ويُعاد احتساب الفاتورة الأصلية. المستند المرفوض يبقى في سلسلة الجهاز (العدّاد والبصمة).
+ * والإشعار (الدائن أو المدين) المرفوض يُحذف ويُعاد احتساب الفاتورة الأصلية. المستند المرفوض يبقى في سلسلة الجهاز (العدّاد والبصمة).
  */
 async function afterReject(id: string) {
   await db.$transaction(async (tx) => {
-    const inv = await tx.invoice.findUnique({ where: { id }, select: { kind: true, paid: true, credited: true, originalId: true } });
+    const inv = await tx.invoice.findUnique({ where: { id }, select: { kind: true, paid: true, credited: true, debited: true, originalId: true } });
     if (!inv) return;
-    if (inv.kind === "CREDIT_NOTE") {
+    if (inv.kind !== "INVOICE") {
       await tx.invoice.delete({ where: { id } });
       if (inv.originalId) await recalcInvoice(tx, inv.originalId);
       return;
     }
-    if (num(inv.paid) > 0 || num(inv.credited) > 0) return;
+    if (num(inv.paid) > 0 || num(inv.credited) > 0 || num(inv.debited) > 0) return;
     await tx.invoice.update({
       where: { id },
       data: { status: "DRAFT", number: null, issueDate: null, issuedAt: null, issuedById: null, seller: Prisma.DbNull, buyer: Prisma.DbNull, uuid: randomUUID() },

@@ -4,12 +4,18 @@ import { notFound } from "next/navigation";
 import { MessageCircle } from "lucide-react";
 import PrintButton from "@/components/PrintButton";
 import DateField from "@/components/ui/DateField";
-import { requireSection } from "@/lib/auth";
+import ReminderButton from "@/components/ReminderButton";
+import ActionForm from "@/components/ui/ActionForm";
+import Badge from "@/components/ui/Badge";
+import { Field, FieldGrid } from "@/components/ui/Field";
+import { can, requireSection } from "@/lib/auth";
+import { COLLECTION_LABELS, COLLECTION_STYLES, collectionBoard, PROMISE_LABELS, PROMISE_STYLES, reminderText } from "@/lib/collections";
+import { addCollectionNote, deleteCollectionNote } from "../../collection-actions";
 import { BRAND } from "@/lib/brand";
 import { whatsappLink } from "@/lib/clients";
 import { getCompanyProfile } from "@/lib/company";
 import { db } from "@/lib/db";
-import { formatDate, formatSAR, txNumber } from "@/lib/format";
+import { formatDate, formatDateTime, formatSAR, txNumber } from "@/lib/format";
 import { formatIban } from "@/lib/hr";
 import { METHOD_LABELS, balanceOf, invoiceNumber, num } from "@/lib/invoices";
 import { dateKey, parseDateKey, riyadhToday } from "@/lib/time";
@@ -20,7 +26,7 @@ const r2 = (v: number) => Math.round(v * 100) / 100;
 
 // كشف حساب العميل: الفواتير (مدين) والإشعارات الدائنة والدفعات (دائن) برصيد متراكم
 export default async function StatementPage({ params, searchParams }: { params: Promise<{ clientId: string }>; searchParams: Promise<SP> }) {
-  await requireSection("accounts");
+  const user = await requireSection("accounts");
   const { clientId } = await params;
   const sp = await searchParams;
   const today = riyadhToday();
@@ -28,12 +34,12 @@ export default async function StatementPage({ params, searchParams }: { params: 
   const from = isKey(sp.from) ? parseDateKey(sp.from!) : new Date(Date.UTC(today.getUTCFullYear(), 0, 1));
   const to = isKey(sp.to) ? parseDateKey(sp.to!) : today;
 
-  const [client, profile, invoices, payments, govOwed] = await Promise.all([
+  const [client, profile, invoices, payments, govOwed, notes, board] = await Promise.all([
     db.client.findUnique({ where: { id: clientId }, select: { id: true, name: true, phone: true, number: true } }),
     getCompanyProfile(),
     db.invoice.findMany({
       where: { clientId, status: "ISSUED", issueDate: { lte: to } },
-      select: { id: true, kind: true, number: true, issueDate: true, dueDate: true, total: true, paid: true, credited: true, reason: true, company: { select: { name: true } }, original: { select: { number: true, kind: true } } },
+      select: { id: true, kind: true, number: true, issueDate: true, dueDate: true, total: true, paid: true, credited: true, debited: true, reason: true, company: { select: { name: true } }, original: { select: { number: true, kind: true } } },
       orderBy: [{ issueDate: "asc" }, { number: "asc" }],
     }),
     db.invoicePayment.findMany({
@@ -47,13 +53,20 @@ export default async function StatementPage({ params, searchParams }: { params: 
       select: { amount: true, paidAt: true, sadadNo: true, transaction: { select: { id: true, number: true, title: true } } },
       orderBy: { paidAt: "asc" },
     }),
+    db.collectionNote.findMany({
+      where: { clientId }, orderBy: { createdAt: "desc" }, take: 30,
+      include: { createdBy: { select: { name: true } }, invoice: { select: { kind: true, number: true } } },
+    }),
+    collectionBoard(riyadhToday(), clientId),
   ]);
   if (!client) notFound();
 
   const all: Entry[] = [
     ...invoices.map((i) => i.kind === "INVOICE"
       ? { date: i.issueDate!, ref: invoiceNumber(i.kind, i.number), href: `/accounts/invoices/${i.id}`, desc: `فاتورة ضريبية — ${i.company.name}`, debit: num(i.total), credit: 0, order: 0 }
-      : { date: i.issueDate!, ref: invoiceNumber(i.kind, i.number), href: `/accounts/invoices/${i.id}`, desc: `إشعار دائن على ${i.original ? invoiceNumber(i.original.kind, i.original.number) : ""}${i.reason ? ` — ${i.reason}` : ""}`, debit: 0, credit: num(i.total), order: 1 }),
+      : i.kind === "DEBIT_NOTE"
+        ? { date: i.issueDate!, ref: invoiceNumber(i.kind, i.number), href: `/accounts/invoices/${i.id}`, desc: `إشعار مدين على ${i.original ? invoiceNumber(i.original.kind, i.original.number) : ""}${i.reason ? ` — ${i.reason}` : ""}`, debit: num(i.total), credit: 0, order: 1 }
+        : { date: i.issueDate!, ref: invoiceNumber(i.kind, i.number), href: `/accounts/invoices/${i.id}`, desc: `إشعار دائن على ${i.original ? invoiceNumber(i.original.kind, i.original.number) : ""}${i.reason ? ` — ${i.reason}` : ""}`, debit: 0, credit: num(i.total), order: 1 }),
     ...payments.map((p) => ({ date: p.paidOn, ref: p.reference ?? "—", href: `/accounts/invoices/${p.invoice.id}`, desc: `دفعة (${METHOD_LABELS[p.method]}) عن ${invoiceNumber(p.invoice.kind, p.invoice.number)}`, debit: 0, credit: num(p.amount), order: 2 })),
   ].sort((a, b) => a.date.getTime() - b.date.getTime() || a.order - b.order);
 
@@ -66,6 +79,9 @@ export default async function StatementPage({ params, searchParams }: { params: 
   const gov = govOwed.reduce((s, g) => s + num(g.amount), 0);
 
   const wa = whatsappLink(client.phone);
+  const edit = can(user, "accounts", "EDIT"), manage = can(user, "accounts", "MANAGE");
+  const row = board[0];
+  const reminder = row ? await reminderText(row, today, profile) : null;
   const waText = [
     "السلام عليكم ورحمة الله وبركاته،",
     `كشف حسابكم لدى ${profile.legalName || BRAND.company} حتى ${formatDate(to)}:`,
@@ -144,6 +160,57 @@ export default async function StatementPage({ params, searchParams }: { params: 
         {closing > 0 && profile.iban && <p className="mt-5 text-sm"><b>الحساب البنكي: </b>{profile.bankName ? `${profile.bankName} — ` : ""}<span dir="ltr" className="font-mono">{formatIban(profile.iban)}</span></p>}
         <footer className="mt-10 border-t border-neutral-200 pt-3 text-xs text-neutral-500">صدر في {formatDate(today)} — {profile.legalName}{profile.vatNumber ? ` — الرقم الضريبي ${profile.vatNumber}` : ""}</footer>
       </article>
+
+      <section id="collection" className="card mx-auto max-w-4xl space-y-4 p-5 print:hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold">متابعة التحصيل</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            {row?.promise && <Badge className={PROMISE_STYLES[row.promise.state]}>{PROMISE_LABELS[row.promise.state]} — {formatDate(row.promise.on)}</Badge>}
+            {edit && row && wa && reminder && <ReminderButton clientId={client.id} href={`${wa}?text=${encodeURIComponent(reminder)}`} label="تذكير بالسداد" />}
+          </div>
+        </div>
+        {edit && (
+          <ActionForm action={addCollectionNote} submitLabel="تسجيل">
+            <input type="hidden" name="clientId" value={client.id} />
+            <FieldGrid>
+              <Field label="النوع">
+                <select name="kind" className="input" defaultValue="CALL">
+                  {(["CALL", "PROMISE", "REMINDER", "DISPUTE", "NOTE"] as const).map((k) => <option key={k} value={k}>{COLLECTION_LABELS[k]}</option>)}
+                </select>
+              </Field>
+              <Field label="الفاتورة (اختياري)">
+                <select name="invoiceId" className="input" defaultValue="">
+                  <option value="">كل المستحقات</option>
+                  {openInv.map((i) => <option key={i.id} value={i.id}>{invoiceNumber(i.kind, i.number)} — {formatSAR(balanceOf(i))}</option>)}
+                </select>
+              </Field>
+              <Field label="تاريخ السداد الموعود (للوعد)"><DateField name="promisedOn" /></Field>
+              <Field label="المبلغ الموعود (اختياري)"><input name="amount" inputMode="decimal" dir="ltr" className="input" placeholder="0.00" /></Field>
+              <Field label="ما دار مع العميل" wide><textarea name="note" rows={2} className="input" placeholder="مثال: وعد بالتحويل بعد صرف الرواتب / يعترض على بند الرسوم" /></Field>
+            </FieldGrid>
+          </ActionForm>
+        )}
+        {notes.length === 0 ? <p className="text-sm text-neutral-500">لا توجد متابعات مسجلة.</p> : (
+          <ul className="divide-y divide-neutral-100 text-sm">
+            {notes.map((n) => (
+              <li key={n.id} className="flex flex-wrap items-start justify-between gap-2 py-2">
+                <div className="space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge className={COLLECTION_STYLES[n.kind]}>{COLLECTION_LABELS[n.kind]}</Badge>
+                    {n.promisedOn && <b>{formatDate(n.promisedOn)}{n.amount ? ` — ${formatSAR(n.amount)}` : ""}</b>}
+                    {n.invoice && <span dir="ltr" className="text-xs text-neutral-500">{invoiceNumber(n.invoice.kind, n.invoice.number)}</span>}
+                  </div>
+                  {n.note && <p className="text-neutral-700">{n.note}</p>}
+                  <p className="text-xs text-neutral-500">{n.createdBy.name} — {formatDateTime(n.createdAt)}</p>
+                </div>
+                {edit && ((n.createdById === user.id && Date.now() - n.createdAt.getTime() < 86400000) || manage) && (
+                  <form action={deleteCollectionNote}><input type="hidden" name="id" value={n.id} /><button className="text-xs text-rose-600 hover:underline">حذف</button></form>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }

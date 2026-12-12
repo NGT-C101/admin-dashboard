@@ -1,3 +1,4 @@
+import type { InvoiceKind } from "@prisma/client";
 import Link from "next/link";
 import ActionForm from "@/components/ui/ActionForm";
 import PageHeader from "@/components/ui/PageHeader";
@@ -24,7 +25,7 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
     dueDate: dateKey(new Date(riyadhToday().getTime() + settings.dueDays * DAY_MS)),
   };
   let source = "";
-  let existing: { id: string; kind: "INVOICE" | "CREDIT_NOTE"; number: number | null }[] = [];
+  let existing: { id: string; kind: InvoiceKind; number: number | null }[] = [];
 
   const quoteItems = (q: { items: { description: string; quantity: unknown; unitPrice: unknown; serviceTypeId: string | null }[] }) =>
     q.items.map((i) => ({ description: i.description, quantity: s(i.quantity), unitPrice: s(i.unitPrice), serviceTypeId: i.serviceTypeId }));

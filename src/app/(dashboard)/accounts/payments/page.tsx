@@ -20,7 +20,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
   const [open, payments] = await Promise.all([
     db.invoice.findMany({
       where: { kind: "INVOICE", status: "ISSUED" },
-      select: { total: true, paid: true, credited: true, dueDate: true, client: { select: { id: true, name: true, phone: true } } },
+      select: { total: true, paid: true, credited: true, debited: true, dueDate: true, client: { select: { id: true, name: true, phone: true } } },
     }),
     tab === "collected" ? db.invoicePayment.findMany({
       where: { paidOn: { gte: start, lt: end } }, orderBy: { paidOn: "desc" },
