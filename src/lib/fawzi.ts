@@ -1,7 +1,6 @@
 // «اسأل فوزي»: قراءة المعاملة وتحويلها لنص يفهمه المساعد، وحساب الاستخدام اليومي (خادم فقط)
 import "server-only";
 import { db } from "@/lib/db";
-import { FAWZI_DAILY_LIMIT } from "@/lib/ai";
 import { formatDate, formatDateTime, txNumber } from "@/lib/format";
 import { PRIORITY_LABELS } from "@/lib/transactions";
 import { GOV_NOTE_KIND_LABELS, daysSince } from "@/lib/tx-workflow";
@@ -78,9 +77,9 @@ export function txContext(tx: FawziTx) {
   return `<tx>\n${L.join("\n")}\n</tx>`;
 }
 
-/** عدد طلبات المستخدم اليوم (بتوقيت الرياض) والمتبقي منها */
+/** عدد طلبات المستخدم اليوم (بتوقيت الرياض) */
 export async function fawziUsage(userId: string) {
   const dayStart = new Date(Date.now() - ((Date.now() + 3 * 3600_000) % 86400_000));
   const used = await db.txAiLog.count({ where: { userId, createdAt: { gte: dayStart } } });
-  return { used, left: Math.max(0, FAWZI_DAILY_LIMIT - used) };
+  return { used };
 }

@@ -1,0 +1,281 @@
+// أدوات «اسأل فوزي»: قراءة فقط من بيانات المنصة، وكل أداة مقيّدة بصلاحيات المستخدم الذي يسأل.
+// لا أداة هنا تكتب أو تعدّل أو تحذف أو ترسل شيئاً. ولا تُرسل أرقام الهواتف أو الهويات أو البريد أو الرواتب.
+import "server-only";
+import type Anthropic from "@anthropic-ai/sdk";
+import { z } from "zod";
+import { type CurrentUser, can } from "@/lib/auth";
+import { arIn, arLookup } from "@/lib/ar-search";
+import { CLIENT_STATUS_LABELS } from "@/lib/clients";
+import { clientCode } from "@/lib/crm";
+import { db } from "@/lib/db";
+import { loadFawziTx, txContext } from "@/lib/fawzi";
+import { formatDate, txNumber } from "@/lib/format";
+import { LEAVE_TYPE_LABELS, pendingForWhere } from "@/lib/leave";
+import { DAY_MS, parseDateKey, riyadhToday } from "@/lib/time";
+import { PRIORITY_LABELS, awaitingAcceptanceWhere, canSeeTx, visibleTxWhere } from "@/lib/transactions";
+import { TX_AR_TABLES, txListWhere } from "@/lib/tx-list";
+import { overdueWhere } from "@/lib/tx-workflow";
+
+type Tool = Anthropic.Beta.Messages.BetaTool;
+const MAX_OUT = 8000;
+const cut = (s: string) => (s.length > MAX_OUT ? s.slice(0, MAX_OUT) + "\n…(النتائج أطول من ذلك، اطلب تضييق البحث)" : s);
+
+const TX_STATUS = ["open", "overdue", "waiting", "stuck", "accept", "approval", "review", "closed", "all"] as const;
+
+// تعريف الأدوات (ثابتة الترتيب حتى تعمل الذاكرة المؤقتة)
+const DEFS: Record<string, { section?: string; label: string; def: Tool }> = {
+  my_day: {
+    label: "يراجع يومك",
+    def: {
+      name: "my_day",
+      description: "ملخص يوم المستخدم الحالي: معاملاته الجارية والمتأخرة والمستحقة قريباً، وما ينتظر استلامه، وطلبات الإجازات التي تنتظر قراره. استخدمها لأسئلة مثل: «ماذا عندي اليوم؟» أو «بماذا أبدأ؟».",
+      input_schema: { type: "object", properties: {}, additionalProperties: false },
+    },
+  },
+  transactions_overview: {
+    section: "requests",
+    label: "يحسب أرقام المعاملات",
+    def: {
+      name: "transactions_overview",
+      description: "أرقام إجمالية عن المعاملات التي يراها المستخدم: الجارية، المتأخرة، بانتظار العميل، المستحقة خلال 7 أيام، الجديدة هذا الأسبوع، المنجزة هذا الشهر، وتوزيع الجارية على المراحل. استخدمها لأسئلة «كم».",
+      input_schema: { type: "object", properties: {}, additionalProperties: false },
+    },
+  },
+  search_transactions: {
+    section: "requests",
+    label: "يبحث في المعاملات",
+    def: {
+      name: "search_transactions",
+      description: "البحث في المعاملات التي يراها المستخدم بالنص (عنوان، اسم عميل أو منشأة، رقم معاملة، رقم سجل، رقم طلب المنصة) و/أو بالحالة. تعيد قائمة مختصرة بروابط. لتفاصيل معاملة واحدة استخدم get_transaction.",
+      input_schema: {
+        type: "object",
+        properties: {
+          query: { type: "string", description: "نص البحث (اختياري)" },
+          status: {
+            type: "string", enum: [...TX_STATUS],
+            description: "open الجارية (الافتراضي)، overdue المتأخرة، waiting بانتظار العميل، stuck المتعثرة في مرحلتها، accept بانتظار استلام المستخدم، approval بانتظار موافقة العميل، review بانتظار مراجعة الجودة، closed المنتهية، all الكل",
+          },
+          mine: { type: "boolean", description: "true لمعاملات المستخدم نفسه (المسند إليه) فقط" },
+          limit: { type: "integer", minimum: 1, maximum: 25, description: "عدد النتائج (الافتراضي 10)" },
+        },
+        additionalProperties: false,
+      },
+    },
+  },
+  get_transaction: {
+    section: "requests",
+    label: "يقرأ المعاملة",
+    def: {
+      name: "get_transaction",
+      description: "تفاصيل معاملة واحدة برقمها (مثل TR-0012 أو 12): الحالة والمرحلة والخطوات وملاحظات الجهة وآخر 30 حدثاً في سجل المتابعة.",
+      input_schema: {
+        type: "object",
+        properties: { number: { type: "string", description: "رقم المعاملة، مثل TR-0012 أو 12" } },
+        required: ["number"], additionalProperties: false,
+      },
+    },
+  },
+  search_clients: {
+    section: "clients",
+    label: "يبحث في العملاء",
+    def: {
+      name: "search_clients",
+      description: "البحث عن عميل أو منشأة بالاسم أو رمز العميل أو رقم السجل التجاري. تعيد بيانات مختصرة: المنشآت وتاريخ انتهاء السجل، المعاملات الجارية، المسؤول عن العميل، والتنبيه المثبت، مع رابط الملف. لا تعيد أرقام التواصل أو الهوية.",
+      input_schema: {
+        type: "object",
+        properties: { query: { type: "string", description: "اسم العميل أو المنشأة أو الرمز أو رقم السجل" } },
+        required: ["query"], additionalProperties: false,
+      },
+    },
+  },
+  leaves_on_date: {
+    section: "employees",
+    label: "يراجع الإجازات",
+    def: {
+      name: "leaves_on_date",
+      description: "من في إجازة أو استئذان معتمد في يوم معيّن (الافتراضي اليوم)، ومن لديه إجازة تبدأ خلال الأيام السبعة التالية له.",
+      input_schema: {
+        type: "object",
+        properties: { date: { type: "string", description: "التاريخ بصيغة YYYY-MM-DD (اختياري، الافتراضي اليوم)" } },
+        additionalProperties: false,
+      },
+    },
+  },
+};
+
+/** الأدوات المتاحة لهذا المستخدم فقط (حسب صلاحياته على الأقسام) */
+export function toolsFor(user: CurrentUser): Tool[] {
+  return Object.values(DEFS).filter((d) => !d.section || can(user, d.section, "VIEW")).map((d) => d.def);
+}
+export const toolLabel = (name: string) => DEFS[name]?.label ?? "يبحث";
+
+const path = (id: string) => `/requests/all/${id}`;
+const due = (d: Date | null, open: boolean) => {
+  if (!d) return "بلا موعد";
+  const late = open ? Math.floor((Date.now() - d.getTime()) / DAY_MS) : 0;
+  return `الموعد ${formatDate(d)}${late > 0 ? ` (متأخرة ${late} يوم)` : ""}`;
+};
+
+const TX_SELECT = {
+  id: true, number: true, title: true, dueDate: true, priority: true, waitingSince: true, waitingReason: true,
+  stage: { select: { name: true, kind: true } }, assignee: { select: { name: true } },
+  company: { select: { name: true, client: { select: { name: true } } } },
+} as const;
+type TxRow = { id: string; number: number; title: string; dueDate: Date | null; priority: keyof typeof PRIORITY_LABELS; waitingSince: Date | null; waitingReason: string | null;
+  stage: { name: string; kind: string }; assignee: { name: string } | null; company: { name: string; client: { name: string } } };
+const txLine = (t: TxRow) => [
+  `• ${txNumber(t.number)} — ${t.title}`,
+  `العميل: ${t.company.client.name}${t.company.name !== t.company.client.name ? ` / ${t.company.name}` : ""}`,
+  `المرحلة: ${t.stage.name}`,
+  t.assignee ? `المسؤول: ${t.assignee.name}` : "بلا مسؤول",
+  due(t.dueDate, t.stage.kind === "OPEN"),
+  t.priority !== "NORMAL" ? `الأولوية: ${PRIORITY_LABELS[t.priority]}` : "",
+  t.waitingSince ? `بانتظار العميل منذ ${formatDate(t.waitingSince)}${t.waitingReason ? ` (${t.waitingReason})` : ""}` : "",
+  `الرابط: ${path(t.id)}`,
+].filter(Boolean).join(" | ");
+
+async function myDay(user: CurrentUser) {
+  const L: string[] = [`اليوم: ${formatDate(new Date())}`];
+  if (can(user, "requests", "VIEW")) {
+    const mine = { AND: [visibleTxWhere(user), { assigneeId: user.id, stage: { kind: "OPEN" as const } }] };
+    const week = new Date(Date.now() + 7 * DAY_MS);
+    const [open, overdue, soon, accept, waiting] = await Promise.all([
+      db.transaction.count({ where: mine }),
+      db.transaction.findMany({ where: { AND: [mine, overdueWhere()] }, select: TX_SELECT, orderBy: { dueDate: "asc" }, take: 8 }),
+      db.transaction.findMany({ where: { AND: [mine, { waitingSince: null, dueDate: { gte: new Date(), lt: week } }] }, select: TX_SELECT, orderBy: { dueDate: "asc" }, take: 8 }),
+      db.transaction.findMany({ where: awaitingAcceptanceWhere(user.id), select: TX_SELECT, take: 8 }),
+      db.transaction.count({ where: { AND: [mine, { waitingSince: { not: null } }] } }),
+    ]);
+    L.push(`معاملاتي الجارية: ${open} (منها ${waiting} بانتظار العميل)`);
+    L.push(`متأخرة (${overdue.length}${overdue.length === 8 ? "+" : ""}):`, ...(overdue.length ? overdue.map(txLine) : ["• لا يوجد"]));
+    L.push(`مستحقة خلال 7 أيام (${soon.length}):`, ...(soon.length ? soon.map(txLine) : ["• لا يوجد"]));
+    if (accept.length) L.push(`بانتظار استلامي بتعهد (${accept.length}):`, ...accept.map(txLine));
+  }
+  const leaves = await db.leaveRequest.count({ where: pendingForWhere(user) });
+  if (leaves) L.push(`طلبات إجازة/استئذان تنتظر قراري: ${leaves} — الرابط: /employees/leaves`);
+  return L.join("\n");
+}
+
+async function overview(user: CurrentUser) {
+  const vis = visibleTxWhere(user);
+  const open = { AND: [vis, { stage: { kind: "OPEN" as const } }] };
+  const now = new Date();
+  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  const [openN, mineN, overdueN, waitingN, soonN, newN, doneN, byStage] = await Promise.all([
+    db.transaction.count({ where: open }),
+    db.transaction.count({ where: { AND: [open, { assigneeId: user.id }] } }),
+    db.transaction.count({ where: { AND: [vis, overdueWhere()] } }),
+    db.transaction.count({ where: { AND: [open, { waitingSince: { not: null } }] } }),
+    db.transaction.count({ where: { AND: [open, { waitingSince: null, dueDate: { gte: now, lt: new Date(now.getTime() + 7 * DAY_MS) } }] } }),
+    db.transaction.count({ where: { AND: [vis, { createdAt: { gte: new Date(now.getTime() - 7 * DAY_MS) } }] } }),
+    db.transaction.count({ where: { AND: [vis, { stage: { kind: "DONE" } }, { updatedAt: { gte: monthStart } }] } }),
+    db.transaction.groupBy({ by: ["stageId"], where: open, _count: true }),
+  ]);
+  const stages = await db.stage.findMany({ where: { id: { in: byStage.map((s) => s.stageId) } }, select: { id: true, name: true } });
+  return [
+    `الجارية: ${openN} (المسندة لي: ${mineN})`, `المتأخرة: ${overdueN} — الرابط: /requests/all?status=overdue`,
+    `بانتظار العميل: ${waitingN}`, `المستحقة خلال 7 أيام: ${soonN}`, `الجديدة آخر 7 أيام: ${newN}`, `المنجزة هذا الشهر (تقريبي): ${doneN}`,
+    "الجارية حسب المرحلة:", ...byStage.sort((a, b) => b._count - a._count).map((s) => `• ${stages.find((x) => x.id === s.stageId)?.name ?? "—"}: ${s._count}`),
+  ].join("\n");
+}
+
+async function searchTx(user: CurrentUser, i: { query?: string; status?: (typeof TX_STATUS)[number]; mine?: boolean; limit?: number }) {
+  const q = i.query?.trim().slice(0, 100) || undefined;
+  const ar = q ? await arLookup(q, TX_AR_TABLES) : {};
+  const limits = i.status === "stuck" ? await db.stage.findMany({ select: { id: true, maxDays: true } }) : [];
+  const where = txListWhere(user, { q, status: i.status ?? "open", assignee: i.mine ? "me" : undefined }, ar, limits);
+  const take = i.limit ?? 10;
+  const [total, rows] = await Promise.all([
+    db.transaction.count({ where }),
+    db.transaction.findMany({ where, select: TX_SELECT, orderBy: [{ dueDate: { sort: "asc", nulls: "last" } }, { number: "desc" }], take }),
+  ]);
+  if (!total) return "لا توجد معاملات مطابقة.";
+  return `عدد النتائج: ${total}${total > take ? ` (أول ${take})` : ""}\n${rows.map(txLine).join("\n")}`;
+}
+
+async function getTx(user: CurrentUser, i: { number: string }) {
+  const n = Number(String(i.number).replace(/\D/g, ""));
+  if (!n) return "رقم معاملة غير صحيح.";
+  const t = await db.transaction.findUnique({ where: { number: n }, select: { id: true } });
+  const tx = t ? await loadFawziTx(t.id) : null;
+  if (!tx || !canSeeTx(user, tx)) return `المعاملة ${txNumber(n)} غير موجودة أو ليست ضمن صلاحيات المستخدم.`;
+  if (tx.confidential) return `المعاملة ${txNumber(n)} سرية ولا يطّلع عليها المساعد. الرابط: ${path(tx.id)}`;
+  return `${txContext(tx)}\nالرابط: ${path(tx.id)}`;
+}
+
+async function searchClients(user: CurrentUser, i: { query: string }) {
+  const q = i.query.trim().slice(0, 100);
+  if (!q) return "اكتب اسماً للبحث.";
+  const ar = await arLookup(q, ["Client", "Company"]);
+  const n = Number(q.replace(/\D/g, ""));
+  const rows = await db.client.findMany({
+    where: { archivedAt: null, OR: [
+      { name: { contains: q, mode: "insensitive" } },
+      { companies: { some: { OR: [{ name: { contains: q, mode: "insensitive" } }, { crNumber: { contains: q } }] } } },
+      ...arIn(ar, "Client"), ...arIn(ar, "Company", "id").map((c) => ({ companies: { some: c } })),
+      ...(n && /^(cl-?)?\d+$/i.test(q) ? [{ number: n }] : []),
+    ] },
+    take: 8, orderBy: { name: "asc" },
+    select: {
+      id: true, number: true, name: true, status: true, vip: true, city: true, alertNote: true,
+      accountManager: { select: { name: true } },
+      companies: { select: { id: true, name: true, crNumber: true, crExpiry: true, city: true, _count: { select: { transactions: { where: { stage: { kind: "OPEN" } } } } } } },
+    },
+  });
+  if (!rows.length) return "لا يوجد عميل مطابق.";
+  return rows.map((c) => [
+    `• ${clientCode(c.number)} — ${c.name}${c.vip ? " (عميل مميز)" : ""}${c.status !== "ACTIVE" ? ` [${CLIENT_STATUS_LABELS[c.status]}]` : ""}${c.city ? ` — ${c.city}` : ""}`,
+    `  المسؤول عن العميل: ${c.accountManager?.name ?? "غير محدد"} | الملف: /clients/directory/${c.id}`,
+    c.alertNote ? `  تنبيه مثبت: ${c.alertNote}` : "",
+    ...c.companies.map((co) => `  - منشأة: ${co.name}${co.crNumber ? ` | سجل ${co.crNumber}` : ""}${co.crExpiry ? ` | ينتهي السجل ${formatDate(co.crExpiry)}${co.crExpiry < new Date() ? " (منتهٍ)" : ""}` : ""} | معاملات جارية: ${co._count.transactions} | /clients/companies/${co.id}`),
+  ].filter(Boolean).join("\n")).join("\n");
+}
+
+async function leavesOn(i: { date?: string }) {
+  const day = i.date && /^\d{4}-\d{2}-\d{2}$/.test(i.date) ? parseDateKey(i.date) : riyadhToday();
+  const next = new Date(day.getTime() + 7 * DAY_MS);
+  const sel = { kind: true, type: true, startDate: true, endDate: true, startTime: true, endTime: true, employee: { select: { fullName: true } } } as const;
+  const [on, soon] = await Promise.all([
+    db.leaveRequest.findMany({ where: { status: "APPROVED", startDate: { lte: day }, endDate: { gte: day } }, select: sel, orderBy: { startDate: "asc" } }),
+    db.leaveRequest.findMany({ where: { status: "APPROVED", kind: "LEAVE", startDate: { gt: day, lte: next } }, select: sel, orderBy: { startDate: "asc" }, take: 20 }),
+  ]);
+  const line = (l: (typeof on)[number]) => l.kind === "PERMISSION"
+    ? `• ${l.employee.fullName} — استئذان ${l.startTime ?? ""}${l.endTime ? `–${l.endTime}` : ""}`
+    : `• ${l.employee.fullName} — ${l.type ? LEAVE_TYPE_LABELS[l.type] : "إجازة"} من ${formatDate(l.startDate)} إلى ${formatDate(l.endDate)}`;
+  return [
+    `في ${formatDate(day)}:`, ...(on.length ? on.map(line) : ["• لا أحد في إجازة أو استئذان معتمد"]),
+    "تبدأ خلال 7 أيام بعده:", ...(soon.length ? soon.map(line) : ["• لا يوجد"]), "الرابط: /employees/leaves",
+  ].join("\n");
+}
+
+const SCHEMAS = {
+  my_day: z.object({}).passthrough(),
+  transactions_overview: z.object({}).passthrough(),
+  search_transactions: z.object({ query: z.string().max(200).optional(), status: z.enum(TX_STATUS).optional(), mine: z.boolean().optional(), limit: z.number().int().min(1).max(25).optional() }),
+  get_transaction: z.object({ number: z.union([z.string(), z.number()]).transform(String) }),
+  search_clients: z.object({ query: z.string().max(200) }),
+  leaves_on_date: z.object({ date: z.string().max(20).optional() }),
+};
+
+/** تنفيذ أداة طلبها فوزي — يعيد نصاً، ويتحقق من الصلاحية مرة أخرى (لا يثق باختيار النموذج) */
+export async function runTool(user: CurrentUser, name: string, input: unknown): Promise<{ text: string; error?: boolean }> {
+  const d = DEFS[name];
+  if (!d || (d.section && !can(user, d.section, "VIEW"))) return { text: "هذه الأداة غير متاحة لهذا المستخدم.", error: true };
+  const parsed = SCHEMAS[name as keyof typeof SCHEMAS].safeParse(input ?? {});
+  if (!parsed.success) return { text: "مدخلات الأداة غير صحيحة.", error: true };
+  const i = parsed.data as never;
+  try {
+    switch (name) {
+      case "my_day": return { text: cut(await myDay(user)) };
+      case "transactions_overview": return { text: cut(await overview(user)) };
+      case "search_transactions": return { text: cut(await searchTx(user, i)) };
+      case "get_transaction": return { text: cut(await getTx(user, i)) };
+      case "search_clients": return { text: cut(await searchClients(user, i)) };
+      case "leaves_on_date": return { text: cut(await leavesOn(i)) };
+    }
+  } catch (e) {
+    console.error("[fawzi-tool]", name, e);
+    return { text: "تعذّر جلب البيانات الآن.", error: true };
+  }
+  return { text: "أداة غير معروفة.", error: true };
+}

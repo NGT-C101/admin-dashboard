@@ -5,7 +5,7 @@ import NotificationBell from "@/components/NotificationBell";
 import ThemeToggle from "@/components/nx/ThemeToggle";
 import Sidebar from "@/components/Sidebar";
 import FawziChat from "@/components/FawziChat";
-import { aiEnabled } from "@/lib/ai";
+import { fawziOn } from "@/lib/fawzi-settings";
 import { canAccess, requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { advanceQueueWhere } from "@/lib/advances";
@@ -29,6 +29,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     db.salaryAdvance.count({ where: advanceQueueWhere(user) }),
     db.announcement.count({ where: unreadWhere(user, dept) }),
   ]);
+  const fawzi = (await fawziOn()) && !user.mustChangePassword;
   const teamLead = reports > 0 && !canAccess(user, SECTIONS.find((s) => s.slug === "employees")!);
 
   return (
@@ -58,9 +59,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
             </button>
           </form>
         </header>
-        <main className="p-4 lg:p-8 print:p-0">{children}</main>
+        <main className={`p-4 lg:p-8 print:p-0 ${fawzi ? "pb-24 lg:pb-24" : ""}`}>{children}</main>
       </div>
-      {aiEnabled() && !user.mustChangePassword && (
+      {fawzi && (
         <FawziChat userId={user.id} firstName={user.name.split(" ")[0]} slugs={[...sections.map((s) => s.slug), "account"]} />
       )}
     </div>

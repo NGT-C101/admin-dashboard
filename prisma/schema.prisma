@@ -3029,6 +3029,9 @@ model TxAiLog {
   mode          String // summary | reply | gov | ask | chat
   inputTokens   Int          @default(0)
   outputTokens  Int          @default(0)
+  cacheTokens   Int          @default(0) // مقروءة من الذاكرة المؤقتة (أرخص 10 مرات)
+  tools         String? // الأدوات التي استخدمها فوزي في الرد
+  rating        Int? // تقييم المستخدم: 1 مفيد، -1 غير مفيد
   ok            Boolean      @default(true)
   createdAt     DateTime     @default(now())
 

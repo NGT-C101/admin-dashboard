@@ -4,7 +4,8 @@
 // المساعد يقترح فقط: لا يغيّر شيئاً في المعاملة، والرد للعميل لا يُنشر إلا بعد مراجعة الموظف وتعديله.
 import { revalidatePath } from "next/cache";
 import { can, requireSection } from "@/lib/auth";
-import { FAWZI_DAILY_LIMIT, aiEnabled, callFawzi } from "@/lib/ai";
+import { aiEnabled, callFawzi } from "@/lib/ai";
+import { fawziIdentity } from "@/lib/fawzi-settings";
 import { db } from "@/lib/db";
 import { FAWZI_RULES, type FawziTx, fawziUsage, loadFawziTx, txContext } from "@/lib/fawzi";
 import { txNumber } from "@/lib/format";
@@ -18,7 +19,7 @@ type AskResult = { text?: string; error?: string; left?: number };
 const MAX_QUESTION = 500;
 const MAX_REPLY = 3000;
 
-const SYSTEM = `أنت «فوزي»، المساعد الذكي لموظفي مكتب خدمات حكومية وتعقيب في المملكة العربية السعودية.
+const SYSTEM_BASE = `أنت «فوزي»، المساعد الذكي لموظفي مكتب خدمات حكومية وتعقيب في المملكة العربية السعودية.
 تساعد الموظف في متابعة معاملات العملاء لدى الجهات الحكومية، معتمداً فقط على بيانات المعاملة المرفقة بين الوسمين <tx> و</tx>.
 لا تذكر أنك نموذج ذكاء اصطناعي ولا تتحدث عن نفسك إلا إذا سُئلت.
 ${FAWZI_RULES}`;
@@ -51,16 +52,18 @@ export async function askFawzi(txId: string, mode: FawziMode, extra: { govNoteId
   if (tx.confidential) return { error: "لا يُستخدم المساعد الذكي مع المعاملات السرية" };
   if (mode === "reply" && !can(user, "requests", "EDIT") && !isParticipant(user.id, tx)) return { error: "ليست لديك صلاحية مراسلة العميل في هذه المعاملة" };
 
+  const { text: identity, settings } = await fawziIdentity(user.name);
+  if (!settings.enabled) return { error: "المساعد الذكي موقوف حالياً من مدير النظام" };
   const { used } = await fawziUsage(user.id);
-  if (used >= FAWZI_DAILY_LIMIT) return { error: `وصلت إلى الحد اليومي (${FAWZI_DAILY_LIMIT} طلباً). يتجدد غداً.` };
+  if (used >= settings.dailyLimit) return { error: `وصلت إلى الحد اليومي (${settings.dailyLimit} طلباً). يتجدد غداً.` };
 
   const p = prompt(mode, tx, { govNoteId: extra.govNoteId, question });
   if (!p) return { error: "الملاحظة غير موجودة" };
-  const r = await callFawzi(SYSTEM, p, { effort: mode === "ask" ? "medium" : "low", maxTokens: mode === "reply" ? 1500 : 3000 });
+  const r = await callFawzi(`${SYSTEM_BASE}\n${identity}`, p, { effort: mode === "ask" ? "medium" : "low", maxTokens: mode === "reply" ? 1500 : 3000 });
   await db.txAiLog.create({
     data: { transactionId: tx.id, userId: user.id, mode, inputTokens: r.inputTokens ?? 0, outputTokens: r.outputTokens ?? 0, ok: r.ok },
   });
-  const left = FAWZI_DAILY_LIMIT - used - 1;
+  const left = Math.max(0, settings.dailyLimit - used - 1);
   return r.ok ? { text: r.text, left } : { error: r.error, left };
 }
 

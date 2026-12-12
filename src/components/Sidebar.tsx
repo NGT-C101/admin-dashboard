@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
-  BookUser, Building2, ChevronDown, ClipboardList, Clock, Fingerprint, FolderOpen, Handshake, Award, Inbox, LayoutDashboard, ListChecks, History, UserCircle,
+  Bot, BookUser, Building2, ChevronDown, ClipboardList, Clock, Fingerprint, FolderOpen, Handshake, Award, Inbox, LayoutDashboard, ListChecks, History, UserCircle,
   Megaphone, Menu, Gavel, Target, Settings, Users, Wallet, X,
 } from "lucide-react";
 import { BRAND } from "@/lib/brand";
@@ -161,6 +161,9 @@ export default function Sidebar({ sections, isAdmin, hasEmployee, pendingApprova
               </Link>
               <Link href="/settings/lists" className={linkCls(pathname === "/settings/lists")}>
                 <ListChecks size={18} /> القوائم والمراحل
+              </Link>
+              <Link href="/settings/fawzi" className={linkCls(pathname === "/settings/fawzi")}>
+                <Bot size={18} /> اسأل فوزي
               </Link>
               <Link href="/settings/audit" className={linkCls(pathname === "/settings/audit")}>
                 <History size={18} /> سجل التدقيق

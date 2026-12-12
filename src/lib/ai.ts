@@ -3,8 +3,6 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 
 export const FAWZI_MODEL = "claude-opus-5-5";
-/** الحد اليومي لطلبات الموظف الواحد (ضبط التكلفة) */
-export const FAWZI_DAILY_LIMIT = 40;
 
 export function aiEnabled() {
   return !!process.env.ANTHROPIC_API_KEY;
@@ -43,16 +41,92 @@ export async function callFawzi(system: string, user: string | FawziTurn[], opts
     const cut = res.stop_reason === "max_tokens" ? "\n\n…(اقتُطع الرد لطوله)" : "";
     return { ok: true, text: text + cut, ...usage };
   } catch (e) {
-    if (e instanceof Anthropic.AuthenticationError) return { ok: false, error: "مفتاح المساعد الذكي غير صالح — راجع مدير النظام" };
-    if (e instanceof Anthropic.PermissionDeniedError) return { ok: false, error: "المفتاح لا يملك صلاحية استخدام النموذج — راجع مدير النظام" };
-    if (e instanceof Anthropic.RateLimitError) return { ok: false, error: "فوزي مشغول الآن (تجاوز حد الطلبات)، حاول بعد دقيقة" };
-    if (e instanceof Anthropic.APIConnectionError) return { ok: false, error: "تعذّر الاتصال بخدمة المساعد الذكي، حاول مرة أخرى" };
-    if (e instanceof Anthropic.APIError) {
-      if (e.status === 400 && /credit|billing|balance/i.test(e.message)) return { ok: false, error: "رصيد المساعد الذكي نفد — راجع مدير النظام" };
-      console.error("[fawzi]", e.status, e.message);
-      return { ok: false, error: "حدث خطأ في خدمة المساعد الذكي، حاول مرة أخرى" };
+    return { ok: false, error: errorText(e) };
+  }
+}
+
+/** ترجمة أخطاء الـ API لرسائل عربية مفهومة للموظف */
+export function errorText(e: unknown) {
+  if (e instanceof Anthropic.APIUserAbortError) return "أُوقف الرد";
+  if (e instanceof Anthropic.AuthenticationError) return "مفتاح المساعد الذكي غير صالح — راجع مدير النظام";
+  if (e instanceof Anthropic.PermissionDeniedError) return "المفتاح لا يملك صلاحية استخدام النموذج — راجع مدير النظام";
+  if (e instanceof Anthropic.RateLimitError) return "فوزي مشغول الآن (تجاوز حد الطلبات)، حاول بعد دقيقة";
+  if (e instanceof Anthropic.APIConnectionError) return "تعذّر الاتصال بخدمة المساعد الذكي، حاول مرة أخرى";
+  if (e instanceof Anthropic.APIError) {
+    if (e.status === 400 && /credit|billing|balance/i.test(e.message)) return "رصيد المساعد الذكي نفد — راجع مدير النظام";
+    if (e.status === 413) return "المرفق أكبر من المسموح";
+    console.error("[fawzi]", e.status, e.message);
+    return "حدث خطأ في خدمة المساعد الذكي، حاول مرة أخرى";
+  }
+  console.error("[fawzi]", e);
+  return "حدث خطأ غير متوقع في المساعد الذكي";
+}
+
+type BetaParam = Anthropic.Beta.Messages.BetaMessageParam;
+type BetaTool = Anthropic.Beta.Messages.BetaTool;
+export type FawziRun = { ok: boolean; error?: string; inputTokens: number; outputTokens: number; cacheTokens: number; tools: string[] };
+
+/**
+ * محادثة فوزي ببث مباشر للرد مع حلقة أدوات (قراءة فقط): يبث النص أولاً بأول عبر onText،
+ * وعند طلب أداة يبلّغ onTool وينفّذها عبر exec ثم يكمل — بحد أقصى maxSteps خطوات.
+ */
+export async function runFawzi(o: {
+  system: string; messages: BetaParam[]; tools: BetaTool[];
+  exec: (name: string, input: unknown) => Promise<{ text: string; error?: boolean }>;
+  onText: (t: string) => void; onTool: (name: string) => void;
+  signal?: AbortSignal; maxSteps?: number; maxTokens?: number;
+}): Promise<FawziRun> {
+  const run: FawziRun = { ok: false, inputTokens: 0, outputTokens: 0, cacheTokens: 0, tools: [] };
+  if (!aiEnabled()) return { ...run, error: "المساعد الذكي غير مفعّل على هذا الخادم" };
+  const messages = [...o.messages];
+  let wrote = false, gap = false;
+  const onText = (t: string) => {
+    if (gap && wrote) { o.onText("\n\n"); }
+    gap = false; wrote = true; o.onText(t);
+  };
+  try {
+    for (let step = 0; step < (o.maxSteps ?? 6); step++) {
+      const stream = getClient().beta.messages.stream({
+        model: FAWZI_MODEL,
+        max_tokens: o.maxTokens ?? 6000,
+        betas: ["server-side-fallback-2026-07-01"],
+        fallbacks: "default",
+        output_config: { effort: "medium" },
+        cache_control: { type: "ephemeral" }, // الخطوات المتتالية تعيد نفس البداية: تُقرأ من الذاكرة المؤقتة بسعر أقل
+        system: o.system,
+        ...(o.tools.length ? { tools: o.tools } : {}),
+        messages,
+      }, { signal: o.signal });
+      stream.on("text", onText);
+      const msg = await stream.finalMessage();
+      run.inputTokens += msg.usage.input_tokens + (msg.usage.cache_creation_input_tokens ?? 0);
+      run.cacheTokens += msg.usage.cache_read_input_tokens ?? 0;
+      run.outputTokens += msg.usage.output_tokens;
+
+      if (msg.stop_reason === "refusal") return { ...run, error: "اعتذر فوزي عن الإجابة على هذا الطلب" };
+      const calls = msg.content.filter((b): b is Anthropic.Beta.Messages.BetaToolUseBlock => b.type === "tool_use");
+      if (msg.stop_reason === "max_tokens") {
+        if (calls.length) return { ...run, error: "الطلب أكبر من اللازم، جرّب سؤالاً أضيق" };
+        o.onText("\n\n…(اقتُطع الرد لطوله)");
+        return { ...run, ok: true };
+      }
+      if (msg.stop_reason === "pause_turn") { messages.push({ role: "assistant", content: msg.content }); continue; }
+      if (msg.stop_reason !== "tool_use" || !calls.length) return { ...run, ok: wrote || calls.length > 0, ...(wrote ? {} : { error: "لم يُرجع فوزي إجابة، حاول مرة أخرى" }) };
+
+      messages.push({ role: "assistant", content: msg.content });
+      const results: Anthropic.Beta.Messages.BetaToolResultBlockParam[] = [];
+      for (const c of calls) {
+        o.onTool(c.name);
+        if (!run.tools.includes(c.name)) run.tools.push(c.name);
+        const r = await o.exec(c.name, c.input);
+        results.push({ type: "tool_result", tool_use_id: c.id, content: r.text, ...(r.error ? { is_error: true } : {}) });
+      }
+      messages.push({ role: "user", content: results });
+      gap = true;
     }
-    console.error("[fawzi]", e);
-    return { ok: false, error: "حدث خطأ غير متوقع في المساعد الذكي" };
+    o.onText("\n\n…(توقف فوزي بعد عدة خطوات بحث؛ جرّب سؤالاً أضيق)");
+    return { ...run, ok: true };
+  } catch (e) {
+    return { ...run, error: errorText(e) };
   }
 }

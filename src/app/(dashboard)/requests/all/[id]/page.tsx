@@ -36,7 +36,7 @@ import { GOV_NOTE_KIND_LABELS, daysAr, daysSince, stageUpdateWhatsapp, stuckLeve
 import { ChildrenCard, PaymentsCard } from "@/components/TxFinance";
 import TxReplyPicker from "@/components/TxReplyPicker";
 import TxAssistant from "@/components/TxAssistant";
-import { aiEnabled } from "@/lib/ai";
+import { fawziOn } from "@/lib/fawzi-settings";
 import { ChangesCard, ReviewCard } from "@/components/TxQuality";
 import { ApprovalsCard, TimeCard } from "@/components/TxTools";
 import { REPLY_CATEGORY } from "@/lib/tx-finance";
@@ -233,7 +233,7 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
           {open && <WaitingCard txId={tx.id} since={tx.waitingSince} reason={tx.waitingReason} pausedDays={tx.pausedDays} canEdit={edit}
             whatsapp={tx.waitingSince ? waitingWhatsapp(tx.company.client.phone, { clientName: tx.company.client.name, title: tx.title, txNo: txNumber(tx.number), reason: tx.waitingReason }) : null} />}
           <InsightCard risk={risk} exp={exp} due={tx.dueDate} open={open} />
-          {aiEnabled() && !tx.confidential && (
+          {(await fawziOn()) && !tx.confidential && (
             <TxAssistant txId={tx.id} canReply={canComment}
               govNotes={tx.govNotes.map((n) => ({ id: n.id, label: `${GOV_NOTE_KIND_LABELS[n.kind]}: ${n.reason.slice(0, 40)}${n.resolvedAt ? " (عولجت)" : ""}` }))} />
           )}
