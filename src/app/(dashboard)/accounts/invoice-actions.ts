@@ -247,7 +247,7 @@ export async function saveInvoiceSettingsAction(_prev: FormState, fd: FormData):
   const cur = await getInvoiceSettings();
   const issued = await db.invoice.count({ where: { kind: "INVOICE", status: "ISSUED" } });
   if (issued && parsed.data.startNumber !== cur.startNumber) return { error: "لا يتغير رقم البداية بعد إصدار أول فاتورة (التسلسل لا يُكسر)" };
-  await saveInvoiceSettings({ ...parsed.data, overdueAlerts: fd.get("overdueAlerts") === "on" });
+  await saveInvoiceSettings({ ...parsed.data, overdueAlerts: fd.get("overdueAlerts") === "on", contractDrafts: fd.get("contractDrafts") === "on" });
   revalidatePath("/accounts/invoices/settings");
   return { success: "تم حفظ إعدادات الفواتير" };
 }

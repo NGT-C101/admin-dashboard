@@ -1,0 +1,52 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { FileText } from "lucide-react";
+import ActionForm from "@/components/ui/ActionForm";
+import ConfirmForm from "@/components/ui/ConfirmForm";
+import PageHeader from "@/components/ui/PageHeader";
+import { can, requireSection } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { expenseNumber } from "@/lib/expenses";
+import { dateInputValue, formatDateTime, txNumber } from "@/lib/format";
+import { deleteExpense, deleteExpenseReceipt, updateExpense } from "../../expense-actions";
+import ExpenseFields from "../ExpenseFields";
+
+export default async function ExpensePage({ params }: { params: Promise<{ id: string }> }) {
+  const user = await requireSection("accounts");
+  const { id } = await params;
+  const [e, suppliers] = await Promise.all([
+    db.expense.findUnique({ where: { id }, include: { receipts: { orderBy: { createdAt: "asc" } }, transaction: { select: { id: true, number: true } }, createdBy: { select: { name: true } } } }),
+    db.supplier.findMany({ where: { active: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+  ]);
+  if (!e) notFound();
+  const edit = can(user, "accounts", "EDIT");
+  return (
+    <div className="max-w-4xl space-y-6">
+      <PageHeader title={`مصروف ${expenseNumber(e.number)}`} crumbs={[{ label: "المصروفات", href: "/accounts/expenses" }, { label: expenseNumber(e.number) }]} />
+      <p className="text-xs text-neutral-500">سجّله {e.createdBy.name} {formatDateTime(e.createdAt)}{e.transaction && <> — على المعاملة <Link href={`/requests/all/${e.transaction.id}`} className="link" dir="ltr">{txNumber(e.transaction.number)}</Link></>}</p>
+      {e.receipts.length > 0 && (
+        <div className="card space-y-2 p-5">
+          <h2 className="font-semibold">الإيصالات</h2>
+          {e.receipts.map((r) => (
+            <div key={r.id} className="flex items-center gap-3 text-sm">
+              <a href={`/api/files/${r.id}`} target="_blank" rel="noopener" className="link flex items-center gap-1"><FileText size={14} /> {r.fileName}</a>
+              {edit && <ConfirmForm action={deleteExpenseReceipt} fields={{ docId: r.id }} confirm="حذف هذا الإيصال؟" label="حذف" className="text-xs text-rose-700 hover:underline" />}
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="card p-5">
+        {edit ? (
+          <ActionForm action={updateExpense} submitLabel="حفظ التعديلات" resetOnSuccess={false}>
+            <ExpenseFields suppliers={suppliers} draft={{
+              id: e.id, date: dateInputValue(e.date), category: e.category, description: e.description, payee: e.payee, supplierId: e.supplierId,
+              amount: String(e.amount), vatAmount: Number(e.vatAmount) ? String(e.vatAmount) : "", supplierVat: e.supplierVat, invoiceRef: e.invoiceRef,
+              method: e.method, transactionNo: e.transaction ? txNumber(e.transaction.number) : "", notes: e.notes,
+            }} />
+          </ActionForm>
+        ) : <p className="text-sm">{e.description}</p>}
+      </div>
+      {can(user, "accounts", "MANAGE") && <ConfirmForm action={deleteExpense} fields={{ id: e.id }} confirm="حذف هذا المصروف نهائياً؟" label="حذف المصروف" />}
+    </div>
+  );
+}

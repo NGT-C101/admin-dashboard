@@ -167,6 +167,7 @@ model User {
   txHandoversTo        TxHandover[]           @relation("TxHandoverTo")
   txRulesCreated       TxRule[]               @relation("TxRuleCreator")
   fawziLogs            TxAiLog[]              @relation("TxAiLogUser")
+  expenses             Expense[]
 }
 
 // ======================= العملاء والشركات =======================
@@ -401,6 +402,7 @@ model Transaction {
   changes        TxChange[]
   fawziLogs      TxAiLog[]
   invoices       Invoice[]
+  expenses       Expense[]
 
   @@index([companyId])
   @@index([stageId])
@@ -490,6 +492,8 @@ model Document {
   createdAt     DateTime          @default(now())
   intake        TxIntake?         @relation(fields: [intakeId], references: [id], onDelete: SetNull)
   intakeId      String? // مرفق طلب خدمة إلكتروني من العميل
+  expense       Expense?          @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  expenseId     String? // إيصال أو فاتورة مصروف (الحسابات)
 
   @@index([clientId])
   @@index([companyId])
@@ -540,7 +544,8 @@ model Contract {
   createdAt    DateTime          @default(now())
   updatedAt    DateTime          @updatedAt
 
-  renewalQuotes Quote[] @relation("ContractRenewalQuotes")
+  renewalQuotes Quote[]   @relation("ContractRenewalQuotes")
+  invoices      Invoice[]
 
   @@index([clientId])
   @@index([endDate])
@@ -1230,6 +1235,7 @@ model Supplier {
   active      Boolean           @default(true)
   quotes      SupplierQuote[]
   purchases   PurchaseRequest[]
+  expenses    Expense[]
   createdAt   DateTime          @default(now())
 }
 
@@ -3083,6 +3089,9 @@ model Invoice {
   transactionId String?
   quote         Quote?           @relation(fields: [quoteId], references: [id], onDelete: SetNull)
   quoteId       String?
+  contract      Contract?        @relation(fields: [contractId], references: [id], onDelete: SetNull)
+  contractId    String? // فاتورة باقة شهرية / عقد سنوي (تُنشأ مسودة تلقائياً)
+  period        String? // فترة الفوترة للعقود: YYYY-MM أو YYYY
   original      Invoice?         @relation("CreditNotes", fields: [originalId], references: [id])
   originalId    String? // الفاتورة الأصلية للإشعار الدائن
   creditNotes   Invoice[]        @relation("CreditNotes")
@@ -3147,4 +3156,32 @@ model InvoicePayment {
 
   @@index([invoiceId])
   @@index([paidOn])
+}
+
+// مصروف تشغيلي للمكتب (الرواتب والمشتريات المستلمة تُحسب تلقائياً في التقارير ولا تُدخل هنا)
+model Expense {
+  id            String        @id @default(cuid())
+  number        Int           @unique @default(autoincrement()) // EXP-0001
+  date          DateTime      @db.Date
+  category      String
+  description   String
+  payee         String? // المستفيد (إن لم يكن مورداً مسجلاً)
+  supplier      Supplier?     @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  supplierId    String?
+  amount        Decimal       @db.Decimal(12, 2) // المبلغ المدفوع شامل الضريبة
+  vatAmount     Decimal       @default(0) @db.Decimal(12, 2) // ضريبة المدخلات (بفاتورة ضريبية من المورد)
+  supplierVat   String? // الرقم الضريبي للمورد في فاتورته
+  invoiceRef    String? // رقم فاتورة المورد / الإيصال
+  method        PaymentMethod @default(BANK_TRANSFER)
+  transaction   Transaction?  @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+  transactionId String? // مصروف على معاملة (توصيل، ترجمة…)
+  notes         String?
+  receipts      Document[]
+  createdBy     User          @relation(fields: [createdById], references: [id])
+  createdById   String
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  @@index([date])
+  @@index([category])
 }

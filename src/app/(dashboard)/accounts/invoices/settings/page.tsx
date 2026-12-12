@@ -37,6 +37,10 @@ export default async function InvoiceSettingsPage() {
               <input type="checkbox" name="overdueAlerts" defaultChecked={s.overdueAlerts} className="size-4" />
               تنبيه فريق الحسابات يومياً بالفواتير التي تأخر سدادها والمعاملات المنجزة التي لم تُفوتر
             </label>
+            <label className="flex items-start gap-2 text-sm sm:col-span-2">
+              <input type="checkbox" name="contractDrafts" defaultChecked={s.contractDrafts} className="mt-0.5 size-4" />
+              <span>إنشاء مسودة فاتورة تلقائياً أول كل شهر لكل باقة شهرية سارية، وفي شهر بداية العقد كل سنة للعقود السنوية (بقيمة العقد قبل الضريبة) — تُراجع وتُصدر يدوياً</span>
+            </label>
           </FieldGrid>
         </ActionForm>
       </div>

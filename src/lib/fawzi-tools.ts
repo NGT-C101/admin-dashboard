@@ -101,6 +101,19 @@ const DEFS: Record<string, { section?: string; label: string; def: Tool }> = {
       },
     },
   },
+  accounts_overview: {
+    section: "accounts",
+    label: "يراجع الحسابات",
+    def: {
+      name: "accounts_overview",
+      description: "ملخص الحسابات: المستحقات غير المحصلة والفواتير المتأخرة السداد (برقمها والعميل والمتبقي وأيام التأخر)، والمحصّل والإيرادات هذا الشهر وهذه السنة، والمعاملات المنجزة التي لم تُفوتر. يمكن تضييقه على عميل بالاسم.",
+      input_schema: {
+        type: "object",
+        properties: { client: { type: "string", description: "اسم العميل أو الشركة (اختياري)" } },
+        additionalProperties: false,
+      },
+    },
+  },
 };
 
 /** الأدوات المتاحة لهذا المستخدم فقط (حسب صلاحياته على الأقسام) */
@@ -262,7 +275,38 @@ const SCHEMAS = {
   get_transaction: z.object({ number: z.union([z.string(), z.number()]).transform(String) }),
   search_clients: z.object({ query: z.string().max(200) }),
   leaves_on_date: z.object({ date: z.string().max(20).optional() }),
+  accounts_overview: z.object({ client: z.string().max(200).optional() }),
 };
+
+// الحسابات: مبالغ مجمّعة وفواتير مفتوحة فقط (بلا بيانات بنكية أو هواتف)
+async function accountsOverview({ client }: { client?: string }) {
+  const { balanceOf, invoiceNumber } = await import("@/lib/invoices");
+  const { readyToBillWhere } = await import("@/lib/invoice-data");
+  const { formatSAR } = await import("@/lib/format");
+  const today = riyadhToday();
+  const who = client?.trim() ? { OR: [{ client: { name: { contains: client.trim(), mode: "insensitive" as const } } }, { company: { name: { contains: client.trim(), mode: "insensitive" as const } } }] } : {};
+  const mStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1)), yStart = new Date(Date.UTC(today.getUTCFullYear(), 0, 1));
+  const [open, paidM, revM, revY, ready] = await Promise.all([
+    db.invoice.findMany({ where: { kind: "INVOICE", status: "ISSUED", ...who }, select: { id: true, kind: true, number: true, total: true, paid: true, credited: true, dueDate: true, issueDate: true, client: { select: { name: true } } }, orderBy: { dueDate: "asc" } }),
+    db.invoicePayment.aggregate({ where: { paidOn: { gte: mStart }, invoice: who }, _sum: { amount: true } }),
+    db.invoice.findMany({ where: { status: "ISSUED", issueDate: { gte: mStart }, ...who }, select: { kind: true, subtotal: true } }),
+    db.invoice.findMany({ where: { status: "ISSUED", issueDate: { gte: yStart }, ...who }, select: { kind: true, subtotal: true } }),
+    db.transaction.count({ where: readyToBillWhere() }),
+  ]);
+  const net = (l: { kind: string; subtotal: unknown }[]) => l.reduce((s, i) => s + (i.kind === "CREDIT_NOTE" ? -1 : 1) * Number(i.subtotal), 0);
+  const unpaid = open.filter((i) => balanceOf(i) > 0);
+  const late = unpaid.filter((i) => i.dueDate && i.dueDate < today);
+  const L = [
+    client ? `النطاق: ${client}` : "النطاق: كل العملاء",
+    `المستحقات غير المحصلة: ${formatSAR(unpaid.reduce((s, i) => s + balanceOf(i), 0))} في ${unpaid.length} فاتورة`,
+    `متأخرة السداد: ${late.length} فاتورة بقيمة ${formatSAR(late.reduce((s, i) => s + balanceOf(i), 0))}`,
+    ...late.slice(0, 10).map((i) => `• ${invoiceNumber(i.kind, i.number)} — ${i.client.name} — المتبقي ${formatSAR(balanceOf(i))} — متأخرة ${Math.floor((today.getTime() - i.dueDate!.getTime()) / DAY_MS)} يوم — /accounts/invoices/${i.id}`),
+    `المحصّل هذا الشهر: ${formatSAR(paidM._sum.amount ?? 0)}`,
+    `الإيرادات قبل الضريبة: هذا الشهر ${formatSAR(net(revM))}، ومنذ بداية السنة ${formatSAR(net(revY))}`,
+    client ? "" : `معاملات منجزة لم تُفوتر: ${ready} (/accounts/invoices?status=ready)`,
+  ];
+  return L.filter(Boolean).join("\n");
+}
 
 /** تنفيذ أداة طلبها فوزي — يعيد نصاً، ويتحقق من الصلاحية مرة أخرى (لا يثق باختيار النموذج) */
 export async function runTool(user: CurrentUser, name: string, input: unknown): Promise<{ text: string; error?: boolean }> {
@@ -279,6 +323,7 @@ export async function runTool(user: CurrentUser, name: string, input: unknown): 
       case "get_transaction": return { text: cut(await getTx(user, i)) };
       case "search_clients": return { text: cut(await searchClients(user, i)) };
       case "leaves_on_date": return { text: cut(await leavesOn(i)) };
+      case "accounts_overview": return { text: cut(await accountsOverview(i)) };
     }
   } catch (e) {
     console.error("[fawzi-tool]", name, e);

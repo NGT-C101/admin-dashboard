@@ -43,3 +43,45 @@ export async function invoiceAlerts(today: Date, once: (key: string) => Promise<
   }
   return newLate.length + newReady.length;
 }
+
+// مسودات فواتير العقود: باقة شهرية سارية كل شهر، وعقد سنوي في شهر بدايته كل سنة (تُراجع وتُصدر يدوياً)
+export async function contractDrafts(today: Date, once: (key: string) => Promise<boolean>) {
+  const s = await getInvoiceSettings();
+  if (!s.contractDrafts) return 0;
+  const monthStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1));
+  const contracts = await db.contract.findMany({
+    where: {
+      type: { in: ["MONTHLY", "ANNUAL"] }, value: { gt: 0 }, companyId: { not: null }, cancelledAt: null,
+      startDate: { lte: today }, OR: [{ endDate: null }, { endDate: { gte: monthStart } }],
+    },
+    select: { id: true, number: true, title: true, type: true, value: true, startDate: true, clientId: true, companyId: true, createdById: true },
+  });
+  const { lineTotal, quoteTotals } = await import("./quotes");
+  const { periodLabel } = await import("./tx-finance");
+  const dueDate = new Date(today.getTime() + s.dueDays * 86400000);
+  let made = 0;
+  for (const c of contracts) {
+    const monthly = c.type === "MONTHLY";
+    if (!monthly && c.startDate.getUTCMonth() !== today.getUTCMonth()) continue;
+    const period = monthly ? `${today.getUTCFullYear()}-${String(today.getUTCMonth() + 1).padStart(2, "0")}` : String(today.getUTCFullYear());
+    if (await db.invoice.findFirst({ where: { contractId: c.id, period }, select: { id: true } })) continue;
+    if (!(await once(`inv-contract:${c.id}:${period}`))) continue;
+    const price = Number(c.value);
+    const item = { description: `${monthly ? "باقة شهرية" : "عقد سنوي"} — ${c.title} — ${monthly ? periodLabel(monthStart) : `سنة ${period}`}`, quantity: 1, unitPrice: price, serviceTypeId: null, order: 0 };
+    await db.invoice.create({
+      data: {
+        clientId: c.clientId, companyId: c.companyId!, contractId: c.id, period, dueDate, notes: s.notes, createdById: c.createdById,
+        ...quoteTotals([item]), items: { create: [{ ...item, lineTotal: lineTotal(item) }] },
+      },
+    });
+    made++;
+  }
+  if (made) {
+    await notify({
+      to: await sectionUsers("accounts", "EDIT"), kind: "ACCOUNTS", href: "/accounts/invoices?status=draft",
+      title: made === 1 ? "مسودة فاتورة عقد جاهزة للمراجعة" : `${made} مسودات فواتير عقود جاهزة للمراجعة`,
+      body: "أُنشئت تلقائياً من الباقات الشهرية والعقود السنوية — راجعها وأصدرها.",
+    });
+  }
+  return made;
+}

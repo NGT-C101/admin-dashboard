@@ -30,6 +30,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
       company: { select: { id: true, name: true, vatNumber: true } },
       transaction: { select: { id: true, number: true, title: true } },
       quote: { select: { id: true, number: true } },
+      contract: { select: { id: true, title: true } },
       original: { select: { id: true, number: true, kind: true } },
       creditNotes: { select: { id: true, number: true, kind: true, total: true, reason: true, issueDate: true }, orderBy: { number: "asc" } },
       items: { orderBy: { order: "asc" } },
@@ -85,6 +86,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
         <div className="text-xs text-neutral-500 sm:col-span-2 lg:col-span-4">
           أنشأها {inv.createdBy.name} {formatDateTime(inv.createdAt)}{inv.issuedBy && inv.issuedAt ? ` — أصدرها ${inv.issuedBy.name} ${formatDateTime(inv.issuedAt)}` : ""}
           {inv.quote && <> — من <Link href={`/requests/quotes/${inv.quote.id}`} className="link">عرض السعر</Link></>}
+          {inv.contract && <> — من العقد <Link href={`/clients/contracts/${inv.contract.id}`} className="link">{inv.contract.title}</Link>{inv.period ? ` (${inv.period})` : ""}</>}
         </div>
       </div>
 

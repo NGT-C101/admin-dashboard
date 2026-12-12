@@ -10,9 +10,10 @@ export type InvoiceSettings = {
   dueDays: number; // مدة السداد الافتراضية بالأيام
   notes: string; // ملاحظات افتراضية تظهر في الفاتورة
   overdueAlerts: boolean; // تنبيه الحسابات بالفواتير المتأخرة والمعاملات الجاهزة للفوترة
+  contractDrafts: boolean; // إنشاء مسودات فواتير الباقات الشهرية والعقود السنوية تلقائياً
 };
 export const DEFAULT_INVOICE_SETTINGS: InvoiceSettings = {
-  startNumber: 1, dueDays: 7, overdueAlerts: true,
+  startNumber: 1, dueDays: 7, overdueAlerts: true, contractDrafts: true,
   notes: "يرجى السداد بالتحويل إلى الحساب البنكي الموضح، وذكر رقم الفاتورة في وصف التحويل.",
 };
 const KEY = "invoice-settings";
