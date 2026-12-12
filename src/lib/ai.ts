@@ -74,19 +74,29 @@ export async function runFawzi(o: {
   system: string; messages: BetaParam[]; tools: BetaTool[];
   exec: (name: string, input: unknown) => Promise<{ text: string; error?: boolean }>;
   onText: (t: string) => void; onTool: (name: string) => void;
+  /** استبدال كل النص المعروض (عند اختلاف الرد النهائي عما بُثّ، مثل التحويل لنموذج بديل أثناء الرد) */
+  onReplace: (all: string) => void;
   signal?: AbortSignal; maxSteps?: number; maxTokens?: number;
 }): Promise<FawziRun> {
   const run: FawziRun = { ok: false, inputTokens: 0, outputTokens: 0, cacheTokens: 0, tools: [] };
   if (!aiEnabled()) return { ...run, error: "المساعد الذكي غير مفعّل على هذا الخادم" };
   const messages = [...o.messages];
-  let wrote = false, gap = false, stepText = false, nudged = false;
+  let total = ""; // كل ما يراه المستخدم حتى الآن
+  let streamed = ""; // ما بُثّ في الخطوة الحالية
+  let gap = false, nudged = false, lastTool = "";
+  const trace: string[] = []; // تشخيص بلا محتوى: مسار الخطوات فقط
+  const emit = (t: string) => { total += t; o.onText(t); };
   const onText = (t: string) => {
-    stepText = true;
-    if (gap && wrote) { o.onText("\n\n"); }
-    gap = false; wrote = true; o.onText(t);
+    if (gap && total) emit("\n\n");
+    gap = false; streamed += t; emit(t);
+  };
+  const done = (r: Partial<FawziRun>) => {
+    console.info("[fawzi]", trace.join(" → "), `len=${total.length}`);
+    return { ...run, ...r };
   };
   try {
     for (let step = 0; step < (o.maxSteps ?? 6); step++) {
+      streamed = "";
       const stream = getClient().beta.messages.stream({
         model: FAWZI_MODEL,
         max_tokens: o.maxTokens ?? 6000,
@@ -99,31 +109,49 @@ export async function runFawzi(o: {
         messages,
       }, { signal: o.signal });
       stream.on("text", onText);
-      stepText = false;
       const msg = await stream.finalMessage();
       run.inputTokens += msg.usage.input_tokens + (msg.usage.cache_creation_input_tokens ?? 0);
       run.cacheTokens += msg.usage.cache_read_input_tokens ?? 0;
       run.outputTokens += msg.usage.output_tokens;
 
-      if (msg.stop_reason === "refusal") return { ...run, error: "اعتذر فوزي عن الإجابة على هذا الطلب" };
+      // النص النهائي للخطوة هو المرجع: إن اختلف عما بُثّ (نموذج بديل أكمل الرد مثلاً) نصحّح المعروض
+      const final = msg.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
+      if (final !== streamed) {
+        if (final.startsWith(streamed)) emit(final.slice(streamed.length));
+        else { total = total.slice(0, total.length - streamed.length) + final; o.onReplace(total); }
+        trace.push(`(fix ${streamed.length}→${final.length})`);
+      }
       const calls = msg.content.filter((b): b is Anthropic.Beta.Messages.BetaToolUseBlock => b.type === "tool_use");
+      trace.push(`${msg.stop_reason}${msg.model !== FAWZI_MODEL ? `@${msg.model}` : ""}${calls.length ? `[${calls.map((c) => c.name).join(",")}]` : ""}:${final.length}`);
+
+      if (msg.stop_reason === "refusal") return done({ error: "اعتذر فوزي عن الإجابة على هذا الطلب" });
       if (msg.stop_reason === "max_tokens") {
-        if (calls.length) return { ...run, error: "الطلب أكبر من اللازم، جرّب سؤالاً أضيق" };
-        o.onText("\n\n…(اقتُطع الرد لطوله)");
-        return { ...run, ok: true };
+        if (calls.length) return done({ error: "الطلب أكبر من اللازم، جرّب سؤالاً أضيق" });
+        emit("\n\n…(اقتُطع الرد لطوله)");
+        return done({ ok: true });
       }
       if (msg.stop_reason === "pause_turn") { messages.push({ role: "assistant", content: msg.content }); continue; }
-      // أحياناً ينهي النموذج الرد فارغاً بعد نتائج الأدوات (خصوصاً إن كتب جملة تمهيدية قبل طلب الأداة):
-      // نطلب منه مرة واحدة أن يكمل إجابته من النتائج بدل أن يتوقف الرد عند «…:»
-      if (msg.stop_reason === "end_turn" && !calls.length && !stepText && !nudged && run.tools.length) {
-        const last = messages[messages.length - 1];
-        if (last?.role === "user" && Array.isArray(last.content)) {
-          nudged = true;
-          messages[messages.length - 1] = { role: "user", content: [...last.content, { type: "text", text: "أكمل إجابتك للمستخدم الآن كاملةً بناءً على نتائج الأدوات أعلاه." }] };
+
+      if (msg.stop_reason !== "tool_use" || !calls.length) {
+        // توقف بعد البحث دون أن يعرض النتائج (رد فارغ، أو جملة تمهيدية تنتهي بـ «:»): نطلب منه مرة واحدة أن يكمل
+        const hanging = !final.trim() || /[:：]\s*$/.test(final);
+        if (hanging && run.tools.length && !nudged) {
+          nudged = true; trace.push("nudge");
+          const ask = { type: "text" as const, text: "أكمل إجابتك للمستخدم الآن كاملةً بناءً على نتائج الأدوات أعلاه، واعرض البيانات نفسها." };
+          if (final.trim()) {
+            messages.push({ role: "assistant", content: msg.content }, { role: "user", content: [ask] });
+          } else {
+            const last = messages[messages.length - 1];
+            if (last?.role === "user" && Array.isArray(last.content)) messages[messages.length - 1] = { role: "user", content: [...last.content, ask] };
+            else messages.push({ role: "user", content: [ask] });
+          }
+          gap = gap || !!final.trim();
           continue;
         }
+        // شبكة أمان أخيرة: نعرض نتيجة البحث نفسها حتى لا يبقى المستخدم بلا بيانات
+        if (hanging && lastTool) { emit(`${total ? "\n" : ""}${lastTool.slice(0, 3000)}`); trace.push("raw"); }
+        return done(total ? { ok: true } : { error: "لم يُرجع فوزي إجابة، حاول مرة أخرى" });
       }
-      if (msg.stop_reason !== "tool_use" || !calls.length) return { ...run, ok: wrote || calls.length > 0, ...(wrote ? {} : { error: "لم يُرجع فوزي إجابة، حاول مرة أخرى" }) };
 
       messages.push({ role: "assistant", content: msg.content });
       const results: Anthropic.Beta.Messages.BetaToolResultBlockParam[] = [];
@@ -131,14 +159,16 @@ export async function runFawzi(o: {
         o.onTool(c.name);
         if (!run.tools.includes(c.name)) run.tools.push(c.name);
         const r = await o.exec(c.name, c.input);
+        if (!r.error) lastTool = r.text;
         results.push({ type: "tool_result", tool_use_id: c.id, content: r.text, ...(r.error ? { is_error: true } : {}) });
       }
       messages.push({ role: "user", content: results });
       gap = true;
     }
-    o.onText("\n\n…(توقف فوزي بعد عدة خطوات بحث؛ جرّب سؤالاً أضيق)");
-    return { ...run, ok: true };
+    emit("\n\n…(توقف فوزي بعد عدة خطوات بحث؛ جرّب سؤالاً أضيق)");
+    return done({ ok: true });
   } catch (e) {
-    return { ...run, error: errorText(e) };
+    trace.push(`error:${e instanceof Anthropic.APIError ? e.status : (e as Error).name}`);
+    return done({ error: errorText(e) });
   }
 }

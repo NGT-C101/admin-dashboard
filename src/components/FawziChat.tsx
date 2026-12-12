@@ -163,6 +163,7 @@ export default function FawziChat({ userId, firstName, slugs }: { userId: string
           if (!line.trim()) continue;
           const ev = JSON.parse(line) as { t: string; v?: string; id?: string; left?: number };
           if (ev.t === "text") { acc += ev.v ?? ""; setStatus(""); update({ content: acc }); }
+          else if (ev.t === "replace") { acc = ev.v ?? ""; setStatus(""); update({ content: acc }); }
           else if (ev.t === "tool") setStatus(`فوزي ${ev.v}…`);
           else if (ev.t === "done") { update({ id: ev.id }); if (ev.left != null) setLeft(ev.left); }
           else if (ev.t === "error") { if (ev.left != null) setLeft(ev.left); throw new Error(ev.v || "حدث خطأ"); }

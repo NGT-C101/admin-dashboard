@@ -1,5 +1,5 @@
 // «اسأل فوزي»: محادثة ببث مباشر (سطر JSON لكل حدث؛ نوع text/event-stream حتى لا يُخزَّن مؤقتاً في الوسيط). المفتاح لا يغادر الخادم.
-// الأحداث: {t:"text",v} جزء من الرد | {t:"tool",v} فوزي يبحث | {t:"done",id,left} | {t:"error",v,left}
+// الأحداث: {t:"text",v} جزء من الرد | {t:"replace",v} استبدال النص كله | {t:"tool",v} فوزي يبحث | {t:"done",id,left} | {t:"error",v,left}
 import type Anthropic from "@anthropic-ai/sdk";
 import type { NextRequest } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
@@ -81,6 +81,7 @@ export async function POST(req: NextRequest) {
         exec: (name, input) => runTool(user, name, input),
         onText: (v) => send({ t: "text", v }),
         onTool: (name) => send({ t: "tool", v: toolLabel(name) }),
+        onReplace: (v) => send({ t: "replace", v }),
       });
       const log = await db.txAiLog.create({
         data: {
