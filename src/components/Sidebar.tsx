@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
   Bot, BookUser, Building2, ChevronDown, ClipboardList, Clock, Fingerprint, FolderOpen, Handshake, Award, Inbox, LayoutDashboard, ListChecks, History, UserCircle,
-  Megaphone, Menu, Gavel, Target, Settings, Users, Wallet, X,
+  Megaphone, Menu, Gavel, Target, Settings, Tv, Users, Wallet, X,
 } from "lucide-react";
 import { BRAND } from "@/lib/brand";
 import ShineLogo from "@/components/ui/ShineLogo";
@@ -65,6 +65,9 @@ export default function Sidebar({ sections, isAdmin, hasEmployee, pendingApprova
         <div className="mx-4 h-px bg-gradient-to-l from-transparent via-gold-500/60 to-transparent" />
 
         <nav className="flex-1 overflow-y-auto p-3 space-y-1" onClick={(e) => (e.target as HTMLElement).closest("a") && setMobileOpen(false)}>
+          <a href="/office-board" target="_blank" rel="noopener noreferrer" className={linkCls(false)} title="تُفتح في نافذة جديدة — مناسبة لتلفزيون المكتب">
+            <Tile color="linear-gradient(135deg,#f0d08a,#b8892f)"><Tv size={15} /></Tile> شاشة المكتب
+          </a>
           <Link href="/" className={linkCls(pathname === "/")}>
             <LayoutDashboard size={18} /> الرئيسية
           </Link>

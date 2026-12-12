@@ -62,7 +62,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
       </div>
 
       {board && (
-        <div className="card space-y-3 p-4">
+        <div id="board" className="card scroll-mt-24 space-y-3 p-4">
           <h2 className="font-semibold">شاشة المكتب (تلفزيون)</h2>
           <p className="text-sm text-neutral-600">رابط يُفتح على شاشة المكتب بلا تسجيل دخول ويتحدث كل دقيقة. شرائح تتبدّل تلقائياً: نظرة عامة وهدف الشهر، الأداء (آخر 14 يوماً، أكثر الخدمات طلباً، الإنجاز في الموعد)، الجودة والنشاط (رضا العملاء وأوقات الذروة)، الفريق وموظف الأسبوع، لوحة الشرف، المناسبات وآخر الإنجازات — مع شريط أخبار، ومواقيت الصلاة، واحتفال عند كل إنجاز. تتكيّف مع الشاشة الطولية تلقائياً. لا يعرض أسماء العملاء ولا مبالغ مالية.</p>
           {board.token ? (
