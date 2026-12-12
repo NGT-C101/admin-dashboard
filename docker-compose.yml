@@ -25,6 +25,7 @@ services:
       ADMIN_EMAIL: ${ADMIN_EMAIL}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD}
       UPLOAD_DIR: /app/uploads
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-} # اختياري: «اسأل فوزي» (المساعد الذكي) — بدونه تختفي بطاقته
     volumes:
       - ./uploads:/app/uploads # المستندات المرفوعة (بتتحفظ على السيرفر)
 

@@ -163,6 +163,7 @@ model User {
   txHandoversFrom      TxHandover[]           @relation("TxHandoverFrom")
   txHandoversTo        TxHandover[]           @relation("TxHandoverTo")
   txRulesCreated       TxRule[]               @relation("TxRuleCreator")
+  fawziLogs            TxAiLog[]              @relation("TxAiLogUser")
 }
 
 // ======================= العملاء والشركات =======================
@@ -392,6 +393,7 @@ model Transaction {
   timeLogs       TxTimeLog[]
   handovers      TxHandover[]
   changes        TxChange[]
+  fawziLogs      TxAiLog[]
 
   @@index([companyId])
   @@index([stageId])
@@ -3015,4 +3017,21 @@ model TxIntake {
 
   @@index([clientId])
   @@index([status])
+}
+
+// «اسأل فوزي»: سجل استخدام المساعد الذكي (للحد اليومي ومتابعة التكلفة) — لا يُحفظ نص السؤال أو الرد
+model TxAiLog {
+  id            String      @id @default(cuid())
+  transaction   Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  transactionId String
+  user          User        @relation("TxAiLogUser", fields: [userId], references: [id], onDelete: Cascade)
+  userId        String
+  mode          String // summary | reply | gov | ask
+  inputTokens   Int         @default(0)
+  outputTokens  Int         @default(0)
+  ok            Boolean     @default(true)
+  createdAt     DateTime    @default(now())
+
+  @@index([userId, createdAt])
+  @@index([transactionId])
 }
