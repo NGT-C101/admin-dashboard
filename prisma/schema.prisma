@@ -62,6 +62,7 @@ model User {
   bankLinesImported    BankLine[]             @relation("BankLineImporter")
   bankLinesMatched     BankLine[]             @relation("BankLineMatcher")
   recurringExpenses    RecurringExpense[]     @relation("RecurringExpenseCreator")
+  proofsReviewed       PaymentProof[]         @relation("ProofReviewer")
   zatcaDevicesCreated  ZatcaDevice[]          @relation("ZatcaDeviceCreator")
   invoicePayments      InvoicePayment[]
   deliveries           Delivery[]             @relation("DeliveredBy")
@@ -230,6 +231,9 @@ model Client {
   wonBackAt        DateTime? // تاريخ استرجاعه بعد التوقف
   onboardedAt      DateTime? // اكتمال استلام العميل الجديد
   requestToken     String?                @unique // رابط «اطلب خدمة» العام للعميل
+  portalToken      String?                @unique // رابط «حساب العميل» العام: المستحقات والفواتير وإثبات التحويل
+  portalSince      DateTime?
+  paymentProofs    PaymentProof[]
   intakes          TxIntake[]
   invoices         Invoice[]
   collectionNotes  CollectionNote[]
@@ -470,42 +474,44 @@ enum DocType {
 
 // مستند مرفوع لعميل أو لشركة (واحد منهم بس)
 model Document {
-  id            String            @id @default(cuid())
-  client        Client?           @relation(fields: [clientId], references: [id])
-  clientId      String?
-  company       Company?          @relation(fields: [companyId], references: [id])
-  companyId     String?
-  contract      Contract?         @relation(fields: [contractId], references: [id])
-  contractId    String?
-  employee      Employee?         @relation(fields: [employeeId], references: [id])
-  employeeId    String?
-  transaction   Transaction?      @relation(fields: [transactionId], references: [id])
-  transactionId String? // مخرجات المعاملة
-  letter        Letter?           @relation(fields: [letterId], references: [id])
-  letterId      String? // مرفقات خطاب صادر أو صورة خطاب وارد
-  asset         Asset?            @relation(fields: [assetId], references: [id])
-  assetId       String? // فاتورة الأصل أو ضمانه أو صوره
-  purchase      PurchaseRequest?  @relation(fields: [purchaseId], references: [id])
-  purchaseId    String? // عروض الموردين وفاتورة الشراء
-  event         TransactionEvent? @relation(fields: [eventId], references: [id])
-  eventId       String? // مرفق تعليق في سجل متابعة المعاملة
-  deliveries    Delivery[]        @relation("DeliveryDocuments")
-  type          DocType
-  payment       TxPayment?        @relation(fields: [paymentId], references: [id], onDelete: Cascade)
-  paymentId     String? // إيصال سداد رسوم حكومية
-  title         String? // وصف إضافي (مثلاً: رخصة الدفاع المدني)
-  expiresAt     DateTime? // تاريخ الانتهاء
-  fileName      String // اسم الملف الأصلي
-  mimeType      String
-  size          Int
-  storageKey    String            @unique // اسم الملف على السيرفر
-  uploadedBy    User              @relation(fields: [uploadedById], references: [id])
-  uploadedById  String
-  createdAt     DateTime          @default(now())
-  intake        TxIntake?         @relation(fields: [intakeId], references: [id], onDelete: SetNull)
-  intakeId      String? // مرفق طلب خدمة إلكتروني من العميل
-  expense       Expense?          @relation(fields: [expenseId], references: [id], onDelete: Cascade)
-  expenseId     String? // إيصال أو فاتورة مصروف (الحسابات)
+  id             String            @id @default(cuid())
+  client         Client?           @relation(fields: [clientId], references: [id])
+  clientId       String?
+  company        Company?          @relation(fields: [companyId], references: [id])
+  companyId      String?
+  contract       Contract?         @relation(fields: [contractId], references: [id])
+  contractId     String?
+  employee       Employee?         @relation(fields: [employeeId], references: [id])
+  employeeId     String?
+  transaction    Transaction?      @relation(fields: [transactionId], references: [id])
+  transactionId  String? // مخرجات المعاملة
+  letter         Letter?           @relation(fields: [letterId], references: [id])
+  letterId       String? // مرفقات خطاب صادر أو صورة خطاب وارد
+  asset          Asset?            @relation(fields: [assetId], references: [id])
+  assetId        String? // فاتورة الأصل أو ضمانه أو صوره
+  purchase       PurchaseRequest?  @relation(fields: [purchaseId], references: [id])
+  purchaseId     String? // عروض الموردين وفاتورة الشراء
+  event          TransactionEvent? @relation(fields: [eventId], references: [id])
+  eventId        String? // مرفق تعليق في سجل متابعة المعاملة
+  deliveries     Delivery[]        @relation("DeliveryDocuments")
+  type           DocType
+  payment        TxPayment?        @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  paymentId      String? // إيصال سداد رسوم حكومية
+  title          String? // وصف إضافي (مثلاً: رخصة الدفاع المدني)
+  expiresAt      DateTime? // تاريخ الانتهاء
+  fileName       String // اسم الملف الأصلي
+  mimeType       String
+  size           Int
+  storageKey     String            @unique // اسم الملف على السيرفر
+  uploadedBy     User              @relation(fields: [uploadedById], references: [id])
+  uploadedById   String
+  createdAt      DateTime          @default(now())
+  intake         TxIntake?         @relation(fields: [intakeId], references: [id], onDelete: SetNull)
+  intakeId       String? // مرفق طلب خدمة إلكتروني من العميل
+  expense        Expense?          @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  expenseId      String? // إيصال أو فاتورة مصروف (الحسابات)
+  paymentProof   PaymentProof?     @relation(fields: [paymentProofId], references: [id], onDelete: Cascade)
+  paymentProofId String? // صورة الحوالة المرفوعة من العميل
 
   @@index([clientId])
   @@index([companyId])
@@ -2801,21 +2807,23 @@ enum GovPayer {
 }
 
 model TxPayment {
-  id            String      @id @default(cuid())
-  transaction   Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  id            String        @id @default(cuid())
+  transaction   Transaction   @relation(fields: [transactionId], references: [id], onDelete: Cascade)
   transactionId String
-  amount        Decimal     @db.Decimal(12, 2)
+  amount        Decimal       @db.Decimal(12, 2)
   sadadNo       String? // رقم فاتورة سداد أو المرجع
-  paidAt        DateTime    @db.Date
-  payer         GovPayer    @default(OFFICE)
+  paidAt        DateTime      @db.Date
+  payer         GovPayer      @default(OFFICE)
   reimbursedAt  DateTime? // استرداد المبلغ من العميل (إن دفعه المكتب)
-  bankLine      BankLine?   @relation(fields: [bankLineId], references: [id], onDelete: SetNull)
+  bankLine      BankLine?     @relation(fields: [bankLineId], references: [id], onDelete: SetNull)
   bankLineId    String? // الإيداع البنكي الذي استُردت به
+  proof         PaymentProof? @relation(fields: [proofId], references: [id], onDelete: SetNull)
+  proofId       String?
   note          String?
   receipts      Document[]
-  createdBy     User        @relation("TxPaymentCreator", fields: [createdById], references: [id])
+  createdBy     User          @relation("TxPaymentCreator", fields: [createdById], references: [id])
   createdById   String
-  createdAt     DateTime    @default(now())
+  createdAt     DateTime      @default(now())
 
   @@index([transactionId])
 }
@@ -3146,6 +3154,7 @@ model Invoice {
   updatedAt       DateTime             @updatedAt
   collectionNotes CollectionNote[]
   installments    InvoiceInstallment[]
+  paymentProofs   PaymentProof[]
 
   @@unique([kind, number])
   @@index([zatcaStatus])
@@ -3184,6 +3193,8 @@ model InvoicePayment {
   receivedById String
   bankLine     BankLine?     @relation(fields: [bankLineId], references: [id], onDelete: SetNull)
   bankLineId   String? // الإيداع البنكي الذي طوبق مع هذه الدفعة
+  proof        PaymentProof? @relation(fields: [proofId], references: [id], onDelete: SetNull)
+  proofId      String? // إثبات التحويل المرفوع من العميل
   createdAt    DateTime      @default(now())
 
   @@index([invoiceId])
@@ -3349,4 +3360,37 @@ model RecurringExpense {
   updatedAt   DateTime      @updatedAt
 
   @@index([active, nextDue])
+}
+
+enum ProofStatus {
+  PENDING // بانتظار مراجعة الحسابات
+  ACCEPTED // قُبل وسُجّلت الدفعات
+  REJECTED
+}
+
+// إثبات تحويل يرفعه العميل من رابط «حساب العميل»
+model PaymentProof {
+  id           String           @id @default(cuid())
+  number       Int              @unique @default(autoincrement()) // PRF-0001
+  client       Client           @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  clientId     String
+  invoice      Invoice?         @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  invoiceId    String? // الفاتورة التي ذكرها العميل (اختياري)
+  amount       Decimal          @db.Decimal(12, 2)
+  paidOn       DateTime         @db.Date
+  payerName    String? // اسم المحوِّل كما يظهر في البنك
+  reference    String?
+  note         String?
+  status       ProofStatus      @default(PENDING)
+  rejectReason String?
+  reviewedBy   User?            @relation("ProofReviewer", fields: [reviewedById], references: [id])
+  reviewedById String?
+  reviewedAt   DateTime?
+  documents    Document[]
+  payments     InvoicePayment[]
+  govFees      TxPayment[]
+  createdAt    DateTime         @default(now())
+
+  @@index([status, createdAt])
+  @@index([clientId])
 }

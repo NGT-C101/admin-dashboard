@@ -11,6 +11,10 @@ import { Field, FieldGrid } from "@/components/ui/Field";
 import { can, requireSection } from "@/lib/auth";
 import { COLLECTION_LABELS, COLLECTION_STYLES, collectionBoard, PROMISE_LABELS, PROMISE_STYLES, reminderText } from "@/lib/collections";
 import { addCollectionNote, deleteCollectionNote } from "../../collection-actions";
+import { setPortalLink } from "../../portal-actions";
+import CopyLink from "@/components/pr/CopyLink";
+import ConfirmForm from "@/components/ui/ConfirmForm";
+import { portalUrl, portalWhatsapp } from "@/lib/portal";
 import { BRAND } from "@/lib/brand";
 import { whatsappLink } from "@/lib/clients";
 import { getCompanyProfile } from "@/lib/company";
@@ -35,7 +39,7 @@ export default async function StatementPage({ params, searchParams }: { params: 
   const to = isKey(sp.to) ? parseDateKey(sp.to!) : today;
 
   const [client, profile, invoices, payments, govOwed, notes, board] = await Promise.all([
-    db.client.findUnique({ where: { id: clientId }, select: { id: true, name: true, phone: true, number: true } }),
+    db.client.findUnique({ where: { id: clientId }, select: { id: true, name: true, phone: true, number: true, portalToken: true, portalSince: true } }),
     getCompanyProfile(),
     db.invoice.findMany({
       where: { clientId, status: "ISSUED", issueDate: { lte: to } },
@@ -79,6 +83,8 @@ export default async function StatementPage({ params, searchParams }: { params: 
   const gov = govOwed.reduce((s, g) => s + num(g.amount), 0);
 
   const wa = whatsappLink(client.phone);
+  const portal = client.portalToken ? await portalUrl(client.portalToken) : null;
+  const portalWa = portal ? portalWhatsapp(client.phone, client.name, portal, profile.legalName) : null;
   const edit = can(user, "accounts", "EDIT"), manage = can(user, "accounts", "MANAGE");
   const row = board[0];
   const reminder = row ? await reminderText(row, today, profile) : null;
@@ -160,6 +166,23 @@ export default async function StatementPage({ params, searchParams }: { params: 
         {closing > 0 && profile.iban && <p className="mt-5 text-sm"><b>الحساب البنكي: </b>{profile.bankName ? `${profile.bankName} — ` : ""}<span dir="ltr" className="font-mono">{formatIban(profile.iban)}</span></p>}
         <footer className="mt-10 border-t border-neutral-200 pt-3 text-xs text-neutral-500">صدر في {formatDate(today)} — {profile.legalName}{profile.vatNumber ? ` — الرقم الضريبي ${profile.vatNumber}` : ""}</footer>
       </article>
+
+      <section className="card mx-auto max-w-4xl space-y-3 p-5 print:hidden">
+        <h2 className="font-semibold">رابط حساب العميل</h2>
+        <p className="text-sm text-neutral-600">صفحة خاصة بالعميل بلا تسجيل دخول: مستحقاته وفواتيره وأقساطه ورسومه الحكومية، وتنزيل الفواتير، وإرسال صورة التحويل للمراجعة (<Link href="/accounts/proofs" className="link">إثباتات التحويل</Link>).</p>
+        {portal ? (
+          <div className="space-y-2">
+            <CopyLink url={portal} />
+            <div className="flex flex-wrap items-center gap-4 text-sm">
+              {portalWa && <a href={portalWa} target="_blank" rel="noopener noreferrer" className="btn-secondary"><MessageCircle size={16} /> إرسال الرابط واتساب</a>}
+              <a href={portal} target="_blank" rel="noopener noreferrer" className="link">معاينة</a>
+              {edit && <ConfirmForm action={setPortalLink} fields={{ clientId: client.id, op: "renew" }} confirm="تجديد الرابط؟ يتوقف الرابط الحالي." label="تجديد الرابط" className="text-xs text-sky-700 hover:underline" />}
+              {edit && <ConfirmForm action={setPortalLink} fields={{ clientId: client.id, op: "stop" }} confirm="إيقاف رابط حساب العميل؟" label="إيقاف الرابط" className="text-xs text-rose-700 hover:underline" />}
+              {client.portalSince && <span className="text-xs text-neutral-500">منذ {formatDate(client.portalSince)}</span>}
+            </div>
+          </div>
+        ) : edit ? <ConfirmForm action={setPortalLink} fields={{ clientId: client.id, op: "new" }} confirm="إنشاء رابط حساب لهذا العميل؟" label="إنشاء الرابط" className="btn-primary" /> : <p className="text-sm text-neutral-500">لا يوجد رابط.</p>}
+      </section>
 
       <section id="collection" className="card mx-auto max-w-4xl space-y-4 p-5 print:hidden">
         <div className="flex flex-wrap items-center justify-between gap-2">

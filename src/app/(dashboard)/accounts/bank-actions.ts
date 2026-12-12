@@ -6,10 +6,8 @@ import { can, requireSection } from "@/lib/auth";
 import { parseStatement } from "@/lib/bank";
 import { db } from "@/lib/db";
 import type { FormState } from "@/lib/forms";
-import { formatSAR } from "@/lib/format";
+import { type AllocMode, afterAllocation, applyAllocation, planAllocation, planError } from "@/lib/allocate";
 import { recalcInvoice } from "@/lib/invoice-data";
-import { balanceOf, invoiceNumber } from "@/lib/invoices";
-import { notify } from "@/lib/notifications";
 
 function refresh() {
   for (const p of ["/accounts/bank", "/accounts/gov-fees", "/accounts/invoices", "/accounts/payments", "/accounts/collections", "/accounts/cashflow"]) revalidatePath(p);
@@ -43,10 +41,27 @@ export async function importStatement(_prev: FormState, fd: FormData): Promise<F
 export async function matchBankLine(_prev: FormState, fd: FormData): Promise<FormState> {
   const user = await requireSection("accounts", "EDIT");
   const lineId = String(fd.get("lineId") ?? ""), target = String(fd.get("target") ?? "");
-  const [kind, id] = target.split(":");
-  if (!id || (kind !== "inv" && kind !== "client" && kind !== "gov")) return { error: "يرجى اختيار الفاتورة أو العميل" };
+  const [kind, id] = target.split(":") as [AllocMode | "proof", string];
+  if (!id || !["inv", "client", "gov", "proof"].includes(kind)) return { error: "يرجى اختيار الفاتورة أو العميل" };
   const line = await db.bankLine.findUnique({ where: { id: lineId } });
   if (!line || line.status !== "OPEN") return { error: "الإيداع غير موجود أو سبقت مطابقته" };
+
+  // الإيداع سبق تسجيله من إثبات تحويل أرسله العميل: يُربط به دون دفعات جديدة
+  if (kind === "proof") {
+    const proof = await db.paymentProof.findUnique({ where: { id }, select: { id: true, clientId: true, status: true, amount: true } });
+    if (!proof || proof.status !== "ACCEPTED") return { error: "إثبات التحويل غير مقبول" };
+    if (Math.round(Number(proof.amount) * 100) !== Math.round(Number(line.amount) * 100)) return { error: "مبلغ الإيداع لا يساوي مبلغ الإثبات" };
+    const done = await db.$transaction(async (tx) => {
+      const claimed = await tx.bankLine.updateMany({ where: { id: line.id, status: "OPEN" }, data: { status: "MATCHED", clientId: proof.clientId, matchedById: user.id, matchedAt: new Date() } });
+      if (claimed.count !== 1) return false;
+      await tx.invoicePayment.updateMany({ where: { proofId: proof.id }, data: { bankLineId: line.id } });
+      await tx.txPayment.updateMany({ where: { proofId: proof.id }, data: { bankLineId: line.id } });
+      return true;
+    });
+    if (!done) return { error: "سبقت مطابقة هذا الإيداع" };
+    refresh();
+    return { success: "رُبط الإيداع بإثبات التحويل المسجل مسبقاً" };
+  }
 
   let clientId = id, first: string | null = null;
   if (kind === "inv") {
@@ -54,39 +69,9 @@ export async function matchBankLine(_prev: FormState, fd: FormData): Promise<For
     if (!inv || inv.kind !== "INVOICE" || inv.status !== "ISSUED") return { error: "الفاتورة غير صادرة" };
     clientId = inv.clientId; first = inv.id;
   }
-  const open = (await db.invoice.findMany({
-    where: { clientId, kind: "INVOICE", status: "ISSUED" },
-    select: { id: true, kind: true, number: true, total: true, paid: true, credited: true, debited: true, client: { select: { name: true, accountManagerId: true } } },
-    orderBy: [{ dueDate: "asc" }, { number: "asc" }],
-  })).filter((i) => balanceOf(i) > 0.004);
-  if (first) open.sort((a, b) => (a.id === first ? -1 : b.id === first ? 1 : 0));
-  // رسوم حكومية دفعها المكتب عن العميل ولم تُسترد: تُسترد كاملة (رسماً رسماً، الأقدم أولاً)
-  const fees = await db.txPayment.findMany({
-    where: { payer: "OFFICE", reimbursedAt: null, transaction: { company: { clientId } } },
-    select: { id: true, amount: true, transaction: { select: { number: true } } }, orderBy: { paidAt: "asc" },
-  });
-  if (!open.length && !fees.length) return { error: "لا توجد فواتير مستحقة ولا رسوم حكومية بانتظار الاسترداد على هذا العميل" };
-
-  let left = Math.round(Number(line.amount) * 100);
-  const alloc: { inv: (typeof open)[number]; cents: number; full: boolean }[] = [];
-  const feeIds: string[] = [];
-  let feeCents = 0;
-  const takeFees = () => {
-    for (const f of fees) {
-      const c = Math.round(Number(f.amount) * 100);
-      if (c <= left) { feeIds.push(f.id); feeCents += c; left -= c; }
-    }
-  };
-  const takeInvoices = () => {
-    for (const i of open) {
-      if (left <= 0) break;
-      const bal = Math.round(balanceOf(i) * 100), c = Math.min(bal, left);
-      alloc.push({ inv: i, cents: c, full: c === bal });
-      left -= c;
-    }
-  };
-  if (kind === "gov") { takeFees(); takeInvoices(); } else { takeInvoices(); takeFees(); }
-  if (left > 0) return { error: `مبلغ الإيداع أكبر مما يغطي مستحقات العميل بـ ${formatSAR(left / 100)} (الرسوم الحكومية تُسترد كاملة رسماً رسماً) — طابقه يدوياً أو تجاهله` };
+  const plan = await planAllocation(clientId, Math.round(Number(line.amount) * 100), kind as AllocMode, first);
+  const err = planError(plan, "الإيداع");
+  if (err) return { error: `${err} — طابقه يدوياً أو تجاهله` };
 
   try {
     await db.$transaction(async (tx) => {
@@ -95,33 +80,15 @@ export async function matchBankLine(_prev: FormState, fd: FormData): Promise<For
         data: { status: "MATCHED", clientId, matchedById: user.id, matchedAt: new Date() },
       });
       if (claimed.count !== 1) throw new Error("taken");
-      for (const a of alloc) {
-        await tx.invoicePayment.create({
-          data: {
-            invoiceId: a.inv.id, amount: a.cents / 100, paidOn: line.date, method: "BANK_TRANSFER", reference: line.reference,
-            notes: "مطابقة من كشف البنك", receivedById: user.id, bankLineId: line.id,
-          },
-        });
-        await recalcInvoice(tx, a.inv.id);
-      }
-      if (feeIds.length) await tx.txPayment.updateMany({ where: { id: { in: feeIds }, reimbursedAt: null }, data: { reimbursedAt: line.date, bankLineId: line.id } });
+      await applyAllocation(tx, plan, { paidOn: line.date, reference: line.reference, notes: "مطابقة من كشف البنك", userId: user.id, bankLineId: line.id });
     });
   } catch (e) {
     if (e instanceof Error && e.message === "taken") return { error: "سبقت مطابقة هذا الإيداع" };
     throw e;
   }
-  const full = alloc.filter((a) => a.full);
-  if (full.length) {
-    await notify({
-      to: [full[0].inv.client.accountManagerId], actorId: user.id, kind: "ACCOUNTS", href: `/accounts/invoices/${full[0].inv.id}`,
-      title: full.length === 1 ? `سُدِّدت الفاتورة ${invoiceNumber("INVOICE", full[0].inv.number)} بالكامل` : `سُدِّدت ${full.length} فواتير بالكامل`,
-      body: `${full[0].inv.client.name} — تحويل بنكي ${formatSAR(Number(line.amount))}`,
-    });
-  }
+  const text = await afterAllocation(plan, user.id, Number(line.amount), "تحويل بنكي");
   refresh();
-  const parts = alloc.map((a) => `${invoiceNumber("INVOICE", a.inv.number)} ${formatSAR(a.cents / 100)}`);
-  if (feeIds.length) parts.push(`استرداد ${feeIds.length} رسوم حكومية ${formatSAR(feeCents / 100)}`);
-  return { success: `طوبق الإيداع: ${parts.join("، ")}` };
+  return { success: `طوبق الإيداع: ${text}` };
 }
 
 export async function ignoreBankLine(_prev: FormState, fd: FormData): Promise<FormState> {
@@ -144,7 +111,10 @@ export async function reopenBankLine(fd: FormData) {
   if (!line || line.status === "OPEN") return;
   if (line.status === "MATCHED" && !can(user, "accounts", "MANAGE")) return;
   await db.$transaction(async (tx) => {
+    // دفعات إثبات التحويل تبقى (يُفك ربطها فقط)، والمسجلة من الإيداع تُحذف
+    await tx.invoicePayment.updateMany({ where: { bankLineId: line.id, proofId: { not: null } }, data: { bankLineId: null } });
     await tx.invoicePayment.deleteMany({ where: { bankLineId: line.id } });
+    await tx.txPayment.updateMany({ where: { bankLineId: line.id, proofId: { not: null } }, data: { bankLineId: null } });
     await tx.txPayment.updateMany({ where: { bankLineId: line.id }, data: { reimbursedAt: null, bankLineId: null } });
     for (const inv of new Set(line.payments.map((p) => p.invoiceId))) await recalcInvoice(tx, inv);
     await tx.bankLine.update({ where: { id: line.id }, data: { status: "OPEN", clientId: null, ignoreReason: null, matchedById: null, matchedAt: null } });

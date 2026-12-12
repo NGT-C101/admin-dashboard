@@ -8,6 +8,7 @@ import { govDueByClient, learnedPayers, openInvoices, suggest, type GovDue } fro
 import { db } from "@/lib/db";
 import { formatDate, formatDateTime, formatSAR } from "@/lib/format";
 import { invoiceNumber } from "@/lib/invoices";
+import { proofNumber } from "@/lib/portal";
 import { riyadhToday } from "@/lib/time";
 import { ignoreBankLine, importStatement, matchBankLine, reopenBankLine } from "../bank-actions";
 
@@ -41,6 +42,15 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
   const [inv, learned, gov] = tab === "OPEN" && edit && lines.length
     ? await Promise.all([openInvoices(today), learnedPayers(), govDueByClient()])
     : [[], new Map<string, string>(), new Map<string, GovDue>()];
+  // إثباتات تحويل قُبلت وسُجلت دفعاتها ولم تُربط بإيداع بعد: الإيداع المطابق يُربط بها بدل تسجيل دفعة ثانية
+  const proofs = tab === "OPEN" && edit && lines.length ? await db.paymentProof.findMany({
+    where: {
+      status: "ACCEPTED", OR: [{ payments: { some: {} } }, { govFees: { some: {} } }],
+      payments: { none: { bankLineId: { not: null } } }, govFees: { none: { bankLineId: { not: null } } },
+    },
+    select: { id: true, number: true, amount: true, paidOn: true, client: { select: { name: true } } },
+  }) : [];
+  const proofFor = (l: { amount: unknown; date: Date }) => proofs.find((p) => Math.round(Number(p.amount) * 100) === Math.round(Number(l.amount) * 100) && Math.abs(p.paidOn.getTime() - l.date.getTime()) <= 5 * 86400000);
   const clients = [...new Map([...inv.map((i) => [i.clientId, i.clientName] as const), ...[...gov].map(([id, g]) => [id, g.name] as const)]).entries()].sort((a, b) => a[1].localeCompare(b[1], "ar"));
 
   return (
@@ -78,7 +88,9 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
       ) : (
         <div className="space-y-3">
           {lines.map((l) => {
-            const sug = tab === "OPEN" && edit ? suggest({ description: l.description, reference: l.reference, amount: Number(l.amount) }, inv, learned, gov) : [];
+            const twin = tab === "OPEN" && edit ? proofFor(l) : undefined;
+            const sug0 = tab === "OPEN" && edit ? suggest({ description: l.description, reference: l.reference, amount: Number(l.amount) }, inv, learned, gov) : [];
+            const sug = twin ? [{ target: `proof:${twin.id}`, label: `مسجل من إثبات التحويل ${proofNumber(twin.number)} — ${twin.client.name}`, why: "نفس المبلغ وتاريخ قريب — يُربط دون تسجيل دفعة ثانية", score: 100 }, ...sug0.slice(0, 2)] : sug0;
             return (
               <div key={l.id} className="card space-y-3 p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">

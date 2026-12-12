@@ -17,7 +17,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   if (!doc) return new Response("غير موجود", { status: 404 });
 
   // مستند الموظف: لصاحب الإدارة الكاملة على الموظفين أو للموظف نفسه
-  const allowed = doc.expenseId
+  const allowed = doc.expenseId || doc.paymentProofId
     ? can(user, "accounts", "VIEW")
     : doc.employeeId
     ? can(user, "employees", "MANAGE") || user.employeeId === doc.employeeId
