@@ -113,7 +113,7 @@ export async function createChildren(_prev: FormState, fd: FormData): Promise<Fo
         ...(await serviceDefaults(db, s.id)),
         events: { create: [
           { stageId: firstStage.id, note: `معاملة فرعية من ${txNumber(tx.number)} — ${tx.title}`, userId: user.id },
-          ...(assignee ? [{ type: "ASSIGN" as const, userId: user.id, targetUserId: assignee.id, createdAt: new Date(Date.now() + 1000), note: `أُسندت تلقائياً إلى ${assignee.name} (الأقل انشغالاً)` }] : []),
+          ...(assignee ? [{ type: "ASSIGN" as const, userId: user.id, targetUserId: assignee.id, createdAt: new Date(Date.now() + 1000), note: `أُسندت تلقائياً إلى ${assignee.name} (${assignee.reason})` }] : []),
         ] },
       },
     });

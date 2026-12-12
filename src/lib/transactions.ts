@@ -60,25 +60,10 @@ export function decidableExtensionsWhere(user: CurrentUser): Prisma.ExtensionReq
   return { ...base, requestedBy: { employee: { managerId: user.employeeId } } };
 }
 
-// التوزيع التلقائي: الموظف المدرج الأقل معاملات جارية، ممن يتولّى هذه الخدمة (أو كل الخدمات)
+// التوزيع التلقائي: حسب المهارة (التخصص، الخبرة، التقييم، الانشغال) أو الأقل انشغالاً — lib/assign.ts
 export async function pickAssignee(db: PrismaClient, serviceTypeId: string | null) {
-  const candidates = await db.user.findMany({
-    where: {
-      active: true,
-      autoAssign: true,
-      OR: [
-        { assignableServices: { none: {} } },
-        ...(serviceTypeId ? [{ assignableServices: { some: { id: serviceTypeId } } }] : []),
-      ],
-    },
-    select: {
-      id: true, name: true,
-      _count: { select: { assignedTransactions: { where: { stage: { kind: "OPEN" } } } } },
-    },
-  });
-  if (candidates.length === 0) return null;
-  candidates.sort((a, b) => a._count.assignedTransactions - b._count.assignedTransactions || a.name.localeCompare(b.name, "ar"));
-  return candidates[0];
+  const { pickBest } = await import("./assign");
+  return pickBest(db, serviceTypeId);
 }
 
 // نص الإقرار والتعهد (يُحفظ كما وافق عليه الموظف)

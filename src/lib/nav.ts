@@ -75,6 +75,7 @@ export const SECTIONS: Section[] = [
       { slug: "analytics", title: "تحليلات المعاملات" },
       { slug: "templates", title: "قوالب المعاملات" },
       { slug: "rules", title: "قواعد الأتمتة" },
+      { slug: "auto-assign", title: "التوزيع التلقائي" },
       { slug: "backups", title: "بديل الإجازة" },
       { slug: "recurring", title: "المعاملات الدورية" },
       { slug: "gov-notes", title: "ملاحظات الجهات" },

@@ -111,6 +111,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
 
   const sectionTiles = [
     ...SECTIONS.filter((s) => canAccess(user, s)).map((s) => ({ title: s.title, href: `/${s.slug}/${s.subs[0].slug}`, icon: SECTION_ICONS[s.icon], color: MODULE_COLORS[SECTION_MODULE[s.slug] ?? "requests"] })),
+    { title: "لوحة الشرف", href: "/leaderboard", icon: Users, color: null },
     ...((await canSeeExecutive(user)) ? [{ title: "الإدارة التنفيذية", href: "/executive", icon: BarChart3, color: null }] : []),
     ...(user.isAdmin ? [{ title: "الإعدادات", href: "/settings/users", icon: Settings, color: null }] : []),
   ];

@@ -68,7 +68,7 @@ export async function renewalTransactions(fd: FormData) {
         stageId: firstStage!.id, createdById: user.id, assigneeId: assignee?.id ?? null,
         events: { create: [
           { stageId: firstStage!.id, note: "تم إنشاء المعاملة من خطة التجديدات", userId: user.id },
-          ...(assignee ? [{ type: "ASSIGN" as const, userId: user.id, targetUserId: assignee.id, createdAt: new Date(Date.now() + 1000), note: `أُسندت تلقائياً إلى ${assignee.name} (الأقل انشغالاً)` }] : []),
+          ...(assignee ? [{ type: "ASSIGN" as const, userId: user.id, targetUserId: assignee.id, createdAt: new Date(Date.now() + 1000), note: `أُسندت تلقائياً إلى ${assignee.name} (${assignee.reason})` }] : []),
         ] },
       },
     });

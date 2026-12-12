@@ -42,7 +42,7 @@ export async function createTransaction(_prev: FormState, formData: FormData): P
 
   // المسؤول: موظف محدد، أو توزيع تلقائي، أو بدون مسؤول
   const choice = String(formData.get("assigneeId") ?? "auto");
-  let assignee: { id: string; name: string } | null = null;
+  let assignee: { id: string; name: string; reason?: string } | null = null;
   let auto = false;
   if (choice === "auto") {
     assignee = await pickAssignee(db, parsed.data.serviceTypeId);
@@ -77,7 +77,7 @@ export async function createTransaction(_prev: FormState, formData: FormData): P
           { stageId: firstStage.id, note: "تم إنشاء المعاملة", userId: user.id },
           ...(assignee ? [{
             type: "ASSIGN" as const, userId: user.id, targetUserId: assignee.id, createdAt: new Date(Date.now() + 1000), // بعد حدث الإنشاء في السجل
-            note: auto ? `أُسندت تلقائياً إلى ${assignee.name} (الأقل انشغالاً)` : `أُسندت إلى ${assignee.name}`,
+            note: auto ? `أُسندت تلقائياً إلى ${assignee.name} (${assignee.reason ?? "الأقل انشغالاً"})` : `أُسندت إلى ${assignee.name}`,
           }] : []),
         ],
       },
