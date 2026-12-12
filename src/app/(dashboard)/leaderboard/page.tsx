@@ -64,7 +64,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
       {board && (
         <div className="card space-y-3 p-4">
           <h2 className="font-semibold">شاشة المكتب (تلفزيون)</h2>
-          <p className="text-sm text-neutral-600">رابط يُفتح على شاشة المكتب بلا تسجيل دخول ويتحدث كل دقيقة: الساعة والتاريخ، مؤشرات المعاملات وتوزيعها على المراحل، المستحق اليوم، لوحة الشرف، والإعلانات العامة. لا يعرض أسماء العملاء ولا مبالغ مالية.</p>
+          <p className="text-sm text-neutral-600">رابط يُفتح على شاشة المكتب بلا تسجيل دخول ويتحدث كل دقيقة. شرائح تتبدّل تلقائياً: نظرة عامة وهدف الشهر، الأداء (آخر 14 يوماً، أكثر الخدمات طلباً، الإنجاز في الموعد)، الجودة والنشاط (رضا العملاء وأوقات الذروة)، الفريق وموظف الأسبوع، لوحة الشرف، المناسبات وآخر الإنجازات — مع شريط أخبار، ومواقيت الصلاة، واحتفال عند كل إنجاز. تتكيّف مع الشاشة الطولية تلقائياً. لا يعرض أسماء العملاء ولا مبالغ مالية.</p>
           {board.token ? (
             <>
               <CopyLink url={`${origin}${boardPath(board.token)}`} />
@@ -78,8 +78,17 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
           ) : <ConfirmForm action={setBoardLink} fields={{ op: "new" }} confirm="إنشاء رابط شاشة المكتب؟" label="إنشاء الرابط" className="btn-primary" />}
           <Collapsible label="خيارات الشاشة">
             <ActionForm action={saveBoardOptions} submitLabel="حفظ" resetOnSuccess={false}>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block text-sm"><span className="mb-1 block text-neutral-600">مدة كل شريحة (ثانية، 5–120)</span><input name="slideSeconds" defaultValue={board.slideSeconds} inputMode="numeric" dir="ltr" className="input" /></label>
+                <label className="block text-sm"><span className="mb-1 block text-neutral-600">هدف المعاملات المنجزة في الشهر (0 = إنجاز الشهر الماضي)</span><input name="monthlyTarget" defaultValue={board.monthlyTarget} inputMode="numeric" dir="ltr" className="input" /></label>
+              </div>
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="showLeaderboard" defaultChecked={board.showLeaderboard} /> عرض لوحة الشرف</label>
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="showDue" defaultChecked={board.showDue} /> عرض المعاملات المستحقة اليوم (رقم المعاملة والخدمة واسم الموظف الأول فقط)</label>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="showPhotos" defaultChecked={board.showPhotos} /> عرض صور الموظفين</label>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="showOccasions" defaultChecked={board.showOccasions} /> مناسبات الفريق (أعياد الميلاد بلا العمر، ذكرى التعيين، الموظفون الجدد)</label>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="showComments" defaultChecked={board.showComments} /> آخر تعليق إيجابي من استبيانات الرضا (بلا اسم العميل)</label>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="showPrayer" defaultChecked={board.showPrayer} /> مواقيت الصلاة في الرياض وعدّاد الصلاة القادمة</label>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="showCollection" defaultChecked={board.showCollection} /> نسبة تحصيل فواتير الشهر (نسبة مئوية فقط بلا مبالغ)</label>
             </ActionForm>
           </Collapsible>
         </div>

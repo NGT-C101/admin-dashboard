@@ -32,6 +32,11 @@ const toDay = (d: Date) => new Date(d.getTime() + 3 * 3600_000).toISOString().sl
 /** لوحة الشرف لشهر: كل المستخدمين النشطين المرتبطين بموظف */
 export async function leaderboard(month: string): Promise<ScoreRow[]> {
   const { start, end } = monthBounds(month);
+  return scoresBetween(start, end);
+}
+
+/** النقاط والشارات لأي فترة (الشهر، أو آخر 7 أيام لموظف الأسبوع) */
+export async function scoresBetween(start: Date, end: Date): Promise<ScoreRow[]> {
   const users = await db.user.findMany({ where: { active: true, employee: { isNot: null } }, select: { id: true, name: true, employee: { select: { id: true } } } });
   const ids = users.map((u) => u.id);
   const [txs, ratings, surveys, att, schedule, lifetime] = await Promise.all([

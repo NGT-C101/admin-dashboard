@@ -17,7 +17,17 @@ export async function setBoardLink(fd: FormData) {
 export async function saveBoardOptions(_prev: FormState, fd: FormData): Promise<FormState> {
   await requireAdmin();
   const s = await getBoardSettings();
-  await saveBoardSettings({ ...s, showLeaderboard: fd.get("showLeaderboard") === "on", showDue: fd.get("showDue") === "on" });
+  const num = (k: string, min: number, max: number, def: number) => {
+    const v = Number(String(fd.get(k) ?? "").trim());
+    return Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : def;
+  };
+  const on = (k: string) => fd.get(k) === "on";
+  await saveBoardSettings({
+    ...s,
+    showLeaderboard: on("showLeaderboard"), showDue: on("showDue"), showCollection: on("showCollection"), showPhotos: on("showPhotos"),
+    showComments: on("showComments"), showOccasions: on("showOccasions"), showPrayer: on("showPrayer"),
+    slideSeconds: num("slideSeconds", 5, 120, 15), monthlyTarget: num("monthlyTarget", 0, 100000, 0),
+  });
   revalidatePath("/leaderboard");
   return { success: "حُفظت خيارات الشاشة" };
 }
