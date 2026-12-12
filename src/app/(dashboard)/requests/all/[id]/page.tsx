@@ -36,6 +36,7 @@ import { GOV_NOTE_KIND_LABELS, daysAr, daysSince, stageUpdateWhatsapp, stuckLeve
 import { ChildrenCard, PaymentsCard } from "@/components/TxFinance";
 import TxReplyPicker from "@/components/TxReplyPicker";
 import TxAssistant from "@/components/TxAssistant";
+import TxInvoicesCard from "@/components/TxInvoicesCard";
 import { fawziOn } from "@/lib/fawzi-settings";
 import { ChangesCard, ReviewCard } from "@/components/TxQuality";
 import { ApprovalsCard, TimeCard } from "@/components/TxTools";
@@ -345,6 +346,7 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
           />
           <ExternalCard txId={tx.id} externals={tx.externals} canEdit={edit} open={tx.stage.kind === "OPEN"} />
           <PaymentsCard txId={tx.id} payments={tx.payments} govFees={tx.govFees} fee={tx.fee} externals={tx.externals} canEdit={edit} canManage={can(user, "requests", "MANAGE")} />
+          {can(user, "accounts") && <TxInvoicesCard txId={tx.id} done={tx.stage.kind === "DONE"} fee={Number(tx.fee ?? 0)} canCreate={can(user, "accounts", "EDIT")} />}
           <ChangesCard changes={tx.changes} />
           <SimilarCard service={tx.serviceType?.name ?? ""} list={similar.map((x) => ({
             id: x.id, number: x.number, title: x.title, company: x.company.name, days: doneDays(x), assignee: x.assignee?.name ?? null, outputs: x._count.documents, govNotes: x._count.govNotes,

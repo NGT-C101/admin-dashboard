@@ -1,7 +1,7 @@
 import Link from "next/link";
 import NitaqatBadge from "@/components/ui/NitaqatBadge";
 import { notFound } from "next/navigation";
-import { Plus } from "lucide-react";
+import { Plus, Receipt } from "lucide-react";
 import ClientAlertsView from "@/components/ClientAlertsView";
 import ClientNx from "@/components/nx/ClientNx";
 import ClientAlertBanner, { ALERT_LEVEL_LABELS } from "@/components/clients/ClientAlertBanner";
@@ -82,7 +82,8 @@ export default async function ClientPage({ params, searchParams }: {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="ملف العميل" crumbs={[{ label: "العملاء", href: "/clients/directory" }, { label: client.name }]} />
+      <PageHeader title="ملف العميل" crumbs={[{ label: "العملاء", href: "/clients/directory" }, { label: client.name }]}
+        actions={can(user, "accounts") && <Link href={`/accounts/statements/${client.id}`} className="btn-secondary"><Receipt size={16} /> كشف الحساب</Link>} />
       {client.archivedAt && (
         <div className="rounded-lg bg-neutral-200 p-3 text-sm text-neutral-700">
           هذا العميل مؤرشف منذ {formatDate(client.archivedAt)}، ولا يظهر في القوائم والتنبيهات.

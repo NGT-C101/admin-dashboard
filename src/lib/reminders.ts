@@ -606,6 +606,14 @@ export async function runDailyReminders(opts: { force?: boolean; now?: Date } = 
         console.error(`reminders/${name} failed`, e);
       }
     }
+    // الحسابات: فواتير متأخرة السداد ومعاملات منجزة لم تُفوتر
+    try {
+      const { invoiceAlerts } = await import("./invoice-alerts");
+      const n = await invoiceAlerts(today, once);
+      if (n) console.log(`🧾 تنبيهات الفواتير: ${n}`);
+    } catch (e) {
+      console.error("invoice alerts failed", e);
+    }
     // ملخص فوزي الصباحي لكل موظف (أيام العمل)
     try {
       const { morningBriefs } = await import("./fawzi-brief");

@@ -1,5 +1,5 @@
 import { MODULE_COLORS, type ModuleKey } from "@/lib/module-colors";
-import { CalendarDays, HeartHandshake, Megaphone, ClipboardList, Clock, FileBadge, Mail, Package, ShoppingCart, Users } from "lucide-react";
+import { CalendarDays, HeartHandshake, Megaphone, ClipboardList, Clock, FileBadge, Mail, Package, ShoppingCart, Users, Wallet } from "lucide-react";
 
 // أيقونة كل نوع إشعار بلون قسمه
 const KINDS: Record<string, { icon: typeof Mail; mod: ModuleKey }> = {
@@ -13,6 +13,7 @@ const KINDS: Record<string, { icon: typeof Mail; mod: ModuleKey }> = {
   CLIENT: { icon: Users, mod: "clients" },
   ANNOUNCEMENT: { icon: Megaphone, mod: "announcements" },
   PR: { icon: HeartHandshake, mod: "pr" },
+  ACCOUNTS: { icon: Wallet, mod: "accounts" },
 };
 
 export function KindIcon({ kind }: { kind: string }) {

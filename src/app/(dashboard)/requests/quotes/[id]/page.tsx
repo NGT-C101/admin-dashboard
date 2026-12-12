@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ClipboardList, Printer } from "lucide-react";
+import { ClipboardList, Printer, Receipt } from "lucide-react";
 import ActionForm from "@/components/ui/ActionForm";
 import Badge from "@/components/ui/Badge";
 import Collapsible from "@/components/ui/Collapsible";
@@ -70,6 +70,11 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
           {q.transaction && (
             <Link href={`/requests/all/${q.transaction.id}`} className="link flex items-center gap-1 text-sm">
               <ClipboardList size={16} /> المعاملة {txNumber(q.transaction.number)}
+            </Link>
+          )}
+          {q.status === "ACCEPTED" && q.company && can(user, "accounts", "EDIT") && (
+            <Link href={`/accounts/invoices/new?quoteId=${q.id}`} className="link flex items-center gap-1 text-sm">
+              <Receipt size={16} /> إنشاء فاتورة من العرض
             </Link>
           )}
         </div>

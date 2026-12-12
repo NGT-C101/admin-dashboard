@@ -6,7 +6,7 @@ import { Field } from "@/components/ui/Field";
 
 type C = { id: string; name: string; companies: { id: string; name: string }[] };
 
-export default function ClientCompanyPicker({ clients, clientId, companyId }: { clients: C[]; clientId?: string | null; companyId?: string | null }) {
+export default function ClientCompanyPicker({ clients, clientId, companyId, companyRequired }: { clients: C[]; clientId?: string | null; companyId?: string | null; companyRequired?: boolean }) {
   const [cid, setCid] = useState(clientId ?? "");
   const [coid, setCoid] = useState(companyId ?? "");
   const companies = clients.find((c) => c.id === cid)?.companies ?? [];
@@ -18,9 +18,9 @@ export default function ClientCompanyPicker({ clients, clientId, companyId }: { 
           {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
       </Field>
-      <Field label="الشركة (اختياري)">
-        <select name="companyId" value={coid} onChange={(e) => setCoid(e.target.value)} className="input" disabled={!cid}>
-          <option value="">— جميع شركات العميل —</option>
+      <Field label={companyRequired ? "الشركة (المشتري) *" : "الشركة (اختياري)"}>
+        <select name="companyId" value={coid} onChange={(e) => setCoid(e.target.value)} className="input" disabled={!cid} required={companyRequired}>
+          <option value="" disabled={companyRequired}>{companyRequired ? "اختر الشركة" : "— جميع شركات العميل —"}</option>
           {companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
       </Field>
