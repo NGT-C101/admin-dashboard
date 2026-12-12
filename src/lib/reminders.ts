@@ -610,7 +610,8 @@ export async function runDailyReminders(opts: { force?: boolean; now?: Date } = 
     try {
       const { contractDrafts, invoiceAlerts } = await import("./invoice-alerts");
       const { installmentAlerts, promiseAlerts } = await import("./collections");
-      const n = (await contractDrafts(today, once)) + (await invoiceAlerts(today, once)) + (await promiseAlerts(today, once)) + (await installmentAlerts(today, once));
+      const n = (await contractDrafts(today, once)) + (await invoiceAlerts(today, once)) + (await promiseAlerts(today, once)) + (await installmentAlerts(today, once))
+        + (await (await import("./budget")).recurringExpenseAlerts(today, once)) + (await (await import("./budget")).budgetAlerts(today, once));
       if (n) console.log(`🧾 تنبيهات الفواتير: ${n}`);
     } catch (e) {
       console.error("invoice alerts failed", e);

@@ -61,6 +61,7 @@ model User {
   collectionNotes      CollectionNote[]       @relation("CollectionNoteAuthor")
   bankLinesImported    BankLine[]             @relation("BankLineImporter")
   bankLinesMatched     BankLine[]             @relation("BankLineMatcher")
+  recurringExpenses    RecurringExpense[]     @relation("RecurringExpenseCreator")
   zatcaDevicesCreated  ZatcaDevice[]          @relation("ZatcaDeviceCreator")
   invoicePayments      InvoicePayment[]
   deliveries           Delivery[]             @relation("DeliveredBy")
@@ -1232,22 +1233,23 @@ model Custody {
 
 // الموردون
 model Supplier {
-  id          String            @id @default(cuid())
-  name        String            @unique
-  category    String? // نوع التوريد: أجهزة، أثاث، قرطاسية…
-  contactName String?
-  phone       String?
-  email       String?
-  city        String?
-  crNumber    String?
-  vatNumber   String?
-  iban        String?
-  notes       String?
-  active      Boolean           @default(true)
-  quotes      SupplierQuote[]
-  purchases   PurchaseRequest[]
-  expenses    Expense[]
-  createdAt   DateTime          @default(now())
+  id                String             @id @default(cuid())
+  name              String             @unique
+  category          String? // نوع التوريد: أجهزة، أثاث، قرطاسية…
+  contactName       String?
+  phone             String?
+  email             String?
+  city              String?
+  crNumber          String?
+  vatNumber         String?
+  iban              String?
+  notes             String?
+  active            Boolean            @default(true)
+  quotes            SupplierQuote[]
+  purchases         PurchaseRequest[]
+  expenses          Expense[]
+  recurringExpenses RecurringExpense[]
+  createdAt         DateTime           @default(now())
 }
 
 enum PurchaseStatus {
@@ -2807,6 +2809,8 @@ model TxPayment {
   paidAt        DateTime    @db.Date
   payer         GovPayer    @default(OFFICE)
   reimbursedAt  DateTime? // استرداد المبلغ من العميل (إن دفعه المكتب)
+  bankLine      BankLine?   @relation(fields: [bankLineId], references: [id], onDelete: SetNull)
+  bankLineId    String? // الإيداع البنكي الذي استُردت به
   note          String?
   receipts      Document[]
   createdBy     User        @relation("TxPaymentCreator", fields: [createdById], references: [id])
@@ -3189,27 +3193,29 @@ model InvoicePayment {
 
 // مصروف تشغيلي للمكتب (الرواتب والمشتريات المستلمة تُحسب تلقائياً في التقارير ولا تُدخل هنا)
 model Expense {
-  id            String        @id @default(cuid())
-  number        Int           @unique @default(autoincrement()) // EXP-0001
-  date          DateTime      @db.Date
+  id            String            @id @default(cuid())
+  number        Int               @unique @default(autoincrement()) // EXP-0001
+  date          DateTime          @db.Date
   category      String
   description   String
   payee         String? // المستفيد (إن لم يكن مورداً مسجلاً)
-  supplier      Supplier?     @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  supplier      Supplier?         @relation(fields: [supplierId], references: [id], onDelete: SetNull)
   supplierId    String?
-  amount        Decimal       @db.Decimal(12, 2) // المبلغ المدفوع شامل الضريبة
-  vatAmount     Decimal       @default(0) @db.Decimal(12, 2) // ضريبة المدخلات (بفاتورة ضريبية من المورد)
+  amount        Decimal           @db.Decimal(12, 2) // المبلغ المدفوع شامل الضريبة
+  vatAmount     Decimal           @default(0) @db.Decimal(12, 2) // ضريبة المدخلات (بفاتورة ضريبية من المورد)
   supplierVat   String? // الرقم الضريبي للمورد في فاتورته
   invoiceRef    String? // رقم فاتورة المورد / الإيصال
-  method        PaymentMethod @default(BANK_TRANSFER)
-  transaction   Transaction?  @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+  method        PaymentMethod     @default(BANK_TRANSFER)
+  transaction   Transaction?      @relation(fields: [transactionId], references: [id], onDelete: SetNull)
   transactionId String? // مصروف على معاملة (توصيل، ترجمة…)
+  recurring     RecurringExpense? @relation(fields: [recurringId], references: [id], onDelete: SetNull)
+  recurringId   String? // سُجّل من مصروف متكرر
   notes         String?
   receipts      Document[]
-  createdBy     User          @relation(fields: [createdById], references: [id])
+  createdBy     User              @relation(fields: [createdById], references: [id])
   createdById   String
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
 
   @@index([date])
   @@index([category])
@@ -3313,8 +3319,34 @@ model BankLine {
   matchedById  String?
   matchedAt    DateTime?
   payments     InvoicePayment[]
+  govFees      TxPayment[] // رسوم حكومية استُردت بهذا الإيداع
   createdAt    DateTime         @default(now())
 
   @@index([status, date])
   @@index([clientId])
+}
+
+// مصروف متكرر (إيجار، اشتراكات، تأمين…): تذكير قبل موعده وتسجيله بضغطة
+model RecurringExpense {
+  id          String        @id @default(cuid())
+  title       String // الوصف الذي يُنسخ إلى المصروف
+  category    String
+  supplier    Supplier?     @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  supplierId  String?
+  payee       String?
+  amount      Decimal       @db.Decimal(12, 2) // شامل الضريبة
+  vatAmount   Decimal       @default(0) @db.Decimal(12, 2)
+  supplierVat String?
+  method      PaymentMethod @default(BANK_TRANSFER)
+  everyMonths Int           @default(1) // 1 شهري، 3 ربعي، 6 نصف سنوي، 12 سنوي
+  nextDue     DateTime      @db.Date
+  active      Boolean       @default(true)
+  notes       String?
+  expenses    Expense[]
+  createdBy   User          @relation("RecurringExpenseCreator", fields: [createdById], references: [id])
+  createdById String
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([active, nextDue])
 }

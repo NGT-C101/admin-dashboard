@@ -162,7 +162,7 @@ export async function openInvoices(today: Date): Promise<OpenInv[]> {
   });
 }
 
-export function suggest(line: { description: string; reference: string | null; amount: number }, inv: OpenInv[], learned: Map<string, string>): Suggestion[] {
+export function suggest(line: { description: string; reference: string | null; amount: number }, inv: OpenInv[], learned: Map<string, string>, gov: Map<string, GovDue> = new Map()): Suggestion[] {
   const text = `${line.description} ${line.reference ?? ""}`;
   const n = norm(text), digitsOnly = n.replace(/\D+/g, " ");
   const cents = Math.round(line.amount * 100);
@@ -199,6 +199,16 @@ export function suggest(line: { description: string; reference: string | null; a
       });
     }
   }
+  // رسوم حكومية دفعها المكتب عن العميل: وحدها، أو مع فواتيره
+  for (const [cid, g] of gov) {
+    const named = learnedClient === cid || nameHit(text, g.name);
+    const invSum = (byClient.get(cid) ?? []).reduce((s, i) => s + Math.round(i.balance * 100), 0);
+    if (g.cents === cents && (named || !invSum)) {
+      out.push({ target: `gov:${cid}`, label: `استرداد رسوم حكومية — ${g.name} (${g.count})`, why: ["المبلغ = الرسوم المدفوعة عنه", named ? "العميل معروف من الوصف" : ""].filter(Boolean).join("، "), score: 30 + (named ? 35 : 0) });
+    } else if (invSum && g.cents + invSum === cents) {
+      out.push({ target: `client:${cid}`, label: `فواتير ${g.name} + رسومه الحكومية`, why: ["المبلغ = الفواتير المستحقة + الرسوم الحكومية", named ? "العميل معروف من الوصف" : ""].filter(Boolean).join("، "), score: 30 + (named ? 35 : 0) });
+    }
+  }
   return out.sort((a, b) => b.score - a.score).slice(0, 3);
 }
 
@@ -207,5 +217,22 @@ export async function learnedPayers() {
   const rows = await db.bankLine.findMany({ where: { status: "MATCHED", clientId: { not: null } }, select: { description: true, clientId: true }, orderBy: { matchedAt: "desc" }, take: 2000 });
   const m = new Map<string, string>();
   for (const r of rows) { const k = payerKey(r.description); if (k.length >= 4 && !m.has(k)) m.set(k, r.clientId!); }
+  return m;
+}
+
+export type GovDue = { name: string; cents: number; count: number };
+/** الرسوم الحكومية التي دفعها المكتب عن كل عميل ولم تُسترد */
+export async function govDueByClient() {
+  const rows = await db.txPayment.findMany({
+    where: { payer: "OFFICE", reimbursedAt: null },
+    select: { amount: true, transaction: { select: { company: { select: { clientId: true, client: { select: { name: true } } } } } } },
+  });
+  const m = new Map<string, GovDue>();
+  for (const r of rows) {
+    const c = r.transaction.company;
+    const g = m.get(c.clientId) ?? { name: c.client.name, cents: 0, count: 0 };
+    g.cents += Math.round(Number(r.amount) * 100); g.count++;
+    m.set(c.clientId, g);
+  }
   return m;
 }

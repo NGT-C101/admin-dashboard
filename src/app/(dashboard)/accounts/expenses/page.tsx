@@ -42,7 +42,8 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="space-y-6">
-      <PageHeader title="المصروفات" crumbs={[{ label: "الحسابات" }, { label: "المصروفات" }]} />
+      <PageHeader title="المصروفات" crumbs={[{ label: "الحسابات" }, { label: "المصروفات" }]}
+        actions={<div className="flex flex-wrap gap-2"><Link href="/accounts/expenses/recurring" className="btn-secondary">المصروفات المتكررة</Link><Link href="/accounts/expenses/budget" className="btn-secondary">الموازنة</Link></div>} />
       <p className="rounded-xl bg-sky-50 p-3 text-sm text-sky-800">{AUTO_EXPENSES_NOTE}</p>
       {can(user, "accounts", "EDIT") && (
         <div className="card p-5">

@@ -12,7 +12,7 @@ import { balanceOf, invoiceNumber } from "@/lib/invoices";
 import { notify } from "@/lib/notifications";
 
 function refresh() {
-  for (const p of ["/accounts/bank", "/accounts/invoices", "/accounts/payments", "/accounts/collections", "/accounts/cashflow"]) revalidatePath(p);
+  for (const p of ["/accounts/bank", "/accounts/gov-fees", "/accounts/invoices", "/accounts/payments", "/accounts/collections", "/accounts/cashflow"]) revalidatePath(p);
 }
 
 export async function importStatement(_prev: FormState, fd: FormData): Promise<FormState> {
@@ -44,7 +44,7 @@ export async function matchBankLine(_prev: FormState, fd: FormData): Promise<For
   const user = await requireSection("accounts", "EDIT");
   const lineId = String(fd.get("lineId") ?? ""), target = String(fd.get("target") ?? "");
   const [kind, id] = target.split(":");
-  if (!id || (kind !== "inv" && kind !== "client")) return { error: "يرجى اختيار الفاتورة أو العميل" };
+  if (!id || (kind !== "inv" && kind !== "client" && kind !== "gov")) return { error: "يرجى اختيار الفاتورة أو العميل" };
   const line = await db.bankLine.findUnique({ where: { id: lineId } });
   if (!line || line.status !== "OPEN") return { error: "الإيداع غير موجود أو سبقت مطابقته" };
 
@@ -60,17 +60,33 @@ export async function matchBankLine(_prev: FormState, fd: FormData): Promise<For
     orderBy: [{ dueDate: "asc" }, { number: "asc" }],
   })).filter((i) => balanceOf(i) > 0.004);
   if (first) open.sort((a, b) => (a.id === first ? -1 : b.id === first ? 1 : 0));
-  if (!open.length) return { error: "لا توجد فواتير مستحقة على هذا العميل" };
+  // رسوم حكومية دفعها المكتب عن العميل ولم تُسترد: تُسترد كاملة (رسماً رسماً، الأقدم أولاً)
+  const fees = await db.txPayment.findMany({
+    where: { payer: "OFFICE", reimbursedAt: null, transaction: { company: { clientId } } },
+    select: { id: true, amount: true, transaction: { select: { number: true } } }, orderBy: { paidAt: "asc" },
+  });
+  if (!open.length && !fees.length) return { error: "لا توجد فواتير مستحقة ولا رسوم حكومية بانتظار الاسترداد على هذا العميل" };
 
   let left = Math.round(Number(line.amount) * 100);
   const alloc: { inv: (typeof open)[number]; cents: number; full: boolean }[] = [];
-  for (const i of open) {
-    if (left <= 0) break;
-    const bal = Math.round(balanceOf(i) * 100), c = Math.min(bal, left);
-    alloc.push({ inv: i, cents: c, full: c === bal });
-    left -= c;
-  }
-  if (left > 0) return { error: `مبلغ الإيداع أكبر من مستحقات العميل بـ ${formatSAR(left / 100)} — طابقه يدوياً بعد إصدار الفاتورة أو تجاهله` };
+  const feeIds: string[] = [];
+  let feeCents = 0;
+  const takeFees = () => {
+    for (const f of fees) {
+      const c = Math.round(Number(f.amount) * 100);
+      if (c <= left) { feeIds.push(f.id); feeCents += c; left -= c; }
+    }
+  };
+  const takeInvoices = () => {
+    for (const i of open) {
+      if (left <= 0) break;
+      const bal = Math.round(balanceOf(i) * 100), c = Math.min(bal, left);
+      alloc.push({ inv: i, cents: c, full: c === bal });
+      left -= c;
+    }
+  };
+  if (kind === "gov") { takeFees(); takeInvoices(); } else { takeInvoices(); takeFees(); }
+  if (left > 0) return { error: `مبلغ الإيداع أكبر مما يغطي مستحقات العميل بـ ${formatSAR(left / 100)} (الرسوم الحكومية تُسترد كاملة رسماً رسماً) — طابقه يدوياً أو تجاهله` };
 
   try {
     await db.$transaction(async (tx) => {
@@ -88,6 +104,7 @@ export async function matchBankLine(_prev: FormState, fd: FormData): Promise<For
         });
         await recalcInvoice(tx, a.inv.id);
       }
+      if (feeIds.length) await tx.txPayment.updateMany({ where: { id: { in: feeIds }, reimbursedAt: null }, data: { reimbursedAt: line.date, bankLineId: line.id } });
     });
   } catch (e) {
     if (e instanceof Error && e.message === "taken") return { error: "سبقت مطابقة هذا الإيداع" };
@@ -102,7 +119,9 @@ export async function matchBankLine(_prev: FormState, fd: FormData): Promise<For
     });
   }
   refresh();
-  return { success: `طوبق الإيداع: ${alloc.map((a) => `${invoiceNumber("INVOICE", a.inv.number)} ${formatSAR(a.cents / 100)}`).join("، ")}` };
+  const parts = alloc.map((a) => `${invoiceNumber("INVOICE", a.inv.number)} ${formatSAR(a.cents / 100)}`);
+  if (feeIds.length) parts.push(`استرداد ${feeIds.length} رسوم حكومية ${formatSAR(feeCents / 100)}`);
+  return { success: `طوبق الإيداع: ${parts.join("، ")}` };
 }
 
 export async function ignoreBankLine(_prev: FormState, fd: FormData): Promise<FormState> {
@@ -126,6 +145,7 @@ export async function reopenBankLine(fd: FormData) {
   if (line.status === "MATCHED" && !can(user, "accounts", "MANAGE")) return;
   await db.$transaction(async (tx) => {
     await tx.invoicePayment.deleteMany({ where: { bankLineId: line.id } });
+    await tx.txPayment.updateMany({ where: { bankLineId: line.id }, data: { reimbursedAt: null, bankLineId: null } });
     for (const inv of new Set(line.payments.map((p) => p.invoiceId))) await recalcInvoice(tx, inv);
     await tx.bankLine.update({ where: { id: line.id }, data: { status: "OPEN", clientId: null, ignoreReason: null, matchedById: null, matchedAt: null } });
   });

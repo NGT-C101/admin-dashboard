@@ -97,6 +97,7 @@ export const SECTIONS: Section[] = [
       { slug: "payments", title: "المدفوعات والتحصيلات" },
       { slug: "collections", title: "متابعة التحصيل" },
       { slug: "bank", title: "مطابقة كشف البنك" },
+      { slug: "gov-fees", title: "استرداد الرسوم الحكومية" },
       { slug: "cashflow", title: "التدفق النقدي" },
       { slug: "expenses", title: "المصروفات" },
       { slug: "reports", title: "التقارير المالية" },

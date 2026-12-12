@@ -5,7 +5,7 @@ import { db } from "./db";
 import { financeReport, parsePeriod } from "./finance-report";
 import { formatSAR } from "./format";
 import { getInvoiceSettings } from "./invoice-data";
-import { allocate } from "./installments";
+import { addMonths, allocate } from "./installments";
 import { balanceOf, num } from "./invoices";
 import { DAY_MS } from "./time";
 
@@ -32,13 +32,13 @@ export async function cashflow(today: Date, includeLate: boolean) {
   const idx = (d: Date) => (d < start ? 0 : d >= end ? -1 : (d.getUTCFullYear() - start.getUTCFullYear()) * 12 + d.getUTCMonth() - start.getUTCMonth());
   const zero = () => Array(MONTHS).fill(0) as number[];
   const lines = {
-    late: zero(), invoices: zero(), installments: zero(), drafts: zero(), contracts: zero(),
-    payroll: zero(), expenses: zero(), purchases: zero(), vat: zero(),
+    late: zero(), invoices: zero(), installments: zero(), drafts: zero(), contracts: zero(), govFees: zero(),
+    payroll: zero(), recurring: zero(), expenses: zero(), purchases: zero(), vat: zero(),
   };
   const add = (arr: number[], d: Date, v: number) => { const i = idx(d); if (i >= 0) arr[i] += v; };
 
   const settings = await getInvoiceSettings();
-  const [open, drafts, contracts, runs, recentExp, monthExp, approvedPurch] = await Promise.all([
+  const [open, drafts, contracts, runs, recentExp, monthExp, approvedPurch, recurring, govFees] = await Promise.all([
     db.invoice.findMany({
       where: { kind: "INVOICE", status: "ISSUED" },
       select: { id: true, total: true, paid: true, credited: true, debited: true, dueDate: true, issueDate: true, installments: { select: { id: true, seq: true, dueOn: true, amount: true } } },
@@ -49,9 +49,12 @@ export async function cashflow(today: Date, includeLate: boolean) {
       select: { id: true, type: true, value: true, startDate: true, endDate: true, invoices: { select: { period: true } } },
     }),
     db.payrollRun.findMany({ where: { status: { in: ["APPROVED", "PAID"] } }, orderBy: { month: "desc" }, take: 3, select: { month: true, status: true, slips: { select: { gross: true } } } }),
-    db.expense.aggregate({ where: { date: { gte: new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() - 3, 1)), lt: start } }, _sum: { amount: true } }),
-    db.expense.aggregate({ where: { date: { gte: start, lte: today } }, _sum: { amount: true } }),
+    // المتكررة لها سطر خاص بمواعيدها، فتُستبعد من المتوسط
+    db.expense.aggregate({ where: { recurringId: null, date: { gte: new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() - 3, 1)), lt: start } }, _sum: { amount: true } }),
+    db.expense.aggregate({ where: { recurringId: null, date: { gte: start, lte: today } }, _sum: { amount: true } }),
     db.purchaseRequest.findMany({ where: { status: "APPROVED" }, select: { neededBy: true, quotes: { where: { selected: true }, select: { amount: true } }, items: { select: { quantity: true, estUnitPrice: true } } } }),
+    db.recurringExpense.findMany({ where: { active: true, nextDue: { lt: end } }, select: { amount: true, nextDue: true, everyMonths: true } }),
+    db.txPayment.aggregate({ where: { payer: "OFFICE", reimbursedAt: null }, _sum: { amount: true } }),
   ]);
 
   // 1) الفواتير الصادرة: المتبقي في تاريخ الاستحقاق، أو كل قسط في موعده؛ وما فات موعده «متأخرات»
@@ -85,6 +88,9 @@ export async function cashflow(today: Date, includeLate: boolean) {
     }
   }
 
+  // رسوم حكومية دفعها المكتب عن العملاء: يُتوقع استردادها هذا الشهر
+  lines.govFees[0] = num(govFees._sum.amount);
+
   // 4) الرواتب: إجمالي آخر مسير معتمد كل شهر (يُستثنى الشهر الحالي إن صُرف مسيره)
   const lastRun = runs[0];
   const payroll = lastRun ? lastRun.slips.reduce((s, x) => s + num(x.gross), 0) : 0;
@@ -98,6 +104,10 @@ export async function cashflow(today: Date, includeLate: boolean) {
   // 5) المصروفات التشغيلية: متوسط آخر 3 أشهر (والشهر الحالي ناقص ما صُرف فعلاً)
   const avgExp = num(recentExp._sum.amount) / 3;
   if (avgExp > 0) months.forEach((_, k) => { lines.expenses[k] = k === 0 ? Math.max(0, avgExp - num(monthExp._sum.amount)) : avgExp; });
+  // المصروفات المتكررة في مواعيدها (المتأخر منها في الشهر الحالي)
+  for (const r of recurring) {
+    for (let d = r.nextDue; d < end; d = addMonths(d, r.everyMonths)) add(lines.recurring, d < start ? start : d, num(r.amount));
+  }
   // 6) طلبات الشراء المعتمدة ولم تُستلم: عرض المورد المختار أو التقدير
   for (const p of approvedPurch) {
     const v = p.quotes[0] ? num(p.quotes[0].amount) : p.items.reduce((s, x) => s + x.quantity * num(x.estUnitPrice), 0) * vatF;
@@ -120,10 +130,12 @@ export async function cashflow(today: Date, includeLate: boolean) {
     { key: "installments", label: "أقساط خطط السداد", values: round(lines.installments) },
     { key: "drafts", label: "مسودات فواتير (بعد إصدارها)", values: round(lines.drafts) },
     { key: "contracts", label: "الباقات والعقود السارية (لم تُفوتر بعد)", values: round(lines.contracts) },
+    { key: "govFees", label: "استرداد رسوم حكومية دفعها المكتب", values: round(lines.govFees) },
   ];
   const outflow: FlowLine[] = [
     { key: "payroll", label: "الرواتب (حسب آخر مسير)", values: round(lines.payroll) },
-    { key: "expenses", label: "المصروفات التشغيلية (متوسط 3 أشهر)", values: round(lines.expenses) },
+    { key: "recurring", label: "المصروفات المتكررة (إيجار، اشتراكات…)", values: round(lines.recurring) },
+    { key: "expenses", label: "مصروفات أخرى (متوسط 3 أشهر)", values: round(lines.expenses) },
     { key: "purchases", label: "طلبات شراء معتمدة لم تُستلم", values: round(lines.purchases) },
     { key: "vat", label: "ضريبة القيمة المضافة المستحقة (ربعياً)", values: round(lines.vat) },
   ];

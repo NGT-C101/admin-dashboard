@@ -78,7 +78,7 @@ export async function toggleReimbursed(fd: FormData) {
   const user = await requireSection("requests", "EDIT");
   const p = await db.txPayment.findUnique({ where: { id: String(fd.get("id")) }, include: { transaction: { include: { participants: { select: { userId: true } } } } } });
   if (!p || !canSeeTx(user, p.transaction) || p.payer !== "OFFICE") return;
-  await db.txPayment.update({ where: { id: p.id }, data: { reimbursedAt: p.reimbursedAt ? null : new Date() } });
+  await db.txPayment.update({ where: { id: p.id }, data: p.reimbursedAt ? { reimbursedAt: null, bankLineId: null } : { reimbursedAt: new Date() } });
   refresh(p.transactionId);
 }
 

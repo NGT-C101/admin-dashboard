@@ -88,7 +88,10 @@ export async function createExpense(_prev: FormState, fd: FormData): Promise<For
     throw e;
   }
   refresh();
-  return { success: "تم تسجيل المصروف" };
+  revalidatePath("/accounts/expenses/budget");
+  const { categoryUsage } = await import("@/lib/budget");
+  const d = v.data.date, u = await categoryUsage(v.data.category, new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)));
+  return { success: `تم تسجيل المصروف${u && u.pct >= 80 ? `\nتنبيه: فئة «${v.data.category}» بلغت ${u.pct}% من موازنة الشهر${u.pct > 100 ? " (تجاوزتها)" : ""}` : ""}` };
 }
 
 export async function updateExpense(_prev: FormState, fd: FormData): Promise<FormState> {

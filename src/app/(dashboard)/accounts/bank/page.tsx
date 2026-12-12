@@ -4,7 +4,7 @@ import Collapsible from "@/components/ui/Collapsible";
 import ConfirmForm from "@/components/ui/ConfirmForm";
 import PageHeader from "@/components/ui/PageHeader";
 import { can, requireSection } from "@/lib/auth";
-import { learnedPayers, openInvoices, suggest } from "@/lib/bank";
+import { govDueByClient, learnedPayers, openInvoices, suggest, type GovDue } from "@/lib/bank";
 import { db } from "@/lib/db";
 import { formatDate, formatDateTime, formatSAR } from "@/lib/format";
 import { invoiceNumber } from "@/lib/invoices";
@@ -30,6 +30,7 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
       include: {
         client: { select: { id: true, name: true } }, matchedBy: { select: { name: true } },
         payments: { select: { id: true, amount: true, invoice: { select: { id: true, number: true } } } },
+        govFees: { select: { id: true, amount: true } },
       },
     }),
     db.bankLine.groupBy({ by: ["status"], _count: true }),
@@ -37,8 +38,10 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
     db.bankLine.aggregate({ where: { status: "MATCHED", matchedAt: { gte: monthStart } }, _sum: { amount: true }, _count: true }),
   ]);
   const cnt = (s: Tab) => counts.find((c) => c.status === s)?._count ?? 0;
-  const [inv, learned] = tab === "OPEN" && edit && lines.length ? await Promise.all([openInvoices(today), learnedPayers()]) : [[], new Map<string, string>()];
-  const clients = [...new Map(inv.map((i) => [i.clientId, i.clientName])).entries()].sort((a, b) => a[1].localeCompare(b[1], "ar"));
+  const [inv, learned, gov] = tab === "OPEN" && edit && lines.length
+    ? await Promise.all([openInvoices(today), learnedPayers(), govDueByClient()])
+    : [[], new Map<string, string>(), new Map<string, GovDue>()];
+  const clients = [...new Map([...inv.map((i) => [i.clientId, i.clientName] as const), ...[...gov].map(([id, g]) => [id, g.name] as const)]).entries()].sort((a, b) => a[1].localeCompare(b[1], "ar"));
 
   return (
     <div className="space-y-6">
@@ -75,7 +78,7 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
       ) : (
         <div className="space-y-3">
           {lines.map((l) => {
-            const sug = tab === "OPEN" && edit ? suggest({ description: l.description, reference: l.reference, amount: Number(l.amount) }, inv, learned) : [];
+            const sug = tab === "OPEN" && edit ? suggest({ description: l.description, reference: l.reference, amount: Number(l.amount) }, inv, learned, gov) : [];
             return (
               <div key={l.id} className="card space-y-3 p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -90,10 +93,11 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
                   <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                     <div>
                       {l.client && <Link href={`/accounts/statements/${l.client.id}`} className="link font-semibold">{l.client.name}</Link>}{" — "}
+                      {l.govFees.length > 0 && <span>استرداد {l.govFees.length} رسوم حكومية {formatSAR(l.govFees.reduce((s, f) => s + Number(f.amount), 0))}{l.payments.length > 0 && "، "}</span>}
                       {l.payments.map((p, k) => <span key={p.id}>{k > 0 && "، "}<Link href={`/accounts/invoices/${p.invoice.id}`} className="link" dir="ltr">{invoiceNumber("INVOICE", p.invoice.number)}</Link> {formatSAR(p.amount)}</span>)}
                       <div className="text-xs text-neutral-500">{l.matchedBy?.name} · {l.matchedAt && formatDateTime(l.matchedAt)}</div>
                     </div>
-                    {manage && <ConfirmForm action={reopenBankLine} fields={{ lineId: l.id }} confirm="إلغاء المطابقة؟ ستُحذف الدفعات المسجلة منها ويزيد المتبقي على الفواتير." label="إلغاء المطابقة" className="text-xs text-rose-700 hover:underline" />}
+                    {manage && <ConfirmForm action={reopenBankLine} fields={{ lineId: l.id }} confirm="إلغاء المطابقة؟ ستُحذف الدفعات المسجلة منها ويُلغى استرداد الرسوم المرتبطة." label="إلغاء المطابقة" className="text-xs text-rose-700 hover:underline" />}
                   </div>
                 )}
 
@@ -124,9 +128,12 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
                           <input type="hidden" name="lineId" value={l.id} />
                           <select name="target" required className="input" defaultValue="">
                             <option value="" disabled>اختر الفاتورة أو العميل…</option>
-                            <optgroup label="فواتير العميل (الأقدم أولاً)">
+                            <optgroup label="فواتير العميل (الأقدم أولاً) ثم رسومه الحكومية">
                               {clients.map(([id, name]) => <option key={id} value={`client:${id}`}>{name}</option>)}
                             </optgroup>
+                            {gov.size > 0 && <optgroup label="استرداد رسوم حكومية دفعها المكتب">
+                              {[...gov].map(([id, g]) => <option key={id} value={`gov:${id}`}>{g.name} — {g.count} رسوم — {(g.cents / 100).toFixed(2)}</option>)}
+                            </optgroup>}
                             <optgroup label="فاتورة محددة">
                               {inv.map((i) => <option key={i.id} value={`inv:${i.id}`}>{invoiceNumber("INVOICE", i.number)} — {i.clientName} — متبقٍ {i.balance.toFixed(2)}</option>)}
                             </optgroup>
