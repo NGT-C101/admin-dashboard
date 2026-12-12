@@ -4,7 +4,7 @@ import { AnnouncementsStrip } from "@/components/announcements/AnnouncementParts
 import { userDepartment, visibleWhere } from "@/lib/announcements";
 import { advanceQueueWhere } from "@/lib/advances";
 import Link from "next/link";
-import { ArrowLeft, CalendarClock, ClipboardList, Clock, FolderOpen, Handshake, Megaphone, Plus, Settings, Users, Wallet } from "lucide-react";
+import { ArrowLeft, BarChart3, CalendarClock, ClipboardList, Clock, FolderOpen, Handshake, Megaphone, Plus, Settings, Users, Wallet } from "lucide-react";
 import { getClientAlerts } from "@/lib/client-alerts";
 import { getHrAlerts } from "@/lib/hr-alerts";
 import AttendanceWidget from "@/components/AttendanceWidget";
@@ -25,6 +25,7 @@ import { purchaseQueueWhere } from "@/lib/purchases";
 import { awaitingAcceptanceWhere, decidableExtensionsWhere } from "@/lib/transactions";
 import { SECTIONS, findSection } from "@/lib/nav";
 import HomeNx from "@/components/nx/HomeNx";
+import { canSeeExecutive } from "@/lib/executive";
 
 const SECTION_ICONS = { users: Users, handshake: Handshake, clipboard: ClipboardList, folder: FolderOpen, wallet: Wallet, megaphone: Megaphone, clock: Clock };
 
@@ -110,6 +111,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
 
   const sectionTiles = [
     ...SECTIONS.filter((s) => canAccess(user, s)).map((s) => ({ title: s.title, href: `/${s.slug}/${s.subs[0].slug}`, icon: SECTION_ICONS[s.icon], color: MODULE_COLORS[SECTION_MODULE[s.slug] ?? "requests"] })),
+    ...((await canSeeExecutive(user)) ? [{ title: "الإدارة التنفيذية", href: "/executive", icon: BarChart3, color: null }] : []),
     ...(user.isAdmin ? [{ title: "الإعدادات", href: "/settings/users", icon: Settings, color: null }] : []),
   ];
 

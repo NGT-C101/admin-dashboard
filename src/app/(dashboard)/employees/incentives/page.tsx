@@ -103,7 +103,7 @@ export default async function IncentivesPage({ searchParams }: { searchParams: P
                   <table className="table mt-2 text-xs">
                     <thead><tr><th>المعاملة</th><th>الخدمة</th><th>الأتعاب</th><th>أُنجزت</th><th>الحافز</th></tr></thead>
                     <tbody>{r.txs.map((t) => (
-                      <tr key={t.id}><td><Link href={`/transactions/${t.id}`} className="link">{txNumber(t.number)}</Link> {t.title}</td><td>{t.service ?? "—"}</td><td>{formatSAR(t.fee)}</td><td>{formatDate(new Date(t.doneAt))}{t.late && <span className="text-rose-700"> · متأخرة</span>}</td><td>{formatSAR(t.amount)}</td></tr>
+                      <tr key={t.id}><td><Link href={`/requests/all/${t.id}`} className="link">{txNumber(t.number)}</Link> {t.title}</td><td>{t.service ?? "—"}</td><td>{formatSAR(t.fee)}</td><td>{formatDate(new Date(t.doneAt))}{t.late && <span className="text-rose-700"> · متأخرة</span>}</td><td>{formatSAR(t.amount)}</td></tr>
                     ))}</tbody>
                   </table>
                 </details>
