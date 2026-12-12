@@ -80,6 +80,61 @@ export function txContext(tx: FawziTx) {
 /** عدد طلبات المستخدم اليوم (بتوقيت الرياض) */
 export async function fawziUsage(userId: string) {
   const dayStart = new Date(Date.now() - ((Date.now() + 3 * 3600_000) % 86400_000));
-  const used = await db.txAiLog.count({ where: { userId, createdAt: { gte: dayStart } } });
+  const used = await db.txAiLog.count({ where: { userId, createdAt: { gte: dayStart }, mode: { not: "brief" } } }) // الملخص الصباحي لا يُحسب من حد الموظف;
   return { used };
+}
+
+/**
+ * خط زمني محسوب لمعاملة (لتحليل التأخير): المدة في كل مرحلة مقارنة بحدّها، الانتظار، التأجيلات، ملاحظات الجهة، الرجوع للخلف.
+ * الحساب هنا لا في النموذج، حتى لا يخطئ في عدّ الأيام.
+ */
+export async function txTimeline(txId: string) {
+  const DAY = 86400000;
+  const tx = await db.transaction.findUnique({
+    where: { id: txId },
+    select: {
+      createdAt: true, dueDate: true, pausedDays: true, waitingSince: true, waitingReason: true,
+      stage: { select: { kind: true } }, serviceType: { select: { name: true, slaDays: true } },
+      events: { where: { stageId: { not: null } }, orderBy: { createdAt: "asc" }, select: { createdAt: true, stage: { select: { name: true, order: true, maxDays: true } } } },
+      extensionRequests: { select: { reason: true, status: true, requestedDue: true, currentDue: true, createdAt: true } },
+      govNotes: { select: { createdAt: true, resolvedAt: true } },
+    },
+  });
+  if (!tx) return null;
+  const now = new Date();
+  const days = (a: Date, b: Date) => Math.round(((b.getTime() - a.getTime()) / DAY) * 10) / 10;
+  const L: string[] = [];
+  const total = days(tx.createdAt, now);
+  L.push(`عمر المعاملة: ${total} يوم (فُتحت ${formatDate(tx.createdAt)})${tx.stage.kind !== "OPEN" ? " — منتهية" : ""}`);
+  if (tx.serviceType?.slaDays) L.push(`المدة المعيارية للخدمة «${tx.serviceType.name}»: ${tx.serviceType.slaDays} يوم`);
+  if (tx.dueDate) {
+    const late = days(tx.dueDate, now);
+    L.push(`الموعد المستهدف: ${formatDate(tx.dueDate)}${late > 0 && tx.stage.kind === "OPEN" ? ` — متأخرة ${late} يوم` : ""}`);
+  }
+  L.push(`أيام الانتظار على العميل (مضافة للموعد): ${tx.pausedDays}${tx.waitingSince ? ` + بانتظاره الآن منذ ${days(tx.waitingSince, now)} يوم${tx.waitingReason ? ` (${tx.waitingReason})` : ""}` : ""}`);
+  if (tx.events.length) {
+    L.push("", "المدة في كل مرحلة (بالترتيب):");
+    if (days(tx.createdAt, tx.events[0].createdAt) >= 1) L.push(`• قبل أول نقل مرحلة: ${days(tx.createdAt, tx.events[0].createdAt)} يوم`);
+    let back = 0;
+    tx.events.forEach((e, i) => {
+      const end = tx.events[i + 1]?.createdAt ?? (tx.stage.kind === "OPEN" ? now : e.createdAt);
+      const d = days(e.createdAt, end);
+      const prev = tx.events[i - 1];
+      if (prev && e.stage!.order < prev.stage!.order) back++;
+      const over = e.stage!.maxDays && d > e.stage!.maxDays ? ` — تجاوز حدّ المرحلة (${e.stage!.maxDays} يوم) بـ ${Math.round((d - e.stage!.maxDays) * 10) / 10}` : "";
+      const isNow = !tx.events[i + 1] && tx.stage.kind === "OPEN";
+      L.push(`• «${e.stage!.name}»: ${d} يوم${isNow ? " (المرحلة الحالية حتى الآن)" : ""}${over}${prev && e.stage!.order < prev.stage!.order ? " — رجوع لمرحلة سابقة" : ""}`);
+    });
+    if (back) L.push(`مرات الرجوع لمرحلة سابقة (إعادة عمل): ${back}`);
+  }
+  if (tx.extensionRequests.length) {
+    const S: Record<string, string> = { PENDING: "معلّق", APPROVED: "موافق عليه", REJECTED: "مرفوض" };
+    L.push("", `طلبات التأجيل (${tx.extensionRequests.length}):`, ...tx.extensionRequests.map((x) => `• ${formatDate(x.createdAt)} — ${S[x.status] ?? x.status}: ${clip(x.reason, 200)}`));
+  }
+  if (tx.govNotes.length) {
+    const open = tx.govNotes.filter((g) => !g.resolvedAt);
+    const fix = tx.govNotes.filter((g) => g.resolvedAt).map((g) => days(g.createdAt, g.resolvedAt!));
+    L.push("", `ملاحظات الجهة: ${tx.govNotes.length} (لم يُعالج ${open.length})${fix.length ? ` — متوسط مدة المعالجة ${Math.round((fix.reduce((a, b) => a + b, 0) / fix.length) * 10) / 10} يوم` : ""}`);
+  }
+  return `<timeline>\n${L.join("\n")}\n</timeline>`;
 }

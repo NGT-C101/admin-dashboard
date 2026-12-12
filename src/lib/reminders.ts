@@ -606,6 +606,14 @@ export async function runDailyReminders(opts: { force?: boolean; now?: Date } = 
         console.error(`reminders/${name} failed`, e);
       }
     }
+    // ملخص فوزي الصباحي لكل موظف (أيام العمل)
+    try {
+      const { morningBriefs } = await import("./fawzi-brief");
+      const briefs = await morningBriefs(today, once, key);
+      if (briefs) console.log(`☀️ ملخصات فوزي الصباحية: ${briefs}`);
+    } catch (e) {
+      console.error("fawzi briefs failed", e);
+    }
     // التهاني التلقائية (ترحيب، ذكرى الخدمة، عيد الميلاد) ثم نشرها
     try {
       const { autoCongrats, publishDue } = await import("./announcements");

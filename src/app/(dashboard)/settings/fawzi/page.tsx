@@ -15,7 +15,7 @@ import { saveFawzi } from "./actions";
 const cost = (i: number, c: number, o: number) => (i * 4 + c * 0.4 + o * 20) / 1e6;
 const usd = (v: number) => `$${v < 0.01 && v > 0 ? "<0.01" : v.toFixed(2)}`;
 const sar = (v: number) => `${(v * 3.75).toFixed(2)} ر.س`;
-const MODES: Record<string, string> = { chat: "محادثة", "chat-file": "محادثة بمرفق", summary: "تلخيص معاملة", reply: "مسودة رد للعميل", gov: "شرح ملاحظة الجهة", ask: "سؤال عن معاملة" };
+const MODES: Record<string, string> = { brief: "الملخص الصباحي", delay: "تحليل تأخير معاملة", "complaint-reply": "مسودة رد على شكوى", "complaint-cause": "تحليل شكوى", chat: "محادثة", "chat-file": "محادثة بمرفق", summary: "تلخيص معاملة", reply: "مسودة رد للعميل", gov: "شرح ملاحظة الجهة", ask: "سؤال عن معاملة" };
 
 export default async function FawziSettingsPage() {
   await requireAdmin();
@@ -68,6 +68,10 @@ export default async function FawziSettingsPage() {
           <label className="flex items-start gap-2 text-sm">
             <input type="checkbox" name="dataAccess" defaultChecked={s.dataAccess} className="mt-1 size-4" />
             <span>السماح لفوزي بالبحث في بيانات المنصة (المعاملات، العملاء، يوم الموظف، الإجازات) — قراءة فقط، وكل مستخدم يرى عبره ما يراه بصلاحياته فقط، ولا تُرسل أرقام الهواتف أو الهويات أو الرواتب.</span>
+          </label>
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" name="morningBrief" defaultChecked={s.morningBrief} className="mt-1 size-4" />
+            <span>الملخص الصباحي: إشعار لكل موظف بعد الساعة 8 صباحاً في أيام العمل بأولويات يومه (المتأخرة، ما ينتظر استلامه، المستحقة قريباً، طلبات الإجازة). لا يُرسل لمن ليس لديه شيء، ولا يُحسب من حده اليومي.</span>
           </label>
           <Field label="الحد اليومي لكل موظف (عدد الطلبات)">
             <input name="dailyLimit" type="number" min={1} max={500} required defaultValue={s.dailyLimit} className="input sm:max-w-40" />

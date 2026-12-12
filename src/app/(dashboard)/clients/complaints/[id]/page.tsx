@@ -14,6 +14,9 @@ import { db } from "@/lib/db";
 import { dateInputValue, formatDate, formatDateTime, txNumber } from "@/lib/format";
 import { riyadhToday } from "@/lib/time";
 import { deleteComplaint, updateComplaint } from "../../complaint-actions";
+import FawziComplaintCard from "@/components/FawziComplaintCard";
+import { whatsappLink } from "@/lib/clients";
+import { fawziOn } from "@/lib/fawzi-settings";
 
 export default async function ComplaintPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireSection("clients");
@@ -56,6 +59,7 @@ export default async function ComplaintPage({ params }: { params: Promise<{ id: 
         {c.details && <p className="whitespace-pre-line border-t border-neutral-100 pt-4 text-sm text-neutral-700">{c.details}</p>}
         {c.resolution && <div className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800"><b>الحل:</b> <span className="whitespace-pre-line">{c.resolution}</span></div>}
       </div>
+      {(await fawziOn()) && <FawziComplaintCard id={c.id} waBase={whatsappLink(c.client.phone)} />}
       {can(user, "clients", "EDIT") && (
         <div className="card space-y-3 p-5">
           <h2 className="font-semibold">تحديث المعالجة</h2>

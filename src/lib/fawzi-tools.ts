@@ -134,8 +134,10 @@ const txLine = (t: TxRow) => [
   `الرابط: ${path(t.id)}`,
 ].filter(Boolean).join(" | ");
 
-async function myDay(user: CurrentUser) {
+/** يوم المستخدم: نص للمساعد + أرقام (يستخدمه الملخص الصباحي ليقرر هل هناك ما يُقال) */
+export async function myDayData(user: CurrentUser) {
   const L: string[] = [`اليوم: ${formatDate(new Date())}`];
+  const n = { open: 0, overdue: 0, soon: 0, accept: 0, leaves: 0 };
   if (can(user, "requests", "VIEW")) {
     const mine = { AND: [visibleTxWhere(user), { assigneeId: user.id, stage: { kind: "OPEN" as const } }] };
     const week = new Date(Date.now() + 7 * DAY_MS);
@@ -146,15 +148,18 @@ async function myDay(user: CurrentUser) {
       db.transaction.findMany({ where: awaitingAcceptanceWhere(user.id), select: TX_SELECT, take: 8 }),
       db.transaction.count({ where: { AND: [mine, { waitingSince: { not: null } }] } }),
     ]);
+    Object.assign(n, { open, overdue: overdue.length, soon: soon.length, accept: accept.length });
     L.push(`معاملاتي الجارية: ${open} (منها ${waiting} بانتظار العميل)`);
     L.push(`متأخرة (${overdue.length}${overdue.length === 8 ? "+" : ""}):`, ...(overdue.length ? overdue.map(txLine) : ["• لا يوجد"]));
     L.push(`مستحقة خلال 7 أيام (${soon.length}):`, ...(soon.length ? soon.map(txLine) : ["• لا يوجد"]));
     if (accept.length) L.push(`بانتظار استلامي بتعهد (${accept.length}):`, ...accept.map(txLine));
   }
   const leaves = await db.leaveRequest.count({ where: pendingForWhere(user) });
+  n.leaves = leaves;
   if (leaves) L.push(`طلبات إجازة/استئذان تنتظر قراري: ${leaves} — الرابط: /employees/leaves`);
-  return L.join("\n");
+  return { text: L.join("\n"), n };
 }
+const myDay = async (user: CurrentUser) => (await myDayData(user)).text;
 
 async function overview(user: CurrentUser) {
   const vis = visibleTxWhere(user);

@@ -234,7 +234,7 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
             whatsapp={tx.waitingSince ? waitingWhatsapp(tx.company.client.phone, { clientName: tx.company.client.name, title: tx.title, txNo: txNumber(tx.number), reason: tx.waitingReason }) : null} />}
           <InsightCard risk={risk} exp={exp} due={tx.dueDate} open={open} />
           {(await fawziOn()) && !tx.confidential && (
-            <TxAssistant txId={tx.id} canReply={canComment}
+            <TxAssistant txId={tx.id} canReply={canComment} slow={isOverdue(tx) || (open && !!stuck)}
               govNotes={tx.govNotes.map((n) => ({ id: n.id, label: `${GOV_NOTE_KIND_LABELS[n.kind]}: ${n.reason.slice(0, 40)}${n.resolvedAt ? " (عولجت)" : ""}` }))} />
           )}
           <StepsCard txId={tx.id} steps={tx.steps} canToggle={canComment} canEdit={edit} />

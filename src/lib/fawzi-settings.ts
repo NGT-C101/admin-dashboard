@@ -11,9 +11,10 @@ export type FawziSettings = {
   dailyLimit: number; // طلبات لكل موظف في اليوم
   instructions: string; // تعليمات المكتب الخاصة (الأسلوب، السياسات، ما يُذكر وما لا يُذكر للعملاء)
   dataAccess: boolean; // السماح لفوزي بالبحث في بيانات المنصة (بصلاحيات كل مستخدم)
+  morningBrief: boolean; // إشعار صباحي لكل موظف بأولويات يومه (أيام العمل)
 };
 
-export const DEFAULT_FAWZI: FawziSettings = { enabled: true, dailyLimit: 40, instructions: "", dataAccess: true };
+export const DEFAULT_FAWZI: FawziSettings = { enabled: true, dailyLimit: 40, instructions: "", dataAccess: true, morningBrief: true };
 export const MAX_INSTRUCTIONS = 2000;
 
 export async function getFawziSettings(): Promise<FawziSettings> {

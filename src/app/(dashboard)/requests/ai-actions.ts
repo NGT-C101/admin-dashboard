@@ -7,7 +7,7 @@ import { can, requireSection } from "@/lib/auth";
 import { aiEnabled, callFawzi } from "@/lib/ai";
 import { fawziIdentity } from "@/lib/fawzi-settings";
 import { db } from "@/lib/db";
-import { FAWZI_RULES, type FawziTx, fawziUsage, loadFawziTx, txContext } from "@/lib/fawzi";
+import { FAWZI_RULES, type FawziTx, fawziUsage, loadFawziTx, txContext, txTimeline } from "@/lib/fawzi";
 import { txNumber } from "@/lib/format";
 import { notify } from "@/lib/notifications";
 import { canSeeTx, isParticipant } from "@/lib/transactions";
@@ -24,7 +24,7 @@ const SYSTEM_BASE = `أنت «فوزي»، المساعد الذكي لموظف�
 لا تذكر أنك نموذج ذكاء اصطناعي ولا تتحدث عن نفسك إلا إذا سُئلت.
 ${FAWZI_RULES}`;
 
-function prompt(mode: FawziMode, tx: FawziTx, extra: { govNoteId?: string; question?: string }) {
+function prompt(mode: FawziMode, tx: FawziTx, extra: { govNoteId?: string; question?: string; timeline?: string | null }) {
   switch (mode) {
     case "summary":
       return `${txContext(tx)}\n\nلخّص هذه المعاملة لموظف يستلمها الآن في 5 إلى 8 نقاط: ما المطلوب، أين وصلت، ما الذي تم، ما العائق الحالي إن وُجد، والخطوة التالية المقترحة. ثم سطر أخير يبدأ بـ «تنبيه:» إن كان هناك تأخر أو ملاحظة جهة لم تُعالج، وإلا فلا تكتبه.`;
@@ -35,6 +35,8 @@ function prompt(mode: FawziMode, tx: FawziTx, extra: { govNoteId?: string; quest
       if (!n) return null;
       return `${txContext(tx)}\n\nالجهة الحكومية سجّلت على هذه المعاملة: (${GOV_NOTE_KIND_LABELS[n.kind]}) «${n.reason}${n.details ? ` — ${n.details}` : ""}».\nاشرح للموظف باختصار: ماذا تعني هذه الملاحظة غالباً، ما المستندات أو التصحيحات المحتملة لمعالجتها، وخطوات مقترحة لإعادة التقديم. نبّه في النهاية إلى ضرورة التحقق من متطلبات الجهة الرسمية.`;
     }
+    case "delay":
+      return extra.timeline ? `${txContext(tx)}\n${extra.timeline}\n\nحلّل أسباب تأخر هذه المعاملة (أو بطئها) للموظف أو مديره، معتمداً على الأرقام المحسوبة في <timeline> كما هي دون إعادة حسابها:\n1) أين ضاع الوقت: المراحل الأطول وما تجاوز حدّه.\n2) الأسباب المرجّحة من السجل: انتظار العميل، ملاحظات الجهة، التأجيلات، إعادة العمل، تأخر الاستلام أو غياب المتابعة (فرّق بين ما هو بيد المكتب وما هو خارجه).\n3) ثلاث خطوات عملية لتسريعها الآن.\n4) درس واحد لتجنّب التأخير في المعاملات المشابهة.\nكن محدداً ومختصراً، ولا تتهم شخصاً بالاسم؛ تحدث عن العملية.` : null;
     case "ask":
       return extra.question ? `${txContext(tx)}\n\nسؤال الموظف عن هذه المعاملة: ${extra.question}` : null;
   }
@@ -43,7 +45,7 @@ function prompt(mode: FawziMode, tx: FawziTx, extra: { govNoteId?: string; quest
 export async function askFawzi(txId: string, mode: FawziMode, extra: { govNoteId?: string; question?: string } = {}): Promise<AskResult> {
   const user = await requireSection("requests");
   if (!aiEnabled()) return { error: "المساعد الذكي غير مفعّل" };
-  if (!["summary", "reply", "gov", "ask"].includes(mode)) return { error: "طلب غير صحيح" };
+  if (!["summary", "reply", "gov", "ask", "delay"].includes(mode)) return { error: "طلب غير صحيح" };
   const question = extra.question?.trim().slice(0, MAX_QUESTION);
   if (mode === "ask" && !question) return { error: "اكتب سؤالك أولاً" };
 
@@ -57,9 +59,10 @@ export async function askFawzi(txId: string, mode: FawziMode, extra: { govNoteId
   const { used } = await fawziUsage(user.id);
   if (used >= settings.dailyLimit) return { error: `وصلت إلى الحد اليومي (${settings.dailyLimit} طلباً). يتجدد غداً.` };
 
-  const p = prompt(mode, tx, { govNoteId: extra.govNoteId, question });
+  const timeline = mode === "delay" ? await txTimeline(tx.id) : null;
+  const p = prompt(mode, tx, { govNoteId: extra.govNoteId, question, timeline });
   if (!p) return { error: "الملاحظة غير موجودة" };
-  const r = await callFawzi(`${SYSTEM_BASE}\n${identity}`, p, { effort: mode === "ask" ? "medium" : "low", maxTokens: mode === "reply" ? 1500 : 3000 });
+  const r = await callFawzi(`${SYSTEM_BASE}\n${identity}`, p, { effort: mode === "ask" || mode === "delay" ? "medium" : "low", maxTokens: mode === "reply" ? 1500 : 3000 });
   await db.txAiLog.create({
     data: { transactionId: tx.id, userId: user.id, mode, inputTokens: r.inputTokens ?? 0, outputTokens: r.outputTokens ?? 0, ok: r.ok },
   });
