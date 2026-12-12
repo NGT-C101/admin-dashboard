@@ -310,6 +310,8 @@ async function accountsOverview({ client }: { client?: string }) {
     const board = await collectionBoard(today);
     const st = (k: string) => board.filter((r) => r.promise?.state === k).length;
     L.push(`متابعة التحصيل: وعود سداد اليوم ${st("TODAY")}، وعود لم تُوفَ ${st("BROKEN")}، اعتراضات قائمة ${board.filter((r) => r.disputed).length} (/accounts/collections)`);
+    const bank = await db.bankLine.aggregate({ where: { status: "OPEN" }, _count: true, _sum: { amount: true } });
+    if (bank._count) L.push(`إيداعات بنكية لم تُطابق مع فواتير: ${bank._count} بمبلغ ${formatSAR(Number(bank._sum.amount ?? 0))} (/accounts/bank)`);
   }
   return L.filter(Boolean).join("\n");
 }

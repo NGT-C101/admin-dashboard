@@ -609,8 +609,8 @@ export async function runDailyReminders(opts: { force?: boolean; now?: Date } = 
     // الحسابات: فواتير متأخرة السداد ومعاملات منجزة لم تُفوتر
     try {
       const { contractDrafts, invoiceAlerts } = await import("./invoice-alerts");
-      const { promiseAlerts } = await import("./collections");
-      const n = (await contractDrafts(today, once)) + (await invoiceAlerts(today, once)) + (await promiseAlerts(today, once));
+      const { installmentAlerts, promiseAlerts } = await import("./collections");
+      const n = (await contractDrafts(today, once)) + (await invoiceAlerts(today, once)) + (await promiseAlerts(today, once)) + (await installmentAlerts(today, once));
       if (n) console.log(`🧾 تنبيهات الفواتير: ${n}`);
     } catch (e) {
       console.error("invoice alerts failed", e);

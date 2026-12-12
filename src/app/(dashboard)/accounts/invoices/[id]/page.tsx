@@ -20,6 +20,8 @@ import { loadQuoteOptions } from "../../../requests/quotes/options";
 import { addPayment, createCreditNote, createDebitNote, deleteInvoice, deletePayment, issueInvoice, retryZatca, updateInvoice } from "../../invoice-actions";
 import { ZATCA_STATUS_LABELS, ZATCA_STATUS_STYLES } from "@/lib/zatca";
 import InvoiceFields from "../InvoiceFields";
+import { createPlan, deletePlan, moveInstallment } from "../../installment-actions";
+import { EVERY_LABELS, INST_LABELS, INST_STYLES, allocate, planNet, planStatus, planSum } from "@/lib/installments";
 
 export default async function InvoicePage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireSection("accounts");
@@ -35,7 +37,8 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
       original: { select: { id: true, number: true, kind: true } },
       creditNotes: { select: { id: true, number: true, kind: true, total: true, reason: true, issueDate: true }, orderBy: { number: "asc" } },
       items: { orderBy: { order: "asc" } },
-      payments: { include: { receivedBy: { select: { name: true } } }, orderBy: { paidOn: "asc" } },
+      payments: { include: { receivedBy: { select: { name: true } }, bankLine: { select: { id: true } } }, orderBy: { paidOn: "asc" } },
+      installments: { orderBy: { seq: "asc" } },
       createdBy: { select: { name: true } }, issuedBy: { select: { name: true } },
     },
   });
@@ -50,12 +53,17 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   const profile = await getCompanyProfile();
   const opts = draft && edit ? await loadQuoteOptions(inv.clientId) : null;
   const buyer = inv.buyer as PartySnapshot | null;
+  const plan = allocate(inv.installments, inv.paid, today);
+  const planInfo = planStatus(plan);
+  const planOff = plan.length > 0 && Math.abs(planSum(inv.installments) - planNet(inv)) > 0.004;
 
   const wa = whatsappLink(inv.client.phone);
   const waText = isInv && !draft ? [
     "السلام عليكم ورحمة الله وبركاته،",
     `نرفق لكم الفاتورة الضريبية رقم ${no} بتاريخ ${formatDate(inv.issueDate)} بمبلغ ${formatSAR(inv.total)} شاملة ضريبة القيمة المضافة${bal > 0 && bal < num(inv.total) ? `، والمتبقي منها ${formatSAR(bal)}` : ""}.`,
-    bal > 0 ? `تاريخ الاستحقاق: ${formatDate(inv.dueDate)}.` : "تم سداد الفاتورة بالكامل، شاكرين لكم.",
+    bal > 0 ? (planInfo.next || planInfo.overdue
+      ? [planInfo.overdue ? `أقساط متأخرة: ${formatSAR(planInfo.overdue)}.` : "", planInfo.next ? `القسط القادم (${planInfo.next.seq}): ${formatSAR(planInfo.next.remaining)} بتاريخ ${formatDate(planInfo.next.dueOn)}.` : ""].filter(Boolean).join(" ")
+      : `تاريخ الاستحقاق: ${formatDate(inv.dueDate)}.`) : "تم سداد الفاتورة بالكامل، شاكرين لكم.",
     bal > 0 && profile.iban ? `الحساب البنكي: ${profile.bankName ? `${profile.bankName} — ` : ""}${formatIban(profile.iban)} (يرجى ذكر رقم الفاتورة في وصف التحويل).` : "",
     `مع خالص التحية، ${profile.legalName || ""}`.trim(),
   ].filter(Boolean).join("\n") : "";
@@ -67,6 +75,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
         crumbs={[{ label: "الفواتير", href: "/accounts/invoices" }, { label: no }]}
         actions={<div className="flex flex-wrap items-center gap-2">
           <Badge className={VIEW_STYLES[v]}>{VIEW_LABELS[v]}</Badge>
+          {planInfo.overdue > 0 && bal > 0 && <Badge className={INST_STYLES.OVERDUE}>قسط متأخر {formatSAR(planInfo.overdue)}</Badge>}
           {!draft && <Link href={`/accounts/invoices/${inv.id}/print`} className="btn-secondary"><Printer size={16} /> طباعة / PDF</Link>}
           {inv.zatcaStatus && <Badge className={ZATCA_STATUS_STYLES[inv.zatcaStatus]}>{ZATCA_STATUS_LABELS[inv.zatcaStatus]}</Badge>}
           {wa && waText && inv.zatcaStatus !== "PENDING" && <a href={`${wa}?text=${encodeURIComponent(waText)}`} target="_blank" rel="noopener noreferrer" className="btn-secondary"><MessageCircle size={16} /> إرسال للعميل</a>}
@@ -175,7 +184,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
                     <td className="whitespace-nowrap">{formatDate(p.paidOn)}</td>
                     <td className="whitespace-nowrap font-semibold">{formatSAR(p.amount)}</td>
                     <td>{METHOD_LABELS[p.method]}</td>
-                    <td>{p.reference ?? "—"}{p.notes && <div className="text-xs text-neutral-500">{p.notes}</div>}</td>
+                    <td>{p.reference ?? "—"}{p.notes && <div className="text-xs text-neutral-500">{p.notes}</div>}{p.bankLine && <div className="text-xs text-emerald-700">مطابقة من كشف البنك</div>}</td>
                     <td>{p.receivedBy.name}</td>
                     <td>{manage && <ConfirmForm action={deletePayment} fields={{ paymentId: p.id }} confirm="حذف هذه الدفعة؟ سيزيد المتبقي على الفاتورة." label="حذف" className="text-xs text-rose-700 hover:underline" />}</td>
                   </tr>
@@ -198,6 +207,64 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
                 <Field label="ملاحظات" wide><input name="notes" className="input" /></Field>
               </FieldGrid>
             </ActionForm>
+          )}
+        </div>
+      )}
+
+      {isInv && !draft && (plan.length > 0 || (edit && bal > 0)) && (
+        <div className="card space-y-4 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-semibold">خطة السداد بالأقساط</h2>
+            {plan.length > 0 && edit && <ConfirmForm action={deletePlan} fields={{ id: inv.id }} confirm="حذف خطة السداد؟ تبقى الدفعات المسجلة كما هي." label="حذف الخطة" className="text-xs text-rose-700 hover:underline" />}
+          </div>
+          {planOff && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800 ring-1 ring-amber-200">مجموع الأقساط ({formatSAR(planSum(inv.installments))}) لا يساوي صافي الفاتورة بعد الإشعارات ({formatSAR(planNet(inv))}) — احذف الخطة وأنشئها من جديد.</p>}
+          {plan.length > 0 ? (
+            <>
+              <div className="flex flex-wrap gap-4 text-sm">
+                {planInfo.overdue > 0 && <span className="font-semibold text-rose-700">متأخر: {formatSAR(planInfo.overdue)}</span>}
+                {planInfo.next && <span>القسط القادم: <b>{formatSAR(planInfo.next.remaining)}</b> في {formatDate(planInfo.next.dueOn)}</span>}
+              </div>
+              <div className="overflow-x-auto">
+                <table className="table min-w-[560px]">
+                  <thead><tr><th>القسط</th><th>الموعد</th><th>المبلغ</th><th>المسدد منه</th><th>المتبقي</th><th>الحالة</th>{edit && <th>تغيير الموعد</th>}</tr></thead>
+                  <tbody>
+                    {plan.map((r) => (
+                      <tr key={r.id}>
+                        <td>{r.seq}</td>
+                        <td className="whitespace-nowrap">{formatDate(r.dueOn)}</td>
+                        <td className="whitespace-nowrap">{formatSAR(r.amount)}</td>
+                        <td className="whitespace-nowrap">{formatSAR(r.paidPart)}</td>
+                        <td className="whitespace-nowrap font-semibold">{formatSAR(r.remaining)}</td>
+                        <td><Badge className={INST_STYLES[r.state]}>{INST_LABELS[r.state]}</Badge></td>
+                        {edit && <td>{r.remaining > 0 && (
+                          <ActionForm action={moveInstallment} submitLabel="نقل" resetOnSuccess={false} className="flex items-center gap-2">
+                            <input type="hidden" name="installmentId" value={r.id} />
+                            <DateField name="dueOn" defaultValue={dateKey(r.dueOn)} required />
+                          </ActionForm>
+                        )}</td>}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          ) : (
+            <Collapsible label="تقسيط المتبقي على العميل">
+              <ActionForm action={createPlan} submitLabel="إنشاء خطة السداد" confirm="إنشاء خطة سداد بالأقساط لهذه الفاتورة؟ سيصبح تاريخ استحقاقها موعد آخر قسط.">
+                <input type="hidden" name="id" value={inv.id} />
+                <FieldGrid>
+                  <Field label="عدد الأقساط *"><input name="count" type="number" min={2} max={36} defaultValue={3} required className="input" dir="ltr" /></Field>
+                  <Field label="موعد القسط الأول *"><DateField name="firstDue" defaultValue={dateKey(today)} required /></Field>
+                  <Field label="التكرار">
+                    <select name="every" className="input" defaultValue="month">
+                      {Object.entries(EVERY_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                    </select>
+                  </Field>
+                  <Field label="دفعة أولى مختلفة (اختياري)"><input name="down" inputMode="decimal" dir="ltr" className="input" placeholder="0.00" /></Field>
+                </FieldGrid>
+                <p className="text-xs text-neutral-500">الأقساط متساوية على صافي الفاتورة ({formatSAR(planNet(inv))})، والمدفوع حتى الآن ({formatSAR(inv.paid)}) يُحسب من القسط الأول. يصلك تنبيه قبل كل قسط بثلاثة أيام وعند تأخره.</p>
+              </ActionForm>
+            </Collapsible>
           )}
         </div>
       )}

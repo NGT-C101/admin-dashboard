@@ -17,7 +17,7 @@ export default async function InvoicePrintPage({ params }: { params: Promise<{ i
   const { id } = await params;
   const inv = await db.invoice.findUnique({
     where: { id },
-    include: { items: { orderBy: { order: "asc" } }, original: { select: { number: true, kind: true, issueDate: true } } },
+    include: { items: { orderBy: { order: "asc" } }, installments: { orderBy: { seq: "asc" } }, original: { select: { number: true, kind: true, issueDate: true } } },
   });
   if (!inv || inv.status !== "ISSUED") notFound();
   const profile = await getCompanyProfile();
@@ -117,6 +117,15 @@ export default async function InvoicePrintPage({ params }: { params: Promise<{ i
         <section className="mt-5 space-y-2 text-sm leading-relaxed">
           {!isCN && <p className="text-xs text-neutral-600">الرسوم الحكومية (إن وُجدت) تُسدَّد للجهات المختصة ولا تدخل في هذه الفاتورة.</p>}
           {inv.notes && <p className="whitespace-pre-line"><b>ملاحظات: </b>{inv.notes}</p>}
+          {inv.installments.length > 0 && (
+            <div>
+              <b>جدول السداد <span className="text-xs font-normal text-neutral-500">Payment schedule</span></b>
+              <table className="mt-1 w-full max-w-md border-collapse text-xs">
+                <thead><tr className="bg-neutral-100"><th className="p-1.5 text-right">القسط</th><th className="p-1.5 text-right">تاريخ الاستحقاق</th><th className="p-1.5 text-right">المبلغ</th></tr></thead>
+                <tbody>{inv.installments.map((i) => <tr key={i.id} className="border-b border-neutral-200"><td className="p-1.5">{i.seq}</td><td className="p-1.5">{formatDate(i.dueOn)}</td><td className="p-1.5">{formatSAR(i.amount)}</td></tr>)}</tbody>
+              </table>
+            </div>
+          )}
           {!isCN && profile.iban && <p><b>الحساب البنكي: </b>{profile.bankName ? `${profile.bankName} — ` : ""}<span dir="ltr" className="font-mono">{formatIban(profile.iban)}</span></p>}
         </section>
 

@@ -59,6 +59,8 @@ model User {
   invoicesCreated      Invoice[]              @relation("InvoiceCreator")
   invoicesIssued       Invoice[]              @relation("InvoiceIssuer")
   collectionNotes      CollectionNote[]       @relation("CollectionNoteAuthor")
+  bankLinesImported    BankLine[]             @relation("BankLineImporter")
+  bankLinesMatched     BankLine[]             @relation("BankLineMatcher")
   zatcaDevicesCreated  ZatcaDevice[]          @relation("ZatcaDeviceCreator")
   invoicePayments      InvoicePayment[]
   deliveries           Delivery[]             @relation("DeliveredBy")
@@ -230,6 +232,7 @@ model Client {
   intakes          TxIntake[]
   invoices         Invoice[]
   collectionNotes  CollectionNote[]
+  bankLines        BankLine[]
 }
 
 // شركة يملكها العميل
@@ -3085,44 +3088,44 @@ enum PaymentMethod {
 }
 
 model Invoice {
-  id              String           @id @default(cuid())
-  kind            InvoiceKind      @default(INVOICE)
-  status          InvoiceStatus    @default(DRAFT)
+  id              String               @id @default(cuid())
+  kind            InvoiceKind          @default(INVOICE)
+  status          InvoiceStatus        @default(DRAFT)
   number          Int? // يُخصَّص عند الإصدار: تسلسل بلا فجوات لكل نوع (INV / CN)
-  uuid            String           @unique @default(uuid()) // المعرّف الفريد (مطلوب للفوترة الإلكترونية)
-  client          Client           @relation(fields: [clientId], references: [id])
+  uuid            String               @unique @default(uuid()) // المعرّف الفريد (مطلوب للفوترة الإلكترونية)
+  client          Client               @relation(fields: [clientId], references: [id])
   clientId        String
-  company         Company          @relation(fields: [companyId], references: [id])
+  company         Company              @relation(fields: [companyId], references: [id])
   companyId       String // المشتري (فواتير الشركات فقط)
-  transaction     Transaction?     @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+  transaction     Transaction?         @relation(fields: [transactionId], references: [id], onDelete: SetNull)
   transactionId   String?
-  quote           Quote?           @relation(fields: [quoteId], references: [id], onDelete: SetNull)
+  quote           Quote?               @relation(fields: [quoteId], references: [id], onDelete: SetNull)
   quoteId         String?
-  contract        Contract?        @relation(fields: [contractId], references: [id], onDelete: SetNull)
+  contract        Contract?            @relation(fields: [contractId], references: [id], onDelete: SetNull)
   contractId      String? // فاتورة باقة شهرية / عقد سنوي (تُنشأ مسودة تلقائياً)
   period          String? // فترة الفوترة للعقود: YYYY-MM أو YYYY
-  original        Invoice?         @relation("CreditNotes", fields: [originalId], references: [id])
+  original        Invoice?             @relation("CreditNotes", fields: [originalId], references: [id])
   originalId      String? // الفاتورة الأصلية للإشعار الدائن
-  creditNotes     Invoice[]        @relation("CreditNotes")
+  creditNotes     Invoice[]            @relation("CreditNotes")
   reason          String? // سبب الإشعار الدائن
-  issueDate       DateTime?        @db.Date
-  supplyDate      DateTime?        @db.Date // تاريخ التوريد (إن اختلف)
-  dueDate         DateTime?        @db.Date // تاريخ الاستحقاق
-  vatRate         Decimal          @default(15) @db.Decimal(5, 2)
-  subtotal        Decimal          @db.Decimal(12, 2)
-  vatAmount       Decimal          @db.Decimal(12, 2)
-  total           Decimal          @db.Decimal(12, 2)
-  paid            Decimal          @default(0) @db.Decimal(12, 2) // مجموع الدفعات المسجلة
-  credited        Decimal          @default(0) @db.Decimal(12, 2) // مجموع الإشعارات الدائنة الصادرة عليها
-  debited         Decimal          @default(0) @db.Decimal(12, 2) // مجموع الإشعارات المدينة الصادرة عليها
+  issueDate       DateTime?            @db.Date
+  supplyDate      DateTime?            @db.Date // تاريخ التوريد (إن اختلف)
+  dueDate         DateTime?            @db.Date // تاريخ الاستحقاق
+  vatRate         Decimal              @default(15) @db.Decimal(5, 2)
+  subtotal        Decimal              @db.Decimal(12, 2)
+  vatAmount       Decimal              @db.Decimal(12, 2)
+  total           Decimal              @db.Decimal(12, 2)
+  paid            Decimal              @default(0) @db.Decimal(12, 2) // مجموع الدفعات المسجلة
+  credited        Decimal              @default(0) @db.Decimal(12, 2) // مجموع الإشعارات الدائنة الصادرة عليها
+  debited         Decimal              @default(0) @db.Decimal(12, 2) // مجموع الإشعارات المدينة الصادرة عليها
   seller          Json? // لقطة بيانات البائع عند الإصدار
   buyer           Json? // لقطة بيانات المشتري عند الإصدار
   notes           String?
   items           InvoiceItem[]
   payments        InvoicePayment[]
-  createdBy       User             @relation("InvoiceCreator", fields: [createdById], references: [id])
+  createdBy       User                 @relation("InvoiceCreator", fields: [createdById], references: [id])
   createdById     String
-  issuedBy        User?            @relation("InvoiceIssuer", fields: [issuedById], references: [id])
+  issuedBy        User?                @relation("InvoiceIssuer", fields: [issuedById], references: [id])
   issuedById      String?
   issuedAt        DateTime?
   // الربط مع «فاتورة» (المرحلة الثانية): الاعتماد المسبق (Clearance)
@@ -3133,11 +3136,12 @@ model Invoice {
   zatcaQr         String? // رمز QR من المستند المعتمد
   zatcaMessages   Json? // تحذيرات/أخطاء الهيئة
   zatcaAt         DateTime?
-  zatcaDevice     ZatcaDevice?     @relation(fields: [zatcaDeviceId], references: [id])
+  zatcaDevice     ZatcaDevice?         @relation(fields: [zatcaDeviceId], references: [id])
   zatcaDeviceId   String?
-  createdAt       DateTime         @default(now())
-  updatedAt       DateTime         @updatedAt
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
   collectionNotes CollectionNote[]
+  installments    InvoiceInstallment[]
 
   @@unique([kind, number])
   @@index([zatcaStatus])
@@ -3174,10 +3178,13 @@ model InvoicePayment {
   notes        String?
   receivedBy   User          @relation(fields: [receivedById], references: [id])
   receivedById String
+  bankLine     BankLine?     @relation(fields: [bankLineId], references: [id], onDelete: SetNull)
+  bankLineId   String? // الإيداع البنكي الذي طوبق مع هذه الدفعة
   createdAt    DateTime      @default(now())
 
   @@index([invoiceId])
   @@index([paidOn])
+  @@index([bankLineId])
 }
 
 // مصروف تشغيلي للمكتب (الرواتب والمشتريات المستلمة تُحسب تلقائياً في التقارير ولا تُدخل هنا)
@@ -3265,4 +3272,49 @@ model CollectionNote {
 
   @@index([clientId, createdAt])
   @@index([kind, promisedOn])
+}
+
+// خطة سداد الفاتورة بالأقساط: مجموع الأقساط = صافي الفاتورة، والدفعات توزَّع عليها بالترتيب
+model InvoiceInstallment {
+  id        String   @id @default(cuid())
+  invoice   Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  invoiceId String
+  seq       Int // ترتيب القسط 1، 2، …
+  dueOn     DateTime @db.Date
+  amount    Decimal  @db.Decimal(12, 2)
+  createdAt DateTime @default(now())
+
+  @@unique([invoiceId, seq])
+  @@index([dueOn])
+}
+
+enum BankLineStatus {
+  OPEN // لم يُطابق بعد
+  MATCHED // طوبق مع دفعات فواتير
+  IGNORED // ليس سداد فاتورة (تمويل، تحويل داخلي…)
+}
+
+// سطر إيداع من كشف الحساب البنكي المرفوع
+model BankLine {
+  id           String           @id @default(cuid())
+  date         DateTime         @db.Date
+  description  String
+  reference    String?
+  amount       Decimal          @db.Decimal(12, 2) // مبلغ الإيداع (دائن)
+  fingerprint  String           @unique // يمنع تكرار السطر عند رفع الكشف مرة أخرى
+  status       BankLineStatus   @default(OPEN)
+  client       Client?          @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  clientId     String? // العميل الذي طوبق معه (يُستفاد منه في اقتراح المطابقات القادمة)
+  ignoreReason String?
+  fileName     String?
+  importedBy   User             @relation("BankLineImporter", fields: [importedById], references: [id])
+  importedById String
+  matchedBy    User?            @relation("BankLineMatcher", fields: [matchedById], references: [id])
+  matchedById  String?
+  matchedAt    DateTime?
+  payments     InvoicePayment[]
+  createdAt    DateTime         @default(now())
+
+  @@index([status, date])
+  @@index([clientId])
 }

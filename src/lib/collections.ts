@@ -4,6 +4,7 @@ import { getCompanyProfile } from "./company";
 import { db } from "./db";
 import { formatDate, formatSAR } from "./format";
 import { formatIban } from "./hr";
+import { allocate, planStatus } from "./installments";
 import { balanceOf, invoiceNumber, num } from "./invoices";
 import { DAY_MS } from "./time";
 
@@ -37,7 +38,10 @@ export function promiseState(p: { promisedOn: Date | null; createdAt: Date }, la
   return "BROKEN";
 }
 
-export type OpenInvoice = { id: string; kind: "INVOICE"; number: number | null; issueDate: Date | null; dueDate: Date | null; balance: number };
+export type OpenInvoice = {
+  id: string; kind: "INVOICE"; number: number | null; issueDate: Date | null; dueDate: Date | null; balance: number;
+  plan?: { overdue: number; next: { seq: number; dueOn: Date; remaining: number } | null } | null; // خطة الأقساط إن وُجدت
+};
 export type BoardRow = {
   clientId: string; name: string; phone: string | null; managerId: string | null; managerName: string | null;
   due: number; overdue: number; oldestDays: number; invoices: OpenInvoice[];
@@ -52,6 +56,7 @@ export async function collectionBoard(today: Date, clientId?: string): Promise<B
     where: { kind: "INVOICE", status: "ISSUED", ...(clientId ? { clientId } : {}) },
     select: {
       id: true, number: true, issueDate: true, dueDate: true, total: true, paid: true, credited: true, debited: true,
+      installments: { select: { id: true, seq: true, dueOn: true, amount: true } },
       client: { select: { id: true, name: true, phone: true, accountManagerId: true, accountManager: { select: { name: true } } } },
     },
     orderBy: { dueDate: "asc" },
@@ -65,11 +70,17 @@ export async function collectionBoard(today: Date, clientId?: string): Promise<B
       due: 0, overdue: 0, oldestDays: 0, invoices: [], last: null, promise: null, disputed: false,
     };
     r.due += bal;
-    if (i.dueDate && i.dueDate < today) {
-      r.overdue += bal;
-      r.oldestDays = Math.max(r.oldestDays, Math.floor((today.getTime() - i.dueDate.getTime()) / DAY_MS));
+    // بخطة أقساط: المتأخر هو الأقساط التي فات موعدها فقط
+    const plan = i.installments.length ? planStatus(allocate(i.installments, i.paid, today)) : null;
+    const lateSince = plan ? plan.oldestLate : i.dueDate && i.dueDate < today ? i.dueDate : null;
+    if (lateSince) {
+      r.overdue += plan ? Math.min(plan.overdue, bal) : bal;
+      r.oldestDays = Math.max(r.oldestDays, Math.floor((today.getTime() - lateSince.getTime()) / DAY_MS));
     }
-    r.invoices.push({ id: i.id, kind: "INVOICE", number: i.number, issueDate: i.issueDate, dueDate: i.dueDate, balance: bal });
+    r.invoices.push({
+      id: i.id, kind: "INVOICE", number: i.number, issueDate: i.issueDate, dueDate: i.dueDate, balance: bal,
+      plan: plan && { overdue: plan.overdue, next: plan.next && { seq: plan.next.seq, dueOn: plan.next.dueOn, remaining: plan.next.remaining } },
+    });
     by.set(i.client.id, r);
   }
   const ids = [...by.keys()];
@@ -104,8 +115,12 @@ export async function collectionBoard(today: Date, clientId?: string): Promise<B
 /** نص تذكير مهذّب بالسداد للواتساب */
 export async function reminderText(row: Pick<BoardRow, "name" | "due" | "overdue" | "invoices">, today: Date, profile?: Awaited<ReturnType<typeof getCompanyProfile>>) {
   const p = profile ?? (await getCompanyProfile());
-  const lines = row.invoices.slice(0, 8).map((i) =>
-    `• ${invoiceNumber(i.kind, i.number)} بتاريخ ${formatDate(i.issueDate)} — المتبقي ${formatSAR(i.balance)}${i.dueDate && i.dueDate < today ? ` (استحقت ${formatDate(i.dueDate)})` : i.dueDate ? ` (تستحق ${formatDate(i.dueDate)})` : ""}`);
+  const lines = row.invoices.slice(0, 8).map((i) => {
+    const when = i.plan
+      ? [i.plan.overdue > 0 ? `أقساط متأخرة ${formatSAR(i.plan.overdue)}` : "", i.plan.next ? `القسط القادم ${formatSAR(i.plan.next.remaining)} في ${formatDate(i.plan.next.dueOn)}` : ""].filter(Boolean).join("، ")
+      : i.dueDate && i.dueDate < today ? `استحقت ${formatDate(i.dueDate)}` : i.dueDate ? `تستحق ${formatDate(i.dueDate)}` : "";
+    return `• ${invoiceNumber(i.kind, i.number)} بتاريخ ${formatDate(i.issueDate)} — المتبقي ${formatSAR(i.balance)}${when ? ` (${when})` : ""}`;
+  });
   return [
     "السلام عليكم ورحمة الله وبركاته،",
     `عملاءنا الكرام ${row.name}، نود تذكيركم بلطف بالمستحقات القائمة لدينا:`,
@@ -143,3 +158,40 @@ export async function promiseAlerts(today: Date, once: (key: string) => Promise<
   return sent;
 }
 
+
+/** تنبيهات الأقساط: قبل الموعد بثلاثة أيام، وفي اليوم التالي لموعد قسط لم يُسدَّد */
+export async function installmentAlerts(today: Date, once: (key: string) => Promise<boolean>) {
+  const { notify, sectionUsers } = await import("./notifications");
+  const soon = new Date(today.getTime() + 3 * DAY_MS), yesterday = new Date(today.getTime() - DAY_MS);
+  const insts = await db.invoiceInstallment.findMany({
+    where: { dueOn: { in: [soon, yesterday] }, invoice: { status: "ISSUED", kind: "INVOICE" } },
+    select: {
+      id: true, seq: true, dueOn: true, invoiceId: true,
+      invoice: {
+        select: {
+          id: true, kind: true, number: true, paid: true, total: true, credited: true, debited: true, clientId: true,
+          installments: { select: { id: true, seq: true, dueOn: true, amount: true } },
+          client: { select: { name: true, accountManagerId: true } },
+        },
+      },
+    },
+  });
+  if (!insts.length) return 0;
+  const accounts = await sectionUsers("accounts", "EDIT");
+  let sent = 0;
+  for (const x of insts) {
+    if (balanceOf(x.invoice) <= 0) continue;
+    const row = allocate(x.invoice.installments, x.invoice.paid, today).find((r) => r.id === x.id);
+    if (!row || row.remaining <= 0) continue;
+    const late = x.dueOn < today;
+    if (!(await once(`inst-${late ? "late" : "soon"}:${x.id}`))) continue;
+    const no = invoiceNumber(x.invoice.kind, x.invoice.number);
+    await notify({
+      to: [...accounts, x.invoice.client.accountManagerId], kind: "ACCOUNTS", href: `/accounts/invoices/${x.invoiceId}`,
+      title: late ? `قسط لم يُسدَّد — ${x.invoice.client.name}` : `قسط يستحق بعد 3 أيام — ${x.invoice.client.name}`,
+      body: `القسط ${x.seq} من ${no}: ${formatSAR(row.remaining)} بتاريخ ${formatDate(x.dueOn)}${late ? " — تواصل مع العميل" : " — يمكن إرسال تذكير من متابعة التحصيل"}`,
+    });
+    sent++;
+  }
+  return sent;
+}
