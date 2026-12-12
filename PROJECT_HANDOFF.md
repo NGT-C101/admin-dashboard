@@ -1034,7 +1034,7 @@ No migration. New dependency `adhan` (prayer times, computed locally — Umm al-
 - **Celebration:** confetti + message when a new tx is completed since the last refresh, once per month when the target is reached, once per day for a birthday (state in the TV browser's localStorage).
 - **Settings** (admin, «لوحة الشرف» → «خيارات الشاشة», AppMeta `office-board`): slide seconds (5–120), monthly target (0 = last month's done), toggles: leaderboard, due list, photos, occasions (no age shown), survey comment, prayer times, collection %. Employee photos are served by `/board/<token>/photo/<employeeId>` only while the link is active and photos are on.
 - **Privacy unchanged:** no client names, no amounts; confidential transactions never listed.
-- **Sidebar shortcut:** «شاشة المكتب» is the first sidebar item (gold TV tile), opens `/office-board` in a new tab → redirects to the active board link; without a link the admin goes to the board settings (`/leaderboard#board`), others see «شاشة المكتب غير مفعّلة حالياً».
+- **Sidebar shortcut:** «شاشة المكتب» is the first sidebar item (gold TV tile), opens `/office-board` in a new tab → redirects to the active board link; without a link the admin goes to the board settings (`/leaderboard#board`), others see «شاشة المكتب غير مفعّلة حالياً». «لوحة الشرف» comes right after it in the sidebar (trophy tile), and keeps its home tile.
 - **Tested locally** with fictional fixtures (6 completions, survey, birthday, attendance, leave): all 6 slides at 1920×1080 and portrait 1080×1920, celebration shown, no console errors, stopped link and photo route → 404. Test data removed.
 
 ---
