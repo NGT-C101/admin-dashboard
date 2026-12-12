@@ -4,6 +4,8 @@ import GlobalSearch from "@/components/GlobalSearch";
 import NotificationBell from "@/components/NotificationBell";
 import ThemeToggle from "@/components/nx/ThemeToggle";
 import Sidebar from "@/components/Sidebar";
+import FawziChat from "@/components/FawziChat";
+import { aiEnabled } from "@/lib/ai";
 import { canAccess, requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { advanceQueueWhere } from "@/lib/advances";
@@ -58,6 +60,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
         </header>
         <main className="p-4 lg:p-8 print:p-0">{children}</main>
       </div>
+      {aiEnabled() && !user.mustChangePassword && (
+        <FawziChat userId={user.id} firstName={user.name.split(" ")[0]} slugs={[...sections.map((s) => s.slug), "account"]} />
+      )}
     </div>
   );
 }

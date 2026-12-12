@@ -20,8 +20,10 @@ export type FawziResult =
   | { ok: true; text: string; inputTokens: number; outputTokens: number }
   | { ok: false; error: string; inputTokens?: number; outputTokens?: number };
 
-/** طلب واحد لفوزي: يعيد النص أو رسالة خطأ عربية مفهومة للموظف */
-export async function callFawzi(system: string, user: string, opts: { effort?: "low" | "medium"; maxTokens?: number } = {}): Promise<FawziResult> {
+export type FawziTurn = { role: "user" | "assistant"; content: string };
+
+/** طلب لفوزي (سؤال واحد أو محادثة كاملة): يعيد النص أو رسالة خطأ عربية مفهومة للموظف */
+export async function callFawzi(system: string, user: string | FawziTurn[], opts: { effort?: "low" | "medium"; maxTokens?: number } = {}): Promise<FawziResult> {
   if (!aiEnabled()) return { ok: false, error: "المساعد الذكي غير مفعّل على هذا الخادم" };
   try {
     const res = await getClient().beta.messages.create({
@@ -32,7 +34,7 @@ export async function callFawzi(system: string, user: string, opts: { effort?: "
       fallbacks: "default",
       output_config: { effort: opts.effort ?? "low" },
       system,
-      messages: [{ role: "user", content: user }],
+      messages: typeof user === "string" ? [{ role: "user", content: user }] : user,
     });
     const usage = { inputTokens: res.usage.input_tokens, outputTokens: res.usage.output_tokens };
     if (res.stop_reason === "refusal") return { ok: false, error: "اعتذر فوزي عن الإجابة على هذا الطلب", ...usage };

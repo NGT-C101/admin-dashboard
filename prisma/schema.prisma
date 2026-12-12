@@ -3021,16 +3021,16 @@ model TxIntake {
 
 // «اسأل فوزي»: سجل استخدام المساعد الذكي (للحد اليومي ومتابعة التكلفة) — لا يُحفظ نص السؤال أو الرد
 model TxAiLog {
-  id            String      @id @default(cuid())
-  transaction   Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
-  transactionId String
-  user          User        @relation("TxAiLogUser", fields: [userId], references: [id], onDelete: Cascade)
+  id            String       @id @default(cuid())
+  transaction   Transaction? @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  transactionId String? // فارغ في المحادثة العامة خارج المعاملات
+  user          User         @relation("TxAiLogUser", fields: [userId], references: [id], onDelete: Cascade)
   userId        String
-  mode          String // summary | reply | gov | ask
-  inputTokens   Int         @default(0)
-  outputTokens  Int         @default(0)
-  ok            Boolean     @default(true)
-  createdAt     DateTime    @default(now())
+  mode          String // summary | reply | gov | ask | chat
+  inputTokens   Int          @default(0)
+  outputTokens  Int          @default(0)
+  ok            Boolean      @default(true)
+  createdAt     DateTime     @default(now())
 
   @@index([userId, createdAt])
   @@index([transactionId])
