@@ -53,13 +53,16 @@ import { clientBrief } from "../../fawzi-client-actions";
 import ClientBanner from "@/components/clients/ClientBanner";
 import ClientTabs from "@/components/clients/ClientTabs";
 import CompanyPicker from "@/components/clients/CompanyPicker";
+import AdvisorTab from "@/components/clients/AdvisorTab";
 import ArchiveTab from "@/components/clients/ArchiveTab";
+import FinanceTab from "@/components/clients/FinanceTab";
+import VaultTab from "@/components/clients/VaultTab";
 import HealthTab from "@/components/clients/HealthTab";
 import JourneyTab from "@/components/clients/JourneyTab";
 import IdentityTab from "@/components/clients/IdentityTab";
 import LicensesTab from "@/components/clients/LicensesTab";
 
-const TABS = ["overview", "basic", "identity", "health", "licenses", "journey", "archive", "timeline", "representatives", "companies", "documents", "contracts", "communications", "complaints", "renewals", "transactions"] as const;
+const TABS = ["overview", "basic", "identity", "health", "licenses", "journey", "archive", "finance", "advisor", "vault", "timeline", "representatives", "companies", "documents", "contracts", "communications", "complaints", "renewals", "transactions"] as const;
 
 export default async function ClientPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
@@ -111,8 +114,11 @@ export default async function ClientPage({ params, searchParams }: {
           { key: "licenses", label: "محفظة التراخيص", icon: "licenses" },
           { key: "journey", label: "رحلة المستثمر", icon: "journey" },
           { key: "archive", label: "الأرشيف", icon: "archive" },
+          ...(can(user, "accounts") ? [{ key: "finance", label: "المحفظة المالية", icon: "finance" as const }] : []),
+          { key: "advisor", label: "المستشار الذكي", icon: "advisor" },
         ]}
         more={[
+          ...(can(user, "clients", "MANAGE") ? [{ key: "vault", label: "بطاقات العميل" }] : []),
           { key: "transactions", label: "المعاملات", count: txCount },
           { key: "documents", label: "المستندات", count: client._count.documents },
           { key: "companies", label: "الشركات", count: client.companies.length },
@@ -127,6 +133,9 @@ export default async function ClientPage({ params, searchParams }: {
       {tab === "overview" && <><ClientNx client={client} user={user} health={health} /><Overview /></>}
       {tab === "basic" && <Basic />}
       {(tab === "identity" || tab === "health" || tab === "licenses" || tab === "journey") && <CompanyTab />}
+      {tab === "finance" && can(user, "accounts") && <FinanceTab clientId={id} />}
+      {tab === "advisor" && <AdvisorTab clientId={id} user={user} />}
+      {tab === "vault" && can(user, "clients", "MANAGE") && <VaultTab clientId={id} />}
       {tab === "archive" && <ArchiveTab clientId={id} base={base} q={(sp.aq ?? "").slice(0, 80)} cat={sp.ac ?? ""} user={user} />}
       {tab === "timeline" && <Timeline />}
       {tab === "representatives" && <Representatives />}

@@ -1121,6 +1121,33 @@ The owner sent navy/gold mockups for the client file. Agreed plan, 4 batches, be
 - The inline edit popups (journey, partners) become a fixed sheet on phones so they never spill off-screen.
 - Checks: tsc, eslint, build, design-check, smoke test (one flaky hydration error on `/clients/required-docs` did not reproduce in 3 direct loads and a full re-run), 390 px without overflow (closed and open popup), and journey start/edit/link/reorder tested in the browser.
 
+### 2.67 Client file — batch 4 of 4: finance wallet, smart advisor, encrypted client credentials (session 7)
+
+- **المحفظة المالية** (client tab `?tab=finance`, `FinanceTab`, `src/lib/client-finance.ts`): shown only with the accounts permission.
+  - Contract value (monthly × months, 12 if open-ended; annual × years), invoiced (invoices + debit − credit notes), collected, remaining, execution cost (external costs + unreimbursed government fees paid by the office), net, and a collection % ring.
+  - **Overdue:** for invoices on an installment plan, only the overdue installments count; otherwise the invoice balance.
+  - Cumulative invoiced/collected chart for 12 months, with hover and a table view. It uses the validated palette.
+  - Upcoming payments timeline, last 12 invoices, and a link to the statement.
+  - Amounts never go to Fawzi.
+- **المستشار الذكي** (client tab `?tab=advisor`, `AdvisorTab`, `src/lib/client-advisor.ts`): rule-based recommendations (urgent/important/suggestion), each with an action link.
+  - Rules: overdue invoices, collection < 70%, cost above collected, expired/high-risk compliance and missing items per company, overdue journey stages, no contact in 45 days, open complaints, a contract ending within 60 days without auto-renew, and transactions waiting on the client.
+  - «اطلب رأي فوزي» (`advisorOpinion`, mode `advisor` in the usage page) sends only percentages, day counts and counts, with companies anonymised as «المنشأة N». No names, numbers or amounts are sent (checked against the mock log).
+- **بطاقات العميل** (client tab `?tab=vault` under «المزيد», `VaultTab`, `vault-actions.ts`, `src/lib/vault.ts`, migration `20261214230000_client_vault`): government platform logins.
+  - **Platforms:** نفاذ (linked phone only, no password, enforced on the server), بلدي, المركز السعودي للأعمال, وزارة الاستثمار, أبشر أعمال, الزكاة والضريبة, قوى, مقيم, plus «أخرى».
+  - **Encryption:** AES-256-GCM with `VAULT_KEY`, held only in the server `.env`. Encrypted values never reach the page.
+  - **Reveal:** «إظهار» fetches one field on demand, hides it after 30 s, and logs a `CredentialReveal` row (user, field, time). It is limited to 40 reveals per hour per user. The last 15 reveals are shown in the tab.
+  - **Access:** the tab, the actions and the reveal all require clients MANAGE.
+  - **Never included in:** Fawzi, exports, print (`print:hidden`) or the TV board.
+  - **Without `VAULT_KEY`** the tab shows a notice and saving/revealing is refused.
+- **Server (one time):** add `VAULT_KEY` to `.env`. Generate it on the server with `openssl rand -base64 32` and keep a copy off the server. If the key is lost, the stored cards cannot be read.
+- **Checks:**
+  - tsc, eslint, build, design-check and smoke test. The only failure was a hand-seeded local invoice with no seller/buyer snapshot; it passes after fixing the seed data.
+  - Finance, advisor and vault at 1440 and 390 px without overflow.
+  - Vault tested in the browser:
+    - A Nafath password is rejected.
+    - Nothing appears in plain text in the HTML or the DB.
+    - Reveal works, the value hides after 30 s, and the reveal is logged.
+
 ## 9. Exact current status (2026-12-09, session 7)
 
 - **Git:** PR module pushed (`881672b`), clients batch 1 (`4ea9bc0`, §2.34) and batch 2 (`12ac193`, §2.35) pushed after «ارفع». Batch 3 (§2.36) pushed (`25920b9`). Batch 4 (§2.37) pushed (`a917cd0`). Transactions batch 1 (§2.38) pushed (`40ff2a0`). Transactions batch 2 (§2.39) pushed (`aff7470`). Transactions batch 3 (§2.40) + verify-page comments + company rename pushed (`8ed5a29`). Transactions batch 4 (§2.41) pushed (`d4a2f6b`). Transactions batch 5 (§2.42) pushed (`0edab59`). Transactions batch 6 (§2.43) pushed (`a452ef3`); the owner created the Anthropic Console account (org NGT) and put `ANTHROPIC_API_KEY` in the server `.env`. Batch 7 «اسأل فوزي» (§2.44) — pushed (`8f27995`); «فوزي (2)» (§2.45) pushed (`e77379e`), fixes `853d141` + `d8b31a0` pushed and verified by the owner on the server. «فوزي (3)» (§2.46) pushed (`3e0ee8f`). Accounts (1) invoices (§2.47) pushed (`f011109`). Accounts (2) (§2.48) pushed (`7aea9e5`). ZATCA phase 2 (§2.49) pushed (`8fb0a59`); after deploy the owner follows the go-live steps in §2.49. Accounts (3) debit notes + collections (§2.50, `1e7ed02`), Accounts (4) installments / bank matching / cash flow (§2.51, `47d2f7e`) and Accounts (5) gov fees / recurring expenses / budget (§2.52, `a9a5a54`) pushed. Client account link + payment proofs (§2.53, `75d5cd6`) and the accounts guide `docs/ACCOUNTS_MODULE.md` (`608aa18`) pushed. Ledger (§2.54), incentives (§2.55), the executive dashboard (§2.56) and TV board + points + auto-assignment (§2.57) pushed (`1242093`). TV board redesign (§2.58) — local commit, **not pushed: push only after the owner says «ارفع»**. Owner's queue (in order): ledger ✔, employee incentives → payroll ✔, executive dashboard ✔, office TV board + points & badges + skill-based auto-assignment ✔ (WhatsApp API cancelled). Next idea offered to the owner (not started): visual per-tx timeline. Still open from the ideas list: invoices from transactions (with the accounts section). **Postponed by the owner on 2026-12-14 («اجلها بس متنساهاش») — offer it first at the start of the next work session: one button on a completed transaction that drafts an invoice (client, company, service, price) linked to the client statement.** Still optional from the transactions proposal: time tracking per transaction (idea 13).

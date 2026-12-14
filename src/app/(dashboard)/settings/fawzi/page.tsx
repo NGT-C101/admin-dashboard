@@ -16,7 +16,7 @@ import { costUsd as cost, riyadhMonthStart } from "@/lib/fawzi-cost";
 
 const usd = (v: number) => `$${v < 0.01 && v > 0 ? "<0.01" : v.toFixed(2)}`;
 const sar = (v: number) => `${(v * 3.75).toFixed(2)} ر.س`;
-const MODES: Record<string, string> = { brief: "الملخص الصباحي", delay: "تحليل تأخير معاملة", "complaint-reply": "مسودة رد على شكوى", "complaint-cause": "تحليل شكوى", chat: "محادثة", "chat-file": "محادثة بمرفق", summary: "تلخيص معاملة", reply: "مسودة رد للعميل", gov: "شرح ملاحظة الجهة", ask: "سؤال عن معاملة", precheck: "قبل ما تقدّم", letter: "صياغة خطاب", "letter-route": "إحالة خطاب وارد", "client-brief": "ملخص عميل قبل المكالمة", minutes: "تنظيم محضر", followups: "رسائل متابعة جماعية", "weekly-report": "قراءة التقرير الأسبوعي" };
+const MODES: Record<string, string> = { brief: "الملخص الصباحي", delay: "تحليل تأخير معاملة", "complaint-reply": "مسودة رد على شكوى", "complaint-cause": "تحليل شكوى", chat: "محادثة", "chat-file": "محادثة بمرفق", summary: "تلخيص معاملة", reply: "مسودة رد للعميل", gov: "شرح ملاحظة الجهة", ask: "سؤال عن معاملة", precheck: "قبل ما تقدّم", letter: "صياغة خطاب", "letter-route": "إحالة خطاب وارد", "client-brief": "ملخص عميل قبل المكالمة", minutes: "تنظيم محضر", followups: "رسائل متابعة جماعية", "weekly-report": "قراءة التقرير الأسبوعي", advisor: "رأي المستشار في ملف عميل" };
 
 export default async function FawziSettingsPage() {
   await requireAdmin();

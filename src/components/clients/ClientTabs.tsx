@@ -1,9 +1,9 @@
 // تبويبات ملف العميل بالأيقونات: الأساسية ظاهرة، والباقي تحت «المزيد»
 import Link from "next/link";
-import { Archive, BadgeCheck, ChevronDown, Fingerprint, HeartPulse, Home, IdCard, MoreHorizontal, Route } from "lucide-react";
+import { Archive, BadgeCheck, ChevronDown, Fingerprint, HeartPulse, Home, IdCard, Lightbulb, MoreHorizontal, Route, Wallet } from "lucide-react";
 
-export type ClientTab = { key: string; label: string; count?: number; icon?: "home" | "basic" | "identity" | "health" | "licenses" | "journey" | "archive" };
-const ICONS = { home: Home, basic: IdCard, identity: Fingerprint, health: HeartPulse, licenses: BadgeCheck, journey: Route, archive: Archive } as const;
+export type ClientTab = { key: string; label: string; count?: number; icon?: "home" | "basic" | "identity" | "health" | "licenses" | "journey" | "archive" | "finance" | "advisor" };
+const ICONS = { home: Home, basic: IdCard, identity: Fingerprint, health: HeartPulse, licenses: BadgeCheck, journey: Route, archive: Archive, finance: Wallet, advisor: Lightbulb } as const;
 
 export default function ClientTabs({ base, current, main, more }: { base: string; current: string; main: ClientTab[]; more: ClientTab[] }) {
   const href = (k: string) => (k === main[0].key ? base : `${base}?tab=${k}`);

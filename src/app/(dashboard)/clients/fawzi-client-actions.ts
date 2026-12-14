@@ -112,3 +112,19 @@ export async function weeklyNarrative(endKey?: string): Promise<FawziReply> {
     maxTokens: 1500,
   });
 }
+
+// «اطلب رأي فوزي» في المستشار الذكي: نسب وأيام وأعداد فقط — بلا مبالغ ولا أسماء عملاء أو شركات ولا أرقام هويات
+export async function advisorOpinion(clientId: string): Promise<FawziReply> {
+  const user = await requireSection("clients");
+  const { clientAdvisor } = await import("@/lib/client-advisor");
+  const exists = await db.client.findUnique({ where: { id: String(clientId) }, select: { id: true } });
+  if (!exists) return { error: "العميل غير موجود" };
+  const a = await clientAdvisor(exists.id, user);
+  return fawziOnce(user, {
+    mode: "advisor",
+    task: "أنت مستشار لمكتب خدمات حكومية وتأسيس شركات في السعودية، تقرأ مؤشرات ملف عميل وتقترح أولويات العمل معه.",
+    prompt: `<page>\nمؤشرات العميل (بلا أسماء ولا مبالغ):\n${a.facts.map((f) => `• ${f}`).join("\n")}\n\nالتوصيات الآلية الحالية:\n${a.recs.map((r) => `• [${r.level === "high" ? "عاجل" : r.level === "medium" ? "متوسط" : "منخفض"}] ${r.anon ?? r.title}`).join("\n") || "• لا توجد"}\n</page>\n\nاكتب رأيك في ثلاثة أجزاء قصيرة بعناوين: «التقييم» (جملتان عن وضع العميل)، «الأولويات هذا الأسبوع» (3 نقاط مرتبة بإجراء عملي لكل منها)، «فرصة أو خطر» (نقطة واحدة). لا تخترع أرقاماً أو مبالغ غير موجودة، ولا تتجاوز 150 كلمة.`,
+    effort: "medium",
+    maxTokens: 1500,
+  });
+}

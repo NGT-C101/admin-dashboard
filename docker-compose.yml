@@ -26,6 +26,7 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD}
       UPLOAD_DIR: /app/uploads
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-} # اختياري: «اسأل فوزي» (المساعد الذكي) — بدونه تختفي بطاقته
+      VAULT_KEY: ${VAULT_KEY:-} # مفتاح تشفير «بطاقات العميل» — على الخادم فقط، واحتفظ بنسخة منه خارج الخادم
     volumes:
       - ./uploads:/app/uploads # المستندات المرفوعة (بتتحفظ على السيرفر)
 

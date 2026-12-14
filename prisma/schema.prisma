@@ -176,6 +176,8 @@ model User {
   fawziLogs            TxAiLog[]              @relation("TxAiLogUser")
   expenses             Expense[]
   incentivesApproved   IncentiveAward[]       @relation("IncentiveApprover")
+  credentialsAdded     ClientCredential[]     @relation("CredentialCreator")
+  credentialReveals    CredentialReveal[]
 }
 
 // ======================= العملاء والشركات =======================
@@ -240,6 +242,7 @@ model Client {
   invoices         Invoice[]
   collectionNotes  CollectionNote[]
   bankLines        BankLine[]
+  credentials      ClientCredential[]
 }
 
 // شركة يملكها العميل
@@ -290,6 +293,7 @@ model Company {
   txRecurring     TxRecurring[]
   intakes         TxIntake[]
   invoices        Invoice[]
+  credentials     ClientCredential[]
 
   @@index([clientId])
 }
@@ -3557,4 +3561,39 @@ model CompanyJourneyStage {
 
   @@index([companyId])
   @@index([transactionId])
+}
+
+// بطاقات العميل: بيانات دخول المنصات الحكومية مشفّرة بمفتاح على الخادم فقط (VAULT_KEY)
+// القيم المشفّرة لا تُعرض إلا بزر «إظهار» لمن له صلاحية، ويُسجَّل كل إظهار
+model ClientCredential {
+  id          String             @id @default(cuid())
+  client      Client             @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  clientId    String
+  company     Company?           @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  companyId   String?
+  platform    String // مفتاح المنصة (nafath, balady, …) أو OTHER
+  label       String? // اسم المنصة إن كانت «أخرى» أو وصف قصير
+  usernameEnc String? // اسم المستخدم / رقم الهوية (مشفّر)
+  secretEnc   String? // كلمة المرور (مشفّرة) — لا تُخزَّن لنفاذ
+  phoneEnc    String? // الجوال المرتبط (مشفّر) — لنفاذ وأبشر
+  hint        String? // ملاحظة غير سرية (مثلاً: صاحب الحساب)
+  createdBy   User               @relation("CredentialCreator", fields: [createdById], references: [id])
+  createdById String
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  reveals     CredentialReveal[]
+
+  @@index([clientId])
+}
+
+model CredentialReveal {
+  id           String           @id @default(cuid())
+  credential   ClientCredential @relation(fields: [credentialId], references: [id], onDelete: Cascade)
+  credentialId String
+  user         User             @relation(fields: [userId], references: [id])
+  userId       String
+  field        String // username | secret | phone
+  createdAt    DateTime         @default(now())
+
+  @@index([credentialId, createdAt])
 }
