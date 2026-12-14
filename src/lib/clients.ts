@@ -98,3 +98,8 @@ export function daysText(n: number) {
   if (n >= 3 && n <= 10) return `${n} أيام`;
   return `${n} يوماً`;
 }
+
+// الهوية الرقمية للمنشأة: الحالة والملاك
+export const COMPANY_STATUS_LABELS = { ACTIVE: "قائمة", SUSPENDED: "موقوفة", STRUCK_OFF: "مشطوبة" } as const;
+export const OWNER_KIND_LABELS = { PERSON: "شخص", COMPANY: "شركة" } as const;
+export const CURRENCIES: Record<string, string> = { SAR: "ريال سعودي", USD: "دولار أمريكي", AED: "درهم إماراتي", EUR: "يورو", GBP: "جنيه إسترليني", KWD: "دينار كويتي", QAR: "ريال قطري", BHD: "دينار بحريني", OMR: "ريال عماني", EGP: "جنيه مصري", JOD: "دينار أردني", CNY: "يوان صيني", INR: "روبية هندية" };

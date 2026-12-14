@@ -1,7 +1,7 @@
 import Link from "next/link";
 import NitaqatBadge from "@/components/ui/NitaqatBadge";
 import { notFound } from "next/navigation";
-import { Plus, Receipt } from "lucide-react";
+import { Plus } from "lucide-react";
 import ClientAlertsView from "@/components/ClientAlertsView";
 import ClientNx from "@/components/nx/ClientNx";
 import ClientAlertBanner, { ALERT_LEVEL_LABELS } from "@/components/clients/ClientAlertBanner";
@@ -19,7 +19,6 @@ import ActionForm from "@/components/ui/ActionForm";
 import Badge from "@/components/ui/Badge";
 import Collapsible from "@/components/ui/Collapsible";
 import PageHeader from "@/components/ui/PageHeader";
-import Tabs from "@/components/ui/Tabs";
 import { can, requireSection } from "@/lib/auth";
 import { getClientAlerts } from "@/lib/client-alerts";
 import { saudizationRate } from "@/lib/clients";
@@ -51,12 +50,17 @@ import { QUALITY_FIELDS, clientCheck } from "@/lib/client-quality";
 import FawziAskCard from "@/components/FawziAskCard";
 import { fawziOn } from "@/lib/fawzi-settings";
 import { clientBrief } from "../../fawzi-client-actions";
+import ClientBanner from "@/components/clients/ClientBanner";
+import ClientTabs from "@/components/clients/ClientTabs";
+import CompanyPicker from "@/components/clients/CompanyPicker";
+import IdentityTab from "@/components/clients/IdentityTab";
+import LicensesTab from "@/components/clients/LicensesTab";
 
-const TABS = ["overview", "timeline", "representatives", "companies", "documents", "contracts", "communications", "complaints", "renewals", "transactions"] as const;
+const TABS = ["overview", "basic", "identity", "licenses", "timeline", "representatives", "companies", "documents", "contracts", "communications", "complaints", "renewals", "transactions"] as const;
 
 export default async function ClientPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ tab?: string; edit?: string; done?: string; err?: string }>;
+  searchParams: Promise<{ tab?: string; edit?: string; done?: string; err?: string; co?: string; lf?: string }>;
 }) {
   const user = await requireSection("clients");
   const { id } = await params;
@@ -86,31 +90,37 @@ export default async function ClientPage({ params, searchParams }: {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="ملف العميل" crumbs={[{ label: "العملاء", href: "/clients/directory" }, { label: client.name }]}
-        actions={can(user, "accounts") && <Link href={`/accounts/statements/${client.id}`} className="btn-secondary"><Receipt size={16} /> كشف الحساب</Link>} />
+      <PageHeader title="ملف العميل" crumbs={[{ label: "العملاء", href: "/clients/directory" }, { label: client.name }]} />
       {client.archivedAt && (
         <div className="rounded-lg bg-neutral-200 p-3 text-sm text-neutral-700">
           هذا العميل مؤرشف منذ {formatDate(client.archivedAt)}، ولا يظهر في القوائم والتنبيهات.
         </div>
       )}
-      {/* رأس الملف بالتصميم الجديد (بترولي/ذهبي/مرجاني) */}
       <ClientAlertBanner client={client} />
-      <ClientNx client={client} user={user} health={health} />
+      <ClientBanner client={client} user={user} manager={client.accountManager?.name} />
 
-      <Tabs base={base} current={tab} tabs={[
-        { key: "overview", label: "نظرة عامة" },
-        { key: "timeline", label: "السجل الزمني" },
-        { key: "representatives", label: "المفوّضون", count: client._count.representatives },
-        { key: "companies", label: "الشركات", count: client.companies.length },
-        { key: "documents", label: "المستندات", count: client._count.documents },
-        { key: "contracts", label: "العقود", count: client._count.contracts },
-        { key: "communications", label: "التواصل", count: client._count.interactions },
-        { key: "complaints", label: "الشكاوى", count: client._count.complaints || undefined },
-        { key: "renewals", label: "خطة التجديدات" },
-        { key: "transactions", label: "المعاملات", count: txCount },
-      ]} />
+      <ClientTabs base={base} current={tab}
+        main={[
+          { key: "overview", label: "نظرة عامة", icon: "home" },
+          { key: "basic", label: "البيانات الأساسية", icon: "basic" },
+          { key: "identity", label: "الهوية الرقمية", icon: "identity" },
+          { key: "licenses", label: "محفظة التراخيص", icon: "licenses" },
+        ]}
+        more={[
+          { key: "transactions", label: "المعاملات", count: txCount },
+          { key: "documents", label: "المستندات", count: client._count.documents },
+          { key: "companies", label: "الشركات", count: client.companies.length },
+          { key: "representatives", label: "المفوّضون", count: client._count.representatives },
+          { key: "contracts", label: "العقود", count: client._count.contracts },
+          { key: "communications", label: "التواصل", count: client._count.interactions },
+          { key: "complaints", label: "الشكاوى", count: client._count.complaints || undefined },
+          { key: "renewals", label: "خطة التجديدات" },
+          { key: "timeline", label: "السجل الزمني" },
+        ]} />
 
-      {tab === "overview" && <Overview />}
+      {tab === "overview" && <><ClientNx client={client} user={user} health={health} /><Overview /></>}
+      {tab === "basic" && <Basic />}
+      {(tab === "identity" || tab === "licenses") && <CompanyTab />}
       {tab === "timeline" && <Timeline />}
       {tab === "representatives" && <Representatives />}
       {tab === "companies" && <Companies />}
@@ -254,18 +264,6 @@ export default async function ClientPage({ params, searchParams }: {
       clientCheck(id),
     ]);
     const sst = surveyStats(surveys.filter((x) => x.status === "ANSWERED"));
-    const info: [string, React.ReactNode][] = [
-      ["رقم الهوية / الإقامة", client!.nationalId],
-      ["الجوال", client!.phone && <span dir="ltr">{client!.phone}</span>],
-      ["جوال آخر", client!.phone2 && <span dir="ltr">{client!.phone2}</span>],
-      ["البريد", client!.email],
-      ["الجنسية", client!.nationality],
-      ["المدينة", client!.city],
-      ["المصدر", client!.source],
-      ["أحاله إلينا", client!.referredBy && <Link key="ref" href={`/clients/directory/${client!.referredBy.id}`} className="link">{client!.referredBy.name}</Link>],
-      ["التصنيفات", client!.tags.length > 0 && <span key="tg" className="flex flex-wrap gap-1">{client!.tags.map((t) => <Link key={t} href={`/clients/directory?tag=${encodeURIComponent(t)}`} className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs text-neutral-700 hover:underline"># {t}</Link>)}</span>],
-      ["تاريخ التسجيل", formatDate(client!.createdAt)],
-    ];
     return (
       <div className="space-y-6">
         {check && !check.onboardedAt && client!.status !== "LEAD" && <OnboardingCard c={check} edit={can(user, "clients", "EDIT")} />}
@@ -273,23 +271,6 @@ export default async function ClientPage({ params, searchParams }: {
           <FawziAskCard title="ملخص قبل المكالمة" label="جهّز لي ملخص العميل" busyText="فوزي يراجع المعاملات والتجديدات والتواصل…"
             hint="قبل الاتصال بالعميل أو زيارته: وضعه العام، وما تذكره له، وما تنتبه إليه." run={clientBrief.bind(null, id)} />
         )}
-        <div className="card p-5">
-          {check && check.score < 100 && (
-            <p className="mb-4 rounded-lg bg-amber-50 p-2.5 text-xs text-amber-800">
-              اكتمال البيانات {check.score}% — ينقص: {check.missing.map((k) => QUALITY_FIELDS[k]).join("، ")}
-            </p>
-          )}
-          <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {info.map(([l, v]) => <div key={l}><dt className="text-xs text-neutral-500">{l}</dt><dd className="font-medium">{v || "—"}</dd></div>)}
-          </dl>
-          {client!.referrals.length > 0 && (
-            <p className="mt-4 border-t border-neutral-100 pt-4 text-sm">
-              <b>أحال إلينا {client!.referrals.length === 1 ? "عميلاً واحداً" : client!.referrals.length === 2 ? "عميلَين" : `${client!.referrals.length} عملاء`}:</b>{" "}
-              {client!.referrals.map((x, i) => <span key={x.id}>{i > 0 && "، "}<Link href={`/clients/directory/${x.id}`} className="link">{x.name}</Link></span>)}
-            </p>
-          )}
-          {client!.notes && <p className="mt-4 text-sm text-neutral-600 whitespace-pre-line border-t border-neutral-100 pt-4">{client!.notes}</p>}
-        </div>
         <ServiceCard />
         {(deals.length > 0 || can(user, "clients", "EDIT")) && (
           <div className="card p-5 space-y-3">
@@ -329,25 +310,6 @@ export default async function ClientPage({ params, searchParams }: {
             </ul>
           </div>
         )}
-        {can(user, "clients", "EDIT") && (
-          <Collapsible label={client!.alertNote ? "تعديل التنبيه المثبّت" : "تثبيت تنبيه على العميل"}>
-            <ActionForm action={saveClientAlert} submitLabel="حفظ التنبيه" resetOnSuccess={false}>
-              <input type="hidden" name="clientId" value={id} />
-              <p className="text-xs text-neutral-500">يظهر أعلى ملف العميل وملفات شركاته ومعاملاته لكل الموظفين (مثل: «لا تبدأ أي معاملة قبل سداد المستحقات»). اتركه فارغاً لإزالته.</p>
-              <textarea name="alertNote" rows={2} maxLength={500} defaultValue={client!.alertNote ?? ""} className="input" />
-              <select name="alertLevel" defaultValue={client!.alertLevel ?? "WARNING"} className="input sm:w-60">
-                {Object.entries(ALERT_LEVEL_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-              </select>
-            </ActionForm>
-          </Collapsible>
-        )}
-        {can(user, "clients", "EDIT") && (
-          <Collapsible label="تعديل بيانات العميل">
-            <ActionForm action={updateClient} submitLabel="حفظ التعديلات" resetOnSuccess={false}>
-              <ClientFields client={client!} users={users} {...(await clientFormOptions())} />
-            </ActionForm>
-          </Collapsible>
-        )}
         {surveys.length > 0 && (
           <div className="card p-5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -369,6 +331,80 @@ export default async function ClientPage({ params, searchParams }: {
         )}
         <h2 className="text-lg font-semibold">تنبيهات العميل</h2>
         <ClientAlertsView alerts={alerts} hideClient />
+      </div>
+    );
+  }
+
+  // البيانات الأساسية: بيانات العميل وتعديلها، التنبيه المثبّت، والشركات
+  async function Basic() {
+    const check = await clientCheck(id);
+    const info: [string, React.ReactNode][] = [
+      ["رقم الهوية / الإقامة", client!.nationalId],
+      ["الجوال", client!.phone && <span dir="ltr">{client!.phone}</span>],
+      ["جوال آخر", client!.phone2 && <span dir="ltr">{client!.phone2}</span>],
+      ["البريد", client!.email],
+      ["الجنسية", client!.nationality],
+      ["المدينة", client!.city],
+      ["المصدر", client!.source],
+      ["أحاله إلينا", client!.referredBy && <Link key="ref" href={`/clients/directory/${client!.referredBy.id}`} className="link">{client!.referredBy.name}</Link>],
+      ["التصنيفات", client!.tags.length > 0 && <span key="tg" className="flex flex-wrap gap-1">{client!.tags.map((t) => <Link key={t} href={`/clients/directory?tag=${encodeURIComponent(t)}`} className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs text-neutral-700 hover:underline"># {t}</Link>)}</span>],
+      ["تاريخ التسجيل", formatDate(client!.createdAt)],
+    ];
+    return (
+      <div className="space-y-6">
+        <div className="card p-5">
+          {check && check.score < 100 && (
+            <p className="mb-4 rounded-lg bg-amber-50 p-2.5 text-xs text-amber-800">
+              اكتمال البيانات {check.score}% — ينقص: {check.missing.map((k) => QUALITY_FIELDS[k]).join("، ")}
+            </p>
+          )}
+          <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {info.map(([l, v]) => <div key={l}><dt className="text-xs text-neutral-500">{l}</dt><dd className="font-medium">{v || "—"}</dd></div>)}
+          </dl>
+          {client!.referrals.length > 0 && (
+            <p className="mt-4 border-t border-neutral-100 pt-4 text-sm">
+              <b>أحال إلينا {client!.referrals.length === 1 ? "عميلاً واحداً" : client!.referrals.length === 2 ? "عميلَين" : `${client!.referrals.length} عملاء`}:</b>{" "}
+              {client!.referrals.map((x, i) => <span key={x.id}>{i > 0 && "، "}<Link href={`/clients/directory/${x.id}`} className="link">{x.name}</Link></span>)}
+            </p>
+          )}
+          {client!.notes && <p className="mt-4 text-sm text-neutral-600 whitespace-pre-line border-t border-neutral-100 pt-4">{client!.notes}</p>}
+        </div>
+        {can(user, "clients", "EDIT") && (
+          <Collapsible label={client!.alertNote ? "تعديل التنبيه المثبّت" : "تثبيت تنبيه على العميل"}>
+            <ActionForm action={saveClientAlert} submitLabel="حفظ التنبيه" resetOnSuccess={false}>
+              <input type="hidden" name="clientId" value={id} />
+              <p className="text-xs text-neutral-500">يظهر أعلى ملف العميل وملفات شركاته ومعاملاته لكل الموظفين (مثل: «لا تبدأ أي معاملة قبل سداد المستحقات»). اتركه فارغاً لإزالته.</p>
+              <textarea name="alertNote" rows={2} maxLength={500} defaultValue={client!.alertNote ?? ""} className="input" />
+              <select name="alertLevel" defaultValue={client!.alertLevel ?? "WARNING"} className="input sm:w-60">
+                {Object.entries(ALERT_LEVEL_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+              </select>
+            </ActionForm>
+          </Collapsible>
+        )}
+        {can(user, "clients", "EDIT") && (
+          <Collapsible label="تعديل بيانات العميل">
+            <ActionForm action={updateClient} submitLabel="حفظ التعديلات" resetOnSuccess={false}>
+              <ClientFields client={client!} users={users} {...(await clientFormOptions())} />
+            </ActionForm>
+          </Collapsible>
+        )}
+        <h2 className="text-lg font-semibold">الشركات</h2>
+        <Companies />
+      </div>
+    );
+  }
+
+  // تبويبات الشركة (الهوية الرقمية، محفظة التراخيص): الشركة المختارة أو الأولى
+  async function CompanyTab() {
+    const cos = client!.companies;
+    if (!cos.length) return <p className="card p-6 text-center text-sm text-neutral-500">لا توجد شركات مسجّلة لهذا العميل. أضف شركة من «البيانات الأساسية».</p>;
+    const co = cos.find((c) => c.id === sp.co) ?? cos[0];
+    return (
+      <div className="space-y-3">
+        <CompanyPicker base={base} tab={tab} companies={cos} current={co.id} />
+        {tab === "identity"
+          ? <IdentityTab companyId={co.id} clientId={id} user={user} />
+          : <LicensesTab companyId={co.id} base={base} filter={["ok", "soon", "expired"].includes(sp.lf ?? "") ? sp.lf! : "all"} user={user} />}
       </div>
     );
   }

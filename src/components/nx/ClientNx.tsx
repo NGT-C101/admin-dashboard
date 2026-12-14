@@ -1,24 +1,19 @@
 // ملف العميل بالتصميم الجديد — نفس هوية ملف الموظف، والأرقام من المنصة حسب صلاحيات المستخدم
 import Link from "next/link";
-import { Archive, ArchiveRestore, ArrowLeft, Bell, Clock, FileBarChart, FileSignature, FileText, MessageCircle, Phone, TrendingUp, Wallet } from "lucide-react";
+import { Bell, Clock, TrendingUp, Wallet } from "lucide-react";
 import type { Client } from "@prisma/client";
-import ImageUploader from "@/components/ImageUploader";
 import ActivityLog, { type ActivityItem } from "@/components/nx/ActivityLog";
 import { Bars, Dots, Funnel, Ring, Spark } from "@/components/nx/Charts";
-import { removeClientLogo, uploadClientLogo } from "@/app/(dashboard)/clients/logo-actions";
-import { toggleArchiveClient } from "@/app/(dashboard)/clients/actions";
 import { type CurrentUser, can } from "@/lib/auth";
-import { CLIENT_STATUS_LABELS, CONTRACT_TYPE_LABELS, INTERACTION_TYPE_LABELS, daysText, whatsappLink } from "@/lib/clients";
-import { HEALTH_COLORS, HEALTH_LABELS, clientCode, logoUrl } from "@/lib/crm";
+import { CLIENT_STATUS_LABELS, CONTRACT_TYPE_LABELS, INTERACTION_TYPE_LABELS, daysText } from "@/lib/clients";
+import { HEALTH_COLORS, HEALTH_LABELS } from "@/lib/crm";
 import type { ClientStats } from "@/lib/crm-data";
 import { db } from "@/lib/db";
 import { formatDate, formatSAR, txNumber } from "@/lib/format";
-import { initials } from "@/lib/hr";
 import { quoteNumber } from "@/lib/quotes";
 import { DAY_MS, GREGORIAN_MONTHS, riyadhToday } from "@/lib/time";
 import { visibleTxWhere } from "@/lib/transactions";
 
-const WEEKDAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
 const shortDate = (d: Date) => `${d.getUTCDate()} ${GREGORIAN_MONTHS[d.getUTCMonth()]}`;
 const STAGE_TONE: Record<string, ActivityItem["tone"]> = { OPEN: "gold", DONE: "ok", CANCELLED: "bad" };
 
@@ -29,10 +24,7 @@ export default async function ClientNx({ client, user, health }: { client: C; us
   const yearStart = new Date(Date.UTC(today.getUTCFullYear(), 0, 1));
   const id = client.id;
   const base = `/clients/directory/${id}`;
-  const logo = logoUrl("client", client);
-  const wa = whatsappLink(client.phone);
   const seeTx = can(user, "requests");
-  const canEdit = can(user, "clients", "EDIT");
   const txWhere = { AND: [{ company: { clientId: id } }, visibleTxWhere(user)] };
 
   const [contract, quotes, feesYear, openTx, byEntity, contracts, txs, interactions] = await Promise.all([
@@ -77,52 +69,6 @@ export default async function ClientNx({ client, user, health }: { client: C; us
 
   return (
     <div className="nx nx-frame space-y-3">
-      <header className="nx-hero grid items-center gap-5 sm:grid-cols-[auto_1fr_auto]">
-        <div className="mx-auto sm:mx-0">
-          <div className="relative aspect-[4/5] w-36 overflow-hidden rounded-[18px] border border-white/15 bg-gradient-to-b from-[#4a3b2b] to-[#1d2a29]">
-            {logo
-              // eslint-disable-next-line @next/next/no-img-element
-              ? <img src={logo} alt={client.name} className="size-full bg-white/95 object-contain p-4 pb-12" />
-              : <span className="grid size-full place-items-center pb-8 text-[44px] font-bold text-[#e7cf95]" style={{ fontFamily: "Alexandria, sans-serif" }} aria-hidden="true">{initials(client.name)}</span>}
-            <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-2 pb-2 pt-6 text-center text-xs leading-snug">
-              <b className="block truncate text-[13px]">{client.name}</b><span dir="ltr" className="nx-num">{clientCode(client.number)}</span>
-            </span>
-          </div>
-          {canEdit && (
-            <div className="mt-2 flex justify-center gap-1">
-              <ImageUploader action={uploadClientLogo} id={client.id} has={!!logo} mode="contain" labels={["إضافة الشعار", "تغيير الشعار"]} />
-              {logo && <form action={removeClientLogo}><input type="hidden" name="id" value={client.id} /><button className="rounded-lg bg-white/90 px-2 py-1 text-xs text-rose-600 shadow hover:bg-white">حذف</button></form>}
-            </div>
-          )}
-        </div>
-        <div className="relative z-10 min-w-0 space-y-1.5 text-center sm:text-right">
-          <span className="text-[13px] font-medium text-[#e7cf95]">ملف العميل · {CLIENT_STATUS_LABELS[client.status]}{client.vip ? " · عميل مميز" : ""} · منذ {client.createdAt.getUTCFullYear()}</span>
-          <h1 className="!text-white text-[clamp(22px,3vw,32px)] font-semibold leading-tight" style={{ fontFamily: "Alexandria, var(--font-sans)" }}>{client.name}</h1>
-          <p className="text-[13px] text-[#b9cbc8]">
-            {[client.city, client.source && `المصدر: ${client.source}`].filter(Boolean).join(" · ")}
-            {client.accountManager && <> · مدير الحساب: <span className="text-[#e7cf95]">{client.accountManager.name}</span></>}
-            {client.companies.length > 0 && ` · ${client.companies.length === 1 ? "شركة واحدة" : client.companies.length === 2 ? "شركتان" : `${client.companies.length} ${client.companies.length <= 10 ? "شركات" : "شركة"}`}`}
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1.5 sm:justify-start">
-            <span className="grid size-16 place-items-center rounded-full border-[1.5px] border-white/35 text-[22px]" style={{ fontFamily: "Alexandria, sans-serif" }}>{today.getUTCDate()}</span>
-            <span className="text-[13px] leading-snug text-[#cfdcda]">{WEEKDAYS[today.getUTCDay()]}<br />{GREGORIAN_MONTHS[today.getUTCMonth()]} {today.getUTCFullYear()}</span>
-            {can(user, "requests", "EDIT") && <Link href={`/requests/all/new?clientId=${id}`} className="nx-pill-gold">معاملة جديدة <ArrowLeft size={16} /></Link>}
-            {can(user, "requests", "EDIT") && <Link href={`/requests/quotes/new?clientId=${id}`} className="nx-hero-btn" aria-label="عرض سعر جديد" title="عرض سعر جديد"><FileText size={18} /></Link>}
-            {canEdit && <Link href={`/clients/contracts/new?clientId=${id}`} className="nx-hero-btn" aria-label="عقد جديد" title="عقد جديد"><FileSignature size={18} /></Link>}
-            <Link href={`${base}/report`} className="nx-hero-btn" aria-label="التقرير الشهري" title="التقرير الشهري"><FileBarChart size={18} /></Link>
-          </div>
-        </div>
-        <div className="relative z-10 flex justify-center gap-2 sm:flex-col sm:self-start">
-          {client.phone && <a href={`tel:${client.phone}`} className="nx-hero-btn" aria-label="اتصال" title={client.phone}><Phone size={18} /></a>}
-          {wa && <a href={wa} target="_blank" rel="noopener" className="nx-hero-btn" aria-label="واتساب" title="واتساب"><MessageCircle size={18} /></a>}
-          {can(user, "clients", "MANAGE") && (
-            <form action={toggleArchiveClient}>
-              <input type="hidden" name="id" value={id} />
-              <button className="nx-hero-btn" aria-label={client.archivedAt ? "إلغاء الأرشفة" : "أرشفة"} title={client.archivedAt ? "إلغاء الأرشفة" : "أرشفة"}>{client.archivedAt ? <ArchiveRestore size={18} /> : <Archive size={18} />}</button>
-            </form>
-          )}
-        </div>
-      </header>
 
       <div className="nx-grid">
         {/* بطاقة العميل + العقد الجاري */}

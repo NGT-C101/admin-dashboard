@@ -269,7 +269,11 @@ model Company {
   nitaqat         String? // نطاق المنشأة
   saudiCount      Int? // عدد الموظفين السعوديين
   nonSaudiCount   Int? // عدد غير السعوديين
+  capital         Decimal?               @db.Decimal(16, 2) // رأس المال (ريال)
+  foundedAt       DateTime?              @db.Date // تاريخ التأسيس
+  status          CompanyStatus          @default(ACTIVE) // حالة المنشأة
   notes           String?
+  owners          CompanyOwner[]
   transactions    Transaction[]
   documents       Document[]
   contracts       Contract[]
@@ -2547,6 +2551,37 @@ enum ComplianceKind {
   VAT // شهادة ضريبة القيمة المضافة
   WAGE_PROTECTION // الالتزام بحماية الأجور
   OTHER
+}
+
+enum CompanyStatus {
+  ACTIVE // قائمة
+  SUSPENDED // موقوفة
+  STRUCK_OFF // مشطوبة
+}
+
+enum OwnerKind {
+  PERSON // شخص
+  COMPANY // شركة
+}
+
+// الشركاء والملاك وهيكل الملكية: الشركة الأم (إن وُجدت) والشركاء بنسبهم
+model CompanyOwner {
+  id          String    @id @default(cuid())
+  company     Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId   String
+  name        String
+  kind        OwnerKind @default(PERSON)
+  country     String? // الجنسية أو دولة التأسيس
+  share       Decimal   @db.Decimal(5, 2) // نسبة الملكية %
+  isParent    Boolean   @default(false) // الشركة الأم
+  capital     Decimal?  @db.Decimal(18, 2) // رأس مال الشركة الأم (اختياري)
+  currency    String    @default("SAR") // عملة رأس مال الشركة الأم
+  order       Int       @default(0)
+  notes       String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([companyId])
 }
 
 // الالتزامات النظامية للشركة: بند لكل شهادة/رخصة بتاريخها

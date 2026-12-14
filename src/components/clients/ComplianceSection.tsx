@@ -52,7 +52,7 @@ function ItemForm({ companyId, it }: { companyId: string; it?: Item }) {
       <input type="hidden" name="companyId" value={companyId} />
       <input type="hidden" name="key" value={it?.key ?? "NEW"} />
       <FieldGrid>
-        {(isNew || it?.kind === "OTHER") && <Field label="اسم البند"><input name="title" required defaultValue={it?.title} className="input" placeholder="مثال: ترخيص هيئة الغذاء والدواء" /></Field>}
+        {(isNew || it?.kind === "OTHER") && <Field label="اسم البند"><input name="title" required defaultValue={it?.title} className="input" list="compliance-titles" placeholder="مثال: ترخيص هيئة الغذاء والدواء" /><datalist id="compliance-titles"><option value="رخصة الاستثمار" /><option value="الترخيص الصناعي" /><option value="شهادة سلامة (الدفاع المدني)" /></datalist></Field>}
         <Field label={isCR ? "رقم السجل" : "الرقم"}><input name="number" dir="ltr" defaultValue={v?.number ?? ""} className="input" /></Field>
         {!isCR && <Field label="تاريخ الإصدار"><DateField name="issueDate" defaultValue={dayInput(v?.issueDate)} /></Field>}
         {(isNew || it!.expires) && <Field label="تاريخ الانتهاء"><DateField name="expiryDate" defaultValue={dayInput(v?.expiryDate)} /></Field>}

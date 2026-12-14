@@ -58,6 +58,12 @@ const companySchema = z.object({
   nitaqat: optionalText,
   saudiCount: optionalInt,
   nonSaudiCount: optionalInt,
+  // الهوية الرقمية: لا تُغيَّر إن لم يرسلها النموذج
+  capital: z.preprocess((v) => (v === undefined ? undefined : String(v).replace(/[,\s]/g, "") === "" ? null : Number(String(v).replace(/[,\s]/g, ""))),
+    z.number({ error: "رأس المال رقم" }).min(0, "رأس المال لا يكون سالباً").max(1e13, "رأس المال كبير جداً").nullable().optional()),
+  foundedAt: z.preprocess((v) => (v === undefined ? undefined : v === "" ? null : new Date(String(v))),
+    z.date({ error: "تاريخ التأسيس غير صحيح" }).nullable().optional()),
+  status: z.enum(["ACTIVE", "SUSPENDED", "STRUCK_OFF"]).optional(),
   notes: optionalText,
 });
 

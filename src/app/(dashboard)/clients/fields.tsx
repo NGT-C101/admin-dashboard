@@ -3,7 +3,7 @@ import { LOST_REASONS } from "@/lib/client-service-labels";
 import DateField from "@/components/ui/DateField";
 import type { Client, Company } from "@prisma/client";
 import { Field, FieldGrid } from "@/components/ui/Field";
-import { CLIENT_SOURCES, CLIENT_STATUS_LABELS, LEGAL_FORMS, NITAQAT_OPTIONS } from "@/lib/clients";
+import { CLIENT_SOURCES, CLIENT_STATUS_LABELS, COMPANY_STATUS_LABELS, LEGAL_FORMS, NITAQAT_OPTIONS } from "@/lib/clients";
 import { dateInputValue } from "@/lib/format";
 
 type Opt = { id: string; name: string };
@@ -123,6 +123,17 @@ export function CompanyFields({ company, clients, clientId }: {
       </Field>
       <Field label="المدينة"><input name="city" defaultValue={company?.city ?? ""} className="input" /></Field>
       <Field label="النشاط"><input name="activity" defaultValue={company?.activity ?? ""} className="input" /></Field>
+      <Field label="رأس المال (ريال)">
+        <input name="capital" inputMode="decimal" dir="ltr" defaultValue={company?.capital != null ? String(company.capital) : ""} className="input" />
+      </Field>
+      <Field label="تاريخ التأسيس">
+        <DateField name="foundedAt" defaultValue={dateInputValue(company?.foundedAt)} />
+      </Field>
+      <Field label="حالة المنشأة">
+        <select name="status" defaultValue={company?.status ?? "ACTIVE"} className="input">
+          {Object.entries(COMPANY_STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </select>
+      </Field>
 
       <SectionTitle>الأرقام الرسمية</SectionTitle>
       <Field label="رقم السجل التجاري">
