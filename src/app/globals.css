@@ -385,3 +385,63 @@ a.nx-chip:hover, button.nx-chip:hover { border-color: var(--nx-gold); color: var
 @media print {
   body[data-print-sel] tr:has(> td input[name="ids"]:not(:checked)) { display: none; }
 }
+
+/* جدول المعاملات (عرض القائمة في لوحة المتابعة): كحلي وذهبي، أيقونة ولون لكل عنوان */
+.tx-grid-card {
+  --g-bg: linear-gradient(180deg, #0f1d3a 0%, #0a1428 100%);
+  --g-line: rgba(231, 207, 149, 0.55);
+  --g-row: rgba(255, 255, 255, 0.07);
+  --g-alt: rgba(120, 150, 220, 0.045);
+  --g-hover: rgba(231, 207, 149, 0.07);
+  --g-fg: #f1f4fa; --g-muted: #c3cbdd; --g-gold: #f2c46b; --g-track: rgba(255, 255, 255, 0.12);
+  --h-no: #e7cf95; --h-title: #f1f4fa; --h-company: #5fd4e8; --h-entity: #7fb2ff; --h-stage: #b9a2ff;
+  --h-prio: #ff8fb1; --h-person: #c9d6ff; --h-pct: #6fb4ff; --h-due: #f2c46b;
+  --p-urgent: #ff7a7a; --p-high: #ff8fb1; --p-normal: #c3cbdd; --late: #ff9b7a;
+  background: var(--g-bg); border: 1px solid var(--g-line); border-radius: 20px;
+  box-shadow: 0 0 0 1px rgba(231, 207, 149, 0.08), 0 0 28px rgba(242, 196, 107, 0.16), 0 18px 40px rgba(0, 0, 0, 0.4);
+  padding: 4px 6px; color: var(--g-fg);
+}
+[data-theme="light"] .tx-grid-card {
+  --g-bg: linear-gradient(180deg, #ffffff 0%, #f4f7fd 100%);
+  --g-line: rgba(176, 132, 48, 0.55);
+  --g-row: rgba(15, 29, 58, 0.08); --g-alt: rgba(15, 29, 58, 0.025); --g-hover: rgba(176, 132, 48, 0.07);
+  --g-fg: #0f1d3a; --g-muted: #3e4a63; --g-gold: #8a5d12; --g-track: rgba(15, 29, 58, 0.1);
+  --h-no: #8a5d12; --h-title: #0f1d3a; --h-company: #0b6f82; --h-entity: #1f56b8; --h-stage: #5b3fc4;
+  --h-prio: #b0265a; --h-person: #34406a; --h-pct: #1f62c4; --h-due: #8a5d12;
+  --p-urgent: #c22020; --p-high: #b0265a; --p-normal: #3e4a63; --late: #b8441c;
+  box-shadow: 0 0 0 1px rgba(176, 132, 48, 0.1), 0 10px 26px rgba(15, 29, 58, 0.1);
+}
+.tx-grid-wrap { overflow-x: auto; }
+.tx-grid { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.tx-grid th {
+  font-family: var(--font-display); font-size: 13px; font-weight: 700; text-align: right; white-space: nowrap;
+  padding: 13px 7px; border-bottom: 1px solid var(--g-line);
+}
+.tx-grid td { padding: 10px 7px; border-bottom: 1px solid var(--g-row); white-space: nowrap; vertical-align: middle; }
+.tx-grid tbody tr:nth-child(even) { background: var(--g-alt); }
+.tx-grid tbody tr:hover { background: var(--g-hover); }
+.tx-grid tbody tr:last-child td { border-bottom: 0; }
+.tx-h-no { color: var(--h-no); } .tx-h-title { color: var(--h-title); } .tx-h-company { color: var(--h-company); }
+.tx-h-entity { color: var(--h-entity); } .tx-h-stage { color: var(--h-stage); } .tx-h-prio { color: var(--h-prio); }
+.tx-h-person { color: var(--h-person); } .tx-h-pct { color: var(--h-pct); } .tx-h-due { color: var(--h-due); }
+.tx-grid .tx-no { color: var(--g-gold); font-weight: 700; font-size: 14px; }
+.tx-grid .tx-no:hover, .tx-grid .tx-title a:hover { text-decoration: underline; }
+.tx-grid .tx-title { min-width: 8rem; max-width: 13rem; white-space: normal; line-height: 1.5; font-weight: 700; color: var(--g-fg); }
+.tx-grid .tx-company { min-width: 9rem; max-width: 12rem; white-space: normal; line-height: 1.5; font-weight: 700; color: var(--g-gold); }
+.tx-grid .tx-entity { min-width: 6.5rem; max-width: 10rem; white-space: normal; line-height: 1.5; color: var(--g-muted); font-weight: 500; }
+.tx-grid .tx-person { color: var(--g-fg); font-weight: 500; }
+.tx-stage {
+  display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border: 1px solid; border-radius: 999px;
+  font-size: 12.5px; font-weight: 700; color: var(--g-fg);
+}
+[data-theme="light"] .tx-stage { box-shadow: none !important; }
+.tx-prio { font-weight: 700; }
+.tx-prio-urgent { color: var(--p-urgent); } .tx-prio-high { color: var(--p-high); } .tx-prio-normal { color: var(--p-normal); font-weight: 500; }
+.tx-bar { display: block; height: 8px; width: 4rem; border-radius: 999px; background: var(--g-track); overflow: hidden; }
+.tx-bar > span { display: block; height: 100%; border-radius: 999px; }
+.tx-grid .tx-due { font-weight: 700; color: var(--g-gold); }
+.tx-grid .tx-due.is-late { color: var(--late); }
+@media (max-width: 640px) {
+  .tx-grid { font-size: 13px; } .tx-grid th, .tx-grid td { padding-inline: 9px; }
+  .tx-grid .tx-company { min-width: 14rem; } .tx-grid .tx-title { min-width: 11rem; } .tx-grid .tx-entity { min-width: 9rem; }
+}

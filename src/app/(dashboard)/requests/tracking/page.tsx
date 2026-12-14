@@ -1,6 +1,6 @@
 // لوحة المتابعة (Kanban): كل مرحلة عمود ومعه المكتملة حديثاً، بالسحب والإفلات على الكمبيوتر و«نقل إلى» على الجوال
 import Link from "next/link";
-import { CalendarDays, CheckCircle2, ChevronsUp, Clock, Columns3, Filter, Layers, List, Plus, Search, SignalMedium, Sparkles, Users, Zap } from "lucide-react";
+import { BarChart3, Building2, CalendarDays, CheckCircle2, ChevronsUp, ClipboardList, Clock, Columns3, FileText, Filter, Flag, Landmark, Layers, Layers3, List, Plus, Search, SignalMedium, Sparkles, UserRound, Users, Zap } from "lucide-react";
 import type { Prisma, TxPriority } from "@prisma/client";
 import EmployeeAvatar, { photoUrl } from "@/components/EmployeeAvatar";
 import GovLogo from "@/components/clients/GovLogo";
@@ -16,6 +16,7 @@ import { formatDate, txNumber } from "@/lib/format";
 import { entityGov } from "@/lib/gov-logos";
 import { initials } from "@/lib/hr";
 import { stageColor } from "@/lib/stage-colors";
+import { stageIcon } from "@/lib/stage-icons";
 import { DAY_MS, riyadhToday } from "@/lib/time";
 import { PRIORITY_LABELS, visibleTxWhere } from "@/lib/transactions";
 import { txProgress } from "@/lib/tx-tower";
@@ -29,6 +30,18 @@ const PRIO: Record<TxPriority, { cls: string; Icon: typeof Zap }> = {
   NORMAL: { cls: "border-[#338ced]/50 bg-[#338ced]/12 text-[#9cc7f5]", Icon: SignalMedium },
 };
 const DONE_DAYS = 14;
+// عناوين جدول القائمة: لكل عمود أيقونة ولون من globals.css (.tx-h-*) — الترتيب ثابت
+const HEADS = [
+  { k: "no", label: "رقم المعاملة", Icon: ClipboardList },
+  { k: "title", label: "المعاملة", Icon: FileText },
+  { k: "company", label: "الشركة", Icon: Building2 },
+  { k: "entity", label: "الجهة", Icon: Landmark },
+  { k: "stage", label: "المرحلة", Icon: Layers3 },
+  { k: "prio", label: "الأولوية", Icon: Flag },
+  { k: "person", label: "المسؤول", Icon: UserRound },
+  { k: "pct", label: "الإنجاز", Icon: BarChart3 },
+  { k: "due", label: "الموعد", Icon: CalendarDays },
+] as const;
 // المتأخرة: جارية تجاوزت موعدها وليست بانتظار العميل
 const isOverdue = (t: { dueDate: Date | null; waitingSince: Date | null; stage: { kind: string } }) => !!t.dueDate && t.stage.kind === "OPEN" && !t.waitingSince && t.dueDate < new Date();
 
@@ -233,27 +246,39 @@ export default async function TrackingPage({ searchParams }: { searchParams: Pro
       </div>
 
       {view === "list" ? (
-        <section className="nx-card">
+        <section className="tx-grid-card">
           {txs.length === 0 ? <p className="nx-muted py-8 text-center text-sm">لا توجد معاملات مطابقة.</p> : (
-            <div className="overflow-x-auto">
-              <table className="nx-table">
-                <thead><tr><th>رقم المعاملة</th><th>المعاملة</th>{!client && <th>الشركة</th>}<th>الجهة</th><th>المرحلة</th><th>الأولوية</th><th>المسؤول</th><th>الإنجاز</th><th>الموعد</th></tr></thead>
+            <div className="tx-grid-wrap">
+              <table className="tx-grid">
+                <thead>
+                  <tr>
+                    {HEADS.filter((h) => !(client && h.k === "company")).map(({ k, label, Icon }) => (
+                      <th key={k} scope="col" className={`tx-h-${k}`}><span className="inline-flex items-center gap-1"><Icon size={15} aria-hidden="true" />{label}</span></th>
+                    ))}
+                  </tr>
+                </thead>
                 <tbody>
                   {[...open, ...done].map((t) => {
                     const c = stageColor(stages.find((s) => s.id === t.stageId) ?? doneStage ?? { kind: "DONE" as const }).solid;
+                    const SIcon = stageIcon(t.stage);
                     const pct = txProgress(t, openOrders);
                     const late = t.stage.kind === "OPEN" && isOverdue(t);
                     return (
                       <tr key={t.id}>
-                        <td><Link href={`/requests/all/${t.id}`} className="nx-num hover:underline" dir="ltr">{txNumber(t.number)}</Link></td>
-                        <td className="max-w-56 truncate"><Link href={`/requests/all/${t.id}`} className="font-semibold hover:underline">{t.title}</Link></td>
-                        {!client && <td className="min-w-40 max-w-60 !whitespace-normal leading-snug nx-muted">{t.company.name}</td>}
-                        <td className="max-w-36 truncate nx-muted">{t.govEntity?.name ?? "—"}</td>
-                        <td className="whitespace-nowrap"><span className="nx-stage border" style={{ borderColor: `${c}80`, background: `${c}22` }}>{t.stage.name}</span></td>
-                        <td>{t.stage.kind === "OPEN" ? PRIORITY_LABELS[t.priority] : "—"}</td>
-                        <td>{t.assignee?.name ?? "—"}</td>
-                        <td><span className="flex items-center gap-2"><span className="nx-num w-9 text-end">{pct}%</span><span className="h-1.5 w-14 rounded-full bg-[var(--nx-line)]"><span className="block h-full rounded-full" style={{ width: `${pct}%`, background: c }} /></span></span></td>
-                        <td className={`nx-num whitespace-nowrap ${late ? "font-bold text-[#f5b48f]" : ""}`}>{t.stage.kind === "DONE" ? formatDate(t.stageChangedAt) : t.dueDate ? formatDate(t.dueDate) : "—"}</td>
+                        <td><Link href={`/requests/all/${t.id}`} className="tx-no nx-num" dir="ltr">{txNumber(t.number)}</Link></td>
+                        <td className="tx-title"><Link href={`/requests/all/${t.id}`}>{t.title}</Link></td>
+                        {!client && <td className="tx-company">{t.company.name}</td>}
+                        <td className="tx-entity">{t.govEntity?.name ?? "—"}</td>
+                        <td><span className="tx-stage" style={{ borderColor: c, background: `${c}33`, boxShadow: `0 0 12px ${c}33` }}><SIcon size={15} aria-hidden="true" style={{ color: c }} className="tx-stage-ic" />{t.stage.name}</span></td>
+                        <td className={`tx-prio tx-prio-${t.priority.toLowerCase()}`}>{t.stage.kind === "OPEN" ? PRIORITY_LABELS[t.priority] : "—"}</td>
+                        <td className="tx-person">{t.assignee?.name ?? "—"}</td>
+                        <td>
+                          <span className="flex items-center gap-2" role="img" aria-label={`نسبة الإنجاز ${pct}%`}>
+                            <span className="nx-num w-9 text-end font-semibold">{pct}%</span>
+                            <span className="tx-bar"><span style={{ width: `${Math.max(pct, pct ? 6 : 0)}%`, background: c, boxShadow: `0 0 8px ${c}99` }} /></span>
+                          </span>
+                        </td>
+                        <td className={`tx-due nx-num ${late ? "is-late" : ""}`}>{t.stage.kind === "DONE" ? formatDate(t.stageChangedAt) : t.dueDate ? formatDate(t.dueDate) : "—"}</td>
                       </tr>
                     );
                   })}
