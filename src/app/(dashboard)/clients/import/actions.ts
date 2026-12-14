@@ -9,6 +9,21 @@ import { IMPORT_COLUMNS, columnOfHeader, fixPhone, nameKey, type ImportKey, type
 const STATUS: Record<string, "ACTIVE" | "LEAD" | "INACTIVE"> = { "نشط": "ACTIVE", "محتمل": "LEAD", "عميل محتمل": "LEAD", "متوقف": "INACTIVE" };
 const MAX_ROWS = 2000;
 
+// يقبل: 2027-03-15 أو 15-03-2027 أو 15/03/2027 أو 2027/03/15 أو تاريخ Excel؛ يعيد null إن لم يُفهم
+function parseDay(v: string): Date | null {
+  const t = v.trim().replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+  if (!t) return null;
+  let m = t.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+  let y: number, mo: number, d: number;
+  if (m) { y = +m[1]; mo = +m[2]; d = +m[3]; }
+  else if ((m = t.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/))) { d = +m[1]; mo = +m[2]; y = +m[3]; if (mo > 12 && d <= 12) [d, mo] = [mo, d]; }
+  else if (/^\d{5}$/.test(t)) { const x = new Date(Date.UTC(1899, 11, 30) + +t * 86400000); return isNaN(x.getTime()) ? null : x; }
+  else return null;
+  if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+  const x = new Date(Date.UTC(y, mo - 1, d));
+  return isNaN(x.getTime()) ? null : x;
+}
+
 export type ImportState = { error?: string; report?: ImportReport } | undefined;
 
 export async function importClients(_prev: ImportState, formData: FormData): Promise<ImportState> {
@@ -43,7 +58,6 @@ export async function importClients(_prev: ImportState, formData: FormData): Pro
   if (rows.length > MAX_ROWS) return { error: `يحتوي الملف على أكثر من ${MAX_ROWS} صف. يرجى تقسيمه إلى عدة ملفات` };
 
   const report: ImportReport = { mode, rows: rows.length, newClients: 0, existingClients: 0, newCompanies: 0, errors: [], notes: [] };
-  const err = (row: number, msg: string) => report.errors.push({ row, msg });
 
   // بيانات موجودة قبل كده
   const ids = rows.map((r) => r.nationalId).filter(Boolean);
@@ -72,31 +86,37 @@ export async function importClients(_prev: ImportState, formData: FormData): Pro
   const seenCr = new Set<string>();
   const intOf = (v: string) => (v === "" ? null : Number(v));
 
+  // الاستيراد متسامح: لا يُرفض الملف بسبب صيغة خانة؛ القيمة غير الصالحة تُحفظ كما هي أو تُترك فارغة مع ملاحظة
+  const note = (row: number, msg: string) => report.notes.push({ row, msg });
   for (const r of rows) {
-    const before = report.errors.length;
-    if (r.name.length < 2) err(r.row, "اسم العميل مفقود");
-    if (r.nationalId && !/^[12]\d{9}$/.test(r.nationalId)) err(r.row, "يجب أن يتكون رقم الهوية أو الإقامة من 10 أرقام ويبدأ بـ 1 أو 2");
-    const phone = fixPhone(r.phone);
-    if (phone && !/^(05\d{8}|\+?\d{9,15})$/.test(phone)) err(r.row, "رقم الجوال غير صحيح");
-    if (r.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.email)) err(r.row, "البريد الإلكتروني غير صحيح");
-    if (r.status && !STATUS[r.status]) err(r.row, `يجب أن تكون الحالة: نشط أو محتمل أو متوقف`);
-    const managerId = r.manager ? userByName.get(nameKey(r.manager)) ?? userByName.get(r.manager.toLowerCase()) : user.id;
-    if (r.manager && !managerId) err(r.row, `الموظف "${r.manager}" غير مسجّل في المنصة. يرجى اختياره من القائمة في القالب`);
-    if (r.crNumber && !/^\d{10}$/.test(r.crNumber)) err(r.row, "يجب أن يتكون السجل التجاري من 10 أرقام");
-    if (r.unifiedNumber && !/^7\d{9}$/.test(r.unifiedNumber)) err(r.row, "يجب أن يتكون الرقم الموحد من 10 أرقام ويبدأ بـ 7");
-    if (r.vatNumber && !/^3\d{13}3$/.test(r.vatNumber)) err(r.row, "يجب أن يتكون الرقم الضريبي من 15 رقماً ويبدأ وينتهي بـ 3");
-    const nationalAddress = r.nationalAddress.replace(/\s/g, "").toUpperCase();
-    if (nationalAddress && !/^[A-Z]{4}\d{4}$/.test(nationalAddress)) err(r.row, "العنوان الوطني المختصر: 4 أحرف إنجليزية و4 أرقام (مثال: RRRD2929)");
-    if (r.buildingNumber && !/^\d{4}$/.test(r.buildingNumber)) err(r.row, "رقم المبنى 4 أرقام");
-    if (r.postalCode && !/^\d{5}$/.test(r.postalCode)) err(r.row, "الرمز البريدي 5 أرقام");
-    for (const [k, label] of [["saudiCount", "عدد السعوديين"], ["nonSaudiCount", "عدد غير السعوديين"]] as const) {
-      if (r[k] && !/^\d{1,6}$/.test(r[k])) err(r.row, `${label}: يرجى إدخال رقم صحيح`);
+    if (r.name.length < 2) {
+      if (r.companyName.length >= 2) { r.name = r.companyName; note(r.row, `اسم العميل مفقود — استُخدم اسم الشركة "${r.companyName}"`); }
+      else { note(r.row, "تم تخطي الصف: لا يوجد اسم عميل ولا اسم شركة"); continue; }
     }
-    const expiry = r.crExpiry ? new Date(r.crExpiry) : null;
-    if (expiry && isNaN(expiry.getTime())) err(r.row, "صيغة تاريخ انتهاء السجل غير صحيحة (الصيغة المطلوبة: 2027-03-15)");
-    const companyKeys = ["crNumber", "unifiedNumber", "vatNumber", "crExpiry", "legalForm", "companyCity", "activity", "nationalAddress", "streetName", "buildingNumber", "district", "postalCode", "molFileNumber", "gosiNumber", "saudiCount", "nonSaudiCount"] as const;
-    if (!r.companyName && companyKeys.some((k) => r[k])) err(r.row, "توجد بيانات شركة دون اسم الشركة");
-    if (report.errors.length > before) continue;
+    if (r.nationalId && !/^[12]\d{9}$/.test(r.nationalId)) { note(r.row, `رقم الهوية "${r.nationalId}" غير مكتمل — تُرك فارغاً`); r.nationalId = ""; }
+    const phone = fixPhone(r.phone);
+    if (phone && !/^(05\d{8}|\+?\d{9,15})$/.test(phone)) note(r.row, "رقم الجوال بصيغة غير معتادة — حُفظ كما هو");
+    if (r.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.email)) { note(r.row, `البريد "${r.email}" غير صحيح — تُرك فارغاً`); r.email = ""; }
+    if (r.status && !STATUS[r.status]) note(r.row, `الحالة "${r.status}" غير معروفة — سُجّل العميل نشطاً`);
+    let managerId = r.manager ? userByName.get(nameKey(r.manager)) ?? userByName.get(r.manager.toLowerCase()) : user.id;
+    if (r.manager && !managerId) { managerId = user.id; note(r.row, `الموظف "${r.manager}" غير مسجّل في المنصة — أُسند العميل إليك، ويمكن تغييره لاحقاً`); }
+    if (r.crNumber && !/^\d{10}$/.test(r.crNumber)) note(r.row, "السجل التجاري ليس 10 أرقام — حُفظ كما هو");
+    if (r.unifiedNumber && !/^7\d{9}$/.test(r.unifiedNumber)) note(r.row, "الرقم الموحد بصيغة غير معتادة — حُفظ كما هو");
+    if (r.vatNumber && !/^3\d{13}3$/.test(r.vatNumber)) note(r.row, "الرقم الضريبي بصيغة غير معتادة — حُفظ كما هو");
+    const nationalAddress = r.nationalAddress.replace(/\s/g, "").toUpperCase();
+    if (nationalAddress && !/^[A-Z]{4}\d{4}$/.test(nationalAddress)) note(r.row, "العنوان الوطني المختصر بصيغة غير معتادة — حُفظ كما هو");
+    if (r.buildingNumber && !/^\d{4}$/.test(r.buildingNumber)) note(r.row, "رقم المبنى ليس 4 أرقام — حُفظ كما هو");
+    if (r.postalCode && !/^\d{5}$/.test(r.postalCode)) note(r.row, "الرمز البريدي ليس 5 أرقام — حُفظ كما هو");
+    for (const [k, label] of [["saudiCount", "عدد السعوديين"], ["nonSaudiCount", "عدد غير السعوديين"]] as const) {
+      const n = r[k].replace(/[^\d]/g, "");
+      if (r[k] && n !== r[k]) note(r.row, `${label} "${r[k]}" ليس رقماً صحيحاً — ${n ? `حُفظ ${n}` : "تُرك فارغاً"}`);
+      r[k] = n.slice(0, 6);
+    }
+    const expiry = parseDay(r.crExpiry);
+    if (r.crExpiry && !expiry) note(r.row, `تاريخ انتهاء السجل "${r.crExpiry}" غير مفهوم — تُرك فارغاً`);
+    if (!r.companyName && ["crNumber", "unifiedNumber", "vatNumber", "crExpiry", "legalForm", "activity"].some((k) => r[k as ImportKey])) {
+      r.companyName = r.name; note(r.row, `بيانات شركة دون اسم — سُجّلت الشركة باسم العميل "${r.name}"`);
+    }
 
     // نفس العميل: برقم الهوية، أو بالاسم + الجوال
     const key = r.nationalId ? `id:${r.nationalId}` : `np:${r.name}|${phone}`;

@@ -52,15 +52,15 @@ export default function ImportForm() {
             <div>
               <h3 className="font-semibold text-rose-700 mb-2">الأخطاء ({r.errors.length})</h3>
               <ul className="text-sm space-y-1 max-h-72 overflow-y-auto">
-                {r.errors.map((e, i) => <li key={i} className="rounded bg-rose-50 px-3 py-1.5">صف {e.row}: {e.msg}</li>)}
+                {r.errors.map((e, i) => <li key={i} className="rounded bg-rose-50 px-3 py-1.5 text-rose-900">صف {e.row}: {e.msg}</li>)}
               </ul>
             </div>
           )}
           {r.notes.length > 0 && (
             <div>
-              <h3 className="font-semibold text-amber-700 mb-2">ملاحظات ({r.notes.length})</h3>
+              <h3 className="font-semibold text-amber-700 mb-2">ملاحظات عولجت تلقائياً ({r.notes.length}) — لا تمنع الاستيراد</h3>
               <ul className="text-sm space-y-1 max-h-72 overflow-y-auto">
-                {r.notes.map((e, i) => <li key={i} className="rounded bg-amber-50 px-3 py-1.5">صف {e.row}: {e.msg}</li>)}
+                {r.notes.map((e, i) => <li key={i} className="rounded bg-amber-50 px-3 py-1.5 text-amber-950">صف {e.row}: {e.msg}</li>)}
               </ul>
             </div>
           )}

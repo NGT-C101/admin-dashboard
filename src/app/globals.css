@@ -622,7 +622,7 @@ a.nx-chip:hover, button.nx-chip:hover { border-color: var(--nx-gold); color: var
   html:not([data-theme="light"]) .tx-zone h1 { color: #ffffff; }
   /* (البطاقات الفضية .cl-glass في قسم العملاء مستثناة: نصها داكن) */
   html:not([data-theme="light"]) .tx-zone :is(h2, h3):not(.cl-glass *) { color: #f6e2b0; }
-  html:not([data-theme="light"]) .tx-zone :is(p, li):not(.cl-glass, .cl-glass *) { color: #cfd6e3; }
+  html:not([data-theme="light"]) .tx-zone :is(p, li):not(.cl-glass, .cl-glass *, [class*="text-"]) { color: #cfd6e3; }
   html:not([data-theme="light"]) .tx-zone :is(.text-neutral-500, .text-neutral-400):not(.cl-glass *) { color: #a3adc2; }
   html:not([data-theme="light"]) .tx-zone :is(.text-neutral-600, .text-neutral-700):not(.cl-glass *) { color: #c2cad9; }
   .tx-zone .module-bar { background: linear-gradient(90deg, #f6d98b, #b8862f) !important; width: 4.5rem; }
