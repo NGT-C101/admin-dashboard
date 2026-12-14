@@ -53,7 +53,7 @@ export default function PipelineBoard({ deals: initial, canEdit }: { deals: Boar
           const list = deals.filter((d) => d.stage === s);
           const total = list.reduce((n, d) => n + (d.value ?? 0), 0);
           return (
-            <section key={s} {...zone(s, s)} className={`flex min-h-48 flex-col rounded-2xl border bg-white/[.03] transition ${over === s ? "border-gold-500 bg-gold-500/10" : "border-neutral-200"}`}>
+            <section key={s} {...zone(s, s)} className={`cl-lane flex min-h-48 flex-col rounded-2xl border bg-white/[.03] transition ${over === s ? "is-over border-gold-500 bg-gold-500/10" : "border-neutral-200"}`}>
               <header className="border-b border-neutral-200 p-3" style={{ borderTop: `3px solid ${STAGE_ACCENT[s]}`, borderRadius: "1rem 1rem 0 0" }}>
                 <div className="flex items-center gap-2">
                   <h2 className="font-semibold">{DEAL_STAGE_LABELS[s]}</h2>

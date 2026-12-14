@@ -15,7 +15,7 @@ function status(expiresAt: Date | null) {
   if (s === "expired") return { tone: "bad" as const, label: "منتهي" };
   if (s === "soon") return { tone: "warn" as const, label: "قريب الانتهاء" };
   if (s === "ok") return { tone: "ok" as const, label: "ساري" };
-  return { tone: "info" as const, label: "محدّث" };
+  return { tone: "ok" as const, label: "محدّث" };
 }
 
 export default async function DocumentsV2({ clientId, base, q = "", type = "" }: { clientId: string; base: string; q?: string; type?: string }) {
@@ -98,11 +98,11 @@ export default async function DocumentsV2({ clientId, base, q = "", type = "" }:
                     return (
                       <tr key={d.id}>
                         <td className="max-w-64"><span className="block truncate font-medium" title={name(d)}>{name(d)}</span>{d.company && <span className="cl-muted block truncate text-xs">{d.company.name}</span>}</td>
-                        <td className="whitespace-nowrap">{DOC_TYPE_LABELS[d.type]}</td>
+                        <td className="whitespace-nowrap"><span className="cl-chip cl-chip-muted !font-semibold">{DOC_TYPE_LABELS[d.type]}</span></td>
                         <td className="whitespace-nowrap">{formatDate(d.createdAt)}</td>
                         <td className="whitespace-nowrap">{d.expiresAt ? formatDate(d.expiresAt) : "—"}</td>
                         <td><Chip tone={st.tone}>{st.label}</Chip></td>
-                        <td><a href={`/api/files/${d.id}`} target="_blank" rel="noopener noreferrer" className="cl-icon-btn" aria-label={`عرض ${name(d)}`}><Eye size={16} /></a></td>
+                        <td><a href={`/api/files/${d.id}`} target="_blank" rel="noopener noreferrer" className="cl-pill" aria-label={`عرض ${name(d)}`}><Eye size={15} aria-hidden="true" /> عرض</a></td>
                       </tr>
                     );
                   })}

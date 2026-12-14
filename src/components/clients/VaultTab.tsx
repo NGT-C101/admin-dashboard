@@ -134,7 +134,7 @@ export default async function VaultTab({ clientId, base, q = "", co = "" }: { cl
         </ul>
       ) : <p className="cl-glass p-8 text-center text-sm cl-muted">{all.length ? "لا توجد بطاقات مطابقة للبحث." : "لم تُسجَّل بطاقات لهذا العميل."}</p>}
 
-      <div className="cl-glass grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-x-reverse lg:divide-[#c9a14d]/25">
+      <div className="cl-sumbar grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-x-reverse lg:divide-white/15">
         {([
           [CheckCircle2, "المنصات المفعّلة", `${active} من ${all.length}`, "bg-[#16a34a] text-white"],
           [Layers, "إجمالي البطاقات", `${all.length} ${all.length === 1 ? "بطاقة" : "بطاقات"}`, ""],
