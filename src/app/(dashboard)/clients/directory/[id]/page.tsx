@@ -53,10 +53,11 @@ import { clientBrief } from "../../fawzi-client-actions";
 import ClientBanner from "@/components/clients/ClientBanner";
 import ClientTabs from "@/components/clients/ClientTabs";
 import CompanyPicker from "@/components/clients/CompanyPicker";
+import HealthTab from "@/components/clients/HealthTab";
 import IdentityTab from "@/components/clients/IdentityTab";
 import LicensesTab from "@/components/clients/LicensesTab";
 
-const TABS = ["overview", "basic", "identity", "licenses", "timeline", "representatives", "companies", "documents", "contracts", "communications", "complaints", "renewals", "transactions"] as const;
+const TABS = ["overview", "basic", "identity", "health", "licenses", "timeline", "representatives", "companies", "documents", "contracts", "communications", "complaints", "renewals", "transactions"] as const;
 
 export default async function ClientPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
@@ -104,6 +105,7 @@ export default async function ClientPage({ params, searchParams }: {
           { key: "overview", label: "نظرة عامة", icon: "home" },
           { key: "basic", label: "البيانات الأساسية", icon: "basic" },
           { key: "identity", label: "الهوية الرقمية", icon: "identity" },
+          { key: "health", label: "صحة المنشأة", icon: "health" },
           { key: "licenses", label: "محفظة التراخيص", icon: "licenses" },
         ]}
         more={[
@@ -120,7 +122,7 @@ export default async function ClientPage({ params, searchParams }: {
 
       {tab === "overview" && <><ClientNx client={client} user={user} health={health} /><Overview /></>}
       {tab === "basic" && <Basic />}
-      {(tab === "identity" || tab === "licenses") && <CompanyTab />}
+      {(tab === "identity" || tab === "health" || tab === "licenses") && <CompanyTab />}
       {tab === "timeline" && <Timeline />}
       {tab === "representatives" && <Representatives />}
       {tab === "companies" && <Companies />}
@@ -394,7 +396,7 @@ export default async function ClientPage({ params, searchParams }: {
     );
   }
 
-  // تبويبات الشركة (الهوية الرقمية، محفظة التراخيص): الشركة المختارة أو الأولى
+  // تبويبات الشركة (الهوية الرقمية، صحة المنشأة، محفظة التراخيص): الشركة المختارة أو الأولى
   async function CompanyTab() {
     const cos = client!.companies;
     if (!cos.length) return <p className="card p-6 text-center text-sm text-neutral-500">لا توجد شركات مسجّلة لهذا العميل. أضف شركة من «البيانات الأساسية».</p>;
@@ -404,6 +406,7 @@ export default async function ClientPage({ params, searchParams }: {
         <CompanyPicker base={base} tab={tab} companies={cos} current={co.id} />
         {tab === "identity"
           ? <IdentityTab companyId={co.id} clientId={id} user={user} />
+          : tab === "health" ? <HealthTab companyId={co.id} user={user} />
           : <LicensesTab companyId={co.id} base={base} filter={["ok", "soon", "expired"].includes(sp.lf ?? "") ? sp.lf! : "all"} user={user} />}
       </div>
     );
