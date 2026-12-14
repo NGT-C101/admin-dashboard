@@ -16,6 +16,7 @@ import StageBadge from "@/components/ui/StageBadge";
 import TxPassport from "@/components/tx/TxPassport";
 import TxTabs, { type TxTabKey } from "@/components/tx/TxTabs";
 import EscalationCard from "@/components/tx/EscalationCard";
+import PathStepper from "@/components/tx/PathStepper";
 import { txCountdown } from "@/lib/tx-countdown";
 import { txProgress } from "@/lib/tx-tower";
 import { entityGov } from "@/lib/gov-logos";
@@ -37,7 +38,7 @@ import {
 import { CHECKLIST_NOTE, doneDays, durationStats, expectedFinish, govChecklist, statsFor, txRisk } from "@/lib/tx-insights";
 import { ChecklistCard, InsightCard, SimilarCard } from "@/components/TxInsights";
 import { addTransactionEvent, updateTransaction } from "../../actions";
-import { GovNotesCard, StepsCard, StuckBadge, WaitingBadge, WaitingCard } from "@/components/TxWorkflow";
+import { GovNotesCard, StuckBadge, WaitingBadge, WaitingCard } from "@/components/TxWorkflow";
 import { GOV_NOTE_KIND_LABELS, daysAr, daysSince, stageUpdateWhatsapp, stuckLevel, waitingWhatsapp } from "@/lib/tx-workflow";
 import { ChildrenCard, PaymentsCard } from "@/components/TxFinance";
 import TxReplyPicker from "@/components/TxReplyPicker";
@@ -208,7 +209,7 @@ export default async function TransactionPage({ params, searchParams }: { params
         company={{ id: tx.company.id, name: tx.company.name }} gov={{ key: entityGov(tx.govEntity?.name), name: tx.govEntity?.name ?? null }}
         dept={tx.serviceType?.department ?? null} service={tx.serviceType?.name ?? null} assignee={tx.assignee?.name ?? null} awaitingAccept={waiting}
         createdAt={tx.createdAt} dueDate={tx.dueDate} slaDays={tx.serviceType?.slaDays ?? null} fee={tx.fee != null ? Number(tx.fee) : null}
-        progress={progress} countdown={countdown}
+        progress={progress} countdown={countdown} currentStep={open ? tx.steps.find((x) => !x.doneAt)?.title ?? null : null}
         flags={(tx.confidential || (open && tx.waitingSince) || stuck > 0) ? <>
           {tx.confidential && <ConfidentialBadge />}
           {open && tx.waitingSince && <WaitingBadge since={tx.waitingSince} />}
@@ -372,8 +373,9 @@ export default async function TransactionPage({ params, searchParams }: { params
       {tab === "path" && (
         <div className="grid gap-6 lg:grid-cols-2 [&>*]:min-w-0">
           <div className="space-y-6">
+            <PathStepper txId={tx.id} steps={tx.steps} sequential={tx.sequentialSteps} createdAt={tx.createdAt} open={open}
+              canToggle={canComment} canEdit={edit} servicePathCount={tx.serviceType?.steps.length ?? 0} />
             {phases && <TxPhasesCard data={phases} />}
-            <StepsCard txId={tx.id} steps={tx.steps} canToggle={canComment} canEdit={edit} />
           </div>
           <div className="space-y-6">
             {open && <ChecklistCard items={checklist} txId={tx.id} canMark={canComment} last={lastCheck ? { at: lastCheck.createdAt, by: lastCheck.user.name } : null} />}

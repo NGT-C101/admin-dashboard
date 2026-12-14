@@ -4,6 +4,7 @@ import type { Prisma, PrismaClient } from "@prisma/client";
 import { DAY_MS, riyadhToday } from "./time";
 import { externalCommentWhatsapp } from "./transactions";
 import { fillVars } from "./tx-labels";
+import { stepDetails } from "./tx-path";
 
 // المعاملة بانتظار العميل لا تُحتسب متأخرة
 export const NOT_WAITING = { waitingSince: null } satisfies Prisma.TransactionWhereInput;
@@ -27,11 +28,15 @@ export const daysSince = (d: Date, now = Date.now()) => Math.max(0, Math.floor((
 // الموعد المستهدف من المدة المعيارية وخطوات العمل الافتراضية عند إنشاء المعاملة
 export async function serviceDefaults(db: PrismaClient, serviceTypeId: string | null | undefined, dueDate?: Date | null) {
   if (!serviceTypeId) return {};
-  const s = await db.serviceType.findUnique({ where: { id: serviceTypeId }, select: { slaDays: true, steps: true } });
+  const s = await db.serviceType.findUnique({ where: { id: serviceTypeId }, select: { slaDays: true, steps: true, stepDetails: true, sequentialSteps: true } });
   if (!s) return {};
+  const det = stepDetails(s.stepDetails);
   return {
     ...(!dueDate && s.slaDays ? { dueDate: new Date(riyadhToday().getTime() + s.slaDays * DAY_MS) } : {}),
-    ...(s.steps.length ? { steps: { create: s.steps.map((title, order) => ({ title, order })) } } : {}),
+    ...(s.steps.length ? {
+      sequentialSteps: s.sequentialSteps,
+      steps: { create: s.steps.map((title, order) => ({ title, order, description: det[order]?.d ?? null, days: det[order]?.days ?? null })) },
+    } : {}),
   };
 }
 

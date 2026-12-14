@@ -15,7 +15,7 @@ type Props = {
   client: { id: string; name: string; logo: string | null }; company: { id: string; name: string };
   gov: { key: GovKey | null; name: string | null }; dept: string | null; service: string | null;
   assignee: string | null; awaitingAccept: boolean; createdAt: Date; dueDate: Date | null; slaDays: number | null;
-  fee: number | null; progress: number; countdown: Countdown; flags: React.ReactNode; actions: React.ReactNode;
+  fee: number | null; progress: number; currentStep?: string | null; countdown: Countdown; flags: React.ReactNode; actions: React.ReactNode;
 };
 
 const PRIO_TONE = { URGENT: "text-[#ff9a9d]", HIGH: "text-[#f5b48f]", NORMAL: "text-[#9cc7f5]" } as const;
@@ -92,6 +92,7 @@ export default function TxPassport(p: Props) {
               <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-white/10">
                 <div className="h-full rounded-full bg-[repeating-linear-gradient(135deg,#00a888_0_10px,#13c39f_10px_20px)]" style={{ width: `${p.progress}%` }} />
               </div>
+              {p.currentStep && <p className="mt-1.5 truncate text-xs text-[#b8c4ce]">الخطوة الحالية: <span className="font-semibold text-[#eef2f1]">{p.currentStep}</span></p>}
             </div>
             <div className={`rounded-xl border p-3 ${cd.box}`} role="status">
               <div className="flex items-center gap-2"><cd.Icon size={20} aria-hidden="true" /><span className="text-lg font-extrabold">{p.countdown.label}</span></div>

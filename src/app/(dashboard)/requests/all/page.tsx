@@ -110,7 +110,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
       <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
         <p className="text-sm text-neutral-500">{transactions.length === 300 ? "أول 300 معاملة — استخدم الفلاتر أو التصدير للكل" : `${transactions.length} معاملة`}</p>
         <div className="flex flex-wrap gap-2">
-          <Link href="/requests/services" className="btn-secondary"><Timer size={16} /> مدد الخدمات وخطواتها</Link>
+          <Link href="/requests/services" className="btn-secondary"><Timer size={16} /> مسارات الخدمات ومددها</Link>
           <Link href="/requests/gov-notes" className="btn-secondary"><Landmark size={16} /> ملاحظات الجهات</Link>
           {can(user, "requests", "MANAGE") && <Link href="/requests/transfer" className="btn-secondary"><ArrowLeftRight size={16} /> نقل معاملات موظف</Link>}
           <Link href="/requests/review" className="btn-secondary"><UserSearch size={16} /> مراجعة معاملات الموظفين</Link>

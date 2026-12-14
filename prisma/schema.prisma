@@ -316,12 +316,14 @@ model ServiceType {
   requiredDocs DocType[]     @default([]) // مستندات العميل المطلوبة قبل بدء المعاملة
   clientPrices ClientPrice[]
 
-  slaDays      Int? // المدة المعيارية للإنجاز بالأيام (تحدد الموعد المستهدف تلقائياً)
-  department   String? // القسم الداخلي (التأسيس والاستثمار، الموارد البشرية…) لتجميع مؤشرات برج المراقبة
-  steps        String[]      @default([]) // خطوات العمل الثابتة للخدمة  txRecurring TxRecurring[]
-  txRecurrings TxRecurring[]
-  txTemplates  TxTemplate[]
-  invoiceItems InvoiceItem[]
+  slaDays         Int? // المدة المعيارية للإنجاز بالأيام (تحدد الموعد المستهدف تلقائياً)
+  department      String? // القسم الداخلي (التأسيس والاستثمار، الموارد البشرية…) لتجميع مؤشرات برج المراقبة
+  steps           String[]      @default([]) // خطوات العمل الثابتة للخدمة  txRecurring TxRecurring[]
+  stepDetails     Json          @default("[]") // تفاصيل المسار بنفس ترتيب steps: [{ d: وصف, days: مدة الخطوة }]
+  sequentialSteps Boolean       @default(true) // مسار متسلسل: لا تُنجز خطوة قبل ما قبلها
+  txRecurrings    TxRecurring[]
+  txTemplates     TxTemplate[]
+  invoiceItems    InvoiceItem[]
 
   @@unique([name, govEntityId])
   @@index([govEntityId])
@@ -411,28 +413,29 @@ model Transaction {
 
   complaints ClientComplaint[]
 
-  stageChangedAt DateTime              @default(now()) // دخول المرحلة الحالية
-  waitingSince   DateTime? // بانتظار العميل: يتوقف احتساب التأخير
-  waitingReason  String?
-  pausedDays     Int                   @default(0) // مجموع أيام الانتظار (أُضيفت للموعد)
-  steps          TxStep[]
-  govNotes       TxGovNote[]
-  parent         Transaction?          @relation("TxChildren", fields: [parentId], references: [id], onDelete: SetNull)
-  parentId       String? // معاملة أم (مثل تأسيس شركة) وتحتها الفرعيات
-  children       Transaction[]         @relation("TxChildren")
-  recurring      TxRecurring?          @relation(fields: [recurringId], references: [id], onDelete: SetNull)
-  recurringId    String? // أُنشئت تلقائياً من معاملة دورية
-  payments       TxPayment[]
-  reviews        TxReview[]
-  approvals      TxApproval[]
-  timeLogs       TxTimeLog[]
-  handovers      TxHandover[]
-  changes        TxChange[]
-  fawziLogs      TxAiLog[]
-  invoices       Invoice[]
-  expenses       Expense[]
-  journeyStages  CompanyJourneyStage[]
-  escalations    TxEscalation[]
+  stageChangedAt  DateTime              @default(now()) // دخول المرحلة الحالية
+  waitingSince    DateTime? // بانتظار العميل: يتوقف احتساب التأخير
+  waitingReason   String?
+  pausedDays      Int                   @default(0) // مجموع أيام الانتظار (أُضيفت للموعد)
+  sequentialSteps Boolean               @default(false) // مسار متسلسل (يُنسخ من الخدمة)
+  steps           TxStep[]
+  govNotes        TxGovNote[]
+  parent          Transaction?          @relation("TxChildren", fields: [parentId], references: [id], onDelete: SetNull)
+  parentId        String? // معاملة أم (مثل تأسيس شركة) وتحتها الفرعيات
+  children        Transaction[]         @relation("TxChildren")
+  recurring       TxRecurring?          @relation(fields: [recurringId], references: [id], onDelete: SetNull)
+  recurringId     String? // أُنشئت تلقائياً من معاملة دورية
+  payments        TxPayment[]
+  reviews         TxReview[]
+  approvals       TxApproval[]
+  timeLogs        TxTimeLog[]
+  handovers       TxHandover[]
+  changes         TxChange[]
+  fawziLogs       TxAiLog[]
+  invoices        Invoice[]
+  expenses        Expense[]
+  journeyStages   CompanyJourneyStage[]
+  escalations     TxEscalation[]
 
   @@index([companyId])
   @@index([stageId])
@@ -2818,6 +2821,8 @@ model TxStep {
   transactionId String
   order         Int         @default(0)
   title         String
+  description   String? // ما المطلوب في هذه الخطوة
+  days          Int? // المدة المستهدفة للخطوة بالأيام
   doneAt        DateTime?
   doneBy        User?       @relation("TxStepDoneBy", fields: [doneById], references: [id], onDelete: SetNull)
   doneById      String?

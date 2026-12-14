@@ -144,7 +144,7 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
               ))}
             </ul>
           )}
-          <p className="nx-label mt-3">النسبة = المكتملة من معاملات القسم. يُضبط القسم لكل خدمة من <Link href="/requests/services" className="nx-link">مدد الخدمات وخطواتها</Link>.</p>
+          <p className="nx-label mt-3">النسبة = المكتملة من معاملات القسم. يُضبط القسم لكل خدمة من <Link href="/requests/services" className="nx-link">مسارات الخدمات ومددها</Link>.</p>
         </section>
         <section className="nx-card">
           <h2 className="nx-h">معدل الإنجاز الشهري</h2>

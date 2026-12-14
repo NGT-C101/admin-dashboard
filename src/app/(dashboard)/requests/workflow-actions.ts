@@ -10,7 +10,8 @@ import { type FormState, firstError } from "@/lib/forms";
 import { notify } from "@/lib/notifications";
 import { text } from "@/lib/pr-form";
 import { awaitingAcceptance, canSeeTx, isParticipant, visibleTxWhere } from "@/lib/transactions";
-import { daysAr, resumeData, stageBlock } from "@/lib/tx-workflow";
+import { daysAr, resumeData, serviceDefaults, stageBlock } from "@/lib/tx-workflow";
+import { parsePath, stepToggleBlock } from "@/lib/tx-path";
 import { runRules } from "@/lib/tx-rules";
 import { logTxChanges } from "@/lib/tx-changes";
 
@@ -75,7 +76,10 @@ async function stepTx(stepId: string) {
   const user = await requireSection("requests");
   const step = await db.txStep.findUnique({
     where: { id: stepId },
-    include: { transaction: { include: { stage: { select: { kind: true } }, participants: { select: { userId: true } } } } },
+    include: { transaction: { include: {
+      stage: { select: { kind: true } }, participants: { select: { userId: true } },
+      steps: { select: { id: true, order: true, title: true, doneAt: true } },
+    } } },
   });
   if (!step || !canSeeTx(user, step.transaction)) return null;
   if (!can(user, "requests", "EDIT") && !isParticipant(user.id, step.transaction)) return null;
@@ -86,6 +90,7 @@ export async function toggleStep(fd: FormData) {
   const r = await stepTx(String(fd.get("id")));
   if (!r) return;
   const done = !r.step.doneAt;
+  if (stepToggleBlock(r.step.transaction.steps, r.step.id, r.step.transaction.sequentialSteps)) return;
   await db.txStep.update({ where: { id: r.step.id }, data: done ? { doneAt: new Date(), doneById: r.user.id } : { doneAt: null, doneById: null } });
   refresh(r.step.transactionId);
 }
@@ -95,10 +100,47 @@ export async function addStep(_prev: FormState, fd: FormData): Promise<FormState
   if (!tx) return { error: "المعاملة غير موجودة" };
   const title = String(fd.get("title") ?? "").trim().slice(0, 200);
   if (!title) return { error: "يرجى كتابة الخطوة" };
+  const description = String(fd.get("description") ?? "").trim().slice(0, 300) || null;
+  const dn = Number(fd.get("days"));
+  const days = Number.isInteger(dn) && dn >= 1 && dn <= 365 ? dn : null;
   const last = await db.txStep.findFirst({ where: { transactionId: tx.id }, orderBy: { order: "desc" }, select: { order: true } });
-  await db.txStep.create({ data: { transactionId: tx.id, title, order: (last?.order ?? -1) + 1 } });
+  await db.txStep.create({ data: { transactionId: tx.id, title, description, days, order: (last?.order ?? -1) + 1 } });
   refresh(tx.id);
   return { success: "تمت إضافة الخطوة" };
+}
+
+// تشغيل/إيقاف التسلسل الإلزامي لمسار المعاملة
+export async function toggleSequential(fd: FormData) {
+  const { tx } = await editableTx(String(fd.get("id")));
+  if (!tx) return;
+  await db.transaction.update({ where: { id: tx.id }, data: { sequentialSteps: !tx.sequentialSteps } });
+  refresh(tx.id);
+}
+
+// إعادة ترتيب خطوة (أعلى/أسفل) قبل إنجازها
+export async function moveStep(fd: FormData) {
+  const r = await stepTx(String(fd.get("id")));
+  if (!r || !can(r.user, "requests", "EDIT")) return;
+  const sorted = [...r.step.transaction.steps].sort((a, b) => a.order - b.order);
+  const i = sorted.findIndex((x) => x.id === r.step.id);
+  const j = fd.get("dir") === "up" ? i - 1 : i + 1;
+  if (i < 0 || j < 0 || j >= sorted.length || sorted[i].doneAt || sorted[j].doneAt) return;
+  sorted.splice(j, 0, sorted.splice(i, 1)[0]);
+  await db.$transaction(sorted.map((x, order) => db.txStep.update({ where: { id: x.id }, data: { order } })));
+  refresh(r.step.transactionId);
+}
+
+// نسخ مسار الخدمة إلى معاملة ليست لها خطوات
+export async function applyServicePath(fd: FormData) {
+  const { tx } = await editableTx(String(fd.get("id")));
+  if (!tx?.serviceTypeId || (await db.txStep.count({ where: { transactionId: tx.id } }))) return;
+  const { steps, sequentialSteps } = await serviceDefaults(db, tx.serviceTypeId, new Date());
+  if (!steps) return;
+  await db.$transaction([
+    db.txStep.createMany({ data: steps.create.map((x) => ({ ...x, transactionId: tx.id })) }),
+    db.transaction.update({ where: { id: tx.id }, data: { sequentialSteps: !!sequentialSteps } }),
+  ]);
+  refresh(tx.id);
 }
 
 export async function deleteStep(fd: FormData) {
@@ -232,9 +274,15 @@ export async function saveServiceWorkflow(fd: FormData) {
   const raw = String(fd.get("slaDays") ?? "").trim();
   const n = Number(raw);
   const slaDays = raw && Number.isInteger(n) && n >= 1 && n <= 365 ? n : null;
-  const steps = String(fd.get("steps") ?? "").split(/\r?\n/).map((l) => l.replace(/^[\s•\-*\d.)]+/, "").trim().slice(0, 200)).filter(Boolean).slice(0, 30);
+  const path = parsePath(String(fd.get("path") ?? "[]"));
   const department = String(fd.get("department") ?? "").trim().slice(0, 60) || null;
-  await db.serviceType.updateMany({ where: { id }, data: { slaDays, steps, department } });
+  await db.serviceType.updateMany({
+    where: { id },
+    data: {
+      slaDays, department, steps: path.map((x) => x.t), sequentialSteps: fd.get("sequential") === "on",
+      stepDetails: path.map((x) => ({ ...(x.d ? { d: x.d } : {}), ...(x.days ? { days: x.days } : {}) })),
+    },
+  });
   revalidatePath("/requests/services");
 }
 

@@ -1,9 +1,9 @@
-// بطاقات سير عمل المعاملة: بانتظار العميل، خطوات العمل، ملاحظات الجهة الحكومية
+// بطاقات سير عمل المعاملة: بانتظار العميل، ملاحظات الجهة الحكومية
 import type { GovNoteKind } from "@prisma/client";
-import { CheckSquare, Hourglass, Landmark, MessageCircle, Square, X } from "lucide-react";
+import { Hourglass, Landmark, MessageCircle } from "lucide-react";
 import ActionForm from "@/components/ui/ActionForm";
 import Badge from "@/components/ui/Badge";
-import { addGovNote, addStep, deleteStep, resolveGovNote, startWaiting, stopWaiting, toggleStep } from "@/app/(dashboard)/requests/workflow-actions";
+import { addGovNote, resolveGovNote, startWaiting, stopWaiting } from "@/app/(dashboard)/requests/workflow-actions";
 import { countAr } from "@/lib/client-service-labels";
 import { formatDate } from "@/lib/format";
 import { GOV_NOTE_KIND_LABELS, GOV_NOTE_KIND_STYLES, WAITING_REASONS, daysAr, daysSince } from "@/lib/tx-workflow";
@@ -71,49 +71,6 @@ export function WaitingCard({ txId, since, reason, pausedDays, whatsapp, canEdit
             </ActionForm>
           </details>
         </>
-      )}
-    </div>
-  );
-}
-
-type Step = { id: string; title: string; doneAt: Date | null; doneBy: { name: string } | null };
-export function StepsCard({ txId, steps, canToggle, canEdit }: { txId: string; steps: Step[]; canToggle: boolean; canEdit: boolean }) {
-  if (!steps.length && !canEdit) return null;
-  const done = steps.filter((s) => s.doneAt).length;
-  return (
-    <div className="card p-4">
-      <h2 className="flex items-center justify-between gap-2 font-semibold">
-        <span className="flex items-center gap-2"><CheckSquare size={16} /> خطوات العمل</span>
-        <StepsProgress done={done} total={steps.length} />
-      </h2>
-      {steps.length === 0 && <p className="mt-2 text-xs text-neutral-500">لا توجد خطوات. تُنسخ تلقائياً من «مدد الخدمات وخطوات العمل» عند فتح المعاملة، أو أضفها هنا.</p>}
-      <ul className="mt-2 space-y-1">
-        {steps.map((s) => (
-          <li key={s.id} className="group flex items-start gap-2 text-sm">
-            <form action={toggleStep} className="contents">
-              <input type="hidden" name="id" value={s.id} />
-              <button disabled={!canToggle} className="mt-0.5 shrink-0 text-brand-700 disabled:opacity-50" aria-label={s.doneAt ? `إلغاء إنجاز: ${s.title}` : `إنجاز: ${s.title}`}>
-                {s.doneAt ? <CheckSquare size={17} className="text-emerald-600" /> : <Square size={17} />}
-              </button>
-            </form>
-            <span className="min-w-0 flex-1">
-              <span className={s.doneAt ? "text-neutral-400 line-through" : ""}>{s.title}</span>
-              {s.doneAt && <span className="block text-[11px] text-neutral-400">{s.doneBy?.name ?? "—"} — {formatDate(s.doneAt)}</span>}
-            </span>
-            {canEdit && (
-              <form action={deleteStep}>
-                <input type="hidden" name="id" value={s.id} />
-                <button className="rounded p-0.5 text-neutral-300 hover:text-rose-600" aria-label={`حذف الخطوة: ${s.title}`}><X size={13} /></button>
-              </form>
-            )}
-          </li>
-        ))}
-      </ul>
-      {canEdit && (
-        <ActionForm action={addStep} submitLabel="إضافة" className="mt-3 flex gap-2 [&>button]:shrink-0">
-          <input type="hidden" name="id" value={txId} />
-          <input name="title" required maxLength={200} placeholder="خطوة جديدة" className="input min-w-0 flex-1" aria-label="خطوة جديدة" />
-        </ActionForm>
       )}
     </div>
   );

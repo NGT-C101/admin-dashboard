@@ -82,7 +82,7 @@ export const SECTIONS: Section[] = [
       { slug: "recurring", title: "المعاملات الدورية" },
       { slug: "gov-notes", title: "ملاحظات الجهات" },
       { slug: "replies", title: "الردود الجاهزة" },
-      { slug: "services", title: "مدد الخدمات وخطواتها" },
+      { slug: "services", title: "مسارات الخدمات ومددها" },
     ],
   },
   {

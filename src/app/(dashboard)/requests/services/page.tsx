@@ -3,16 +3,18 @@ import { can, requireSection } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { daysAr } from "@/lib/tx-workflow";
 import { saveServiceWorkflow } from "../workflow-actions";
+import PathEditor from "@/components/tx/PathEditor";
+import { servicePath } from "@/lib/tx-path";
 
 const DEPARTMENTS = ["التأسيس والاستثمار", "الخدمات الحكومية", "الموارد البشرية", "التراخيص الصناعية", "الخدمات المالية"];
 
-export const metadata = { title: "مدد الخدمات وخطوات العمل" };
+export const metadata = { title: "مسارات الخدمات ومددها" };
 
 export default async function ServicesWorkflowPage() {
   const user = await requireSection("requests");
   const manage = can(user, "requests", "MANAGE");
   const [services, entities, stats] = await Promise.all([
-    db.serviceType.findMany({ where: { active: true }, orderBy: { order: "asc" }, select: { id: true, name: true, govEntityId: true, slaDays: true, steps: true, department: true } }),
+    db.serviceType.findMany({ where: { active: true }, orderBy: { order: "asc" }, select: { id: true, name: true, govEntityId: true, slaDays: true, steps: true, stepDetails: true, sequentialSteps: true, department: true } }),
     db.govEntity.findMany({ where: { active: true }, orderBy: { order: "asc" }, select: { id: true, name: true } }),
     // متوسط مدة الإنجاز الفعلية لكل خدمة (آخر 180 يوماً) للمساعدة في ضبط المدة المعيارية
     db.$queryRaw<{ id: string; avg: number; n: bigint }[]>`
@@ -30,9 +32,9 @@ export default async function ServicesWorkflowPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="مدد الخدمات وخطوات العمل" crumbs={[{ label: "المعاملات", href: "/requests/all" }, { label: "مدد الخدمات وخطوات العمل" }]} />
+      <PageHeader title="مسارات الخدمات ومددها" crumbs={[{ label: "المعاملات", href: "/requests/all" }, { label: "مسارات الخدمات ومددها" }]} />
       <p className="text-sm text-navy-100">
-        القسم يجمع الخدمات في مؤشرات «برج المراقبة». المدة المعيارية تحدّد الموعد المستهدف تلقائياً عند فتح معاملة للخدمة دون موعد، وخطوات العمل تُنسخ إلى المعاملة كقائمة مهام يتابع الموظف إنجازها.
+        القسم يجمع الخدمات في مؤشرات «برج المراقبة». المدة المعيارية تحدّد الموعد المستهدف تلقائياً عند فتح معاملة للخدمة دون موعد، ومسار التنفيذ (خطوات بوصف ومدة لكل خطوة) يُنسخ إلى المعاملة عند فتحها، ويتابع الموظف إنجازه خطوة بخطوة.
         ({set} من {services.length} خدمة لها مدة معيارية)
       </p>
       <datalist id="dept-list">{[...new Set([...DEPARTMENTS, ...services.map((x) => x.department).filter((x): x is string => !!x)])].map((d) => <option key={d} value={d} />)}</datalist>
@@ -44,23 +46,33 @@ export default async function ServicesWorkflowPage() {
               const a = avg.get(s.id);
               return (
                 <li key={s.id} className="p-4">
-                  <form action={saveServiceWorkflow} className="grid gap-3 md:grid-cols-[minmax(0,14rem)_8rem_11rem_minmax(0,1fr)_auto] md:items-start">
+                  <form action={saveServiceWorkflow} className="space-y-3">
                     <input type="hidden" name="id" value={s.id} />
-                    <div>
-                      <p className="font-medium">{s.name}</p>
-                      {a && <p className="text-xs text-neutral-500">المتوسط الفعلي: {daysAr(a.days)} ({a.n} معاملة)</p>}
+                    <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_8rem_11rem] sm:items-start">
+                      <div>
+                        <p className="font-medium">{s.name}</p>
+                        {a && <p className="text-xs text-neutral-500">المتوسط الفعلي: {daysAr(a.days)} ({a.n} معاملة)</p>}
+                      </div>
+                      <label className="text-xs text-neutral-500">المدة (أيام)
+                        <input name="slaDays" type="number" min={1} max={365} defaultValue={s.slaDays ?? ""} disabled={!manage} className="input mt-1" aria-label={`المدة المعيارية لخدمة ${s.name}`} />
+                      </label>
+                      <label className="text-xs text-neutral-500">القسم
+                        <input name="department" list="dept-list" maxLength={60} defaultValue={s.department ?? ""} disabled={!manage} className="input mt-1" aria-label={`القسم لخدمة ${s.name}`} />
+                      </label>
                     </div>
-                    <label className="text-xs text-neutral-500">المدة (أيام)
-                      <input name="slaDays" type="number" min={1} max={365} defaultValue={s.slaDays ?? ""} disabled={!manage} className="input mt-1" aria-label={`المدة المعيارية لخدمة ${s.name}`} />
-                    </label>
-                    <label className="text-xs text-neutral-500">القسم
-                      <input name="department" list="dept-list" maxLength={60} defaultValue={s.department ?? ""} disabled={!manage} className="input mt-1" aria-label={`القسم لخدمة ${s.name}`} />
-                    </label>
-                    <label className="text-xs text-neutral-500">خطوات العمل (خطوة في كل سطر)
-                      <textarea name="steps" rows={Math.min(8, Math.max(2, s.steps.length + 1))} defaultValue={s.steps.join("\n")} disabled={!manage}
-                        className="input mt-1 text-sm" placeholder={"مثال:\nاستلام المستندات من العميل\nرفع الطلب على المنصة\nسداد الرسوم\nاستلام المخرج"} aria-label={`خطوات العمل لخدمة ${s.name}`} />
-                    </label>
-                    {manage && <button className="btn-secondary !px-3 !py-1.5 !text-xs md:mt-5">حفظ</button>}
+                    <details className="rounded-xl border border-neutral-100 p-3">
+                      <summary className="cursor-pointer select-none text-sm font-semibold">
+                        مسار التنفيذ <span className="text-xs font-normal text-neutral-500">({s.steps.length ? `${s.steps.length} خطوات${s.sequentialSteps ? "، متسلسل" : ""}` : "غير معرّف"})</span>
+                      </summary>
+                      <div className="mt-3 space-y-3">
+                        <PathEditor initial={servicePath(s)} disabled={!manage} service={s.name} />
+                        <label className="flex items-start gap-2 text-sm">
+                          <input type="checkbox" name="sequential" defaultChecked={s.sequentialSteps} disabled={!manage} className="mt-1 size-4 accent-brand-600" />
+                          <span>مسار متسلسل <span className="block text-xs text-neutral-500">لا تُنجز خطوة قبل إنجاز ما قبلها، وتظهر الخطوات اللاحقة مقفلة.</span></span>
+                        </label>
+                      </div>
+                    </details>
+                    {manage && <button className="btn-secondary !px-3 !py-1.5 !text-xs">حفظ</button>}
                   </form>
                 </li>
               );
