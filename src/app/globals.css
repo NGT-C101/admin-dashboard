@@ -387,7 +387,7 @@ a.nx-chip:hover, button.nx-chip:hover { border-color: var(--nx-gold); color: var
 }
 
 /* لوحة المتابعة — عرض القائمة: إطار كحلي داكن بلمعة ذهبية عند الزوايا، شريط أدوات وجدول مطابقان للتصميم المعتمد */
-.tx-shell, .tx-toolbar, .tx-grid-card {
+.tx-zone, .tx-shell, .tx-toolbar, .tx-grid-card {
   --t-bg: #060c1a; --t-panel: #08101f; --t-row: #0a1428; --t-row-2: #0e1a33; --t-hover: #13213f;
   --t-gold: #e9c46a; --t-gold-2: #f6d98b; --t-gold-line: rgba(233, 196, 106, 0.55); --t-gold-soft: rgba(233, 196, 106, 0.28);
   --t-line: rgba(140, 160, 200, 0.12); --t-fg: #f3f5fa; --t-muted: #d5dbe8; --t-track: #2a3347;
@@ -395,7 +395,7 @@ a.nx-chip:hover, button.nx-chip:hover { border-color: var(--nx-gold); color: var
   --h-prio: #ff6fa3; --h-person: #c7cffb; --h-pct: #4aa3ff; --h-due: #f2b84b;
   --p-urgent: #f3f5fa; --p-high: #ff6fa3; --p-normal: #aab4c8; --late: #ff9468;
 }
-[data-theme="light"] :is(.tx-shell, .tx-toolbar, .tx-grid-card) {
+[data-theme="light"] :is(.tx-zone, .tx-shell, .tx-toolbar, .tx-grid-card) {
   --t-bg: #f6f8fc; --t-panel: #ffffff; --t-row: #ffffff; --t-row-2: #f2f5fb; --t-hover: #eaf0fa;
   --t-gold: #8a5d12; --t-gold-2: #b07b1e; --t-gold-line: rgba(176, 132, 48, 0.55); --t-gold-soft: rgba(176, 132, 48, 0.18);
   --t-line: rgba(15, 29, 58, 0.09); --t-fg: #0b1530; --t-muted: #34405c; --t-track: #dde3ee;
@@ -500,3 +500,65 @@ a.nx-chip:hover, button.nx-chip:hover { border-color: var(--nx-gold); color: var
 @media (max-width: 1023.98px) {
   .tx-toolbar .tx-btn-gold { margin-inline-start: auto; position: relative; z-index: 1; }
 }
+
+/* ===== قسم المعاملات كله (.tx-zone من requests/layout.tsx): الجداول والحقول والأزرار بنفس التصميم الكحلي والذهبي ===== */
+@media screen {
+  /* إطار الجدول */
+  .tx-zone :is(.card, .overflow-x-auto, div):has(> table.table) {
+    background: var(--t-row); border: 1px solid var(--t-gold-line); border-radius: 18px;
+    box-shadow: 0 0 22px rgba(233, 196, 106, 0.12); overflow-x: auto;
+  }
+  [data-theme="light"] .tx-zone :is(.card, .overflow-x-auto, div):has(> table.table) { box-shadow: 0 8px 22px rgba(15, 29, 58, 0.08); }
+  .tx-zone table.table { color: var(--t-fg); font-size: 14px; border-collapse: collapse; }
+  .tx-zone table.table th {
+    background: var(--t-bg); color: var(--h-no); font-family: var(--font-display); font-size: 13.5px; font-weight: 700;
+    padding: 13px 10px; border-bottom: 1.5px solid var(--t-gold-line);
+  }
+  .tx-zone table.table td { border-top: 1px solid var(--t-line); padding: 11px 10px; vertical-align: middle; }
+  .tx-zone table.table tbody tr:nth-child(odd) { background: var(--t-row); }
+  .tx-zone table.table tbody tr:nth-child(even) { background: var(--t-row-2); }
+  .tx-zone table.table tbody tr:hover { background: var(--t-hover); }
+  .tx-zone table.table tfoot td { background: var(--t-bg); font-weight: 700; border-top: 1.5px solid var(--t-gold-line); }
+  .tx-zone table.table .link { color: var(--t-gold); font-weight: 700; }
+  .tx-zone table.table :is(.text-neutral-400, .text-neutral-500, .text-neutral-600, .text-neutral-700) { color: var(--t-muted); }
+  .tx-zone table.table :is(.text-neutral-800, .text-neutral-900, .text-navy-900, .text-navy-950, .text-ink) { color: var(--t-fg); }
+  /* عناوين جدول المعاملات بألوانها وأيقوناتها */
+  .tx-zone table.table th[class*="tx-h-"] { white-space: nowrap; }
+  .tx-zone table.table th.tx-h-title { color: var(--h-title); } .tx-zone table.table th.tx-h-company { color: var(--h-company); }
+  .tx-zone table.table th.tx-h-entity { color: var(--h-entity); } .tx-zone table.table th.tx-h-stage { color: var(--h-stage); }
+  .tx-zone table.table th.tx-h-person { color: var(--h-person); } .tx-zone table.table th.tx-h-due { color: var(--h-due); }
+  .tx-zone .th-ic { display: inline-block; vertical-align: -2px; margin-inline-end: 2px; }
+  .tx-zone .tx-t { font-weight: 700; color: var(--t-fg); }
+  .tx-zone .tx-co { font-weight: 800; color: var(--t-gold-2); }
+  .tx-zone td.tx-d { font-weight: 800; color: var(--h-due); }
+  .tx-zone td.tx-d.is-late { color: var(--late); }
+  /* شارة المرحلة: لون معناها + أيقونتها */
+  .tx-zone .stage-badge {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--st) 65%, transparent), color-mix(in srgb, var(--st) 36%, transparent)) !important;
+    color: #fff !important; --tw-ring-color: var(--st) !important; box-shadow: 0 0 12px color-mix(in srgb, var(--st) 33%, transparent), inset 0 0 0 1.5px var(--st);
+    font-weight: 700; font-size: 12.5px; padding: 4px 11px; gap: 5px;
+  }
+  .tx-zone .stage-badge .stage-ic { display: inline-block; }
+  [data-theme="light"] .tx-zone .stage-badge { color: #0b1530 !important; box-shadow: inset 0 0 0 1.5px var(--st); }
+
+  /* الحقول والأزرار في الوضع الداكن */
+  html:not([data-theme="light"]) .tx-zone :is(.input, select.input, input.input, textarea.input) {
+    background-color: var(--t-panel); background-image: none; border-color: var(--t-line); color: var(--t-fg); box-shadow: none;
+  }
+  html:not([data-theme="light"]) .tx-zone select.input {
+    appearance: none; -webkit-appearance: none; padding-inline-start: 2.2rem;
+    background-image: linear-gradient(45deg, transparent 50%, var(--t-gold) 50%), linear-gradient(135deg, var(--t-gold) 50%, transparent 50%);
+    background-position: left 14px center, left 9px center; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat;
+  }
+  html:not([data-theme="light"]) .tx-zone .input:focus { border-color: var(--t-gold-line); }
+  html:not([data-theme="light"]) .tx-zone .input::placeholder { color: var(--t-muted); opacity: 0.8; }
+  html:not([data-theme="light"]) .tx-zone .btn-secondary {
+    background: var(--t-panel); border-color: var(--t-line); color: var(--t-fg);
+  }
+  html:not([data-theme="light"]) .tx-zone .btn-secondary:hover { border-color: var(--t-gold-line); color: var(--t-gold-2); background: var(--t-panel); }
+  .tx-zone .btn-primary:not(.btn-danger) {
+    background-image: linear-gradient(180deg, #ffe08a 0%, #e9b949 100%); color: #1d1606; font-weight: 800;
+    box-shadow: 0 0 16px rgba(246, 200, 90, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  }
+}
+@media screen { .tx-zone table.table td:has(> .tx-co) { min-width: 12.5rem; } }

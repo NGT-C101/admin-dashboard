@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Building2, CalendarDays, ClipboardList, Layers, Layers3, Network, UserRound } from "lucide-react";
 import type { Prisma } from "@prisma/client";
 import StageBadge from "@/components/ui/StageBadge";
 import Badge from "@/components/ui/Badge";
@@ -49,8 +50,14 @@ export default function TransactionsTable({ transactions, showCompany, newIds, s
         <thead>
           <tr>
             {selectForm && <th className="w-8 print:hidden"><span className="sr-only">تحديد</span></th>}
-            <th>الرقم</th><th>المعاملة</th>{showCompany && <th>الشركة</th>}
-            <th>الجهة</th><th>المرحلة</th><th>المسؤول</th><th>الموعد</th>
+            {/* الأيقونات تظهر داخل قسم المعاملات فقط (.tx-zone .th-ic) */}
+            <th className="tx-h-no"><ClipboardList size={15} aria-hidden="true" className="th-ic hidden" /> الرقم</th>
+            <th className="tx-h-title"><Layers size={15} aria-hidden="true" className="th-ic hidden" /> المعاملة</th>
+            {showCompany && <th className="tx-h-company"><Building2 size={15} aria-hidden="true" className="th-ic hidden" /> الشركة</th>}
+            <th className="tx-h-entity"><Network size={15} aria-hidden="true" className="th-ic hidden" /> الجهة</th>
+            <th className="tx-h-stage"><Layers3 size={15} aria-hidden="true" className="th-ic hidden" /> المرحلة</th>
+            <th className="tx-h-person"><UserRound size={15} aria-hidden="true" className="th-ic hidden" /> المسؤول</th>
+            <th className="tx-h-due"><CalendarDays size={15} aria-hidden="true" className="th-ic hidden" /> الموعد</th>
           </tr>
         </thead>
         <tbody>
@@ -67,7 +74,7 @@ export default function TransactionsTable({ transactions, showCompany, newIds, s
               </td>
               <td>
                 {newIds?.has(t.id) && <span className="ml-1.5 rounded-full bg-brand-600 px-1.5 py-0.5 text-[10px] font-bold text-white align-middle">جديد</span>}
-                <Link href={`/requests/all/${t.id}`} className="hover:underline">{t.title}</Link>
+                <Link href={`/requests/all/${t.id}`} className="tx-t hover:underline">{t.title}</Link>
                 {t.confidential && <> <ConfidentialBadge /></>}
                 {isOverdue(t) && <> <OverdueBadge due={t.dueDate!} /></>}
                 {t.priority !== "NORMAL" && <> <Badge className={PRIORITY_STYLES[t.priority]}>{PRIORITY_LABELS[t.priority]}</Badge></>}
@@ -76,7 +83,7 @@ export default function TransactionsTable({ transactions, showCompany, newIds, s
               </td>
               {showCompany && (
                 <td>
-                  <Link href={`/clients/companies/${t.company.id}`} className="hover:underline">{t.company.name}</Link>
+                  <Link href={`/clients/companies/${t.company.id}`} className="tx-co hover:underline">{t.company.name}</Link>
                   <div className="text-xs text-neutral-500">{t.company.client.name}</div>
                 </td>
               )}
@@ -86,7 +93,7 @@ export default function TransactionsTable({ transactions, showCompany, newIds, s
                 {t.assignee?.name ?? <span className="text-neutral-400">غير محدد</span>}
                 {t.assignee && !t.acceptedAt && t.stage.kind === "OPEN" && <div className="text-xs text-amber-700">بانتظار الاستلام</div>}
               </td>
-              <td className={`whitespace-nowrap ${isOverdue(t) ? "text-red-600 font-semibold" : ""}`}>
+              <td className={`tx-d whitespace-nowrap ${isOverdue(t) ? "is-late text-red-600 font-semibold" : ""}`}>
                 {formatDate(t.dueDate)}
               </td>
             </tr>
