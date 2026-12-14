@@ -562,3 +562,15 @@ a.nx-chip:hover, button.nx-chip:hover { border-color: var(--nx-gold); color: var
   }
 }
 @media screen { .tx-zone table.table td:has(> .tx-co) { min-width: 12.5rem; } }
+
+/* ===== القائمة الجانبية: شريط الأيقونات ===== */
+.rail-scroll { scrollbar-width: thin; scrollbar-color: rgba(233, 196, 106, 0.25) transparent; }
+.rail-tip {
+  background: #0a1428; color: #f4f1e8; border: 1px solid rgba(233, 196, 106, 0.45);
+  border-radius: 10px; padding: 6px 12px; font-size: 13px; font-weight: 600; white-space: nowrap;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4);
+}
+.rail-fly { border-left: 1px solid rgba(233, 196, 106, 0.25); box-shadow: -18px 0 40px rgba(0, 0, 0, 0.35); }
+.rail-cell { border: 1px solid transparent; }
+.rail-cell:hover { background: rgba(255, 255, 255, 0.06); border-color: rgba(233, 196, 106, 0.25); }
+.rail-cell.is-on { background: rgba(233, 196, 106, 0.12); border-color: rgba(233, 196, 106, 0.6); }
