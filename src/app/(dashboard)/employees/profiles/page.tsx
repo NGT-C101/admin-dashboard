@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
-import { BellRing, BookUser, FileBadge, Plane, Plus, Sparkles, UserCheck } from "lucide-react";
+import { BellRing, BookUser, FileBadge, FileSpreadsheet, Plane, Plus, Sparkles, UserCheck } from "lucide-react";
 import { photoUrl } from "@/components/EmployeeAvatar";
 import { empNo } from "@/components/EmployeeCard";
 import OrgSquare from "@/components/clients/OrgSquare";
@@ -67,6 +67,7 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
         actions={<div className="flex flex-wrap gap-2">
           <Link href="/directory" className="btn-secondary"><BookUser size={16} /> دليل الموظفين</Link>
           <Link href="/employees/requests" className="btn-secondary"><FileBadge size={16} /> طلبات الموظفين{openRequests ? ` (${openRequests})` : ""}</Link>
+          {can(user, "employees", "EDIT") && <Link href="/employees/import" className="btn-secondary"><FileSpreadsheet size={16} /> استيراد من Excel</Link>}
           {can(user, "employees", "EDIT") && <Link href="/employees/profiles/new" className="btn-primary"><Plus size={16} /> إضافة موظف</Link>}
         </div>} />
 

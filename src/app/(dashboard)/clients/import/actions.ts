@@ -4,14 +4,10 @@ import { revalidatePath } from "next/cache";
 import { requireSection } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { ExcelJS, cellText } from "@/lib/excel";
-import { IMPORT_COLUMNS, columnOfHeader, type ImportKey, type ImportReport } from "@/lib/import-columns";
+import { IMPORT_COLUMNS, columnOfHeader, fixPhone, nameKey, type ImportKey, type ImportReport } from "@/lib/import-columns";
 
 const STATUS: Record<string, "ACTIVE" | "LEAD" | "INACTIVE"> = { "نشط": "ACTIVE", "محتمل": "LEAD", "عميل محتمل": "LEAD", "متوقف": "INACTIVE" };
 const MAX_ROWS = 2000;
-// مقارنة الأسماء: بدون فروق المسافات والهمزات والتاء المربوطة
-const nameKey = (s: string) => s.trim().replace(/\s+/g, " ").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي");
-// الجوال المكتوب كرقم في Excel يفقد الصفر: 551234567 ← 0551234567
-const fixPhone = (p: string) => { const v = p.replace(/[\s-]/g, ""); return /^5\d{8}$/.test(v) ? "0" + v : v; };
 
 export type ImportState = { error?: string; report?: ImportReport } | undefined;
 

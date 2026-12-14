@@ -4,6 +4,7 @@ import { CLIENT_STATUS_LABELS, CONTRACT_STATE_LABELS, CONTRACT_TYPE_LABELS, cont
 import { db } from "@/lib/db";
 import { ExcelJS, addSheet, xlsxResponse } from "@/lib/excel";
 import { buildClientImportTemplate } from "@/lib/client-import-template";
+import { buildEmployeeImportTemplate } from "@/lib/employee-import-template";
 import { findSection } from "@/lib/nav";
 import { attendanceData, monthSummary } from "@/lib/attendance";
 import { DAY_MS, currentMonthKey, monthBounds } from "@/lib/time";
@@ -13,7 +14,7 @@ const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 export async function GET(req: Request, { params }: { params: Promise<{ kind: string }> }) {
   const user = await getCurrentUser();
   const { kind } = await params;
-  const section = kind === "attendance" ? "attendance" : kind === "payroll" ? "employees" : "clients";
+  const section = kind === "attendance" ? "attendance" : kind === "payroll" || kind === "employee-template" ? "employees" : "clients";
   if (!user || !canAccess(user, findSection(section)!)) return new Response("غير مسموح", { status: 403 });
   if (kind === "payroll" && !can(user, "employees", "MANAGE")) return new Response("غير مسموح", { status: 403 });
   const wb = new ExcelJS.Workbook();
@@ -133,6 +134,12 @@ export async function GET(req: Request, { params }: { params: Promise<{ kind: st
   if (kind === "template") {
     const users = await db.user.findMany({ where: { active: true }, select: { name: true }, orderBy: { name: "asc" } });
     return xlsxResponse(buildClientImportTemplate(users.map((u) => u.name)), "نموذج-تسجيل-العملاء.xlsx");
+  }
+
+  if (kind === "employee-template") {
+    if (!can(user, "employees", "EDIT")) return new Response("غير مسموح", { status: 403 });
+    const emps = await db.employee.findMany({ where: { status: { not: "TERMINATED" } }, select: { fullName: true }, orderBy: { fullName: "asc" } });
+    return xlsxResponse(buildEmployeeImportTemplate(emps.map((e) => e.fullName)), "نموذج-تسجيل-الموظفين.xlsx");
   }
 
   return new Response("غير موجود", { status: 404 });

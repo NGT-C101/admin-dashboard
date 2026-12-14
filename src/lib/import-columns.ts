@@ -2,21 +2,21 @@
 // القالب المُنزَّل من المنصة ونموذج «تسجيل العملاء الشهريين» يستخدمان نفس العناوين.
 // aliases: عناوين القالب القديم، حتى تبقى الملفات القديمة قابلة للاستيراد.
 
-export type ImportGroup = "client" | "company" | "address" | "labor" | "extra";
-export type ImportList = "nationalities" | "cities" | "legalForms" | "sources" | "users" | "statuses";
 
+// تعريف عمود في نماذج الاستيراد (العملاء والموظفين). group: لون العنوان، و"extra" = يُقبل في الاستيراد ولا يظهر في النموذج
 export type ImportColumn = {
   key: string;
   header: string;
   required?: boolean;
-  aliases?: string[];
-  group: ImportGroup;
+  aliases?: readonly string[];
+  group: string;
   width: number;
   text?: boolean; // خانة نصية حتى لا يضيع الصفر في البداية
   date?: boolean;
   int?: boolean;
-  length?: number | [number, number]; // طول الرقم المطلوب (تنبيه في Excel)
-  list?: ImportList;
+  money?: boolean;
+  length?: number | readonly [number, number]; // طول الرقم المطلوب (تنبيه في Excel)
+  list?: string; // اسم قائمة الاختيار في ورقة «القوائم»
   hint: string; // رسالة الإرشاد عند الوقوف على الخانة
   example: string; // مثال وهمي في ورقة التعليمات
 };
@@ -60,12 +60,19 @@ export const TEMPLATE_COLUMNS = IMPORT_COLUMNS.filter((c) => c.group !== "extra"
 
 // مطابقة عنوان العمود: بدون النجمة والمسافات الزائدة
 const norm = (s: string) => s.replace(/[*]/g, "").replace(/\s+/g, " ").trim();
-export function columnOfHeader(header: string) {
+export function findColumn<C extends ImportColumn>(cols: readonly C[], header: string): C | undefined {
   const h = norm(header);
-  return IMPORT_COLUMNS.find((c) => norm(c.header) === h || ("aliases" in c && (c.aliases as readonly string[]).some((a) => norm(a) === h)));
+  return cols.find((c) => norm(c.header) === h || (c.aliases ?? []).some((a) => norm(a) === h));
 }
+export const columnOfHeader = (header: string) => findColumn(IMPORT_COLUMNS, header);
 
-export const IMPORT_GROUPS: Record<Exclude<ImportGroup, "extra">, { label: string; argb: string }> = {
+// مقارنة الأسماء: بدون فروق المسافات والهمزات والتاء المربوطة والألف المقصورة
+export const nameKey = (s: string) => s.trim().replace(/\s+/g, " ").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي");
+// الجوال المكتوب كرقم في Excel يفقد الصفر: 551234567 ← 0551234567
+export const fixPhone = (p: string) => { const v = p.replace(/[\s-]/g, ""); return /^5\d{8}$/.test(v) ? "0" + v : v; };
+
+export type ImportGroups = Record<string, { label: string; argb: string }>;
+export const IMPORT_GROUPS: ImportGroups = {
   client: { label: "بيانات العميل", argb: "FF7D0000" },
   company: { label: "بيانات الشركة", argb: "FF1F4B49" },
   address: { label: "العنوان الوطني التفصيلي", argb: "FF245955" },
