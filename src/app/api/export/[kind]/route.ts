@@ -3,7 +3,7 @@ import { can, canAccess, getCurrentUser } from "@/lib/auth";
 import { CLIENT_STATUS_LABELS, CONTRACT_STATE_LABELS, CONTRACT_TYPE_LABELS, contractState, saudizationRate } from "@/lib/clients";
 import { db } from "@/lib/db";
 import { ExcelJS, addSheet, xlsxResponse } from "@/lib/excel";
-import { IMPORT_COLUMNS } from "@/lib/import-columns";
+import { buildClientImportTemplate } from "@/lib/client-import-template";
 import { findSection } from "@/lib/nav";
 import { attendanceData, monthSummary } from "@/lib/attendance";
 import { DAY_MS, currentMonthKey, monthBounds } from "@/lib/time";
@@ -131,20 +131,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ kind: st
   }
 
   if (kind === "template") {
-    const ws = addSheet(wb, "العملاء", IMPORT_COLUMNS.map((c) => ({ header: c.header + (("required" in c && c.required) ? " *" : ""), key: c.key, width: 22 })),
-      [Object.fromEntries(IMPORT_COLUMNS.map((c) => [c.key, c.example]))]);
-    ws.getRow(2).font = { color: { argb: "FF888888" }, italic: true };
-    ws.getColumn("crExpiry").numFmt = "@";
-    addSheet(wb, "تعليمات", [{ header: "تعليمات", key: "t", width: 90 }], [
-      { t: "الصف الرمادي مثال توضيحي — احذفه أو اكتب فوقه." },
-      { t: "اسم العميل إلزامي، وبقية الأعمدة اختيارية." },
-      { t: "الحالة: نشط أو محتمل أو متوقف (إذا تُركت فارغة تُعتبر: نشط)." },
-      { t: "صيغة التاريخ: 2027-03-15" },
-      { t: "إذا كان للعميل أكثر من شركة: كرّر اسمه ورقم هويته في صف مستقل لكل شركة." },
-      { t: "العميل المسجّل مسبقاً (برقم الهوية نفسه) لن يتكرر، وستُضاف شركاته الجديدة فقط." },
-      { t: "سيتم تخطي الشركة التي سجلها التجاري مسجّل مسبقاً." },
-    ]);
-    return xlsxResponse(wb, "قالب-استيراد-العملاء.xlsx");
+    const users = await db.user.findMany({ where: { active: true }, select: { name: true }, orderBy: { name: "asc" } });
+    return xlsxResponse(buildClientImportTemplate(users.map((u) => u.name)), "نموذج-تسجيل-العملاء.xlsx");
   }
 
   return new Response("غير موجود", { status: 404 });

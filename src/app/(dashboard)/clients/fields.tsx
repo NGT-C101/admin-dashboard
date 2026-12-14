@@ -3,7 +3,7 @@ import { LOST_REASONS } from "@/lib/client-service-labels";
 import DateField from "@/components/ui/DateField";
 import type { Client, Company } from "@prisma/client";
 import { Field, FieldGrid } from "@/components/ui/Field";
-import { CLIENT_SOURCES, CLIENT_STATUS_LABELS, NITAQAT_OPTIONS } from "@/lib/clients";
+import { CLIENT_SOURCES, CLIENT_STATUS_LABELS, LEGAL_FORMS, NITAQAT_OPTIONS } from "@/lib/clients";
 import { dateInputValue } from "@/lib/format";
 
 type Opt = { id: string; name: string };
@@ -97,7 +97,6 @@ export function ClientFields({ client, users, clients = [], tagOptions = [] }: {
   );
 }
 
-const LEGAL_FORMS = ["مؤسسة فردية", "شركة ذات مسؤولية محدودة", "شركة شخص واحد", "شركة مساهمة مبسطة", "شركة مساهمة", "شركة تضامن", "فرع شركة أجنبية"];
 
 export function CompanyFields({ company, clients, clientId }: {
   company?: Company;

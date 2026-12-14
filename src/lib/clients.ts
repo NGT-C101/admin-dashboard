@@ -14,6 +14,9 @@ export const CLIENT_STATUS_STYLES: Record<ClientStatus, string> = {
 
 export const CLIENT_SOURCES = ["توصية من عميل", "وسائل التواصل الاجتماعي", "إعلان", "موقع إلكتروني", "زيارة مباشرة", "معرفة شخصية", "أخرى"];
 
+// الكيان القانوني للشركة (قائمة مقترحة، ويُقبل غيرها)
+export const LEGAL_FORMS = ["مؤسسة فردية", "شركة ذات مسؤولية محدودة", "شركة شخص واحد", "شركة مساهمة مبسطة", "شركة مساهمة", "شركة تضامن", "فرع شركة أجنبية"];
+
 export const NITAQAT_OPTIONS = ["بلاتيني", "أخضر مرتفع", "أخضر متوسط", "أخضر منخفض", "أصفر", "أحمر", "غير مصنّف"];
 
 export const CONTRACT_TYPE_LABELS: Record<ContractType, string> = {

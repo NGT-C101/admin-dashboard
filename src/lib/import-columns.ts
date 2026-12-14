@@ -1,19 +1,79 @@
 // أعمدة ملف استيراد العملاء (الترتيب مش مهم، المهم اسم العمود)
+// القالب المُنزَّل من المنصة ونموذج «تسجيل العملاء الشهريين» يستخدمان نفس العناوين.
+// aliases: عناوين القالب القديم، حتى تبقى الملفات القديمة قابلة للاستيراد.
+
+export type ImportGroup = "client" | "company" | "address" | "labor" | "extra";
+export type ImportList = "nationalities" | "cities" | "legalForms" | "sources" | "users" | "statuses";
+
+export type ImportColumn = {
+  key: string;
+  header: string;
+  required?: boolean;
+  aliases?: string[];
+  group: ImportGroup;
+  width: number;
+  text?: boolean; // خانة نصية حتى لا يضيع الصفر في البداية
+  date?: boolean;
+  int?: boolean;
+  length?: number | [number, number]; // طول الرقم المطلوب (تنبيه في Excel)
+  list?: ImportList;
+  hint: string; // رسالة الإرشاد عند الوقوف على الخانة
+  example: string; // مثال وهمي في ورقة التعليمات
+};
+
 export const IMPORT_COLUMNS = [
-  { key: "name", header: "اسم العميل", required: true, example: "عبدالله محمد العتيبي" },
-  { key: "nationalId", header: "رقم الهوية", example: "1012345678" },
-  { key: "phone", header: "الجوال", example: "0551234567" },
-  { key: "email", header: "البريد", example: "" },
-  { key: "city", header: "المدينة", example: "الرياض" },
-  { key: "status", header: "الحالة", example: "نشط" },
-  { key: "companyName", header: "اسم الشركة", example: "مصنع الرياض للبلاستيك" },
-  { key: "crNumber", header: "السجل التجاري", example: "1010123456" },
-  { key: "crExpiry", header: "انتهاء السجل", example: "2027-03-15" },
-  { key: "unifiedNumber", header: "الرقم الموحد", example: "7001234567" },
-  { key: "vatNumber", header: "الرقم الضريبي", example: "" },
-  { key: "notes", header: "ملاحظات", example: "" },
-] as const;
+  { key: "name", header: "اسم العميل", required: true, group: "client", width: 28, hint: "الاسم الكامل كما في الهوية أو الإقامة (إلزامي)", example: "عبدالله محمد العتيبي" },
+  { key: "nationalId", header: "رقم الهوية", aliases: ["رقم الهوية / الإقامة", "رقم الإقامة"], group: "client", width: 16, text: true, length: 10, hint: "رقم الهوية الوطنية أو رقم الإقامة: 10 أرقام", example: "1000000001" },
+  { key: "nationality", header: "الجنسية", group: "client", width: 14, list: "nationalities", hint: "اختر من القائمة أو اكتب الجنسية", example: "سعودي" },
+  { key: "phone", header: "الجوال", aliases: ["رقم الجوال"], group: "client", width: 15, text: true, length: [10, 13], hint: "رقم الجوال، مثال: 0551234567", example: "0500000001" },
+  { key: "email", header: "البريد", aliases: ["البريد الإلكتروني"], group: "client", width: 26, hint: "البريد الإلكتروني، مثال: name@example.com", example: "client@example.com" },
+  { key: "city", header: "المدينة", aliases: ["مدينة إقامة العميل"], group: "client", width: 14, list: "cities", hint: "مدينة إقامة العميل", example: "الرياض" },
+  { key: "manager", header: "الموظف المسؤول عن العميل", group: "client", width: 22, list: "users", hint: "اختر الموظف من القائمة (اسمه كما هو مسجّل في المنصة)", example: "اسم الموظف" },
+  { key: "source", header: "مصدر العميل (جاء عن طريق)", aliases: ["مصدر العميل"], group: "client", width: 24, list: "sources", hint: "اختر من القائمة، أو اكتب اسم الشخص أو العميل الذي أحاله", example: "توصية من عميل" },
+  { key: "companyName", header: "اسم الشركة", group: "company", width: 28, hint: "الاسم التجاري كما في السجل", example: "مؤسسة المثال للتجارة" },
+  { key: "crNumber", header: "السجل التجاري", group: "company", width: 15, text: true, length: 10, hint: "رقم السجل التجاري: 10 أرقام", example: "1010000001" },
+  { key: "crExpiry", header: "انتهاء السجل", aliases: ["تاريخ انتهاء السجل"], group: "company", width: 15, date: true, hint: "تاريخ انتهاء السجل (ميلادي)، مثال: 2027-03-15", example: "2027-03-15" },
+  { key: "legalForm", header: "نوع الكيان", aliases: ["الكيان القانوني"], group: "company", width: 24, list: "legalForms", hint: "اختر من القائمة", example: "مؤسسة فردية" },
+  { key: "companyCity", header: "مدينة تسجيل الشركة", group: "company", width: 16, list: "cities", hint: "المدينة المسجلة فيها الشركة", example: "الرياض" },
+  { key: "activity", header: "النشاط", aliases: ["النشاط الممارس"], group: "company", width: 26, hint: "النشاط الممارس في الشركة", example: "تجارة الجملة" },
+  { key: "vatNumber", header: "الرقم الضريبي", group: "company", width: 18, text: true, length: 15, hint: "15 رقماً يبدأ وينتهي بالرقم 3", example: "300000000000003" },
+  { key: "nationalAddress", header: "العنوان الوطني المختصر", group: "address", width: 16, text: true, length: 8, hint: "4 أحرف إنجليزية و4 أرقام، مثال: RRRD2929", example: "RRRD2929" },
+  { key: "streetName", header: "اسم الشارع", group: "address", width: 20, hint: "اسم الشارع", example: "طريق الملك فهد" },
+  { key: "buildingNumber", header: "رقم المبنى", group: "address", width: 11, text: true, length: 4, hint: "4 أرقام", example: "1234" },
+  { key: "district", header: "الحي", group: "address", width: 16, hint: "اسم الحي", example: "العليا" },
+  { key: "postalCode", header: "الرمز البريدي", group: "address", width: 12, text: true, length: 5, hint: "5 أرقام", example: "12211" },
+  { key: "molFileNumber", header: "رقم ملف مكتب العمل", group: "labor", width: 18, text: true, hint: "رقم المنشأة في وزارة الموارد البشرية، مثال: 7-1234567", example: "7-1234567" },
+  { key: "gosiNumber", header: "رقم الاشتراك في التأمينات", group: "labor", width: 20, text: true, hint: "رقم اشتراك المنشأة في التأمينات الاجتماعية", example: "500000001" },
+  { key: "saudiCount", header: "عدد السعوديين", group: "labor", width: 12, int: true, hint: "عدد الموظفين السعوديين", example: "3" },
+  { key: "nonSaudiCount", header: "عدد غير السعوديين", group: "labor", width: 14, int: true, hint: "عدد الموظفين غير السعوديين", example: "12" },
+  // أعمدة اختيارية إضافية (ليست في النموذج الأساسي، ويقبلها الاستيراد إن وُجدت)
+  { key: "unifiedNumber", header: "الرقم الموحد", group: "extra", width: 15, text: true, length: 10, hint: "الرقم الموحد للمنشأة: 10 أرقام يبدأ بالرقم 7", example: "7000000001" },
+  { key: "status", header: "الحالة", group: "extra", width: 12, list: "statuses", hint: "نشط أو محتمل أو متوقف (الافتراضي: نشط)", example: "نشط" },
+  { key: "tags", header: "التصنيفات", group: "extra", width: 22, hint: "افصل بينها بفاصلة، مثال: عميل شهري، قطاع مقاولات", example: "عميل شهري" },
+  { key: "notes", header: "ملاحظات", group: "extra", width: 26, hint: "أي ملاحظة عن العميل", example: "" },
+] as const satisfies readonly ImportColumn[];
+
 export type ImportKey = (typeof IMPORT_COLUMNS)[number]["key"];
+
+// الأعمدة التي يظهر بها النموذج (الإضافية تُقبل في الاستيراد لكنها لا تُضاف للقالب)
+export const TEMPLATE_COLUMNS = IMPORT_COLUMNS.filter((c) => c.group !== "extra");
+
+// مطابقة عنوان العمود: بدون النجمة والمسافات الزائدة
+const norm = (s: string) => s.replace(/[*]/g, "").replace(/\s+/g, " ").trim();
+export function columnOfHeader(header: string) {
+  const h = norm(header);
+  return IMPORT_COLUMNS.find((c) => norm(c.header) === h || ("aliases" in c && (c.aliases as readonly string[]).some((a) => norm(a) === h)));
+}
+
+export const IMPORT_GROUPS: Record<Exclude<ImportGroup, "extra">, { label: string; argb: string }> = {
+  client: { label: "بيانات العميل", argb: "FF7D0000" },
+  company: { label: "بيانات الشركة", argb: "FF1F4B49" },
+  address: { label: "العنوان الوطني التفصيلي", argb: "FF245955" },
+  labor: { label: "مكتب العمل والتأمينات", argb: "FF8F6620" },
+};
+
+export const IMPORT_NATIONALITIES = ["سعودي", "مصري", "يمني", "سوداني", "سوري", "أردني", "فلسطيني", "لبناني", "عراقي", "هندي", "باكستاني", "بنغلاديشي", "فلبيني", "إندونيسي", "نيبالي", "سريلانكي", "إثيوبي", "تركي", "مغربي", "تونسي", "جزائري", "أخرى"];
+export const IMPORT_CITIES = ["الرياض", "جدة", "مكة المكرمة", "المدينة المنورة", "الدمام", "الخبر", "الظهران", "الأحساء", "القطيف", "الجبيل", "بريدة", "عنيزة", "حائل", "تبوك", "أبها", "خميس مشيط", "جازان", "نجران", "الطائف", "الباحة", "سكاكا", "عرعر", "ينبع", "الخرج", "حفر الباطن"];
 
 export type ImportReport = {
   mode: "check" | "commit";
