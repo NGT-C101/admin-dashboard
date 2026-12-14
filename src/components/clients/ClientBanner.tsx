@@ -1,6 +1,6 @@
 // رأس ملف العميل (ثابت فوق كل التبويبات): الشعار، الاسم، الرقم، الحالة، أفق الرياض، والإجراءات السريعة
 import Link from "next/link";
-import { Archive, ArchiveRestore, ArrowLeft, FileBarChart, FileSignature, FileText, MessageCircle, Phone, Receipt } from "lucide-react";
+import { Archive, ArchiveRestore, Building2, ArrowLeft, FileBarChart, FileSignature, FileText, MessageCircle, Phone, Receipt } from "lucide-react";
 import type { Client } from "@prisma/client";
 import ImageUploader from "@/components/ImageUploader";
 import { removeClientLogo, uploadClientLogo } from "@/app/(dashboard)/clients/logo-actions";
@@ -9,7 +9,6 @@ import { type CurrentUser, can } from "@/lib/auth";
 import { BRAND } from "@/lib/brand";
 import { CLIENT_STATUS_LABELS, whatsappLink } from "@/lib/clients";
 import { clientCode, logoUrl } from "@/lib/crm";
-import { initials } from "@/lib/hr";
 
 const STATUS_TONE = { ACTIVE: "border-emerald-400/50 bg-emerald-500/15 text-emerald-300", LEAD: "border-amber-400/50 bg-amber-500/15 text-amber-200", INACTIVE: "border-white/25 bg-white/10 text-white/70" } as const;
 
@@ -19,21 +18,21 @@ export default function ClientBanner({ client, user, manager }: { client: Client
   const wa = whatsappLink(client.phone);
   const canEdit = can(user, "clients", "EDIT");
   return (
-    <header className="nx relative overflow-hidden rounded-[22px] border border-[#c9a45c]/30 bg-[#0d1b2a] text-[#eef2f1] shadow-[0_14px_40px_rgba(0,0,0,0.35)]">
+    <header className="nx relative overflow-hidden rounded-[22px] border border-[#c9a45c]/30 bg-[#0b1530] text-[#eef2f1] shadow-[0_14px_40px_rgba(0,0,0,0.35)]">
       {/* أفق الرياض على اليسار يذوب في الخلفية */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={BRAND.skyline} alt="" aria-hidden="true"
         className="pointer-events-none absolute inset-y-0 left-0 h-full w-full object-cover object-left-bottom opacity-90 sm:w-[58%] [mask-image:linear-gradient(to_left,transparent,black_45%)]" />
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-l from-[#0d1b2a] via-[#0d1b2a]/85 to-[#0d1b2a]/10" />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-l from-[#0b1530] via-[#0b1530]/85 to-[#0b1530]/10" />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-l from-transparent via-[#e7cf95] to-transparent" />
 
       <div className="relative flex flex-wrap items-center gap-4 p-4 sm:p-5">
         <div className="flex flex-col items-center gap-1.5">
-          <div className="grid size-20 place-items-center overflow-hidden rounded-2xl border border-[#c9a45c]/60 bg-gradient-to-b from-[#1b2c40] to-[#0f1e2e] shadow-[0_0_0_4px_rgba(201,164,92,0.08)] sm:size-24">
+          <div className="grid size-20 place-items-center overflow-hidden rounded-2xl border border-[#e7cf95]/70 bg-gradient-to-b from-[#1a2747] to-[#0c1630] shadow-[0_0_0_4px_rgba(201,164,92,0.08)] sm:size-24">
             {logo
               // eslint-disable-next-line @next/next/no-img-element
               ? <img src={logo} alt={client.name} className="size-full bg-white object-contain p-2" />
-              : <span className="text-[30px] font-bold text-[#e7cf95]" style={{ fontFamily: "Alexandria, sans-serif" }} aria-hidden="true">{initials(client.name)}</span>}
+              : <Building2 size={44} strokeWidth={1.5} className="text-[#e7cf95]" aria-label={client.name} />}
           </div>
           {canEdit && (
             <div className="flex gap-1">

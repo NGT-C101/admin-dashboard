@@ -1,38 +1,53 @@
-// تبويبات ملف العميل بالأيقونات: الأساسية ظاهرة، والباقي تحت «المزيد»
+// تبويبات ملف العميل بالأيقونات (هوية قسم العملاء): الأساسية ظاهرة، والباقي تحت «المزيد»
 import Link from "next/link";
-import { Archive, BadgeCheck, ChevronDown, Fingerprint, HeartPulse, Home, IdCard, Lightbulb, MoreHorizontal, Route, Wallet } from "lucide-react";
+import TabScroll from "./v2/TabScroll";
+import {
+  Archive, ArrowLeftRight, BadgeCheck, Building2, ChevronDown, FileText, FolderOpen, HeartPulse, Home, IdCard, Layers,
+  Lightbulb, MessageSquareText, MoreHorizontal, Route, BriefcaseBusiness, Wallet,
+} from "lucide-react";
 
-export type ClientTab = { key: string; label: string; count?: number; icon?: "home" | "basic" | "identity" | "health" | "licenses" | "journey" | "archive" | "finance" | "advisor" };
-const ICONS = { home: Home, basic: IdCard, identity: Fingerprint, health: HeartPulse, licenses: BadgeCheck, journey: Route, archive: Archive, finance: Wallet, advisor: Lightbulb } as const;
+const ICONS = {
+  home: Home, basic: FileText, identity: IdCard, health: HeartPulse, licenses: BadgeCheck, journey: Route, archive: Archive, finance: Wallet,
+  advisor: Lightbulb, vault: Layers, documents: FolderOpen, transactions: ArrowLeftRight, projects: BriefcaseBusiness, notes: MessageSquareText, companies: Building2,
+} as const;
+export type ClientTab = { key: string; label: string; count?: number; icon?: keyof typeof ICONS };
 
-export default function ClientTabs({ base, current, main, more }: { base: string; current: string; main: ClientTab[]; more: ClientTab[] }) {
-  const href = (k: string) => (k === main[0].key ? base : `${base}?tab=${k}`);
+export default function ClientTabs({ base, current, main, more, home = "overview" }: { base: string; current: string; main: ClientTab[]; more: ClientTab[]; home?: string }) {
+  const href = (k: string) => (k === home ? base : `${base}?tab=${k}`);
   const inMore = more.find((t) => t.key === current);
   return (
-    <nav className="relative flex flex-wrap items-center gap-1 rounded-2xl border border-[#c9a45c]/20 bg-[#0f1f30] p-1.5" aria-label="أقسام ملف العميل">
-      {main.map((t) => {
-        const Icon = t.icon ? ICONS[t.icon] : null;
-        const on = t.key === current;
-        return (
-          <Link key={t.key} href={href(t.key)} scroll={false} aria-current={on ? "page" : undefined}
-            className={`flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm transition ${on ? "bg-gradient-to-b from-[#3a3020] to-[#2a2316] font-semibold text-[#f3dfa6] shadow-[inset_0_-2px_0_#c9a45c]" : "text-[#c8d3dc] hover:bg-white/5 hover:text-white"}`}>
-            {Icon && <Icon size={16} aria-hidden="true" />}{t.label}
-            {t.count !== undefined && <span className="rounded-full bg-white/10 px-1.5 text-[11px] tabular-nums">{t.count}</span>}
-          </Link>
-        );
-      })}
-      <details className="group relative">
-        <summary className={`flex cursor-pointer list-none items-center gap-1.5 rounded-xl px-3 py-2 text-sm ${inMore ? "bg-gradient-to-b from-[#3a3020] to-[#2a2316] font-semibold text-[#f3dfa6] shadow-[inset_0_-2px_0_#c9a45c]" : "text-[#c8d3dc] hover:bg-white/5"}`}>
-          <MoreHorizontal size={16} aria-hidden="true" />{inMore ? inMore.label : "المزيد"}<ChevronDown size={14} className="transition group-open:rotate-180" aria-hidden="true" />
-        </summary>
-        <div className="absolute start-0 z-30 mt-1 w-56 rounded-xl border border-[#c9a45c]/25 bg-[#13263a] p-1 shadow-2xl">
-          {more.map((t) => (
-            <Link key={t.key} href={href(t.key)} scroll={false} className={`flex items-center justify-between rounded-lg px-3 py-2 text-sm ${t.key === current ? "bg-white/10 text-[#f3dfa6]" : "text-[#dbe4ea] hover:bg-white/5"}`}>
-              {t.label}{t.count !== undefined && <span className="rounded-full bg-white/10 px-1.5 text-[11px] tabular-nums">{t.count}</span>}
+    <div className="relative">
+      <TabScroll current={current} />
+      <nav className="cl-tabs" aria-label="أقسام ملف العميل">
+        {main.map((t) => {
+          const Icon = t.icon ? ICONS[t.icon] : null;
+          const on = t.key === current;
+          return (
+            <Link key={t.key} href={href(t.key)} scroll={false} aria-current={on ? "page" : undefined} className={`cl-tab ${on ? "is-on" : ""}`}>
+              {Icon && <Icon size={19} strokeWidth={1.8} aria-hidden="true" />}{t.label}
+              {t.count !== undefined && <span className="cl-count nx-num">{t.count}</span>}
             </Link>
-          ))}
-        </div>
-      </details>
-    </nav>
+          );
+        })}
+        {more.length > 0 && (
+          <details className="group static">
+            <summary className={`cl-tab cursor-pointer list-none ${inMore ? "is-on" : ""}`}>
+              <MoreHorizontal size={19} aria-hidden="true" />{inMore ? inMore.label : "المزيد"}<ChevronDown size={14} className="transition group-open:rotate-180" aria-hidden="true" />
+            </summary>
+            <div className="absolute end-0 z-30 mt-1 w-60 rounded-xl border border-[#c9a45c]/25 bg-[#101d38] p-1 shadow-2xl">
+              {more.map((t) => {
+                const Icon = t.icon ? ICONS[t.icon] : null;
+                return (
+                  <Link key={t.key} href={href(t.key)} scroll={false} className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm ${t.key === current ? "bg-white/10 text-[#f3dfa6]" : "text-[#dbe4ea] hover:bg-white/5"}`}>
+                    {Icon && <Icon size={16} aria-hidden="true" />}<span className="flex-1">{t.label}</span>
+                    {t.count !== undefined && <span className="rounded-full bg-white/10 px-1.5 text-[11px] tabular-nums">{t.count}</span>}
+                  </Link>
+                );
+              })}
+            </div>
+          </details>
+        )}
+      </nav>
+    </div>
   );
 }

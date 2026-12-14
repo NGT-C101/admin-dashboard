@@ -18,7 +18,6 @@ import TransactionsTable, { TX_INCLUDE } from "@/components/TransactionsTable";
 import ActionForm from "@/components/ui/ActionForm";
 import Badge from "@/components/ui/Badge";
 import Collapsible from "@/components/ui/Collapsible";
-import PageHeader from "@/components/ui/PageHeader";
 import { can, requireSection } from "@/lib/auth";
 import { getClientAlerts } from "@/lib/client-alerts";
 import { saudizationRate } from "@/lib/clients";
@@ -61,17 +60,24 @@ import HealthTab from "@/components/clients/HealthTab";
 import JourneyTab from "@/components/clients/JourneyTab";
 import IdentityTab from "@/components/clients/IdentityTab";
 import LicensesTab from "@/components/clients/LicensesTab";
+import OverviewTop from "@/components/clients/v2/OverviewTop";
+import IdentityHero from "@/components/clients/v2/IdentityHero";
+import DocumentsV2 from "@/components/clients/v2/DocumentsV2";
+import ProjectsV2 from "@/components/clients/v2/ProjectsV2";
+import { Glass, SectionHead } from "@/components/clients/v2/ui";
+import { ArrowLeftRight, ChevronLeft, FileText, MessageSquareText } from "lucide-react";
 
-const TABS = ["overview", "basic", "identity", "health", "licenses", "journey", "archive", "finance", "advisor", "vault", "timeline", "representatives", "companies", "documents", "contracts", "communications", "complaints", "renewals", "transactions"] as const;
+const TABS = ["overview", "basic", "identity", "health", "licenses", "journey", "archive", "finance", "advisor", "vault", "timeline", "representatives", "companies", "documents", "contracts", "communications", "complaints", "renewals", "transactions", "projects", "notes"] as const;
 
 export default async function ClientPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ tab?: string; edit?: string; done?: string; err?: string; co?: string; lf?: string; aq?: string; ac?: string }>;
+  searchParams: Promise<{ tab?: string; edit?: string; done?: string; err?: string; co?: string; lf?: string; aq?: string; ac?: string; vq?: string; vc?: string; dq?: string; dt?: string; pq?: string }>;
 }) {
   const user = await requireSection("clients");
   const { id } = await params;
   const sp = await searchParams;
-  const tab = (TABS as readonly string[]).includes(sp.tab ?? "") ? sp.tab! : "overview";
+  const asked = sp.tab === "communications" ? "notes" : sp.tab ?? "";
+  const tab = (TABS as readonly string[]).includes(asked) ? asked : "overview";
 
   const client = await db.client.findUnique({
     where: { id },
@@ -96,7 +102,11 @@ export default async function ClientPage({ params, searchParams }: {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="ملف العميل" crumbs={[{ label: "العملاء", href: "/clients/directory" }, { label: client.name }]} />
+      <nav aria-label="مسار الصفحة" className="flex items-center gap-1.5 text-sm text-[var(--cl-sub)]">
+        <Link href="/clients/directory" className="hover:underline">العملاء</Link>
+        <ChevronLeft size={14} aria-hidden="true" />
+        <span className="truncate">{client.name}</span>
+      </nav>
       {client.archivedAt && (
         <div className="rounded-lg bg-neutral-200 p-3 text-sm text-neutral-700">
           هذا العميل مؤرشف منذ {formatDate(client.archivedAt)}، ولا يظهر في القوائم والتنبيهات.
@@ -107,42 +117,44 @@ export default async function ClientPage({ params, searchParams }: {
 
       <ClientTabs base={base} current={tab}
         main={[
+          { key: "identity", label: "الهوية الرقمية", icon: "identity" },
           { key: "overview", label: "نظرة عامة", icon: "home" },
           { key: "basic", label: "البيانات الأساسية", icon: "basic" },
-          { key: "identity", label: "الهوية الرقمية", icon: "identity" },
+          ...(can(user, "clients", "MANAGE") ? [{ key: "vault", label: "بطاقات العميل", icon: "vault" as const }] : []),
+          { key: "documents", label: "المستندات", icon: "documents" },
+          { key: "transactions", label: "المعاملات", icon: "transactions", count: txCount },
+          { key: "projects", label: "المشاريع", icon: "projects" },
+          { key: "notes", label: "الملاحظات", icon: "notes", count: client._count.interactions || undefined },
+        ]}
+        more={[
+          { key: "companies", label: "الشركات", icon: "companies", count: client.companies.length },
           { key: "health", label: "صحة المنشأة", icon: "health" },
           { key: "licenses", label: "محفظة التراخيص", icon: "licenses" },
           { key: "journey", label: "رحلة المستثمر", icon: "journey" },
           { key: "archive", label: "الأرشيف", icon: "archive" },
           ...(can(user, "accounts") ? [{ key: "finance", label: "المحفظة المالية", icon: "finance" as const }] : []),
           { key: "advisor", label: "المستشار الذكي", icon: "advisor" },
-        ]}
-        more={[
-          ...(can(user, "clients", "MANAGE") ? [{ key: "vault", label: "بطاقات العميل" }] : []),
-          { key: "transactions", label: "المعاملات", count: txCount },
-          { key: "documents", label: "المستندات", count: client._count.documents },
-          { key: "companies", label: "الشركات", count: client.companies.length },
           { key: "representatives", label: "المفوّضون", count: client._count.representatives },
           { key: "contracts", label: "العقود", count: client._count.contracts },
-          { key: "communications", label: "التواصل", count: client._count.interactions },
           { key: "complaints", label: "الشكاوى", count: client._count.complaints || undefined },
           { key: "renewals", label: "خطة التجديدات" },
           { key: "timeline", label: "السجل الزمني" },
         ]} />
 
-      {tab === "overview" && <><ClientNx client={client} user={user} health={health} /><Overview /></>}
+      {tab === "overview" && <><OverviewTop clientId={id} user={user} manager={client.accountManager?.name ?? null} /><ClientNx client={client} user={user} health={health} /><Overview /></>}
       {tab === "basic" && <Basic />}
       {(tab === "identity" || tab === "health" || tab === "licenses" || tab === "journey") && <CompanyTab />}
       {tab === "finance" && can(user, "accounts") && <FinanceTab clientId={id} />}
       {tab === "advisor" && <AdvisorTab clientId={id} user={user} />}
-      {tab === "vault" && can(user, "clients", "MANAGE") && <VaultTab clientId={id} />}
+      {tab === "vault" && can(user, "clients", "MANAGE") && <VaultTab clientId={id} base={base} q={(sp.vq ?? "").slice(0, 80)} co={sp.vc ?? ""} />}
       {tab === "archive" && <ArchiveTab clientId={id} base={base} q={(sp.aq ?? "").slice(0, 80)} cat={sp.ac ?? ""} user={user} />}
       {tab === "timeline" && <Timeline />}
       {tab === "representatives" && <Representatives />}
       {tab === "companies" && <Companies />}
-      {tab === "documents" && <Documents />}
+      {tab === "documents" && <><DocumentsV2 clientId={id} base={base} q={(sp.dq ?? "").slice(0, 80)} type={sp.dt ?? ""} /><div id="doc-upload" className="scroll-mt-24"><h3 className="cl-legacy-title mb-3">إدارة مستندات العميل ورفعها</h3><Documents /></div></>}
+      {tab === "projects" && <ProjectsV2 clientId={id} base={base} q={(sp.pq ?? "").slice(0, 80)} />}
       {tab === "contracts" && <Contracts />}
-      {tab === "communications" && <Communications />}
+      {tab === "notes" && <Notes />}
       {tab === "complaints" && <Complaints />}
       {tab === "renewals" && <Renewals />}
       {tab === "transactions" && <Transactions />}
@@ -345,7 +357,7 @@ export default async function ClientPage({ params, searchParams }: {
             </ul>
           </div>
         )}
-        <h2 className="text-lg font-semibold">تنبيهات العميل</h2>
+        <h2 id="client-alerts" className="cl-legacy-title scroll-mt-24">تنبيهات العميل</h2>
         <ClientAlertsView alerts={alerts} hideClient />
       </div>
     );
@@ -368,14 +380,15 @@ export default async function ClientPage({ params, searchParams }: {
     ];
     return (
       <div className="space-y-6">
-        <div className="card p-5">
+        <SectionHead icon={FileText} title="البيانات الأساسية" sub="بيانات التواصل والتسجيل وتصنيفات العميل" />
+        <Glass className="p-5">
           {check && check.score < 100 && (
             <p className="mb-4 rounded-lg bg-amber-50 p-2.5 text-xs text-amber-800">
               اكتمال البيانات {check.score}% — ينقص: {check.missing.map((k) => QUALITY_FIELDS[k]).join("، ")}
             </p>
           )}
           <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {info.map(([l, v]) => <div key={l}><dt className="text-xs text-neutral-500">{l}</dt><dd className="font-medium">{v || "—"}</dd></div>)}
+            {info.map(([l, v]) => <div key={l} className="cl-tile min-w-0 p-3"><dt className="cl-muted text-xs">{l}</dt><dd className="mt-0.5 break-words font-bold">{v || "—"}</dd></div>)}
           </dl>
           {client!.referrals.length > 0 && (
             <p className="mt-4 border-t border-neutral-100 pt-4 text-sm">
@@ -383,8 +396,8 @@ export default async function ClientPage({ params, searchParams }: {
               {client!.referrals.map((x, i) => <span key={x.id}>{i > 0 && "، "}<Link href={`/clients/directory/${x.id}`} className="link">{x.name}</Link></span>)}
             </p>
           )}
-          {client!.notes && <p className="mt-4 text-sm text-neutral-600 whitespace-pre-line border-t border-neutral-100 pt-4">{client!.notes}</p>}
-        </div>
+          {client!.notes && <p className="cl-muted mt-4 whitespace-pre-line border-t border-[var(--cl-line)] pt-4 text-sm">{client!.notes}</p>}
+        </Glass>
         {can(user, "clients", "EDIT") && (
           <Collapsible label={client!.alertNote ? "تعديل التنبيه المثبّت" : "تثبيت تنبيه على العميل"}>
             <ActionForm action={saveClientAlert} submitLabel="حفظ التنبيه" resetOnSuccess={false}>
@@ -404,7 +417,7 @@ export default async function ClientPage({ params, searchParams }: {
             </ActionForm>
           </Collapsible>
         )}
-        <h2 className="text-lg font-semibold">الشركات</h2>
+        <h2 className="cl-legacy-title">الشركات</h2>
         <Companies />
       </div>
     );
@@ -418,6 +431,7 @@ export default async function ClientPage({ params, searchParams }: {
     return (
       <div className="space-y-3">
         <CompanyPicker base={base} tab={tab} companies={cos} current={co.id} />
+        {tab === "identity" && <IdentityHero companyId={co.id} />}
         {tab === "identity"
           ? <IdentityTab companyId={co.id} clientId={id} user={user} />
           : tab === "health" ? <HealthTab companyId={co.id} user={user} />
@@ -488,6 +502,23 @@ export default async function ClientPage({ params, searchParams }: {
     );
   }
 
+  // الملاحظات: ملاحظات العميل الثابتة + سجل التواصل
+  async function Notes() {
+    return (
+      <div className="space-y-5">
+        <SectionHead icon={MessageSquareText} title="الملاحظات" sub="ملاحظات الفريق عن العميل وسجل التواصل معه" />
+        <Glass className="p-5">
+          <h3 className="cl-card-title text-base">ملاحظات العميل</h3>
+          {client!.notes
+            ? <p className="mt-2 whitespace-pre-line text-sm leading-7">{client!.notes}</p>
+            : <p className="cl-muted mt-2 text-sm">لا توجد ملاحظات مسجّلة. تُضاف من «البيانات الأساسية» ← تعديل بيانات العميل.</p>}
+        </Glass>
+        <h3 className="cl-legacy-title">سجل التواصل <span className="text-sm font-normal text-[var(--cl-sub)]">({client!._count.interactions})</span></h3>
+        <Communications />
+      </div>
+    );
+  }
+
   async function Communications() {
     const items = await db.interaction.findMany({ where: { clientId: id }, include: INTERACTION_INCLUDE, orderBy: { occurredAt: "desc" } });
     return (
@@ -514,9 +545,10 @@ export default async function ClientPage({ params, searchParams }: {
     const seeRequests = can(user, "requests");
     return (
       <div className="space-y-6">
+        <SectionHead icon={ArrowLeftRight} title="المعاملات" sub="معاملات شركات العميل وسجل تسليم المخرجات" />
         <TransactionsTable transactions={transactions} showCompany />
         <section className="space-y-3">
-          <h2 className="text-lg font-semibold">سجل تسليم المخرجات <span className="text-sm font-normal text-neutral-500">({deliveries.length})</span></h2>
+          <h2 className="cl-legacy-title">سجل تسليم المخرجات <span className="text-sm font-normal text-[var(--cl-sub)]">({deliveries.length})</span></h2>
           <div className="card overflow-x-auto">
             <table className="table">
               <thead><tr><th>رقم التسليم</th><th>التاريخ</th><th>المعاملة</th><th>المستلم</th><th>الطريقة</th><th>المخرجات</th></tr></thead>

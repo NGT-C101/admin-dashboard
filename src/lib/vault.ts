@@ -36,18 +36,18 @@ export function open(sealed: string): string | null {
   }
 }
 
-export type Platform = { key: string; name: string; gov: GovKey | null; phoneOnly?: boolean; phone?: boolean };
+export type Platform = { key: string; name: string; gov: GovKey | null; phoneOnly?: boolean; phone?: boolean; desc?: string; url?: string };
 /** نفاذ: الجوال المرتبط فقط — لا تُحفظ كلمة مرور نفاذ أبداً */
 export const PLATFORMS: Platform[] = [
-  { key: "nafath", name: "نفاذ", gov: "nafath", phoneOnly: true },
-  { key: "balady", name: "بلدي", gov: "balady" },
-  { key: "sbc", name: "المركز السعودي للأعمال", gov: "sbc" },
-  { key: "misa", name: "وزارة الاستثمار", gov: "misa" },
-  { key: "absher", name: "أبشر أعمال", gov: "absher", phone: true },
-  { key: "zatca", name: "الزكاة والضريبة والجمارك", gov: "zatca" },
-  { key: "qiwa", name: "قوى", gov: "qiwa" },
-  { key: "muqeem", name: "مقيم", gov: "muqeem" },
-  { key: "OTHER", name: "منصة أخرى", gov: null },
+  { key: "nafath", name: "النفاذ الوطني الموحد", gov: "nafath", phoneOnly: true, desc: "الدخول الموحد للخدمات الحكومية", url: "https://www.iam.gov.sa" },
+  { key: "balady", name: "بلدي", gov: "balady", desc: "منصة التراخيص والخدمات البلدية", url: "https://balady.gov.sa" },
+  { key: "sbc", name: "المركز السعودي للأعمال", gov: "sbc", desc: "Saudi Business Center", url: "https://business.sa" },
+  { key: "misa", name: "وزارة الاستثمار", gov: "misa", desc: "الخدمات والتراخيص الاستثمارية", url: "https://misa.gov.sa" },
+  { key: "absher", name: "أبشر أعمال", gov: "absher", phone: true, desc: "خدمات الأعمال والجوازات", url: "https://business.absher.sa" },
+  { key: "zatca", name: "هيئة الزكاة والضريبة والجمارك", gov: "zatca", desc: "الزكاة والضرائب والجمارك", url: "https://zatca.gov.sa" },
+  { key: "qiwa", name: "قوى", gov: "qiwa", desc: "إدارة شؤون الموظفين والتوطين", url: "https://qiwa.sa" },
+  { key: "muqeem", name: "مقيم", gov: "muqeem", desc: "خدمات المقيمين والإقامات", url: "https://muqeem.sa" },
+  { key: "OTHER", name: "منصة أخرى", gov: null, desc: "منصة غير مدرجة" },
 ];
 export const platformOf = (k: string) => PLATFORMS.find((p) => p.key === k) ?? PLATFORMS[PLATFORMS.length - 1];
 

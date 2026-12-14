@@ -1,5 +1,6 @@
 // تبويب «بطاقات العميل»: بيانات دخول المنصات الحكومية مشفّرة — لمن له «إدارة» العملاء فقط، وكل إظهار مسجَّل
-import { History, KeyRound, LockKeyhole, ShieldAlert } from "lucide-react";
+import { CalendarDays, CheckCircle2, ExternalLink, Filter, History, KeyRound, Layers, LockKeyhole, MoreHorizontal, Pencil, Plus, Search, ShieldAlert, ShieldCheck } from "lucide-react";
+import { SectionHead } from "@/components/clients/v2/ui";
 import ActionForm from "@/components/ui/ActionForm";
 import Collapsible from "@/components/ui/Collapsible";
 import ConfirmForm from "@/components/ui/ConfirmForm";
@@ -33,9 +34,9 @@ function CredFields({ clientId, companies, c }: { clientId: string; companies: {
   );
 }
 
-export default async function VaultTab({ clientId }: { clientId: string }) {
+export default async function VaultTab({ clientId, base, q = "", co = "" }: { clientId: string; base?: string; q?: string; co?: string }) {
   const ready = vaultReady();
-  const [creds, companies, reveals] = await Promise.all([
+  const [all, companies, reveals] = await Promise.all([
     db.clientCredential.findMany({
       where: { clientId }, orderBy: { createdAt: "asc" },
       select: {
@@ -51,85 +52,127 @@ export default async function VaultTab({ clientId }: { clientId: string }) {
       select: { id: true, field: true, createdAt: true, user: { select: { name: true } }, credential: { select: { platform: true, label: true } } },
     }),
   ]);
+  const nameOf = (c: { platform: string; label: string | null }) => (c.platform === "OTHER" ? c.label ?? "منصة أخرى" : platformOf(c.platform).name);
+  const norm = (x: string) => x.replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").toLowerCase();
+  const creds = all.filter((c) => (!co || (co === "self" ? !c.companyId : c.companyId === co))
+    && (!q || norm(`${nameOf(c)} ${platformOf(c.platform).desc ?? ""} ${c.hint ?? ""} ${c.company?.name ?? ""}`).includes(norm(q))));
+  const active = all.filter((c) => c.usernameEnc || c.secretEnc || c.phoneEnc).length;
+  const last = all.reduce<Date | null>((m, c) => (!m || c.updatedAt > m ? c.updatedAt : m), null);
 
   return (
-    <div className="nx space-y-4 print:hidden">
-      <section className="nx-card space-y-3 border-[#c9a45c]/25 bg-[#0f1c2b]">
-        <div className="flex flex-wrap items-center gap-3">
-          <KeyRound size={22} className="text-[#e7cf95]" aria-hidden="true" />
-          <div>
-            <h2 className="nx-h">بطاقات العميل</h2>
-            <p className="text-xs text-[#9fb0bd]">بيانات دخول المنصات الحكومية للعميل، مشفّرة على الخادم</p>
+    <div className="space-y-5 print:hidden">
+      <SectionHead icon={Layers} title="بطاقات العميل" sub="إدارة بيانات الدخول للمنصات الحكومية والخدمية الخاصة بالعميل"
+        actions={<>
+          <form action={base} className="flex flex-wrap items-center gap-2">
+            <input type="hidden" name="tab" value="vault" />
+            <label className="cl-field w-52"><Filter size={18} aria-hidden="true" />
+              <select name="vc" defaultValue={co} aria-label="التصنيف">
+                <option value="">كل التصنيفات</option><option value="self">العميل نفسه</option>
+                {companies.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+              </select>
+            </label>
+            <label className="cl-field w-52"><Search size={18} aria-hidden="true" /><input name="vq" defaultValue={q} placeholder="بحث في البطاقات..." aria-label="بحث في البطاقات" /></label>
+            <button className="sr-only">بحث</button>
+          </form>
+          {ready && <a href="#vault-add" className="cl-btn-gold"><Plus size={18} aria-hidden="true" /> إضافة بطاقة جديدة</a>}
+        </>} />
+
+      {!ready && (
+        <p className="rounded-xl border border-amber-400/40 bg-amber-500/10 p-3 text-sm text-amber-100">
+          مفتاح التشفير لم يُضبط على الخادم بعد، فلا يمكن حفظ البطاقات أو إظهارها. يضيفه مدير النظام مرة واحدة في ملف الإعدادات على الخادم (VAULT_KEY).
+        </p>
+      )}
+
+      {creds.length ? (
+        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {creds.map((c) => {
+            const pf = platformOf(c.platform);
+            const has = !!(c.usernameEnc || c.secretEnc || c.phoneEnc);
+            return (
+              <li key={c.id} className="cl-glass flex min-w-0 flex-col [isolation:auto]">
+                <div className="flex flex-1 items-start gap-3 p-4 pb-3">
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <span className={`cl-chip ${has ? "cl-chip-ok" : "cl-chip-muted"}`}>{has ? "مفعّل" : "غير مكتمل"}</span>
+                      <GovLogo gov={pf.gov} size={56} />
+                    </div>
+                    <b className="block font-display text-[17px] font-extrabold leading-snug">{nameOf(c)}</b>
+                    <p className="cl-muted text-[13px]">{pf.desc}</p>
+                    <p className="cl-muted truncate text-[11px]">{c.company?.name ?? "العميل نفسه"}{c.hint ? ` · ${c.hint}` : ""}</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 border-t border-[#c9a14d]/25 px-3 py-2.5">
+                  {pf.url ? <a href={pf.url} target="_blank" rel="noopener noreferrer" className="cl-icon-btn" aria-label={`فتح منصة ${nameOf(c)}`} title="فتح المنصة"><ExternalLink size={17} /></a> : <span className="size-9" />}
+                  <details className="group flex-1">
+                    <summary className="cl-pill w-full cursor-pointer list-none justify-center"><KeyRound size={14} aria-hidden="true" /> عرض بيانات الدخول</summary>
+                    <div className="absolute inset-x-2 bottom-14 z-20 space-y-1.5 rounded-xl border border-[#c9a45c]/40 bg-[#0b1530] p-3 shadow-2xl">
+                      {c.usernameEnc && <RevealSecret id={c.id} field="username" label={FIELD_LABELS.username} />}
+                      {c.secretEnc && <RevealSecret id={c.id} field="secret" label={FIELD_LABELS.secret} />}
+                      {c.phoneEnc && <RevealSecret id={c.id} field="phone" label={FIELD_LABELS.phone} />}
+                      {!has && <p className="text-xs text-[#9fb0bd]">لا توجد بيانات محفوظة لهذه البطاقة.</p>}
+                    </div>
+                  </details>
+                  {ready && (
+                    <details>
+                      <summary className="cl-icon-btn cursor-pointer list-none" aria-label="تعديل" title="تعديل"><Pencil size={16} /></summary>
+                      <div className="fixed inset-x-3 top-20 z-40 max-h-[80vh] overflow-y-auto rounded-xl bg-white p-4 text-neutral-900 shadow-2xl sm:inset-x-auto sm:start-1/2 sm:w-[40rem] sm:max-w-[90vw] sm:-translate-x-1/2">
+                        <ActionForm action={saveCredential} submitLabel="حفظ" resetOnSuccess={false}><CredFields clientId={clientId} companies={companies} c={{ id: c.id, platform: c.platform, label: c.label, companyId: c.companyId, hint: c.hint }} /></ActionForm>
+                      </div>
+                    </details>
+                  )}
+                  <details className="relative">
+                    <summary className="cl-icon-btn cursor-pointer list-none" aria-label="المزيد" title="المزيد"><MoreHorizontal size={18} /></summary>
+                    <div className="absolute bottom-11 end-0 z-20 w-56 space-y-2 rounded-xl border border-[#c9a45c]/40 bg-[#0b1530] p-3 text-[11px] text-[#c8d3dc] shadow-2xl">
+                      <p>آخر تحديث {formatDate(c.updatedAt)}</p><p>أضافها {c.createdBy.name}</p><p>أُظهرت {c._count.reveals} مرة</p>
+                      {ready && <ConfirmForm action={deleteCredential} confirm={`حذف بطاقة «${nameOf(c)}»؟ لا يمكن استرجاعها.`} fields={{ id: c.id }} label="حذف البطاقة" className="text-xs font-bold text-rose-300 hover:underline" />}
+                    </div>
+                  </details>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      ) : <p className="cl-glass p-8 text-center text-sm cl-muted">{all.length ? "لا توجد بطاقات مطابقة للبحث." : "لم تُسجَّل بطاقات لهذا العميل."}</p>}
+
+      <div className="cl-glass grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-x-reverse lg:divide-[#c9a14d]/25">
+        {([
+          [CheckCircle2, "المنصات المفعّلة", `${active} من ${all.length}`, "bg-[#16a34a] text-white"],
+          [Layers, "إجمالي البطاقات", `${all.length} ${all.length === 1 ? "بطاقة" : "بطاقات"}`, ""],
+          [CalendarDays, "آخر تحديث", last ? formatDate(last) : "—", ""],
+          [ShieldCheck, "مستوى الأمان", "مشفّر بالكامل AES-256", ""],
+        ] as const).map(([I, l, v, tone]) => (
+          <div key={l} className="flex items-center gap-3 px-2">
+            <span className={`grid size-12 shrink-0 place-items-center rounded-full ${tone || "cl-ico"}`} aria-hidden="true"><I size={24} /></span>
+            <div><p className="font-display text-[15px] font-extrabold">{l}</p><p className="cl-muted text-[13px] font-bold">{v}</p></div>
           </div>
-        </div>
-        <ul className="grid gap-2 text-xs text-[#c8d3dc] sm:grid-cols-2">
+        ))}
+      </div>
+
+      <section className="nx-card space-y-2 border-[#c9a45c]/25 bg-[#0b1530] text-[#c8d3dc]">
+        <ul className="grid gap-2 text-xs sm:grid-cols-2">
           <li className="flex gap-2"><LockKeyhole size={14} className="mt-0.5 shrink-0 text-[#e7cf95]" aria-hidden="true" /> القيم مشفّرة بمفتاح على الخادم فقط، ولا تظهر إلا بزر «إظهار» وتختفي بعد 30 ثانية.</li>
           <li className="flex gap-2"><History size={14} className="mt-0.5 shrink-0 text-[#e7cf95]" aria-hidden="true" /> كل إظهار يُسجَّل باسم الموظف ووقته.</li>
           <li className="flex gap-2"><ShieldAlert size={14} className="mt-0.5 shrink-0 text-[#e7cf95]" aria-hidden="true" /> لا تُرسل لفوزي، ولا تدخل في التصدير أو الطباعة أو شاشة المكتب.</li>
           <li className="flex gap-2"><ShieldAlert size={14} className="mt-0.5 shrink-0 text-[#e7cf95]" aria-hidden="true" /> نفاذ: يُسجَّل الجوال المرتبط فقط، ولا تُحفظ كلمة مروره.</li>
         </ul>
-        {!ready && (
-          <p className="rounded-xl border border-amber-400/40 bg-amber-500/10 p-3 text-sm text-amber-100">
-            مفتاح التشفير لم يُضبط على الخادم بعد، فلا يمكن حفظ البطاقات أو إظهارها. يضيفه مدير النظام مرة واحدة في ملف الإعدادات على الخادم (VAULT_KEY).
-          </p>
-        )}
       </section>
 
-      <section className="nx-card space-y-3 border-[#c9a45c]/25 bg-[#0f1c2b]">
-        {creds.length ? (
-          <ul className="grid gap-3 lg:grid-cols-2 [&>*]:min-w-0">
-            {creds.map((c) => {
-              const pf = platformOf(c.platform);
-              return (
-                <li key={c.id} className="space-y-2 rounded-2xl border border-white/10 bg-gradient-to-b from-[#16273a] to-[#101e2d] p-4">
-                  <div className="flex items-start gap-3">
-                    <GovLogo gov={pf.gov} size={40} />
-                    <div className="min-w-0 flex-1">
-                      <b className="text-sm text-white">{c.platform === "OTHER" ? c.label : pf.name}</b>
-                      <div className="truncate text-[11px] text-[#9fb0bd]">{c.company?.name ?? "العميل نفسه"}{c.hint ? ` · ${c.hint}` : ""}</div>
-                    </div>
-                  </div>
-                  <div className="space-y-1.5 rounded-xl bg-black/20 p-3">
-                    {c.usernameEnc && <RevealSecret id={c.id} field="username" label={FIELD_LABELS.username} />}
-                    {c.secretEnc && <RevealSecret id={c.id} field="secret" label={FIELD_LABELS.secret} />}
-                    {c.phoneEnc && <RevealSecret id={c.id} field="phone" label={FIELD_LABELS.phone} />}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#9fb0bd]">
-                    <span>آخر تحديث {formatDate(c.updatedAt)} · أضافها {c.createdBy.name} · أُظهرت {c._count.reveals} مرة</span>
-                    {ready && (
-                      <span className="ms-auto flex items-center gap-2">
-                        <details className="relative">
-                          <summary className="cursor-pointer list-none rounded-lg border border-[#c9a45c]/40 px-2.5 py-1 text-xs text-[#f3dfa6] hover:bg-[#c9a45c]/10">تعديل</summary>
-                          <div className="fixed inset-x-3 top-20 z-40 max-h-[80vh] overflow-y-auto rounded-xl bg-white p-4 text-neutral-900 shadow-2xl sm:absolute sm:inset-x-auto sm:end-0 sm:top-auto sm:mt-2 sm:w-[40rem] sm:max-w-[90vw]">
-                            <ActionForm action={saveCredential} submitLabel="حفظ" resetOnSuccess={false}><CredFields clientId={clientId} companies={companies} c={{ id: c.id, platform: c.platform, label: c.label, companyId: c.companyId, hint: c.hint }} /></ActionForm>
-                          </div>
-                        </details>
-                        <ConfirmForm action={deleteCredential} confirm={`حذف بطاقة «${c.platform === "OTHER" ? c.label : pf.name}»؟ لا يمكن استرجاعها.`} fields={{ id: c.id }} label="حذف" className="text-xs text-rose-300 hover:underline" />
-                      </span>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        ) : <p className="rounded-xl bg-white/5 p-6 text-center text-sm text-[#9fb0bd]">لم تُسجَّل بطاقات لهذا العميل.</p>}
-        {ready && (
-          <div className="rounded-xl bg-white p-1 text-neutral-900">
-            <Collapsible label="إضافة بطاقة">
-              <ActionForm action={saveCredential} submitLabel="إضافة"><CredFields clientId={clientId} companies={companies} /></ActionForm>
-            </Collapsible>
-          </div>
-        )}
-      </section>
+      {ready && (
+        <div id="vault-add" className="scroll-mt-24 rounded-xl bg-white p-1 text-neutral-900">
+          <Collapsible label="إضافة بطاقة">
+            <ActionForm action={saveCredential} submitLabel="إضافة"><CredFields clientId={clientId} companies={companies} /></ActionForm>
+          </Collapsible>
+        </div>
+      )}
 
       {reveals.length > 0 && (
-        <section className="nx-card border-[#c9a45c]/25 bg-[#0f1c2b]">
-          <h3 className="nx-h mb-2 flex items-center gap-2 text-base"><History size={18} className="text-[#e7cf95]" aria-hidden="true" /> سجل الإظهار</h3>
-          <ul className="divide-y divide-white/5 text-xs text-[#c8d3dc]">
+        <section className="nx-card border-[#c9a45c]/25 bg-[#0b1530] text-[#c8d3dc]">
+          <h3 className="mb-2 flex items-center gap-2 font-display text-base font-bold text-[#f6e2b0]"><History size={18} className="text-[#e7cf95]" aria-hidden="true" /> سجل الإظهار</h3>
+          <ul className="divide-y divide-white/5 text-xs">
             {reveals.map((r) => (
               <li key={r.id} className="flex flex-wrap gap-x-3 py-1.5">
                 <span className="text-white">{r.user.name}</span>
-                <span>{FIELD_LABELS[r.field] ?? r.field} — {r.credential.platform === "OTHER" ? r.credential.label : platformOf(r.credential.platform).name}</span>
+                <span>{FIELD_LABELS[r.field] ?? r.field} — {nameOf(r.credential)}</span>
                 <span className="ms-auto text-[#9fb0bd]">{formatDateTime(r.createdAt)}</span>
               </li>
             ))}
