@@ -18,6 +18,7 @@ import Tabs from "@/components/ui/Tabs";
 import { can, requireSection } from "@/lib/auth";
 import { daysText, daysUntil, saudizationRate } from "@/lib/clients";
 import { db } from "@/lib/db";
+import { fawziOn } from "@/lib/fawzi-settings";
 import { visibleTxWhere } from "@/lib/transactions";
 import { formatDate } from "@/lib/format";
 import { updateCompany } from "../../actions";
@@ -286,7 +287,7 @@ export default async function CompanyPage({ params, searchParams }: {
       <div className="space-y-4">
         {can(user, "clients", "EDIT") && (
           <Collapsible label="تسجيل تواصل جديد" defaultOpen={items.length === 0}>
-            <InteractionForm clientId={company!.clientId} companies={[{ id, name: company!.name }]} users={users} />
+            <InteractionForm clientId={company!.clientId} companies={[{ id, name: company!.name }]} users={users} fawzi={await fawziOn()} />
           </Collapsible>
         )}
         <InteractionList items={items} user={user} />

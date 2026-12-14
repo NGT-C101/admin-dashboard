@@ -1,4 +1,5 @@
 import DateField from "@/components/ui/DateField";
+import MeetingNotesFields from "@/components/MeetingNotesFields";
 import type { Prisma } from "@prisma/client";
 import Link from "next/link";
 import { Building2, CalendarClock, Check, Mail, MapPin, MessageCircle, Phone, Trash2, Users } from "lucide-react";
@@ -26,7 +27,8 @@ function localNow() {
   return d.toISOString().slice(0, 16);
 }
 
-export function InteractionForm({ clients, clientId, companies, users }: {
+export function InteractionForm({ clients, clientId, companies, users, fawzi }: {
+  fawzi?: boolean; // المساعد الذكي مفعّل: «المحضر من كلامك»
   clients?: { id: string; name: string }[];
   clientId?: string;
   companies?: { id: string; name: string }[];
@@ -59,9 +61,6 @@ export function InteractionForm({ clients, clientId, companies, users }: {
         <Field label="التاريخ والوقت">
           <DateField name="occurredAt" withTime defaultValue={localNow()} />
         </Field>
-        <Field label="الملخص *" wide>
-          <textarea name="summary" required rows={2} placeholder="ملخص ما تمت مناقشته وما تم الاتفاق عليه" className="input" />
-        </Field>
         <Field label="موعد المتابعة (اختياري)">
           <DateField name="followUpAt" withTime />
         </Field>
@@ -75,26 +74,7 @@ export function InteractionForm({ clients, clientId, companies, users }: {
           <input name="followUpNote" placeholder="مثال: التواصل للتأكد من استلام العرض" className="input" />
         </Field>
       </FieldGrid>
-      <details className="rounded-lg border border-neutral-200">
-        <summary className="cursor-pointer select-none p-3 text-sm font-medium">محضر اجتماع أو زيارة (اختياري)</summary>
-        <div className="space-y-3 border-t border-neutral-100 p-3">
-          <FieldGrid>
-            <Field label="الحضور" wide><input name="attendees" maxLength={500} placeholder="مثال: أ. محمد (المدير العام)، أ. سارة (الموارد البشرية)، ومن طرفنا: خالد" className="input" /></Field>
-            <Field label="ما نوقش وما اتُّفق عليه" wide><textarea name="minutes" rows={4} maxLength={5000} className="input" /></Field>
-          </FieldGrid>
-          <p className="text-sm font-medium">بنود العمل (المطلوب، المسؤول، الموعد)</p>
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
-              <input name="act_title" maxLength={300} placeholder={`البند ${i + 1}`} aria-label={`بند العمل ${i + 1}`} className="input" />
-              <select name="act_user" defaultValue="" aria-label={`مسؤول البند ${i + 1}`} className="input">
-                <option value="">المسؤول —</option>
-                {users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
-              </select>
-              <DateField name="act_due" ariaLabel={`موعد البند ${i + 1}`} />
-            </div>
-          ))}
-        </div>
-      </details>
+      <MeetingNotesFields users={users} clientId={clientId} fawzi={fawzi} />
     </ActionForm>
   );
 }

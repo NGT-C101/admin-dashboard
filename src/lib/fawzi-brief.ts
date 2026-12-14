@@ -3,7 +3,7 @@ import "server-only";
 import type { CurrentUser } from "@/lib/auth";
 import { aiEnabled, callFawzi } from "@/lib/ai";
 import { db } from "@/lib/db";
-import { FAWZI_RULES } from "@/lib/fawzi";
+import { FAWZI_RULES, fawziBudgetError } from "@/lib/fawzi";
 import { getFawziSettings } from "@/lib/fawzi-settings";
 import { myDayData } from "@/lib/fawzi-tools";
 import { notify } from "@/lib/notifications";
@@ -39,7 +39,7 @@ function plain(u: CurrentUser, n: Awaited<ReturnType<typeof myDayData>>["n"]) {
 export async function morningBriefs(today: Date, once: (key: string) => Promise<boolean>, dayKey: string) {
   const s = await getFawziSettings();
   if (!s.morningBrief || isWeekend(today)) return 0;
-  const ai = aiEnabled() && s.enabled;
+  const ai = aiEnabled() && s.enabled && !(await fawziBudgetError()); // بعد بلوغ السقف الشهري يُرسل الملخص الثابت بلا مساعد
   let sent = 0;
   for (const u of await users()) {
     try {

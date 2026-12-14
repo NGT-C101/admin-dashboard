@@ -6,6 +6,7 @@ import PageHeader from "@/components/ui/PageHeader";
 import { can, requireSection } from "@/lib/auth";
 import { INTERACTION_TYPE_LABELS, endOfToday } from "@/lib/clients";
 import { db } from "@/lib/db";
+import { fawziOn } from "@/lib/fawzi-settings";
 
 type SP = { view?: string; type?: string };
 
@@ -36,7 +37,7 @@ export default async function CommunicationsPage({ searchParams }: { searchParam
       <PageHeader title="سجل التواصل والمتابعات" crumbs={[{ label: "العملاء", href: "/clients/directory" }, { label: "التواصل" }]} />
       {can(user, "clients", "EDIT") && (
         <Collapsible label="تسجيل تواصل جديد">
-          <InteractionForm clients={clients} users={users} />
+          <InteractionForm clients={clients} users={users} fawzi={await fawziOn()} />
         </Collapsible>
       )}
       <div className="flex flex-wrap items-center gap-2 text-sm">

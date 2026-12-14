@@ -26,7 +26,8 @@ export async function askFawziComplaint(id: string, mode: ComplaintMode): Promis
 
   const { text: identity, settings } = await fawziIdentity(user.name);
   if (!settings.enabled) return { error: "المساعد الذكي موقوف حالياً من مدير النظام" };
-  const { used } = await fawziUsage(user.id);
+  const { used, budgetError } = await fawziUsage(user.id);
+  if (budgetError) return { error: budgetError };
   if (used >= settings.dailyLimit) return { error: `وصلت إلى الحد اليومي (${settings.dailyLimit} طلباً). يتجدد غداً.` };
 
   const [company, history] = await Promise.all([

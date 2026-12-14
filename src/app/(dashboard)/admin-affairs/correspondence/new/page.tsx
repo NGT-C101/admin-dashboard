@@ -5,6 +5,7 @@ import { Field, FieldGrid } from "@/components/ui/Field";
 import PageHeader from "@/components/ui/PageHeader";
 import { requireSection } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { fawziOn } from "@/lib/fawzi-settings";
 import { SECTION } from "@/lib/letters";
 import { dateKey, riyadhToday } from "@/lib/time";
 import { registerIncoming, saveOutgoing } from "../actions";
@@ -49,7 +50,7 @@ export default async function NewLetterPage({ searchParams }: { searchParams: Pr
           </ActionForm>
         ) : (
           <ActionForm action={saveOutgoing} submitLabel="حفظ كمسودة">
-            <LetterFields templates={templates} clients={clients} />
+            <LetterFields templates={templates} clients={clients} fawzi={await fawziOn()} />
             <p className="text-sm text-neutral-500">يُحفظ الخطاب كمسودة، ثم تُرسله للمراجعة من صفحته. يحصل على رقم صادر عند اعتماده.</p>
           </ActionForm>
         )}

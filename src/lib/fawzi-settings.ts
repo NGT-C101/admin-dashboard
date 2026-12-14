@@ -12,9 +12,10 @@ export type FawziSettings = {
   instructions: string; // تعليمات المكتب الخاصة (الأسلوب، السياسات، ما يُذكر وما لا يُذكر للعملاء)
   dataAccess: boolean; // السماح لفوزي بالبحث في بيانات المنصة (بصلاحيات كل مستخدم)
   morningBrief: boolean; // إشعار صباحي لكل موظف بأولويات يومه (أيام العمل)
+  monthlyCapSar: number; // سقف التكلفة التقريبية للشهر بالريال (0 = بلا سقف): عند بلوغه يتوقف فوزي للجميع حتى الشهر التالي
 };
 
-export const DEFAULT_FAWZI: FawziSettings = { enabled: true, dailyLimit: 40, instructions: "", dataAccess: true, morningBrief: true };
+export const DEFAULT_FAWZI: FawziSettings = { enabled: true, dailyLimit: 40, instructions: "", dataAccess: true, morningBrief: true, monthlyCapSar: 0 };
 export const MAX_INSTRUCTIONS = 2000;
 
 export async function getFawziSettings(): Promise<FawziSettings> {

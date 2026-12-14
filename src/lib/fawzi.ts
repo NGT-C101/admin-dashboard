@@ -1,6 +1,8 @@
 // «اسأل فوزي»: قراءة المعاملة وتحويلها لنص يفهمه المساعد، وحساب الاستخدام اليومي (خادم فقط)
 import "server-only";
 import { db } from "@/lib/db";
+import { costSar, riyadhMonthStart } from "@/lib/fawzi-cost";
+import { getFawziSettings } from "@/lib/fawzi-settings";
 import { formatDate, formatDateTime, txNumber } from "@/lib/format";
 import { PRIORITY_LABELS } from "@/lib/transactions";
 import { GOV_NOTE_KIND_LABELS, daysSince } from "@/lib/tx-workflow";
@@ -38,6 +40,16 @@ export async function loadFawziTx(txId: string) {
 export type FawziTx = NonNullable<Awaited<ReturnType<typeof loadFawziTx>>>;
 
 // ملخص المعاملة الذي يُرسل للمساعد — بلا أرقام هواتف أو هويات أو مبالغ الأتعاب
+/**
+ * يحذف ما يشبه أرقام الهويات والجوالات والآيبان والحسابات (9 أرقام فأكثر متتالية) قبل الإرسال للمساعد،
+ * سواء كتبها الموظف في طلبه أو وردت في عنوان معاملة أو ملاحظة. التواريخ والأعداد الصغيرة تبقى.
+ */
+export function redactNumbers(s: string) {
+  return s
+    .replace(/\bSA\s?\d[\d\s]{18,}\d\b/gi, "[آيبان محذوف]")
+    .replace(/(?:\+|00)?\d(?:[\s-]?\d){8,}/g, "[رقم محذوف]");
+}
+
 export function txContext(tx: FawziTx) {
   const L: string[] = [];
   L.push(`رقم المعاملة: ${txNumber(tx.number)}`, `العنوان: ${tx.title}`);
@@ -74,14 +86,27 @@ export function txContext(tx: FawziTx) {
       L.push(`• ${formatDateTime(e.createdAt)} — ${who} — ${kind}${e.note ? `: ${clip(e.note, 400)}` : ""}`);
     }
   }
-  return `<tx>\n${L.join("\n")}\n</tx>`;
+  return `<tx>\n${redactNumbers(L.join("\n"))}\n</tx>`;
 }
 
 /** عدد طلبات المستخدم اليوم (بتوقيت الرياض) */
 export async function fawziUsage(userId: string) {
   const dayStart = new Date(Date.now() - ((Date.now() + 3 * 3600_000) % 86400_000));
-  const used = await db.txAiLog.count({ where: { userId, createdAt: { gte: dayStart }, mode: { not: "brief" } } }) // الملخص الصباحي لا يُحسب من حد الموظف;
-  return { used };
+  const used = await db.txAiLog.count({ where: { userId, createdAt: { gte: dayStart }, mode: { not: "brief" } } }); // الملخص الصباحي لا يُحسب من حد الموظف
+  return { used, budgetError: await fawziBudgetError() };
+}
+
+/** تكلفة فوزي التقريبية هذا الشهر (بتوقيت الرياض) بالريال */
+export async function fawziMonthSpendSar() {
+  const s = await db.txAiLog.aggregate({ where: { createdAt: { gte: riyadhMonthStart() } }, _sum: { inputTokens: true, cacheTokens: true, outputTokens: true } });
+  return costSar(s._sum.inputTokens ?? 0, s._sum.cacheTokens ?? 0, s._sum.outputTokens ?? 0);
+}
+
+/** رسالة المنع إن بلغت تكلفة الشهر السقف الذي حدده المدير، وإلا null */
+export async function fawziBudgetError() {
+  const cap = (await getFawziSettings()).monthlyCapSar;
+  if (!cap || cap <= 0) return null;
+  return (await fawziMonthSpendSar()) >= cap ? "بلغ استخدام فوزي السقف الشهري الذي حدده مدير النظام، ويعود مع بداية الشهر القادم." : null;
 }
 
 /**

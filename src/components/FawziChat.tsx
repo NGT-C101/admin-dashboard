@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Fragment, useEffect, useRef, useState } from "react";
-import { Bot, Copy, Maximize2, Mic, MicOff, Minimize2, NotebookPen, Paperclip, RotateCcw, Send, Square, ThumbsDown, ThumbsUp, X } from "lucide-react";
+import { Bot, CircleHelp, Copy, Maximize2, Mic, MicOff, Minimize2, NotebookPen, Paperclip, RotateCcw, Send, Square, ThumbsDown, ThumbsUp, X } from "lucide-react";
 import { addFawziNote, rateFawzi } from "@/app/(dashboard)/fawzi-actions";
 import { FAWZI_NAME } from "@/lib/fawzi-labels";
 
@@ -214,6 +214,7 @@ export default function FawziChat({ userId, firstName, slugs }: { userId: string
             {turns.length > 0 && !busy && (
               <button type="button" onClick={() => { setTurns([]); setError(""); setInfo(""); }} className="rounded-lg p-2 text-neutral-500 hover:bg-neutral-100" aria-label="محادثة جديدة" title="محادثة جديدة"><RotateCcw size={16} /></button>
             )}
+            <Link href="/fawzi-guide" onClick={() => setOpen(false)} className="rounded-lg p-2 text-neutral-500 hover:bg-neutral-100" aria-label="متى أستخدم فوزي؟" title="متى أستخدم فوزي؟"><CircleHelp size={16} /></Link>
             <button type="button" onClick={() => setWide((w) => !w)} className="hidden rounded-lg p-2 text-neutral-500 hover:bg-neutral-100 sm:block" aria-label={wide ? "تصغير" : "تكبير"} title={wide ? "تصغير" : "تكبير"}>
               {wide ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
             </button>

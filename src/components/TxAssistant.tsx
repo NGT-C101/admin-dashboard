@@ -2,7 +2,7 @@
 
 // بطاقة «اسأل فوزي» في صفحة المعاملة: المساعد يقترح والموظف يراجع ويقرر
 import { useState, useTransition } from "react";
-import { Bot, Copy, FileText, Hourglass, Landmark, Loader2, MessageSquareReply, Send } from "lucide-react";
+import { Bot, ClipboardCheck, Copy, FileText, Hourglass, Landmark, Loader2, MessageSquareReply, Send } from "lucide-react";
 import { askFawzi, postFawziReply } from "@/app/(dashboard)/requests/ai-actions";
 import { FAWZI_DISCLOSURE, FAWZI_NAME, type FawziMode } from "@/lib/fawzi-labels";
 
@@ -50,6 +50,7 @@ export default function TxAssistant({ txId, govNotes, canReply, slow }: { txId: 
       <div className="mt-3 grid grid-cols-2 gap-2">
         <button type="button" className={btn} disabled={pending} onClick={() => run("summary", "summary")}>{spin("summary", <FileText size={13} />)} لخّص المعاملة</button>
         {canReply && <button type="button" className={btn} disabled={pending} onClick={() => run("reply", "reply")}>{spin("reply", <MessageSquareReply size={13} />)} اقترح رداً للعميل</button>}
+        <button type="button" className={`${btn} col-span-2`} disabled={pending} onClick={() => run("precheck", "precheck")} title="ما رفضته الجهات سابقاً في الخدمة نفسها، وما يبدو ناقصاً هنا">{spin("precheck", <ClipboardCheck size={13} />)} قبل ما تقدّم: ماذا أراجع؟</button>
         {slow && <button type="button" className={`${btn} col-span-2 !border-amber-400 !text-amber-700`} disabled={pending} onClick={() => run("delay", "delay")}>{spin("delay", <Hourglass size={13} />)} لماذا تأخرت؟ حلّل التأخير</button>}
       </div>
 

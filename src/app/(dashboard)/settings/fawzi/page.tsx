@@ -11,11 +11,12 @@ import { toolLabel } from "@/lib/fawzi-tools";
 import { DAY_MS } from "@/lib/time";
 import { saveFawzi } from "./actions";
 
-// تقدير التكلفة بأسعار النموذج الأساسي (دولار لكل مليون رمز): إدخال 4، مقروء من الذاكرة المؤقتة 0.4، إخراج 20
-const cost = (i: number, c: number, o: number) => (i * 4 + c * 0.4 + o * 20) / 1e6;
+import Link from "next/link";
+import { costUsd as cost, riyadhMonthStart } from "@/lib/fawzi-cost";
+
 const usd = (v: number) => `$${v < 0.01 && v > 0 ? "<0.01" : v.toFixed(2)}`;
 const sar = (v: number) => `${(v * 3.75).toFixed(2)} ر.س`;
-const MODES: Record<string, string> = { brief: "الملخص الصباحي", delay: "تحليل تأخير معاملة", "complaint-reply": "مسودة رد على شكوى", "complaint-cause": "تحليل شكوى", chat: "محادثة", "chat-file": "محادثة بمرفق", summary: "تلخيص معاملة", reply: "مسودة رد للعميل", gov: "شرح ملاحظة الجهة", ask: "سؤال عن معاملة" };
+const MODES: Record<string, string> = { brief: "الملخص الصباحي", delay: "تحليل تأخير معاملة", "complaint-reply": "مسودة رد على شكوى", "complaint-cause": "تحليل شكوى", chat: "محادثة", "chat-file": "محادثة بمرفق", summary: "تلخيص معاملة", reply: "مسودة رد للعميل", gov: "شرح ملاحظة الجهة", ask: "سؤال عن معاملة", precheck: "قبل ما تقدّم", letter: "صياغة خطاب", "letter-route": "إحالة خطاب وارد", "client-brief": "ملخص عميل قبل المكالمة", minutes: "تنظيم محضر", followups: "رسائل متابعة جماعية", "weekly-report": "قراءة التقرير الأسبوعي" };
 
 export default async function FawziSettingsPage() {
   await requireAdmin();
@@ -35,15 +36,31 @@ export default async function FawziSettingsPage() {
   const modes = Object.entries(logs.reduce<Record<string, number>>((m, l) => ({ ...m, [l.mode]: (m[l.mode] ?? 0) + 1 }), {})).sort((a, b) => b[1] - a[1]);
   const tools = Object.entries(logs.flatMap((l) => l.tools?.split(",") ?? []).reduce<Record<string, number>>((m, t) => ({ ...m, [t]: (m[t] ?? 0) + 1 }), {})).sort((a, b) => b[1] - a[1]);
   const rated = all.up + all.down;
+  const monthStart = riyadhMonthStart();
+  const month = await db.txAiLog.aggregate({ where: { createdAt: { gte: monthStart } }, _sum: { inputTokens: true, cacheTokens: true, outputTokens: true } });
+  const monthSar = cost(month._sum.inputTokens ?? 0, month._sum.cacheTokens ?? 0, month._sum.outputTokens ?? 0) * 3.75;
+  const topModes = (uid: string) => Object.entries(logs.filter((l) => l.userId === uid).reduce<Record<string, number>>((m, l) => ({ ...m, [l.mode]: (m[l.mode] ?? 0) + 1 }), {}))
+    .sort((a, b) => b[1] - a[1]).slice(0, 3).map(([m, n]) => `${MODES[m] ?? m} (${n})`).join("، ");
 
   return (
     <div className="space-y-6">
-      <PageHeader title="اسأل فوزي — المساعد الذكي" crumbs={[{ label: "الإعدادات" }, { label: "اسأل فوزي" }]} />
+      <PageHeader title="اسأل فوزي — المساعد الذكي" crumbs={[{ label: "الإعدادات" }, { label: "اسأل فوزي" }]}
+        actions={<Link href="/fawzi-guide" className="btn-secondary !py-1.5">متى أستخدم فوزي؟</Link>} />
 
       {!aiEnabled() && (
         <p className="rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-800 ring-1 ring-amber-200">
           مفتاح Claude API غير موجود على الخادم، لذلك فوزي مخفي عن الجميع. يُضاف المفتاح في ملف ‎.env‎ على الخادم باسم ANTHROPIC_API_KEY.
         </p>
+      )}
+
+      {s.monthlyCapSar > 0 && (
+        <div className={`rounded-xl p-3 text-sm ring-1 ${monthSar >= s.monthlyCapSar ? "bg-red-50 text-red-800 ring-red-200" : "bg-neutral-50 text-neutral-700 ring-neutral-200"}`}>
+          <div className="flex flex-wrap justify-between gap-2">
+            <span>تكلفة هذا الشهر التقريبية: <b className="tabular-nums">{monthSar.toFixed(2)}</b> من سقف <b className="tabular-nums">{s.monthlyCapSar}</b> ر.س</span>
+            {monthSar >= s.monthlyCapSar && <b>فوزي متوقف للجميع حتى بداية الشهر القادم</b>}
+          </div>
+          <div className="mt-2 h-2 rounded-full bg-neutral-200"><div className={`h-2 rounded-full ${monthSar >= s.monthlyCapSar * 0.8 ? "bg-red-500" : "bg-brand-500"}`} style={{ width: `${Math.min(100, (monthSar / s.monthlyCapSar) * 100)}%` }} /></div>
+        </div>
       )}
 
       <div className="grid gap-4 sm:grid-cols-4">
@@ -76,6 +93,10 @@ export default async function FawziSettingsPage() {
           <Field label="الحد اليومي لكل موظف (عدد الطلبات)">
             <input name="dailyLimit" type="number" min={1} max={500} required defaultValue={s.dailyLimit} className="input sm:max-w-40" />
           </Field>
+          <Field label="السقف الشهري للتكلفة التقريبية بالريال (0 = بلا سقف)">
+            <input name="monthlyCapSar" type="number" min={0} step="any" defaultValue={s.monthlyCapSar} className="input sm:max-w-40" />
+          </Field>
+          <p className="-mt-2 text-xs text-neutral-500">عند بلوغه يتوقف فوزي للجميع حتى بداية الشهر التالي (الملخص الصباحي يُرسل بنص ثابت). تكلفة هذا الشهر حتى الآن ≈ {monthSar.toFixed(2)} ر.س.</p>
           <Field label={`تعليمات المكتب الخاصة لفوزي (اختياري، حتى ${MAX_INSTRUCTIONS} حرف)`}>
             <textarea name="instructions" rows={6} maxLength={MAX_INSTRUCTIONS} defaultValue={s.instructions} className="input"
               placeholder={"أمثلة:\n- خاطب العملاء بـ «عميلنا العزيز».\n- لا تذكر أي مدة إنجاز للعميل قبل اعتمادها من مدير الحساب.\n- أوقات العمل من الأحد إلى الخميس 8 صباحاً حتى 5 مساءً."} />
@@ -90,11 +111,12 @@ export default async function FawziSettingsPage() {
           {perUser.length ? (
             <div className="mt-3 overflow-x-auto">
               <table className="w-full text-sm">
-                <thead><tr className="text-right text-xs text-neutral-500"><th className="py-2">الموظف</th><th>الطلبات</th><th>التقييم</th><th>التكلفة التقريبية</th></tr></thead>
+                <thead><tr className="text-right text-xs text-neutral-500"><th className="py-2">الموظف</th><th>الطلبات</th><th>أكثر استخدام</th><th>التقييم</th><th>التكلفة التقريبية</th></tr></thead>
                 <tbody>
                   {perUser.map((r) => (
                     <tr key={r.u.id} className="border-t border-neutral-100">
                       <td className="py-2">{r.u.name}</td><td>{r.n}</td>
+                      <td className="text-xs text-neutral-600">{topModes(r.u.id)}</td>
                       <td>{r.up || r.down ? `${r.up} 👍 · ${r.down} 👎` : "—"}</td>
                       <td dir="ltr" className="text-right">{usd(cost(r.i, r.c, r.o))}</td>
                     </tr>

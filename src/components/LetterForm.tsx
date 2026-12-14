@@ -1,19 +1,42 @@
 "use client";
 
 // نموذج الخطاب الصادر: اختيار قالب يملأ الموضوع والنص، ثم التعديل بحرية
-import { useState } from "react";
+import { useRef, useState, useTransition } from "react";
+import { Bot, Loader2 } from "lucide-react";
+import { draftLetterBody } from "@/app/(dashboard)/admin-affairs/correspondence/fawzi-actions";
 import { Field, FieldGrid } from "@/components/ui/Field";
+import { FAWZI_NAME } from "@/lib/fawzi-labels";
 
 type Tpl = { id: string; name: string; subject: string | null; body: string };
 type Letter = { subject: string; party: string; partyRef: string | null; body: string | null; clientId: string | null; hideLogo: boolean };
 
-export default function LetterFields({ templates, clients, letter }: {
+export default function LetterFields({ templates, clients, letter, fawzi }: {
   templates: Tpl[];
   clients: { id: string; name: string }[];
   letter?: Letter;
+  fawzi?: boolean; // المساعد الذكي مفعّل
 }) {
   const [subject, setSubject] = useState(letter?.subject ?? "");
   const [body, setBody] = useState(letter?.body ?? "");
+  const partyRef = useRef<HTMLInputElement>(null);
+  const clientRef = useRef<HTMLSelectElement>(null);
+  const [points, setPoints] = useState("");
+  const [aiError, setAiError] = useState("");
+  const [left, setLeft] = useState<number | null>(null);
+  const [pending, start] = useTransition();
+
+  function askFawzi(improve: boolean) {
+    setAiError("");
+    if (!improve && body.trim() && !confirm("سيُستبدل نص الخطاب الحالي بنص فوزي. هل تريد المتابعة؟")) return;
+    start(async () => {
+      const r = await draftLetterBody({
+        party: partyRef.current?.value ?? "", subject, points, clientId: clientRef.current?.value || undefined, current: improve ? body : undefined,
+      });
+      if (r.left != null) setLeft(r.left);
+      if (r.error) { setAiError(r.error); return; }
+      if (r.text) setBody(r.text);
+    });
+  }
 
   return (
     <FieldGrid>
@@ -36,7 +59,7 @@ export default function LetterFields({ templates, clients, letter }: {
         </Field>
       )}
       <Field label="الجهة الموجّه إليها الخطاب *">
-        <input name="party" required defaultValue={letter?.party} placeholder="مثال: وزارة الموارد البشرية والتنمية الاجتماعية" className="input" />
+        <input ref={partyRef} name="party" required defaultValue={letter?.party} placeholder="مثال: وزارة الموارد البشرية والتنمية الاجتماعية" className="input" />
       </Field>
       <Field label="الموضوع *">
         <input name="subject" required value={subject} onChange={(e) => setSubject(e.target.value)} className="input" />
@@ -45,11 +68,33 @@ export default function LetterFields({ templates, clients, letter }: {
         <input name="partyRef" defaultValue={letter?.partyRef ?? ""} placeholder="مثال: رقم خطابهم الذي نرد عليه" className="input" />
       </Field>
       <Field label="العميل المرتبط (اختياري)">
-        <select name="clientId" defaultValue={letter?.clientId ?? ""} className="input">
+        <select ref={clientRef} name="clientId" defaultValue={letter?.clientId ?? ""} className="input">
           <option value="">— لا يوجد —</option>
           {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
       </Field>
+      {fawzi && (
+        <div className="space-y-2 rounded-xl border border-gold-500/30 bg-gold-500/5 p-3 sm:col-span-2 lg:col-span-3">
+          <p className="flex items-center gap-2 text-sm font-semibold"><Bot size={16} /> {FAWZI_NAME}: اكتب الخطاب
+            <span className="ms-auto text-[11px] font-normal text-neutral-500">يقترح فقط — الخطاب يمر بالمراجعة والاعتماد كالمعتاد</span></p>
+          <textarea
+            value={points} onChange={(e) => setPoints(e.target.value)} rows={3} maxLength={2000} className="input !text-sm"
+            placeholder={"اكتب النقاط المطلوبة باختصار، مثال:\n• طلب نقل خدمات عامل من منشأة إلى أخرى\n• المستندات مرفقة"}
+          />
+          <p className="text-[11px] text-neutral-500">لا تكتب أرقام هويات أو جوالات؛ تُحذف تلقائياً، وضعها في الخطاب بنفسك بعد الصياغة.</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" disabled={pending} onClick={() => askFawzi(false)} className="btn-secondary !py-1.5 !text-xs">
+              {pending ? <Loader2 size={13} className="animate-spin" /> : <Bot size={13} />} اكتب نص الخطاب
+            </button>
+            {body.trim() && (
+              <button type="button" disabled={pending} onClick={() => askFawzi(true)} className="btn-secondary !py-1.5 !text-xs">حسّن صياغة النص الحالي</button>
+            )}
+            {left != null && <span className="text-[11px] text-neutral-400">المتبقي لك اليوم: {left}</span>}
+          </div>
+          {pending && <p className="text-xs text-neutral-500">فوزي يكتب الخطاب…</p>}
+          {aiError && <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">{aiError}</p>}
+        </div>
+      )}
       <Field label="نص الخطاب *" wide>
         <textarea
           name="body" required rows={14} value={body} onChange={(e) => setBody(e.target.value)}

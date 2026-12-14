@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { AlarmClock, Briefcase, CheckCircle2, ClipboardList, Handshake, HeartPulse, MessageSquareWarning, PhoneCall, Printer, UserPlus } from "lucide-react";
+import FawziAskCard from "@/components/FawziAskCard";
 import Kpi from "@/components/ui/Kpi";
+import { weeklyNarrative } from "../fawzi-client-actions";
+import { fawziOn } from "@/lib/fawzi-settings";
 import PageHeader from "@/components/ui/PageHeader";
 import { requireSection } from "@/lib/auth";
 import { weeklyReport } from "@/lib/client-weekly";
@@ -30,6 +33,12 @@ export default async function WeeklyPage({ searchParams }: { searchParams: Promi
         <span className="ms-2 inline-flex items-center gap-1 text-xs print:hidden"><Printer size={13} /> للطباعة استخدم طباعة المتصفح.</span>
       </p>
 
+      {(await fawziOn()) && (
+        <div className="print:hidden">
+          <FawziAskCard title="قراءة التقرير" label="اقرأ لي التقرير وقارنه بالأسبوع السابق" busyText="فوزي يقرأ أرقام الأسبوع…"
+            hint="يُرسل للمساعد الأعداد وأسماء مديري الحسابات فقط، بلا مبالغ ولا أسماء عملاء." run={weeklyNarrative.bind(null, end)} />
+        </div>
+      )}
       <section className="space-y-3">
         <h2 className="font-semibold text-white">النمو والمبيعات</h2>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

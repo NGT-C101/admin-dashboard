@@ -3,12 +3,14 @@ import { DirectionBadge, LetterStatusBadge } from "@/components/ui/LetterBadges"
 import { notFound } from "next/navigation";
 import { ExternalLink, Printer } from "lucide-react";
 import DocumentsSection from "@/components/DocumentsSection";
+import FawziIncomingCard from "@/components/FawziIncomingCard";
 import LetterFields from "@/components/LetterForm";
 import ActionForm from "@/components/ui/ActionForm";
 import Collapsible from "@/components/ui/Collapsible";
 import PageHeader from "@/components/ui/PageHeader";
 import { can, requireSection } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { fawziOn } from "@/lib/fawzi-settings";
 import { formatDate, formatDateTime, formatHijri } from "@/lib/format";
 import { SECTION, STATUS_LABELS, canApprove, canEditLetter, canReview, letterNumber } from "@/lib/letters";
 import { approveLetter, cancelLetter, reviewLetter, saveOutgoing, submitLetter, updateIncoming } from "../actions";
@@ -93,7 +95,7 @@ export default async function LetterPage({ params }: { params: Promise<{ id: str
             <Collapsible label="تعديل الخطاب" defaultOpen={l.status === "RETURNED"}>
               <ActionForm action={saveOutgoing} submitLabel="حفظ التعديلات" resetOnSuccess={false}>
                 <input type="hidden" name="id" value={l.id} />
-                <LetterFields templates={templates} clients={clients} letter={l} />
+                <LetterFields templates={templates} clients={clients} letter={l} fawzi={await fawziOn()} />
               </ActionForm>
             </Collapsible>
           )}
@@ -131,6 +133,7 @@ export default async function LetterPage({ params }: { params: Promise<{ id: str
               : <p className="text-sm text-sky-700">بانتظار اعتماد المسؤول عن الشؤون الإدارية.</p>)}
             {!out && edit && l.status === "RECEIVED" && (
               <>
+                {!l.assignee && (await fawziOn()) && <FawziIncomingCard id={l.id} users={users} />}
                 <ActionForm action={updateIncoming} submitLabel="إحالة" className="space-y-2">
                   <input type="hidden" name="id" value={l.id} />
                   <select name="assigneeId" required defaultValue="" className="input">

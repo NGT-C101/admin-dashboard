@@ -36,6 +36,8 @@ import { GOV_NOTE_KIND_LABELS, daysAr, daysSince, stageUpdateWhatsapp, stuckLeve
 import { ChildrenCard, PaymentsCard } from "@/components/TxFinance";
 import TxReplyPicker from "@/components/TxReplyPicker";
 import TxAssistant from "@/components/TxAssistant";
+import TxPhasesCard from "@/components/TxPhasesCard";
+import { txPhases } from "@/lib/tx-phases";
 import TxInvoicesCard from "@/components/TxInvoicesCard";
 import { fawziOn } from "@/lib/fawzi-settings";
 import { ChangesCard, ReviewCard } from "@/components/TxQuality";
@@ -123,7 +125,7 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
   ]);
   const open = tx.stage.kind === "OPEN";
   // الذكاء: الموعد المتوقع ومؤشر الخطر من المعاملات المماثلة المنجزة، قائمة الفحص من ملاحظات الجهات، والمعاملات المشابهة
-  const [durStats, checklist, similar] = await Promise.all([
+  const [durStats, checklist, similar, phases] = await Promise.all([
     open ? durationStats(db, [tx.serviceTypeId]) : null,
     open && tx.serviceTypeId ? govChecklist(db, tx.serviceTypeId, tx.id) : [],
     tx.serviceTypeId ? db.transaction.findMany({
@@ -134,6 +136,7 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
         _count: { select: { documents: true, govNotes: true } },
       },
     }) : [],
+    txPhases(tx.id),
   ]);
   const st = durStats ? statsFor(durStats, tx) : null;
   const exp = open ? expectedFinish(tx, st) : null;
@@ -234,6 +237,7 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
           {open && <WaitingCard txId={tx.id} since={tx.waitingSince} reason={tx.waitingReason} pausedDays={tx.pausedDays} canEdit={edit}
             whatsapp={tx.waitingSince ? waitingWhatsapp(tx.company.client.phone, { clientName: tx.company.client.name, title: tx.title, txNo: txNumber(tx.number), reason: tx.waitingReason }) : null} />}
           <InsightCard risk={risk} exp={exp} due={tx.dueDate} open={open} />
+          {phases && <TxPhasesCard data={phases} />}
           {(await fawziOn()) && !tx.confidential && (
             <TxAssistant txId={tx.id} canReply={canComment} slow={isOverdue(tx) || (open && !!stuck)}
               govNotes={tx.govNotes.map((n) => ({ id: n.id, label: `${GOV_NOTE_KIND_LABELS[n.kind]}: ${n.reason.slice(0, 40)}${n.resolvedAt ? " (عولجت)" : ""}` }))} />

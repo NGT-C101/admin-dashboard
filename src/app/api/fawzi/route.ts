@@ -63,7 +63,8 @@ export async function POST(req: NextRequest) {
       : { type: "image", source: { type: "base64", media_type: kind.mime as "image/jpeg" | "image/png" | "image/webp", data } };
   }
 
-  const { used } = await fawziUsage(user.id);
+  const { used, budgetError } = await fawziUsage(user.id);
+  if (budgetError) return json({ error: budgetError, left: 0 }, 429);
   if (used >= settings.dailyLimit) return json({ error: `وصلت إلى الحد اليومي (${settings.dailyLimit} طلباً). يتجدد غداً.`, left: 0 }, 429);
 
   const tools = settings.dataAccess ? toolsFor(user) : [];

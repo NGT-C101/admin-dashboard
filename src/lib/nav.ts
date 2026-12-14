@@ -66,6 +66,7 @@ export const SECTIONS: Section[] = [
     subs: [
       { slug: "today", title: "يومي" },
       { slug: "risk", title: "معاملات في خطر" },
+      { slug: "followups", title: "متابعة المنتظرين" },
       { slug: "intake", title: "طلبات العملاء الإلكترونية" },
       { slug: "all", title: "كل المعاملات" },
       { slug: "tracking", title: "لوحة المتابعة" },

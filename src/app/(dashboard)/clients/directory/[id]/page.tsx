@@ -48,6 +48,9 @@ import { renewalPlan } from "@/lib/renewals";
 import { renewalQuote, renewalTransactions } from "../../renewal-actions";
 import OnboardingCard from "@/components/clients/OnboardingCard";
 import { QUALITY_FIELDS, clientCheck } from "@/lib/client-quality";
+import FawziAskCard from "@/components/FawziAskCard";
+import { fawziOn } from "@/lib/fawzi-settings";
+import { clientBrief } from "../../fawzi-client-actions";
 
 const TABS = ["overview", "timeline", "representatives", "companies", "documents", "contracts", "communications", "complaints", "renewals", "transactions"] as const;
 
@@ -78,6 +81,7 @@ export default async function ClientPage({ params, searchParams }: {
     db.user.findMany({ where: { active: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
   ]);
   const health = (await clientStats([client])).get(client.id)!.health;
+  const aiOn = await fawziOn();
   const base = `/clients/directory/${id}`;
 
   return (
@@ -265,6 +269,10 @@ export default async function ClientPage({ params, searchParams }: {
     return (
       <div className="space-y-6">
         {check && !check.onboardedAt && client!.status !== "LEAD" && <OnboardingCard c={check} edit={can(user, "clients", "EDIT")} />}
+        {aiOn && (
+          <FawziAskCard title="ملخص قبل المكالمة" label="جهّز لي ملخص العميل" busyText="فوزي يراجع المعاملات والتجديدات والتواصل…"
+            hint="قبل الاتصال بالعميل أو زيارته: وضعه العام، وما تذكره له، وما تنتبه إليه." run={clientBrief.bind(null, id)} />
+        )}
         <div className="card p-5">
           {check && check.score < 100 && (
             <p className="mb-4 rounded-lg bg-amber-50 p-2.5 text-xs text-amber-800">
@@ -432,7 +440,7 @@ export default async function ClientPage({ params, searchParams }: {
       <div className="space-y-4">
         {can(user, "clients", "EDIT") && (
           <Collapsible label="تسجيل تواصل جديد" defaultOpen={items.length === 0}>
-            <InteractionForm clientId={id} companies={client!.companies} users={users} />
+            <InteractionForm clientId={id} companies={client!.companies} users={users} fawzi={await fawziOn()} />
           </Collapsible>
         )}
         <InteractionList items={items} user={user} />
