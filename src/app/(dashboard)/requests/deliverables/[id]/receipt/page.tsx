@@ -43,7 +43,7 @@ export default async function DeliveryReceiptPage({ params }: { params: Promise<
   return (
     <div className="space-y-4">
       <div className="print:hidden flex flex-wrap items-center justify-between gap-3">
-        <Link href={`/requests/all/${t.id}#delivery`} className="link text-sm">→ العودة إلى المعاملة</Link>
+        <Link href={`/requests/all/${t.id}?tab=docs#delivery`} className="link text-sm">→ العودة إلى المعاملة</Link>
         <PrintButton />
       </div>
       <article className="relative isolate mx-auto max-w-3xl overflow-hidden bg-white p-8 text-[14px] text-ink shadow-sm print:overflow-visible print:p-0 print:shadow-none">

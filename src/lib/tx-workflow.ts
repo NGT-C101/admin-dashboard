@@ -8,6 +8,8 @@ import { fillVars } from "./tx-labels";
 // المعاملة بانتظار العميل لا تُحتسب متأخرة
 export const NOT_WAITING = { waitingSince: null } satisfies Prisma.TransactionWhereInput;
 export const overdueWhere = (now = new Date()): Prisma.TransactionWhereInput => ({ stage: { kind: "OPEN" }, dueDate: { lt: now }, waitingSince: null });
+// تصعيد التأخر عن الموعد: بعد يوم → المسؤول، 3 أيام → المدير المباشر، 7 أيام → إدارة المعاملات
+export const DUE_ESCALATION = [1, 3, 7] as const;
 // «متوقفة»: جارية، غير متأخرة ولا بانتظار العميل، ولم يُسجَّل عليها أي حدث منذ STALLED_DAYS يوماً
 export const STALLED_DAYS = 14;
 export const stalledWhere = (now = new Date()): Prisma.TransactionWhereInput => {

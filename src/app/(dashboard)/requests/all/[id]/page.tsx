@@ -3,7 +3,7 @@ import ClientAlertBanner from "@/components/clients/ClientAlertBanner";
 import RequiredDocsCard from "@/components/clients/RequiredDocsCard";
 import TrackLinkCard from "@/components/TrackLinkCard";
 import { trackUrl, trackWhatsapp } from "@/lib/track";
-import { ConfidentialBadge, OverdueBadge } from "@/components/ui/TxFlags";
+import { ConfidentialBadge } from "@/components/ui/TxFlags";
 import { notFound } from "next/navigation";
 import type { TxEventType } from "@prisma/client";
 import { MessageCircle, Paperclip, Printer, QrCode } from "lucide-react";
@@ -12,8 +12,14 @@ import Badge from "@/components/ui/Badge";
 import Collapsible from "@/components/ui/Collapsible";
 import { Field } from "@/components/ui/Field";
 import FilePicker from "@/components/ui/FilePicker";
-import PageHeader from "@/components/ui/PageHeader";
 import StageBadge from "@/components/ui/StageBadge";
+import TxPassport from "@/components/tx/TxPassport";
+import TxTabs, { type TxTabKey } from "@/components/tx/TxTabs";
+import EscalationCard from "@/components/tx/EscalationCard";
+import { txCountdown } from "@/lib/tx-countdown";
+import { txProgress } from "@/lib/tx-tower";
+import { entityGov } from "@/lib/gov-logos";
+import { logoUrl } from "@/lib/crm";
 import { isOverdue } from "@/components/TransactionsTable";
 import DeliveriesSection, { DELIVERY_INCLUDE } from "@/components/DeliveriesSection";
 import DeleteCommentButton from "@/components/DeleteCommentButton";
@@ -26,7 +32,7 @@ import { can, requireSection } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { formatDate, formatDateTime, formatSAR, txNumber } from "@/lib/format";
 import {
-  PRIORITY_LABELS, PRIORITY_STYLES, awaitingAcceptance, canAssign, canSeeTx, externalCommentWhatsapp, isManagerOf, isParticipant, visibleTxWhere,
+  PRIORITY_LABELS, awaitingAcceptance, canAssign, canSeeTx, externalCommentWhatsapp, isManagerOf, isParticipant, visibleTxWhere,
 } from "@/lib/transactions";
 import { CHECKLIST_NOTE, doneDays, durationStats, expectedFinish, govChecklist, statsFor, txRisk } from "@/lib/tx-insights";
 import { ChecklistCard, InsightCard, SimilarCard } from "@/components/TxInsights";
@@ -68,9 +74,13 @@ const STAGE_TONE = tone("#5E1414", "#8E2424", "#FFFFFF", "#F1CFCF", true);
 const EXTERNAL_TONE = tone("#F8EBC8", "#E4C27A", "#2A1F0A", "#6B5321", false);
 const sizeLabel = (n: number) => (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} ميجا` : `${Math.ceil(n / 1024)} ك.ب`);
 
-export default async function TransactionPage({ params }: { params: Promise<{ id: string }> }) {
+const TABS: TxTabKey[] = ["overview", "path", "quality", "docs", "log", "gov"];
+
+export default async function TransactionPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
   const user = await requireSection("requests");
   const { id } = await params;
+  const sp = await searchParams;
+  const tab: TxTabKey = TABS.includes(sp.tab as TxTabKey) ? (sp.tab as TxTabKey) : "overview";
   const tx = await db.transaction.findUnique({
     where: { id },
     include: {
@@ -100,6 +110,7 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
       changes: { orderBy: { createdAt: "desc" }, take: 100, include: { user: { select: { name: true } } } },
       approvals: { orderBy: { createdAt: "desc" }, include: { requestedBy: { select: { name: true } } } },
       timeLogs: { orderBy: [{ date: "desc" }, { createdAt: "desc" }], take: 200, include: { user: { select: { name: true } } } },
+      escalations: { orderBy: { createdAt: "desc" }, take: 50 },
     },
   });
   if (!tx || !canSeeTx(user, tx)) notFound();
@@ -157,6 +168,10 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
   const canRate = edit && tx.stage.kind === "DONE" && !!tx.assigneeId && managesAssignee;
   const showRating = canRate || (!!rating && (tx.assigneeId === user.id || managesAssignee || can(user, "requests", "MANAGE")));
   const comments = tx.events.filter((e) => e.note || e.stage || e.attachments.length);
+  const openGovNotes = tx.govNotes.filter((n) => !n.resolvedAt).length;
+  const pendingApprovals = tx.approvals.filter((a) => a.status === "PENDING").length;
+  const progress = txProgress(tx, stages.filter((x) => x.active && x.kind === "OPEN").map((x) => x.order));
+  const countdown = txCountdown(tx);
   const tUrl = tx.trackToken ? await trackUrl(tx.trackToken) : null;
   // متغيرات الردود الجاهزة ورسائل إبلاغ العميل
   const vars = {
@@ -168,43 +183,41 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
   if (tUrl) vars["رابط_المتابعة"] = tUrl;
   const info: [string, React.ReactNode][] = [
     ["الشركة", <Link key="c" href={`/clients/companies/${tx.company.id}`} className="link">{tx.company.name}</Link>],
-    ["العميل", <Link key="cl" href={`/clients/directory/${tx.company.client.id}`} className="link">{tx.company.client.name}</Link>],
     ["السجل التجاري", tx.company.crNumber],
     ...(tx.worker ? [["العامل", <Link key="w" href={`/clients/companies/${tx.company.id}?tab=workers`} className="link">{tx.worker.name}{tx.worker.iqamaNumber && ` (${tx.worker.iqamaNumber})`}</Link>] as [string, React.ReactNode]] : []),
     ...(tx.complianceItem ? [["البند النظامي", <Link key="cm" href={`/clients/companies/${tx.company.id}?tab=compliance`} className="link">{tx.complianceItem.title}</Link>] as [string, React.ReactNode]] : []),
-    ["نوع الخدمة", tx.serviceType?.name],
-    ["الجهة الحكومية", tx.govEntity?.name],
     ["رقم الطلب على المنصة", tx.platformRef],
-    ["الموظف المسؤول", tx.assignee && <span key="a">{tx.assignee.name}{waiting && <span className="block text-xs text-amber-700">بانتظار الاستلام</span>}</span>],
     ["الموعد المستهدف", tx.dueDate && <span key="d" className={isOverdue(tx) ? "text-rose-600" : ""}>{formatDate(tx.dueDate)}{isOverdue(tx) && " (متأخرة)"}
       {tx.pausedDays > 0 && <span className="block text-xs text-sky-700">مُدِّد {daysAr(tx.pausedDays)} بسبب انتظار العميل</span>}</span>],
     ["المدة المعيارية للخدمة", tx.serviceType?.slaDays ? daysAr(tx.serviceType.slaDays) : null],
     ["في المرحلة الحالية منذ", open && <span key="st" className={stuck ? "font-semibold text-orange-700" : ""}>{daysAr(inStage)}{tx.stage.maxDays && <span className="text-xs text-neutral-500"> (الحد {daysAr(tx.stage.maxDays)})</span>}</span>],
-    ["الأولوية", <Badge key="p" className={PRIORITY_STYLES[tx.priority]}>{PRIORITY_LABELS[tx.priority]}</Badge>],
     ["أتعاب المكتب", formatSAR(tx.fee)],
     ["الرسوم الحكومية", formatSAR(tx.govFees)],
     ["الإجمالي", formatSAR(total)],
     ["أنشأها", `${tx.createdBy.name} — ${formatDate(tx.createdAt)}`],
-    ["رقم المعاملة", <span key="n" dir="ltr">{txNumber(tx.number)}</span>],
   ];
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title={tx.title}
-        crumbs={[{ label: "المعاملات", href: "/requests/all" }, { label: txNumber(tx.number) }]}
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {tx.confidential && <ConfidentialBadge />}
-            {isOverdue(tx) && <OverdueBadge due={tx.dueDate!} />}
-            {open && tx.waitingSince && <WaitingBadge since={tx.waitingSince} />}
-            {stuck > 0 && <StuckBadge days={inStage} />}
-            {tx.priority !== "NORMAL" && <Badge className={PRIORITY_STYLES[tx.priority]}>{PRIORITY_LABELS[tx.priority]}</Badge>}
-            <StageBadge name={tx.stage.name} kind={tx.stage.kind} color={tx.stage.color} />
-            <Link href={`/requests/all/${tx.id}/print`} className="btn-secondary !py-1.5"><Printer size={15} /> طباعة / PDF</Link>
-            <Link href={`/requests/all/${tx.id}/cover`} className="btn-secondary !py-1.5"><QrCode size={15} /> غلاف الملف</Link>
-          </div>
-        }
+    <div className="space-y-5">
+      <nav className="flex items-center gap-1.5 text-sm text-neutral-500" aria-label="مسار التنقل">
+        <Link href="/requests/all" className="hover:underline">المعاملات</Link><span aria-hidden="true">‹</span><span dir="ltr" className="nx-num">{txNumber(tx.number)}</span>
+      </nav>
+      <TxPassport
+        number={txNumber(tx.number)} title={tx.title} stage={tx.stage} priority={{ key: tx.priority, label: PRIORITY_LABELS[tx.priority] }}
+        client={{ id: tx.company.client.id, name: tx.company.client.name, logo: tx.company.client.logoKey ? logoUrl("client", tx.company.client) : null }}
+        company={{ id: tx.company.id, name: tx.company.name }} gov={{ key: entityGov(tx.govEntity?.name), name: tx.govEntity?.name ?? null }}
+        dept={tx.serviceType?.department ?? null} service={tx.serviceType?.name ?? null} assignee={tx.assignee?.name ?? null} awaitingAccept={waiting}
+        createdAt={tx.createdAt} dueDate={tx.dueDate} slaDays={tx.serviceType?.slaDays ?? null} fee={tx.fee != null ? Number(tx.fee) : null}
+        progress={progress} countdown={countdown}
+        flags={(tx.confidential || (open && tx.waitingSince) || stuck > 0) ? <>
+          {tx.confidential && <ConfidentialBadge />}
+          {open && tx.waitingSince && <WaitingBadge since={tx.waitingSince} />}
+          {stuck > 0 && <StuckBadge days={inStage} />}
+        </> : null}
+        actions={<>
+          <Link href={`/requests/all/${tx.id}/print`} className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-sm hover:bg-white/10"><Printer size={15} aria-hidden="true" /> طباعة / PDF</Link>
+          <Link href={`/requests/all/${tx.id}/cover`} className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-sm hover:bg-white/10"><QrCode size={15} aria-hidden="true" /> غلاف الملف</Link>
+        </>}
       />
 
       <ClientAlertBanner client={tx.company.client} showClient />
@@ -219,11 +232,21 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
       {acceptance && <AcceptanceRecord a={acceptance} />}
       {pendingExt && <PendingExtension r={pendingExt} canDecide={canDecideExt} />}
 
+      <TxTabs base={`/requests/all/${tx.id}`} current={tab} tabs={[
+        { key: "overview", label: "نظرة عامة", count: comments.length },
+        { key: "path", label: "مسار التنفيذ", count: tx.steps.filter((x) => !x.doneAt).length },
+        { key: "quality", label: "الجودة والمالية", count: (pendingReview ? 1 : 0) + pendingApprovals, alert: !!pendingReview },
+        { key: "docs", label: "المستندات", count: tx.documents.length },
+        { key: "log", label: "سجل الإجراءات", count: tx.escalations.length, alert: tx.escalations.length > 0 && open },
+        { key: "gov", label: "ملاحظات الجهة", count: openGovNotes, alert: openGovNotes > 0 },
+      ]} />
+
+      {tab === "overview" && <>
       {/* ثلاثة أعمدة: البيانات يميناً، التعليقات في الوسط (المساحة الأكبر)، الإجراءات يساراً */}
       <div className="grid gap-6 lg:grid-cols-[17rem_minmax(0,1fr)] xl:grid-cols-[18rem_minmax(0,1fr)_19rem] [&>*]:min-w-0">
         <aside className="space-y-6">
           <div className="card p-5">
-            <h2 className="mb-3 font-semibold">بيانات المعاملة</h2>
+            <h2 className="mb-3 font-semibold">تفاصيل إضافية</h2>
             <dl className="space-y-3">
               {info.filter(([, value]) => value && value !== "—").map(([label, value]) => (
                 <div key={label}>
@@ -237,23 +260,9 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
           {open && <WaitingCard txId={tx.id} since={tx.waitingSince} reason={tx.waitingReason} pausedDays={tx.pausedDays} canEdit={edit}
             whatsapp={tx.waitingSince ? waitingWhatsapp(tx.company.client.phone, { clientName: tx.company.client.name, title: tx.title, txNo: txNumber(tx.number), reason: tx.waitingReason }) : null} />}
           <InsightCard risk={risk} exp={exp} due={tx.dueDate} open={open} />
-          {phases && <TxPhasesCard data={phases} />}
           {(await fawziOn()) && !tx.confidential && (
             <TxAssistant txId={tx.id} canReply={canComment} slow={isOverdue(tx) || (open && !!stuck)}
               govNotes={tx.govNotes.map((n) => ({ id: n.id, label: `${GOV_NOTE_KIND_LABELS[n.kind]}: ${n.reason.slice(0, 40)}${n.resolvedAt ? " (عولجت)" : ""}` }))} />
-          )}
-          <StepsCard txId={tx.id} steps={tx.steps} canToggle={canComment} canEdit={edit} />
-          {open && <ChecklistCard items={checklist} txId={tx.id} canMark={canComment} last={lastCheck ? { at: lastCheck.createdAt, by: lastCheck.user.name } : null} />}
-          {(open || tx.reviews.length > 0) && <ReviewCard txId={tx.id} reviews={tx.reviews} canRequest={edit && open} required={reviewRequired}
-            canDecide={!!pendingReview && pendingReview.requestedById !== user.id && (can(user, "requests", "MANAGE") || managesAssignee)} />}
-          {(open || tx.approvals.length > 0) && <ApprovalsCard approvals={tx.approvals} txId={tx.id} canRequest={edit && open} trackLink={tUrl}
-            wa={{ phone: tx.company.client.phone, clientName: tx.company.client.name, txNo: txNumber(tx.number), txTitle: tx.title }} />}
-          <ChildrenCard txId={tx.id} parent={tx.parent} subs={tx.children} services={childServices} canEdit={edit} />
-          <TimeCard logs={tx.timeLogs} txId={tx.id} userId={user.id} canLog={canComment} canManage={can(user, "requests", "MANAGE")}
-            fee={edit && tx.fee != null ? Number(tx.fee) : null} />
-          {tx.serviceType && tx.serviceType.requiredDocs.length > 0 && tx.stage.kind === "OPEN" && (
-            <RequiredDocsCard companyId={tx.company.id} clientId={tx.company.client.id} serviceId={tx.serviceType.id} serviceName={tx.serviceType.name}
-              required={tx.serviceType.requiredDocs} canRequest={edit} />
           )}
           {can(user, "clients", "EDIT") && (
             <Link href={`/clients/complaints?${new URLSearchParams({ clientId: tx.company.client.id, companyId: tx.company.id, transactionId: tx.id })}`} className="link block text-xs">
@@ -349,17 +358,7 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
             canShare={edit && (isAssignee || can(user, "requests", "MANAGE"))}
           />
           <ExternalCard txId={tx.id} externals={tx.externals} canEdit={edit} open={tx.stage.kind === "OPEN"} />
-          <PaymentsCard txId={tx.id} payments={tx.payments} govFees={tx.govFees} fee={tx.fee} externals={tx.externals} canEdit={edit} canManage={can(user, "requests", "MANAGE")} />
-          {can(user, "accounts") && <TxInvoicesCard txId={tx.id} done={tx.stage.kind === "DONE"} fee={Number(tx.fee ?? 0)} canCreate={can(user, "accounts", "EDIT")} />}
-          <ChangesCard changes={tx.changes} />
-          <SimilarCard service={tx.serviceType?.name ?? ""} list={similar.map((x) => ({
-            id: x.id, number: x.number, title: x.title, company: x.company.name, days: doneDays(x), assignee: x.assignee?.name ?? null, outputs: x._count.documents, govNotes: x._count.govNotes,
-          }))} />
-          <GovNotesCard txId={tx.id} notes={tx.govNotes} reasons={pastReasons.map((r) => r.reason)} canEdit={edit} entityName={tx.govEntity?.name} />
-          {showRating && <RatingCard txId={tx.id} rating={rating} canRate={canRate} assigneeName={tx.assignee?.name} />}
           <TrackLinkCard txId={tx.id} url={tUrl} whatsapp={tWa} canEdit={edit} />
-          <TxSurveyCard txId={tx.id} survey={tx.survey} canSend={canSendSurvey(user)}
-            done={tx.stage.kind === "DONE" || tx.stage.readyForDelivery || tx.deliveries.length > 0} />
         </aside>
       </div>
 
@@ -368,17 +367,72 @@ export default async function TransactionPage({ params }: { params: Promise<{ id
           <TransactionFields tx={tx} options={options} canEditDue={can(user, "requests", "MANAGE")} />
         </ActionForm>
       </Collapsible>}
+      </>}
 
+      {tab === "path" && (
+        <div className="grid gap-6 lg:grid-cols-2 [&>*]:min-w-0">
+          <div className="space-y-6">
+            {phases && <TxPhasesCard data={phases} />}
+            <StepsCard txId={tx.id} steps={tx.steps} canToggle={canComment} canEdit={edit} />
+          </div>
+          <div className="space-y-6">
+            {open && <ChecklistCard items={checklist} txId={tx.id} canMark={canComment} last={lastCheck ? { at: lastCheck.createdAt, by: lastCheck.user.name } : null} />}
+            <ChildrenCard txId={tx.id} parent={tx.parent} subs={tx.children} services={childServices} canEdit={edit} />
+            <SimilarCard service={tx.serviceType?.name ?? ""} list={similar.map((x) => ({
+              id: x.id, number: x.number, title: x.title, company: x.company.name, days: doneDays(x), assignee: x.assignee?.name ?? null, outputs: x._count.documents, govNotes: x._count.govNotes,
+            }))} />
+          </div>
+        </div>
+      )}
+
+      {tab === "quality" && (
+        <div className="grid gap-6 lg:grid-cols-2 [&>*]:min-w-0">
+          <div className="space-y-6">
+            {(open || tx.reviews.length > 0) && <ReviewCard txId={tx.id} reviews={tx.reviews} canRequest={edit && open} required={reviewRequired}
+              canDecide={!!pendingReview && pendingReview.requestedById !== user.id && (can(user, "requests", "MANAGE") || managesAssignee)} />}
+            {(open || tx.approvals.length > 0) && <ApprovalsCard approvals={tx.approvals} txId={tx.id} canRequest={edit && open} trackLink={tUrl}
+              wa={{ phone: tx.company.client.phone, clientName: tx.company.client.name, txNo: txNumber(tx.number), txTitle: tx.title }} />}
+            {showRating && <RatingCard txId={tx.id} rating={rating} canRate={canRate} assigneeName={tx.assignee?.name} />}
+            <TxSurveyCard txId={tx.id} survey={tx.survey} canSend={canSendSurvey(user)}
+              done={tx.stage.kind === "DONE" || tx.stage.readyForDelivery || tx.deliveries.length > 0} />
+          </div>
+          <div className="space-y-6">
+            <PaymentsCard txId={tx.id} payments={tx.payments} govFees={tx.govFees} fee={tx.fee} externals={tx.externals} canEdit={edit} canManage={can(user, "requests", "MANAGE")} />
+            {can(user, "accounts") && <TxInvoicesCard txId={tx.id} done={tx.stage.kind === "DONE"} fee={Number(tx.fee ?? 0)} canCreate={can(user, "accounts", "EDIT")} />}
+            <TimeCard logs={tx.timeLogs} txId={tx.id} userId={user.id} canLog={canComment} canManage={can(user, "requests", "MANAGE")}
+              fee={edit && tx.fee != null ? Number(tx.fee) : null} />
+          </div>
+        </div>
+      )}
+
+      {tab === "docs" && <>
+      {tx.serviceType && tx.serviceType.requiredDocs.length > 0 && tx.stage.kind === "OPEN" && (
+        <RequiredDocsCard companyId={tx.company.id} clientId={tx.company.client.id} serviceId={tx.serviceType.id} serviceName={tx.serviceType.name}
+          required={tx.serviceType.requiredDocs} canRequest={edit} />
+      )}
       <DocumentsSection
         ownerType="transaction" ownerId={tx.id} title="المخرجات" documents={tx.documents} userId={user.id}
         canUpload={edit} canManage={can(user, "requests", "MANAGE")}
         deliveredIds={new Set(tx.deliveries.flatMap((d) => d.documents.map((x) => x.id)))}
       />
-
       <DeliveriesSection
         tx={tx} deliveries={tx.deliveries} outputs={tx.documents} doneStageName={doneStage?.name}
         canEdit={edit} canManage={can(user, "requests", "MANAGE")}
       />
+      </>}
+
+      {tab === "log" && (
+        <div className="grid gap-6 lg:grid-cols-2 [&>*]:min-w-0">
+          <EscalationCard rows={tx.escalations} stageMax={tx.stage.maxDays} />
+          <ChangesCard changes={tx.changes} />
+        </div>
+      )}
+
+      {tab === "gov" && (
+        <div className="max-w-3xl">
+          <GovNotesCard txId={tx.id} notes={tx.govNotes} reasons={pastReasons.map((r) => r.reason)} canEdit={edit} entityName={tx.govEntity?.name} />
+        </div>
+      )}
     </div>
   );
 }

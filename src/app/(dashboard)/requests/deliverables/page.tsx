@@ -153,7 +153,7 @@ export default async function DeliverablesPage({ searchParams }: { searchParams:
                       {t._count.documents || <span className="text-amber-700">لا توجد</span>}
                       {t._count.deliveries > 0 && <div className="text-xs text-sky-700">سُلِّم جزئياً</div>}
                     </td>
-                    <td><Link href={`/requests/all/${t.id}#delivery`} className="btn-secondary whitespace-nowrap text-xs">تسجيل التسليم</Link></td>
+                    <td><Link href={`/requests/all/${t.id}?tab=docs#delivery`} className="btn-secondary whitespace-nowrap text-xs">تسجيل التسليم</Link></td>
                   </tr>
                 ))}
               </tbody>
@@ -182,7 +182,7 @@ export default async function DeliverablesPage({ searchParams }: { searchParams:
                       <td dir="ltr" className="text-right font-semibold whitespace-nowrap">{deliveryNumber(d.number)}</td>
                       <td className="whitespace-nowrap text-sm">{formatDateTime(d.deliveredAt)}</td>
                       <td>
-                        <Link href={`/requests/all/${t.id}#delivery`} className="link" dir="ltr">{txNumber(t.number)}</Link> {t.title}
+                        <Link href={`/requests/all/${t.id}?tab=docs#delivery`} className="link" dir="ltr">{txNumber(t.number)}</Link> {t.title}
                         <div className="text-xs text-neutral-500">{t.company.name}</div>
                       </td>
                       <td>{d.recipientName}</td>

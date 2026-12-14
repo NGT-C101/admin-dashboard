@@ -432,6 +432,7 @@ model Transaction {
   invoices       Invoice[]
   expenses       Expense[]
   journeyStages  CompanyJourneyStage[]
+  escalations    TxEscalation[]
 
   @@index([companyId])
   @@index([stageId])
@@ -3597,4 +3598,23 @@ model CredentialReveal {
   createdAt    DateTime         @default(now())
 
   @@index([credentialId, createdAt])
+}
+
+// سجل التصعيد التلقائي: من أُبلغ ومتى (تأخر الموعد أو التعثر في مرحلة)
+enum EscalationKind {
+  DUE // تجاوز الموعد المستهدف
+  STAGE // تجاوز الحد الأقصى لأيام المرحلة
+}
+
+model TxEscalation {
+  id            String         @id @default(cuid())
+  transaction   Transaction    @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  transactionId String
+  kind          EscalationKind
+  level         Int // 1 المسؤول، 2 المدير المباشر، 3 إدارة المعاملات
+  reason        String
+  notified      String[] // أسماء من أُبلغوا وقت التصعيد
+  createdAt     DateTime       @default(now())
+
+  @@index([transactionId, createdAt])
 }

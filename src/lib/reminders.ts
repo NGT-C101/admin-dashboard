@@ -10,7 +10,7 @@ import { getOpportunities } from "./opportunities";
 import { DAY_MS, dateKey, riyadhToday } from "./time";
 import { DOC_TYPE_LABELS } from "./documents";
 import { getTrainingSettings } from "./training";
-import { daysAr, daysSince, stuckLevel } from "./tx-workflow";
+import { DUE_ESCALATION, daysAr, daysSince, stuckLevel } from "./tx-workflow";
 import { runRecurring } from "./tx-finance";
 import { runHandovers } from "./tx-handover";
 import { runTimedRules } from "./tx-rules";
@@ -59,6 +59,13 @@ async function once(key: string) {
   } catch {
     return false; // أُرسل من قبل
   }
+}
+
+// سجل التصعيد على المعاملة (أسماء من أُبلغوا)
+async function logEscalation(transactionId: string, kind: "DUE" | "STAGE", level: number, reason: string, to: (string | null | undefined)[]) {
+  const ids = [...new Set(to.filter((x): x is string => !!x))];
+  const names = ids.length ? (await baseDb.user.findMany({ where: { id: { in: ids } }, select: { name: true } })).map((u) => u.name) : [];
+  await baseDb.txEscalation.create({ data: { transactionId, kind, level, reason, notified: names } }).catch(() => null);
 }
 
 // —————————————————— المعاملات ——————————————————
@@ -132,9 +139,26 @@ async function transactions(today: Date) {
       if (!(await once(`tx-stuck:${t.id}:${t.stageId}:${t.stageChangedAt.getTime()}:${l}`))) continue;
       const mgr = t.assigneeId ? await managerUserOf(t.assigneeId) : null;
       const to = l === 1 ? [t.assigneeId ?? managers[0]] : l === 2 ? [mgr ?? managers[0]] : t.confidential ? [] : managers;
+      await logEscalation(t.id, "STAGE", l, `في مرحلة «${t.stage.name}» منذ ${daysAr(d)} (الحد ${daysAr(t.stage.maxDays!)})`, to);
       stuckBox.add(to.filter((x): x is string => !!x), { key: t.id, title: l === 1 ? title : `تصعيد: ${title}${t.assignee ? ` — ${t.assignee.name}` : ""}`, href: href(t.id) });
     }
   }
+  // تجاوز الموعد المستهدف: يوم → المسؤول، 3 أيام → المدير المباشر، 7 أيام → إدارة المعاملات (غير السرية)
+  const dueBox = new Inbox();
+  const dueManagers = overdue.length ? (managers.length ? managers : await sectionUsers("requests", "MANAGE")) : [];
+  for (const t of overdue) {
+    const d = days(t.dueDate!);
+    const level = d >= DUE_ESCALATION[2] ? 3 : d >= DUE_ESCALATION[1] ? 2 : 1;
+    for (let l = 1; l <= level; l++) {
+      if (!(await once(`tx-due:${t.id}:${t.dueDate!.getTime()}:${l}`))) continue;
+      const mgr = l === 2 && t.assigneeId ? await managerUserOf(t.assigneeId) : null;
+      const to = l === 1 ? [t.assigneeId] : l === 2 ? [mgr ?? dueManagers[0]] : t.confidential ? [] : dueManagers;
+      await logEscalation(t.id, "DUE", l, `متأخرة ${daysAr(d)} عن موعدها المستهدف`, to);
+      // المستوى الأول يصل في التذكير اليومي بالمتأخرات، والتصعيد للمستويين الآخرين برسالة مستقلة
+      if (l > 1) dueBox.add(to.filter((x): x is string => !!x), { key: t.id, title: `تصعيد: ${txNumber(t.number)} — ${t.title}: متأخرة ${daysAr(d)}${t.assignee ? ` — ${t.assignee.name}` : ""}`, href: href(t.id) });
+    }
+  }
+
   // بانتظار العميل: تذكير المسؤول كل 3 أيام بمتابعة العميل
   const waitingRows = await db.transaction.findMany({ where: { ...open, waitingSince: { lt: new Date(Date.now() - 3 * DAY_MS) } }, select: { ...select, waitingSince: true, waitingReason: true } });
   for (const t of waitingRows) {
@@ -187,6 +211,7 @@ async function transactions(today: Date) {
     (await deliver(accept, "TRANSACTION", (n) => `${plural(n, ["معاملة", "معاملتان", "معاملات", "معاملة"])} بانتظار استلامك بتعهد`, "/requests/all?status=accept")) +
     (await deliver(deliverBox, "TRANSACTION", (n) => `${plural(n, ["معاملة جاهزة", "معاملتان جاهزتان", "معاملات جاهزة", "معاملة جاهزة"])} لم تُسلَّم للعميل بعد`, "/requests/deliverables?mine=1")) +
     (await deliver(team, "TRANSACTION", () => "معاملات متأخرة لدى فريقك", "/requests/all?status=overdue")) +
+    (await deliver(dueBox, "TRANSACTION", (n) => `تصعيد: ${plural(n, ["معاملة متأخرة", "معاملتان متأخرتان", "معاملات متأخرة", "معاملة متأخرة"])} عن موعدها`, "/requests/all?status=overdue")) +
     (await deliver(stuckBox, "TRANSACTION", (n) => `${plural(n, ["معاملة متعثرة", "معاملتان متعثرتان", "معاملات متعثرة", "معاملة متعثرة"])} في مرحلتها`, "/requests/all?status=stuck")) +
     (await deliver(reviewBox, "TRANSACTION", (n) => `${plural(n, ["معاملة", "معاملتان", "معاملات", "معاملة"])} بانتظار مراجعتك قبل التسليم`, "/requests/all?status=review")) +
     (await deliver(riskBox, "TRANSACTION", (n) => `${plural(n, ["معاملة", "معاملتان", "معاملات", "معاملة"])} في خطر تأخير عالٍ — تدخّل قبل الموعد`, "/requests/risk")) +
