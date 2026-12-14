@@ -620,10 +620,11 @@ a.nx-chip:hover, button.nx-chip:hover { border-color: var(--nx-gold); color: var
   .tx-zone :is(h2, h3) { font-family: var(--font-display); line-height: 1.55; }
   .tx-zone .card > :is(h2, h3):first-child, .tx-zone section > h2:first-child { font-size: 1.07rem; font-weight: 700; margin-bottom: 0.85rem; }
   html:not([data-theme="light"]) .tx-zone h1 { color: #ffffff; }
-  html:not([data-theme="light"]) .tx-zone :is(h2, h3) { color: #f6e2b0; }
-  html:not([data-theme="light"]) .tx-zone :is(p, li) { color: #cfd6e3; }
-  html:not([data-theme="light"]) .tx-zone :is(.text-neutral-500, .text-neutral-400) { color: #a3adc2; }
-  html:not([data-theme="light"]) .tx-zone :is(.text-neutral-600, .text-neutral-700) { color: #c2cad9; }
+  /* (البطاقات الفضية .cl-glass في قسم العملاء مستثناة: نصها داكن) */
+  html:not([data-theme="light"]) .tx-zone :is(h2, h3):not(.cl-glass *) { color: #f6e2b0; }
+  html:not([data-theme="light"]) .tx-zone :is(p, li):not(.cl-glass, .cl-glass *) { color: #cfd6e3; }
+  html:not([data-theme="light"]) .tx-zone :is(.text-neutral-500, .text-neutral-400):not(.cl-glass *) { color: #a3adc2; }
+  html:not([data-theme="light"]) .tx-zone :is(.text-neutral-600, .text-neutral-700):not(.cl-glass *) { color: #c2cad9; }
   .tx-zone .module-bar { background: linear-gradient(90deg, #f6d98b, #b8862f) !important; width: 4.5rem; }
   .tx-zone nav a:hover { color: var(--t-gold-2); }
 
@@ -743,9 +744,22 @@ a.nx-chip:hover, button.nx-chip:hover { border-color: var(--nx-gold); color: var
   .cl-glass table.cl-table tbody tr:hover td { background: rgba(255, 255, 255, 0.55); }
   .cl-glass table.cl-table .cl-muted { color: var(--cl-muted); }
   .cl-glass .link { color: #8a5a07; }
+  /* جداول قسم المعاملات داخل البطاقة الفضية: ألوان فاتحة */
+  .cl-glass {
+    --t-row: transparent; --t-row-2: transparent; --t-bg: rgba(233, 196, 106, 0.16); --t-hover: rgba(255, 255, 255, 0.55);
+    --t-fg: #0e1a33; --t-muted: #5d6880; --t-line: rgba(14, 26, 51, 0.08); --t-gold: #8a5a07; --t-gold-2: #8a5a07;
+    --t-gold-line: rgba(184, 134, 47, 0.35); --h-no: #6b4d12; --t-col: rgba(14, 26, 51, 0.03);
+  }
   /* شريط تقدّم ذهبي */
   .cl-bar { height: 8px; border-radius: 99px; background: rgba(14, 26, 51, 0.09); overflow: hidden; }
   .cl-bar > i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #c39646, #f0d68e); }
+
+  /* زر الحفظ ذهبي كبقية أزرار القسم، والمربعات الذهبية الفاتحة داكنة في الوضع الداكن */
+  .cl-zone .btn-success {
+    background-image: linear-gradient(180deg, #ffe08a 0%, #e9b949 100%); color: #1d1606; font-weight: 800;
+    box-shadow: 0 0 16px rgba(246, 200, 90, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  }
+  html:not([data-theme="light"]) .cl-zone :is([class*="bg-gold-50"], [class*="bg-gold-100"]):not(.cl-glass *) { background-color: rgba(233, 196, 106, 0.08); }
 
   /* المحتوى القديم داخل التبويبات على الخلفية الكحلية */
   .cl-zone .cl-legacy-title { font-family: var(--font-display); font-size: 1.1rem; font-weight: 800; color: var(--cl-head); }
