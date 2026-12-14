@@ -496,3 +496,7 @@ a.nx-chip:hover, button.nx-chip:hover { border-color: var(--nx-gold); color: var
   .tx-grid { font-size: 13px; } .tx-grid th, .tx-grid td { padding-inline: 9px; }
   .tx-grid .tx-company { min-width: 14rem; } .tx-grid .tx-title { min-width: 11rem; } .tx-grid .tx-entity { min-width: 9rem; }
 }
+/* زر «معاملة جديدة» على الجوال: يبتعد عن زر القائمة الثابت أعلى اليمين (Sidebar: fixed top-3 right-3) */
+@media (max-width: 1023.98px) {
+  .tx-toolbar .tx-btn-gold { margin-inline-start: auto; position: relative; z-index: 1; }
+}
