@@ -317,6 +317,7 @@ model ServiceType {
   clientPrices ClientPrice[]
 
   slaDays      Int? // المدة المعيارية للإنجاز بالأيام (تحدد الموعد المستهدف تلقائياً)
+  department   String? // القسم الداخلي (التأسيس والاستثمار، الموارد البشرية…) لتجميع مؤشرات برج المراقبة
   steps        String[]      @default([]) // خطوات العمل الثابتة للخدمة  txRecurring TxRecurring[]
   txRecurrings TxRecurring[]
   txTemplates  TxTemplate[]

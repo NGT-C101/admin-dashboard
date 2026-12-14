@@ -1148,6 +1148,31 @@ The owner sent navy/gold mockups for the client file. Agreed plan, 4 batches, be
     - Nothing appears in plain text in the HTML or the DB.
     - Reveal works, the value hides after 30 s, and the reveal is logged.
 
+### 2.68 Transactions from the NGTC mockups — batch 1 of 6: control tower (session 7, owner approved the 6-batch plan: «موافق ابدأ الدفعة 1»)
+
+Owner decisions for the whole plan:
+- The demo client «نجوم العاصمة الذهبية» lives only in the local dev DB (never on the server).
+- Staff hour cost will come from one office-wide hourly rate in settings, not from salaries (batch 5).
+- «متوقفة» = an open transaction with no event for 14 days.
+- A new optional «القسم» per service.
+
+What this batch adds:
+- **Service department:** `ServiceType.department` (migration `20261215100000_service_department`), edited on `/requests/services`. It has a datalist of 5 suggestions and groups the tower's «الإنجاز حسب القسم». Services without one fall back to their gov entity name, then «عام».
+- **«متوقفة» filter:** `stalledWhere()` / `STALLED_DAYS` in `lib/tx-workflow.ts`. The list filter `status=stalled` matches open transactions that are not waiting and not overdue, are older than 14 days, and have no event in the last 14 days.
+- **Risk reason keys:** `txRisk` now also returns `keys: RiskKey[]`. `RISK_AXES` groups them into 9 radar axes.
+- **برج مراقبة المعاملات** (`/requests/tower`, nav «برج المراقبة» after «يومي»; `lib/tx-tower.ts`, `components/tower/*`). Scoped by `visibleTxWhere`, with filters for client (with logo) and period (all / this month / 90 days / this year, on creation date).
+  - **Tiles:** 6 tiles with the % of total. The statuses are mutually exclusive (`towerStatus`: done / waiting / overdue / stalled / active) and their sum equals the total. Cancelled transactions are excluded and counted in a note. Each tile links to the filtered list.
+  - **Completion by department:** a single-colour bar chart.
+  - **Monthly on-time completion:** last 6 months, as an SVG line read right-to-left, with a tooltip and a table view.
+  - **Status donut:** 2px gaps and a legend with counts and %. Its palette was validated (dark and light) in the order active, overdue, done, waiting, stalled.
+  - **Operational alerts:** high-risk, overdue, waiting, stuck, stalled, open gov notes and unassigned. Each alert links to the matching list.
+  - **Latest 6 transactions:** each row shows the department, a status chip, progress (steps done ÷ steps, otherwise the stage position) and the due date.
+  - **Delay radar:** the % of open transactions hit by each risk reason. The scale grows to 25/50/100%.
+  - **Pressure heatmap:** employees × the next 14 days, counting the due dates on each day. It uses a single blue ramp, with the open and overdue counts beside it and Friday and Saturday dimmed.
+- **Checks:**
+  - tsc, eslint, design-check, build and the smoke test (187 pages) all pass.
+  - The tower was checked at 1440 and 390 px without overflow, with and without the client and period filters.
+
 ## 9. Exact current status (2026-12-09, session 7)
 
 - **Git:** PR module pushed (`881672b`), clients batch 1 (`4ea9bc0`, §2.34) and batch 2 (`12ac193`, §2.35) pushed after «ارفع». Batch 3 (§2.36) pushed (`25920b9`). Batch 4 (§2.37) pushed (`a917cd0`). Transactions batch 1 (§2.38) pushed (`40ff2a0`). Transactions batch 2 (§2.39) pushed (`aff7470`). Transactions batch 3 (§2.40) + verify-page comments + company rename pushed (`8ed5a29`). Transactions batch 4 (§2.41) pushed (`d4a2f6b`). Transactions batch 5 (§2.42) pushed (`0edab59`). Transactions batch 6 (§2.43) pushed (`a452ef3`); the owner created the Anthropic Console account (org NGT) and put `ANTHROPIC_API_KEY` in the server `.env`. Batch 7 «اسأل فوزي» (§2.44) — pushed (`8f27995`); «فوزي (2)» (§2.45) pushed (`e77379e`), fixes `853d141` + `d8b31a0` pushed and verified by the owner on the server. «فوزي (3)» (§2.46) pushed (`3e0ee8f`). Accounts (1) invoices (§2.47) pushed (`f011109`). Accounts (2) (§2.48) pushed (`7aea9e5`). ZATCA phase 2 (§2.49) pushed (`8fb0a59`); after deploy the owner follows the go-live steps in §2.49. Accounts (3) debit notes + collections (§2.50, `1e7ed02`), Accounts (4) installments / bank matching / cash flow (§2.51, `47d2f7e`) and Accounts (5) gov fees / recurring expenses / budget (§2.52, `a9a5a54`) pushed. Client account link + payment proofs (§2.53, `75d5cd6`) and the accounts guide `docs/ACCOUNTS_MODULE.md` (`608aa18`) pushed. Ledger (§2.54), incentives (§2.55), the executive dashboard (§2.56) and TV board + points + auto-assignment (§2.57) pushed (`1242093`). TV board redesign (§2.58) — local commit, **not pushed: push only after the owner says «ارفع»**. Owner's queue (in order): ledger ✔, employee incentives → payroll ✔, executive dashboard ✔, office TV board + points & badges + skill-based auto-assignment ✔ (WhatsApp API cancelled). Next idea offered to the owner (not started): visual per-tx timeline. Still open from the ideas list: invoices from transactions (with the accounts section). **Postponed by the owner on 2026-12-14 («اجلها بس متنساهاش») — offer it first at the start of the next work session: one button on a completed transaction that drafts an invoice (client, company, service, price) linked to the client statement.** Still optional from the transactions proposal: time tracking per transaction (idea 13).

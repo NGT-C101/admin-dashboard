@@ -233,7 +233,8 @@ export async function saveServiceWorkflow(fd: FormData) {
   const n = Number(raw);
   const slaDays = raw && Number.isInteger(n) && n >= 1 && n <= 365 ? n : null;
   const steps = String(fd.get("steps") ?? "").split(/\r?\n/).map((l) => l.replace(/^[\s•\-*\d.)]+/, "").trim().slice(0, 200)).filter(Boolean).slice(0, 30);
-  await db.serviceType.updateMany({ where: { id }, data: { slaDays, steps } });
+  const department = String(fd.get("department") ?? "").trim().slice(0, 60) || null;
+  await db.serviceType.updateMany({ where: { id }, data: { slaDays, steps, department } });
   revalidatePath("/requests/services");
 }
 

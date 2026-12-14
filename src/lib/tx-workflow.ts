@@ -8,6 +8,16 @@ import { fillVars } from "./tx-labels";
 // المعاملة بانتظار العميل لا تُحتسب متأخرة
 export const NOT_WAITING = { waitingSince: null } satisfies Prisma.TransactionWhereInput;
 export const overdueWhere = (now = new Date()): Prisma.TransactionWhereInput => ({ stage: { kind: "OPEN" }, dueDate: { lt: now }, waitingSince: null });
+// «متوقفة»: جارية، غير متأخرة ولا بانتظار العميل، ولم يُسجَّل عليها أي حدث منذ STALLED_DAYS يوماً
+export const STALLED_DAYS = 14;
+export const stalledWhere = (now = new Date()): Prisma.TransactionWhereInput => {
+  const since = new Date(now.getTime() - STALLED_DAYS * DAY_MS);
+  return {
+    stage: { kind: "OPEN" }, waitingSince: null, createdAt: { lt: since },
+    OR: [{ dueDate: null }, { dueDate: { gte: now } }],
+    events: { none: { createdAt: { gte: since } } },
+  };
+};
 
 export const daysAr = (n: number) => (n === 0 ? "اليوم" : n === 1 ? "يوم واحد" : n === 2 ? "يومان" : n <= 10 ? `${n} أيام` : `${n} يوماً`);
 export const daysSince = (d: Date, now = Date.now()) => Math.max(0, Math.floor((now - d.getTime()) / DAY_MS));

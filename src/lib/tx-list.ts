@@ -3,7 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { type ArHits, type ArTable, arIn } from "./ar-search";
 import type { CurrentUser } from "./auth";
 import { DAY_MS, parseDateKey } from "./time";
-import { overdueWhere } from "./tx-workflow";
+import { overdueWhere, stalledWhere } from "./tx-workflow";
 import { awaitingAcceptanceWhere, decidableExtensionsWhere, visibleTxWhere } from "./transactions";
 
 export type TxListParams = {
@@ -19,6 +19,7 @@ export const STATUS_OPTIONS: [string, string][] = [
   ["overdue", "المتأخرة"],
   ["stuck", "المتعثرة في مرحلتها"],
   ["waiting", "بانتظار العميل"],
+  ["stalled", "متوقفة (بلا تحديث 14 يوماً)"],
   ["review", "بانتظار مراجعة الجودة"],
   ["client-upload", "رفع العميل مستندات (7 أيام)"],
   ["approval", "بانتظار موافقة العميل"],
@@ -69,6 +70,7 @@ export function txListWhere(user: CurrentUser, sp: TxListParams, ar: ArHits = {}
   if (status === "review") and.push({ reviews: { some: { approved: null } } });
   if (status === "approval") and.push({ approvals: { some: { status: "PENDING" } } });
   if (status === "client-upload") and.push({ events: { some: { byClient: true, createdAt: { gte: new Date(Date.now() - 7 * DAY_MS) } } } });
+  if (status === "stalled") and.push(stalledWhere());
   if (status === "waiting") and.push({ stage: { kind: "OPEN" }, waitingSince: { not: null } });
   if (status === "stuck") {
     const now = Date.now();
