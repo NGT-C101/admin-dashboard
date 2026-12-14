@@ -247,13 +247,13 @@ export default async function TrackingPage({ searchParams }: { searchParams: Pro
                       <tr key={t.id}>
                         <td><Link href={`/requests/all/${t.id}`} className="nx-num hover:underline" dir="ltr">{txNumber(t.number)}</Link></td>
                         <td className="max-w-56 truncate"><Link href={`/requests/all/${t.id}`} className="font-semibold hover:underline">{t.title}</Link></td>
-                        {!client && <td className="max-w-40 truncate nx-muted">{t.company.name}</td>}
+                        {!client && <td className="min-w-40 max-w-60 !whitespace-normal leading-snug nx-muted">{t.company.name}</td>}
                         <td className="max-w-36 truncate nx-muted">{t.govEntity?.name ?? "—"}</td>
-                        <td><span className="nx-stage border" style={{ borderColor: `${c}80`, background: `${c}22` }}>{t.stage.name}</span></td>
+                        <td className="whitespace-nowrap"><span className="nx-stage border" style={{ borderColor: `${c}80`, background: `${c}22` }}>{t.stage.name}</span></td>
                         <td>{t.stage.kind === "OPEN" ? PRIORITY_LABELS[t.priority] : "—"}</td>
                         <td>{t.assignee?.name ?? "—"}</td>
                         <td><span className="flex items-center gap-2"><span className="nx-num w-9 text-end">{pct}%</span><span className="h-1.5 w-14 rounded-full bg-[var(--nx-line)]"><span className="block h-full rounded-full" style={{ width: `${pct}%`, background: c }} /></span></span></td>
-                        <td className={`nx-num ${late ? "font-bold text-[#f5b48f]" : ""}`}>{t.stage.kind === "DONE" ? formatDate(t.stageChangedAt) : t.dueDate ? formatDate(t.dueDate) : "—"}</td>
+                        <td className={`nx-num whitespace-nowrap ${late ? "font-bold text-[#f5b48f]" : ""}`}>{t.stage.kind === "DONE" ? formatDate(t.stageChangedAt) : t.dueDate ? formatDate(t.dueDate) : "—"}</td>
                       </tr>
                     );
                   })}
