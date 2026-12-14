@@ -36,6 +36,15 @@ export function txProgress(t: { stage: { kind: string; order: number }; steps: {
   return i < 0 || !openOrders.length ? 0 : Math.round((i / openOrders.length) * 100);
 }
 
+// فترة البرج من مفتاحها (كل الفترات، هذا الشهر، آخر 90 يوماً، هذه السنة)
+export const TOWER_PERIODS: [string, string][] = [["all", "كل الفترات"], ["month", "هذا الشهر"], ["90", "آخر 90 يوماً"], ["year", "هذه السنة"]];
+export function towerRange(p: string, today: Date): { from: Date | null; to: Date | null } {
+  if (p === "month") return { from: new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1)), to: today };
+  if (p === "90") return { from: new Date(today.getTime() - 89 * DAY_MS), to: today };
+  if (p === "year") return { from: new Date(Date.UTC(today.getUTCFullYear(), 0, 1)), to: today };
+  return { from: null, to: null };
+}
+
 export type TowerFilter = { clientId?: string; from?: Date | null; to?: Date | null };
 
 export async function towerData(scope: Prisma.TransactionWhereInput, f: TowerFilter) {

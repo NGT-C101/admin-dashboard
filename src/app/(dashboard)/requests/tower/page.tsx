@@ -2,6 +2,8 @@
 import Link from "next/link";
 import { AlertTriangle, Bell, CalendarDays, CheckCircle2, Clock, FileClock, Info, Layers, PauseCircle, RefreshCw, Target, Users } from "lucide-react";
 import GetSelect from "@/components/tower/GetSelect";
+import TowerAssistant from "@/components/tower/TowerAssistant";
+import { fawziOn } from "@/lib/fawzi-settings";
 import MonthlyLine from "@/components/tower/MonthlyLine";
 import PressureHeat from "@/components/tower/PressureHeat";
 import RiskRadar from "@/components/tower/RiskRadar";
@@ -12,13 +14,13 @@ import { logoUrl } from "@/lib/crm";
 import { db } from "@/lib/db";
 import { formatDate, txNumber } from "@/lib/format";
 import { initials } from "@/lib/hr";
-import { DAY_MS, GREGORIAN_MONTHS, riyadhToday } from "@/lib/time";
+import { GREGORIAN_MONTHS, riyadhToday } from "@/lib/time";
 import { visibleTxWhere } from "@/lib/transactions";
-import { TOWER_STATUS, type TowerStatus, towerData } from "@/lib/tx-tower";
+import { TOWER_PERIODS, TOWER_STATUS, type TowerStatus, towerData, towerRange } from "@/lib/tx-tower";
 
 export const metadata = { title: "برج مراقبة المعاملات" };
 
-const PERIODS: [string, string][] = [["all", "كل الفترات"], ["month", "هذا الشهر"], ["90", "آخر 90 يوماً"], ["year", "هذه السنة"]];
+const PERIODS = TOWER_PERIODS;
 const ICONS: Record<TowerStatus | "total", typeof Layers> = { total: Layers, active: RefreshCw, done: CheckCircle2, overdue: Clock, waiting: Users, stalled: PauseCircle };
 // ترتيب البطاقات كما في التصميم (الإجمالي أولاً)
 const TILE_ORDER: (TowerStatus | "total")[] = ["total", "active", "done", "overdue", "waiting", "stalled"];
@@ -38,19 +40,12 @@ const ALERT_TONE = {
 const ALERT_ICON = { red: AlertTriangle, gold: FileClock, blue: Info } as const;
 const fmt = (d: Date) => `${d.getUTCDate()} ${GREGORIAN_MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
 
-function range(p: string, today: Date): { from: Date | null; to: Date | null } {
-  if (p === "month") return { from: new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1)), to: today };
-  if (p === "90") return { from: new Date(today.getTime() - 89 * DAY_MS), to: today };
-  if (p === "year") return { from: new Date(Date.UTC(today.getUTCFullYear(), 0, 1)), to: today };
-  return { from: null, to: null };
-}
-
 export default async function TowerPage({ searchParams }: { searchParams: Promise<{ client?: string; p?: string }> }) {
   const user = await requireSection("requests");
   const sp = await searchParams;
   const p = PERIODS.some(([k]) => k === sp.p) ? sp.p! : "all";
   const today = riyadhToday();
-  const { from, to } = range(p, today);
+  const { from, to } = towerRange(p, today);
 
   const clients = await db.client.findMany({
     where: { archivedAt: null, companies: { some: { transactions: { some: visibleTxWhere(user) } } } },
@@ -223,6 +218,7 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
           <PressureHeat days={d.heat.days} rows={d.heat.rows} />
         </section>
       </div>
+      {(await fawziOn()) && <TowerAssistant client={client?.id} p={p === "all" ? undefined : p} />}
     </div>
   );
 }
