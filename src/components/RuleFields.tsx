@@ -31,7 +31,7 @@ export default function RuleFields({ r, stages, services, entities, users }: { r
         <input name="name" required maxLength={80} defaultValue={r?.name} placeholder="مثال: معاملات وزارة التجارة لخالد" className="input" />
       </label>
       <div className={box}>
-        <p className="text-sm font-semibold text-gold-500">١. عند…</p>
+        <p className="text-sm font-semibold text-gold-500">1. عند…</p>
         <div className="grid gap-3 sm:grid-cols-2">
           <select name="trigger" value={trigger} onChange={(e) => setTrigger(e.target.value as RuleTrigger)} className="input">
             {Object.entries(TRIGGER_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
@@ -45,7 +45,7 @@ export default function RuleFields({ r, stages, services, entities, users }: { r
         </div>
       </div>
       <div className={box}>
-        <p className="text-sm font-semibold text-gold-500">٢. إذا كانت… <span className="font-normal text-neutral-500">(اتركها فارغة لتنطبق على كل المعاملات)</span></p>
+        <p className="text-sm font-semibold text-gold-500">2. إذا كانت… <span className="font-normal text-neutral-500">(اتركها فارغة لتنطبق على كل المعاملات)</span></p>
         <div className="grid gap-3 sm:grid-cols-3">
           {sel("serviceTypeId", services, r?.serviceTypeId, "أي خدمة")}
           {sel("govEntityId", entities, r?.govEntityId, "أي جهة")}
@@ -56,7 +56,7 @@ export default function RuleFields({ r, stages, services, entities, users }: { r
         </div>
       </div>
       <div className={box}>
-        <p className="text-sm font-semibold text-gold-500">٣. نفّذ…</p>
+        <p className="text-sm font-semibold text-gold-500">3. نفّذ…</p>
         <div className="grid gap-3 sm:grid-cols-2">
           <select name="action" value={action} onChange={(e) => setAction(e.target.value as RuleAction)} className="input">
             {Object.entries(ACTION_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}

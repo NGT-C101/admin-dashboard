@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { JournalSource, Prisma } from "@prisma/client";
 import Collapsible from "@/components/ui/Collapsible";
 import ConfirmForm from "@/components/ui/ConfirmForm";
+import { MonthField } from "@/components/ui/DateField";
 import PageHeader from "@/components/ui/PageHeader";
 import { can, requireSection } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -61,7 +62,7 @@ export default async function JournalPage({ searchParams }: { searchParams: Prom
         <label className="space-y-1"><span className="block text-xs text-neutral-500">المصدر</span>
           <select name="source" defaultValue={source ?? ""} className="input"><option value="">الكل</option>{Object.entries(SOURCE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         </label>
-        <label className="space-y-1"><span className="block text-xs text-neutral-500">الشهر</span><input type="month" name="month" defaultValue={month} className="input" dir="ltr" /></label>
+        <label className="space-y-1"><span className="block text-xs text-neutral-500">الشهر</span><MonthField name="month" defaultValue={month} allowEmpty /></label>
         <label className="space-y-1"><span className="block text-xs text-neutral-500">بحث</span><input name="q" defaultValue={q} className="input" placeholder="رقم القيد أو البيان" /></label>
         <button className="btn-primary">عرض</button>
       </form>

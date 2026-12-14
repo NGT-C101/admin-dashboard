@@ -40,7 +40,7 @@ export default async function FinanceReportsPage({ searchParams }: { searchParam
         <div className="card-dark p-4"><div className="text-sm text-navy-100">المحصّل نقداً</div><div className="stat-value text-white">{formatSAR(r.collected)}</div><div className="text-xs font-semibold text-gold-300">شامل الضريبة</div></div>
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-2">
+      <div className="grid gap-6 xl:grid-cols-2 [&>*]:min-w-0">
         <div className="card p-5">
           <h2 className="mb-3 font-semibold">قائمة الدخل — {p.label}</h2>
           <table className="table text-sm">
@@ -57,21 +57,21 @@ export default async function FinanceReportsPage({ searchParams }: { searchParam
 
         <div className="card p-5">
           <h2 className="mb-3 font-semibold">ضريبة القيمة المضافة — {p.year}</h2>
-          <table className="table text-sm">
+          <div className="overflow-x-auto"><table className="table text-sm">
             <thead><tr><th>الربع</th><th>المبيعات الخاضعة</th><th>ضريبة المخرجات</th><th>ضريبة المدخلات</th><th>الصافي المستحق</th></tr></thead>
             <tbody>
               {r.vat.map((v) => (
                 <tr key={v.q}><td>الربع {v.q}</td><td className="whitespace-nowrap">{formatSAR(v.sales)}</td><td className="whitespace-nowrap">{formatSAR(v.output)}</td><td className="whitespace-nowrap">{formatSAR(v.input)}</td><td className={`whitespace-nowrap font-bold ${v.net < 0 ? "text-emerald-700" : ""}`}>{formatSAR(v.net)}</td></tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
           <p className="mt-2 text-xs text-neutral-500">ملخص مساعد لإعداد الإقرار الربعي؛ ضريبة المدخلات تشمل المصروفات المسجلة بفاتورة ضريبية فقط (المشتريات غير مفصولة الضريبة لا تدخل). راجعه مع المحاسب قبل التقديم.</p>
         </div>
       </div>
 
       <div className="card p-5">
         <h2 className="mb-4 font-semibold">الاتجاه الشهري — {p.year}</h2>
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="table min-w-[760px] text-sm">
             <thead><tr><th>الشهر</th><th className="w-1/3">الإيرادات / المصروفات</th><th>الإيرادات</th><th>المحصّل</th><th>المصروفات</th><th>الربح</th></tr></thead>
             <tbody>
@@ -96,7 +96,7 @@ export default async function FinanceReportsPage({ searchParams }: { searchParam
         </div>
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-2">
+      <div className="grid gap-6 xl:grid-cols-2 [&>*]:min-w-0">
         <div className="card p-5">
           <h2 className="mb-3 font-semibold">أكبر العملاء — {p.label}</h2>
           {r.topClients.length === 0 ? <p className="text-sm text-neutral-500">لا فواتير في الفترة.</p> : (

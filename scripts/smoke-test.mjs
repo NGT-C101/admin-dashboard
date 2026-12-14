@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // اختبار دخان للمنصة: يفتح كل صفحات المنصة ويتأكد أنها تعمل قبل أي رفع.
 //
+// ويتأكد من قواعد DESIGN.md القابلة للفحص: الاتجاه ar/rtl، ولا خطوط من Google، ولا تمرير أفقي على الجوال.
 // للقراءة فقط: لا يضغط أي زر ولا يرسل أي نموذج (عدا تسجيل الدخول)، فلا يغيّر أي بيانات.
 // يُشغَّل على نسخة محلية (npm run build && npm start) مع قاعدة بيانات تجريبية.
 //
@@ -102,6 +103,9 @@ try {
   let consoleErrors = [];
   page.on("pageerror", (e) => pageErrors.push(e.message.split("\n")[0]));
   page.on("console", (m) => { if (m.type() === "error") consoleErrors.push(m.text().split("\n")[0]); });
+  // DESIGN.md: الخطوط محفوظة داخل المنصة، لا تُحمَّل من Google
+  const externalFonts = new Set();
+  page.on("request", (r) => { if (/fonts\.(googleapis|gstatic)\.com/.test(r.url())) externalFonts.add(new URL(page.url()).pathname); });
 
   const seenLinks = new Set();
   let visited = 0;
@@ -127,6 +131,9 @@ try {
     if (ERROR_TEXT.test(body)) fail(label, "تعرض صفحة خطأ: " + (body.match(ERROR_TEXT)?.[0] ?? ""));
     for (const e of pageErrors) fail(label, "خطأ JavaScript: " + e);
     for (const e of consoleErrors) warnings.push(`${label} — تنبيه في الكونسول: ${e}`);
+    // DESIGN.md: الصفحة كلها عربية من اليمين لليسار
+    const { lang, dir } = await page.evaluate(() => ({ lang: document.documentElement.lang, dir: document.documentElement.dir }));
+    if (lang !== "ar" || dir !== "rtl") fail(label, `اتجاه الصفحة ${dir || "غير محدد"} ولغتها ${lang || "غير محددة"} (المطلوب ar / rtl)`);
     // جمع الروابط الداخلية لاختبار صفحات التفاصيل
     const hrefs = await page.$$eval("a[href^='/']", (as) => as.map((a) => a.getAttribute("href")));
     for (const h of hrefs) if (h) seenLinks.add(h.split("#")[0]);
@@ -161,24 +168,56 @@ try {
     }
     pending = next;
   }
+  // سجلات مخفية خلف تبويب أو فلتر (مثل ?tab=suppliers أو ?status=draft): نفتح روابط التبويبات والفلاتر
+  // في أقرب صفحة ثابتة أعلى المسار، ثم نعيد البحث عن روابط التفاصيل
+  if (pending.length) {
+    const ancestor = (route) => {
+      const segs = route.split("/");
+      for (let i = segs.length - 1; i > 1; i--) { const a = segs.slice(0, i).join("/"); if (STATIC.has(a)) return a; }
+      return null;
+    };
+    const parents = new Set(pending.map((d) => ancestor(d.route)).filter(Boolean));
+    // مستويان: التبويب يكشف فلاتره (مثل ?tab=certs ثم ?tab=certs&f=all)
+    const visitedVariants = new Set();
+    for (let level = 0; level < 2; level++) {
+      const variants = [...seenLinks].filter((h) => h.includes("?") && parents.has(pathOf(h)) && !visitedVariants.has(h));
+      for (const h of variants) { visitedVariants.add(h); await check(h, h); }
+    }
+    for (let found = true; found && pending.length; ) {
+      found = false;
+      const next = [];
+      for (const d of pending) {
+        const href = [...seenLinks].find((h) => matches(d, h));
+        if (href) { found = true; await check(href, `${href}  (${d.route})`); }
+        else next.push(d);
+      }
+      pending = next;
+    }
+  }
   // صفحات فرعية تُفتح بزر لا برابط (طباعة، غلاف…): نجرّبها بنفس معرّف صفحة التفاصيل التي فُتحت
   const left = [];
   for (const d of pending) {
     const parent = dynamicRoutes.find((x) => x.route !== d.route && d.route.startsWith(x.route + "/"));
     const base = parent && [...seenLinks].find((h) => matches(parent, h));
-    if (base) { const u = base.split("?")[0] + d.route.slice(parent.route.length); await check(u, `${u}  (${d.route})`); }
-    else left.push(d);
+    if (base) {
+      // رابط مُخمَّن: 404 يعني أن السجل لا تنطبق عليه الصفحة (مثل طباعة فاتورة مسودة)، فيُعد غير مختبر لا معطّلاً
+      const u = base.split("?")[0] + d.route.slice(parent.route.length);
+      const before = needsParams.length;
+      await check(u, `${u}  (${d.route})`, { retryWithParams: true });
+      if (needsParams.length > before) { needsParams.pop(); left.push(d); }
+    } else left.push(d);
   }
   const untested = left.map((d) => d.route);
 
-  // هـ) الجوال: لا تمرير أفقي على عرض 390px في الصفحات الرئيسية
+  // هـ) الجوال: لا تمرير أفقي على عرض 390px في كل الصفحات الثابتة (DESIGN.md)
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const r of ["/", "/requests/all", "/clients/companies", "/employees/profiles", "/accounts/invoices"]) {
-    if (ONLY && !r.includes(ONLY)) continue;
-    await page.goto(BASE + r, { waitUntil: "networkidle" });
+  for (const r of list) {
+    if (needsParams.includes(r)) continue;
+    try { await page.goto(BASE + r, { waitUntil: "networkidle", timeout: 45000 }); } catch { continue; }
     const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     if (over > 2) fail(`${r} (جوال)`, `تمرير أفقي بمقدار ${over}px`);
   }
+  for (const path of externalFonts) fail(path, "تحمّل خطوطاً من Google");
 
   // ---------- 3) النتيجة ----------
   console.log(`\nتم فتح ${visited} صفحة.`);

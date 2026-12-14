@@ -39,7 +39,7 @@ export default function LineItemsEditor({ services, items, special = {}, clientI
   return (
     <div className="space-y-3">
       <h3 className="font-bold">البنود</h3>
-      <div className="overflow-x-auto rounded-xl border border-neutral-200">
+      <div className="relative overflow-x-auto rounded-xl border border-neutral-200">
         <table className="table min-w-[760px]">
           <thead>
             <tr><th className="w-8">#</th><th>الخدمة من الكتالوج</th><th>الوصف *</th><th className="w-24">الكمية</th><th className="w-36">سعر الوحدة</th><th className="w-32">الإجمالي</th><th className="w-10"><span className="sr-only">حذف</span></th></tr>

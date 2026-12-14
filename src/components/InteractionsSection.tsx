@@ -90,7 +90,7 @@ export function InteractionForm({ clients, clientId, companies, users }: {
                 <option value="">المسؤول —</option>
                 {users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
               </select>
-              <input name="act_due" type="date" aria-label={`موعد البند ${i + 1}`} className="input" dir="ltr" />
+              <DateField name="act_due" ariaLabel={`موعد البند ${i + 1}`} />
             </div>
           ))}
         </div>

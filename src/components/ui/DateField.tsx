@@ -71,14 +71,16 @@ export default function DateField({ name, defaultValue, required, withTime, defa
 }
 
 // اختيار شهر وسنة (للفلاتر والتقارير)
-export function MonthField({ name, defaultValue }: { name: string; defaultValue: string }) {
+// allowEmpty: خيار «كل الأشهر» للفلاتر (القيمة فارغة)
+export function MonthField({ name, defaultValue, allowEmpty }: { name: string; defaultValue: string; allowEmpty?: boolean }) {
   const [y0, m0] = defaultValue.split("-");
-  const [m, setM] = useState(String(Number(m0))), [y, setY] = useState(y0);
+  const [m, setM] = useState(m0 ? String(Number(m0)) : ""), [y, setY] = useState(y0 || (allowEmpty ? String(new Date().getFullYear()) : ""));
   const value = /^\d{4}$/.test(y) && m ? `${y}-${pad(Number(m))}` : "";
   return (
     <div className="flex items-center gap-1.5">
       <input type="hidden" name={name} value={value} />
       <select value={m} onChange={(e) => setM(e.target.value)} className="input !w-[6.5rem] !px-2" aria-label="الشهر">
+        {allowEmpty && <option value="">كل الأشهر</option>}
         {GREGORIAN_MONTHS.map((n, i) => <option key={n} value={i + 1}>{n}</option>)}
       </select>
       <input value={y} onChange={(e) => setY(e.target.value.replace(/\D/g, "").slice(0, 4))} inputMode="numeric" dir="ltr" className="input !w-[5rem] !px-2 text-center" aria-label="السنة" />

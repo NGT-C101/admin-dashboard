@@ -46,7 +46,7 @@ function Row({ href, title, sub, date, extra }: { href: string; title: React.Rea
 export default function ClientAlertsView({ alerts, hideClient }: { alerts: ClientAlerts; hideClient?: boolean }) {
   const c = (name: string) => (hideClient ? undefined : name);
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
       <Group title="المتابعات (المتأخرة والمستحقة خلال 7 أيام)" icon={CalendarClock} count={alerts.followUps.length}>
         {alerts.followUps.map((f) => (
           <Row key={f.id} href={`/clients/directory/${f.client.id}?tab=communications`} date={f.followUpAt!} extra={formatDateTime(f.followUpAt!)}
