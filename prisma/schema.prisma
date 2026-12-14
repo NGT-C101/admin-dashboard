@@ -2917,6 +2917,7 @@ model TxReview {
   reviewer      User?       @relation("TxReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
   reviewerId    String?
   approved      Boolean? // null = بانتظار المراجعة
+  checks        String[]    @default([]) // معايير بوابة الجودة التي اعتمدها المراجع (lib/tx-gate.ts)
   decisionNote  String?
   decidedAt     DateTime?
   createdAt     DateTime    @default(now())

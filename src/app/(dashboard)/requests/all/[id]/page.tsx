@@ -18,6 +18,9 @@ import TxTabs, { type TxTabKey } from "@/components/tx/TxTabs";
 import EscalationCard from "@/components/tx/EscalationCard";
 import PathStepper from "@/components/tx/PathStepper";
 import { txCountdown } from "@/lib/tx-countdown";
+import { gateSignals } from "@/lib/tx-gate";
+import { fingerprint, getHourlyRate } from "@/lib/tx-fingerprint";
+import FinanceFingerprint from "@/components/tx/FinanceFingerprint";
 import { txProgress } from "@/lib/tx-tower";
 import { entityGov } from "@/lib/gov-logos";
 import { logoUrl } from "@/lib/crm";
@@ -173,6 +176,7 @@ export default async function TransactionPage({ params, searchParams }: { params
   const pendingApprovals = tx.approvals.filter((a) => a.status === "PENDING").length;
   const progress = txProgress(tx, stages.filter((x) => x.active && x.kind === "OPEN").map((x) => x.order));
   const countdown = txCountdown(tx);
+  const hourlyRate = tab === "quality" && edit ? await getHourlyRate() : 0;
   const tUrl = tx.trackToken ? await trackUrl(tx.trackToken) : null;
   // متغيرات الردود الجاهزة ورسائل إبلاغ العميل
   const vars = {
@@ -390,7 +394,7 @@ export default async function TransactionPage({ params, searchParams }: { params
       {tab === "quality" && (
         <div className="grid gap-6 lg:grid-cols-2 [&>*]:min-w-0">
           <div className="space-y-6">
-            {(open || tx.reviews.length > 0) && <ReviewCard txId={tx.id} reviews={tx.reviews} canRequest={edit && open} required={reviewRequired}
+            {(open || tx.reviews.length > 0) && <ReviewCard txId={tx.id} reviews={tx.reviews} canRequest={edit && open} required={reviewRequired} signals={gateSignals(tx)}
               canDecide={!!pendingReview && pendingReview.requestedById !== user.id && (can(user, "requests", "MANAGE") || managesAssignee)} />}
             {(open || tx.approvals.length > 0) && <ApprovalsCard approvals={tx.approvals} txId={tx.id} canRequest={edit && open} trackLink={tUrl}
               wa={{ phone: tx.company.client.phone, clientName: tx.company.client.name, txNo: txNumber(tx.number), txTitle: tx.title }} />}
@@ -399,6 +403,7 @@ export default async function TransactionPage({ params, searchParams }: { params
               done={tx.stage.kind === "DONE" || tx.stage.readyForDelivery || tx.deliveries.length > 0} />
           </div>
           <div className="space-y-6">
+            {edit && <FinanceFingerprint rate={hourlyRate} fp={fingerprint({ ...tx, minutes: tx.timeLogs.reduce((m, l) => m + (l.minutes ?? 0), 0) }, hourlyRate)} />}
             <PaymentsCard txId={tx.id} payments={tx.payments} govFees={tx.govFees} fee={tx.fee} externals={tx.externals} canEdit={edit} canManage={can(user, "requests", "MANAGE")} />
             {can(user, "accounts") && <TxInvoicesCard txId={tx.id} done={tx.stage.kind === "DONE"} fee={Number(tx.fee ?? 0)} canCreate={can(user, "accounts", "EDIT")} />}
             <TimeCard logs={tx.timeLogs} txId={tx.id} userId={user.id} canLog={canComment} canManage={can(user, "requests", "MANAGE")}

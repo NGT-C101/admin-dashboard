@@ -1,6 +1,7 @@
 "use server";
 
 // مراجعة الجودة قبل التسليم: يطلبها المسؤول، ويبت فيها مديره المباشر أو صاحب الإدارة الكاملة (غير الطالب)
+import { GATE_KEYS, gateLabel } from "@/lib/tx-gate";
 import { revalidatePath } from "next/cache";
 import { can, requireSection } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -54,11 +55,20 @@ export async function decideReview(_prev: FormState, fd: FormData): Promise<Form
   const approve = fd.get("decision") === "approve";
   const note = String(fd.get("decisionNote") ?? "").trim().slice(0, 1000) || null;
   if (!approve && !note) return { error: "يرجى كتابة ملاحظات الإرجاع ليصححها المسؤول" };
+  // بوابة الجودة: لا يُعتمد التسليم إلا باستيفاء المعايير الستة
+  const checks = GATE_KEYS.filter((k) => fd.get(`c_${k}`) === "on");
+  const missing = GATE_KEYS.filter((k) => !checks.includes(k));
+  if (approve && missing.length) return { error: `لا يُعتمد التسليم قبل استيفاء كل المعايير — ناقص: ${missing.map(gateLabel).join("، ")}` };
+  const score = `${checks.length}/${GATE_KEYS.length}`;
 
   await db.$transaction([
-    db.txReview.update({ where: { id: r.id }, data: { approved: approve, decisionNote: note, reviewerId: user.id, decidedAt: new Date() } }),
+    db.txReview.update({ where: { id: r.id }, data: { approved: approve, checks, decisionNote: note, reviewerId: user.id, decidedAt: new Date() } }),
     db.transactionEvent.create({
-      data: { transactionId: tx.id, userId: user.id, note: approve ? `اعتُمدت مراجعة الجودة ✅${note ? `\n${note}` : ""}` : `أُرجعت المعاملة من المراجعة للتصحيح:\n${note}` },
+      data: {
+        transactionId: tx.id, userId: user.id,
+        note: approve ? `اعتُمد التسليم من بوابة الجودة ✅ (${score})${note ? `\n${note}` : ""}`
+          : `أُرجعت المعاملة من بوابة الجودة للتصحيح (${score}):\n${note}${missing.length ? `\nالمعايير غير المستوفاة: ${missing.map(gateLabel).join("، ")}` : ""}`,
+      },
     }),
   ]);
 

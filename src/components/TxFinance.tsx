@@ -83,7 +83,7 @@ export function PaymentsCard({ txId, payments, govFees, fee, externals, canEdit,
           <div className="flex justify-between"><dt className="text-neutral-500">أتعاب المكتب</dt><dd className="tabular-nums">{formatSAR(p.fee)}</dd></div>
           {p.external > 0 && <div className="flex justify-between"><dt className="text-neutral-500">تكلفة الإسناد الخارجي</dt><dd className="tabular-nums">− {formatSAR(p.external)}</dd></div>}
           {p.unreimbursed > 0 && <div className="flex justify-between"><dt className="text-neutral-500">رسوم لم تُسترد</dt><dd className="tabular-nums">− {formatSAR(p.unreimbursed)}</dd></div>}
-          <div className="flex justify-between text-sm font-semibold"><dt>صافي الربح</dt><dd className={`tabular-nums ${p.profit < 0 ? "text-rose-600" : "text-emerald-700"}`}>{formatSAR(p.profit)}</dd></div>
+          <div className="flex justify-between text-sm font-semibold"><dt>صافي الربح <span className="text-[11px] font-normal text-neutral-500">(قبل وقت الفريق)</span></dt><dd className={`tabular-nums ${p.profit < 0 ? "text-rose-600" : "text-emerald-700"}`}>{formatSAR(p.profit)}</dd></div>
         </dl>
       )}
     </div>
