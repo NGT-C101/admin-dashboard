@@ -75,7 +75,7 @@ export default async function QualityReportPage({ searchParams }: { searchParams
                 <li key={f.key} className="grid grid-cols-[minmax(0,10rem)_1fr_2.5rem] items-center gap-3 text-sm">
                   <span className="truncate">{f.label}</span>
                   <span className="h-2.5 overflow-hidden rounded-full bg-neutral-100" aria-hidden="true">
-                    <span className="block h-full rounded-e-full bg-[#338ced]" style={{ width: `${(f.n / maxFail) * 100}%` }} />
+                    <span className="block h-full rounded-e-full bg-[#e9c46a]" style={{ width: `${(f.n / maxFail) * 100}%` }} />
                   </span>
                   <span className="nx-num text-end">{f.n}</span>
                 </li>

@@ -11,6 +11,7 @@ import { txProfit } from "@/lib/tx-finance";
 import { daysAr, daysSince, overdueWhere } from "@/lib/tx-workflow";
 const within = (d: number) => `خلال ${daysAr(Math.max(1, Math.ceil(d)))}`;
 import { stageColor } from "@/lib/stage-colors";
+import { stageHex } from "@/lib/stage-icons";
 import { AGE_BUCKETS, type CauseTx, ageBucket, cumulativeFlow, daysPerStage, percentile, rootCauses } from "@/lib/tx-flow";
 
 export const metadata = { title: "تحليلات المعاملات" };
@@ -21,7 +22,7 @@ const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : null);
 const d1 = (v: number | null) => (v === null ? "—" : `${Math.round(v * 10) / 10} يوم`);
 const chip = (on: boolean) => `rounded-full px-3 py-1.5 text-sm border ${on ? "bg-gold-500 border-gold-500 text-navy-950 font-semibold" : "border-white/20 text-navy-100 hover:bg-white/10"}`;
 
-function Bar({ value, max, tone = "bg-brand-600" }: { value: number; max: number; tone?: string }) {
+function Bar({ value, max, tone = "bg-gold-500" }: { value: number; max: number; tone?: string }) {
   return <div className="h-1.5 min-w-16 rounded-full bg-neutral-100"><div className={`h-full rounded-full ${tone}`} style={{ width: `${max ? Math.min(100, (value / max) * 100) : 0}%` }} /></div>;
 }
 
@@ -198,7 +199,7 @@ export default async function TxAnalyticsPage({ searchParams }: { searchParams: 
             {months.map((m) => (
               <div key={m.label} className="flex min-w-12 flex-1 flex-col items-center gap-1">
                 <div className="flex h-28 w-full items-end justify-center gap-1">
-                  <div className="w-3 rounded-t bg-sky-500" style={{ height: `${(m.opened / maxMonth) * 100}%` }} title={`فُتحت ${m.opened}`} />
+                  <div className="w-3 rounded-t bg-gold-400" style={{ height: `${(m.opened / maxMonth) * 100}%` }} title={`فُتحت ${m.opened}`} />
                   <div className="w-3 rounded-t bg-emerald-500" style={{ height: `${(m.closed / maxMonth) * 100}%` }} title={`أُنجزت ${m.closed}`} />
                 </div>
                 <span className="text-[11px] text-neutral-500">{m.label}</span>
@@ -206,7 +207,7 @@ export default async function TxAnalyticsPage({ searchParams }: { searchParams: 
               </div>
             ))}
           </div>
-          <p className="mt-2 flex gap-4 text-xs text-neutral-500"><span className="flex items-center gap-1"><span className="size-2.5 rounded-sm bg-sky-500" /> فُتحت</span><span className="flex items-center gap-1"><span className="size-2.5 rounded-sm bg-emerald-500" /> أُنجزت</span></p>
+          <p className="mt-2 flex gap-4 text-xs text-neutral-500"><span className="flex items-center gap-1"><span className="size-2.5 rounded-sm bg-gold-400" /> فُتحت</span><span className="flex items-center gap-1"><span className="size-2.5 rounded-sm bg-emerald-500" /> أُنجزت</span></p>
         </section>
 
         <section className="card p-4">
@@ -217,7 +218,7 @@ export default async function TxAnalyticsPage({ searchParams }: { searchParams: 
               {bottlenecks.sort((a, b) => b.avg - a.avg).map((b) => (
                 <li key={b.id} className="text-sm">
                   <div className="flex justify-between gap-2"><span>{b.name}</span><span className={`tabular-nums ${b.maxDays && b.avg > b.maxDays ? "font-semibold text-orange-700" : ""}`}>{d1(b.avg)}{b.maxDays && <span className="text-xs text-neutral-400"> / الحد {b.maxDays}</span>}</span></div>
-                  <Bar value={b.avg} max={maxStage} tone={b.maxDays && b.avg > b.maxDays ? "bg-orange-500" : "bg-brand-600"} />
+                  <Bar value={b.avg} max={maxStage} tone={b.maxDays && b.avg > b.maxDays ? "bg-orange-500" : "bg-gold-500"} />
                 </li>
               ))}
             </ul>
@@ -252,7 +253,7 @@ export default async function TxAnalyticsPage({ searchParams }: { searchParams: 
           {cfd.map((c) => (
             <div key={c.at.getTime()} className="flex min-w-9 flex-1 flex-col items-center gap-1">
               <div className="flex h-36 w-full flex-col-reverse overflow-hidden rounded-t" title={`${formatDate(c.at)}: ${openStages.map((s) => `${s.name} ${c.counts.get(s.id) ?? 0}`).join(" · ")} · أُنجزت ${c.done}`}>
-                {openStages.map((s) => { const v = c.counts.get(s.id) ?? 0; return v ? <div key={s.id} style={{ height: `${(v / maxCfd) * 100}%`, background: stageColor(s).solid }} /> : null; })}
+                {openStages.map((s) => { const v = c.counts.get(s.id) ?? 0; return v ? <div key={s.id} style={{ height: `${(v / maxCfd) * 100}%`, background: stageHex(s, stageColor(s).solid) }} /> : null; })}
                 {c.done > 0 && <div style={{ height: `${(c.done / maxCfd) * 100}%`, background: doneColor, opacity: 0.55 }} />}
               </div>
               <span className="text-[10px] text-neutral-500">{c.at.getUTCDate()}/{c.at.getUTCMonth() + 1}</span>
@@ -260,7 +261,7 @@ export default async function TxAnalyticsPage({ searchParams }: { searchParams: 
           ))}
         </div>
         <p className="mt-2 flex flex-wrap gap-3 text-xs text-neutral-500">
-          {openStages.map((s) => <span key={s.id} className="flex items-center gap-1"><span className="size-2.5 rounded-sm" style={{ background: stageColor(s).solid }} /> {s.name}</span>)}
+          {openStages.map((s) => <span key={s.id} className="flex items-center gap-1"><span className="size-2.5 rounded-sm" style={{ background: stageHex(s, stageColor(s).solid) }} /> {s.name}</span>)}
           <span className="flex items-center gap-1"><span className="size-2.5 rounded-sm" style={{ background: doneColor, opacity: 0.55 }} /> أُنجزت</span>
         </p>
       </section>
@@ -273,7 +274,7 @@ export default async function TxAnalyticsPage({ searchParams }: { searchParams: 
             {AGE_BUCKETS.map(([, , label], i) => (
               <li key={label} className="text-sm">
                 <div className="flex justify-between gap-2"><span>{label}</span><span className="tabular-nums">{buckets[i]}</span></div>
-                <Bar value={buckets[i]} max={maxBucket} tone={i >= 3 ? "bg-rose-500" : i === 2 ? "bg-amber-500" : "bg-brand-600"} />
+                <Bar value={buckets[i]} max={maxBucket} tone={i >= 3 ? "bg-rose-500" : i === 2 ? "bg-amber-500" : "bg-gold-500"} />
               </li>
             ))}
           </ul>

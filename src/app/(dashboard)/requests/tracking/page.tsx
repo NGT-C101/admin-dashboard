@@ -16,7 +16,7 @@ import { formatDate, txNumber } from "@/lib/format";
 import { entityGov } from "@/lib/gov-logos";
 import { initials } from "@/lib/hr";
 import { stageColor } from "@/lib/stage-colors";
-import { stageIcon, stageTone } from "@/lib/stage-icons";
+import { stageHex, stageIcon } from "@/lib/stage-icons";
 import { DAY_MS, riyadhToday } from "@/lib/time";
 import { PRIORITY_LABELS, visibleTxWhere } from "@/lib/transactions";
 import { txProgress } from "@/lib/tx-tower";
@@ -27,7 +27,7 @@ export const metadata = { title: "لوحة المتابعة" };
 const PRIO: Record<TxPriority, { cls: string; Icon: typeof Zap }> = {
   URGENT: { cls: "border-[#e5484d]/60 bg-[#e5484d]/15 text-[#ff9a9d]", Icon: Zap },
   HIGH: { cls: "border-[#e76624]/60 bg-[#e76624]/15 text-[#f5b48f]", Icon: ChevronsUp },
-  NORMAL: { cls: "border-[#338ced]/50 bg-[#338ced]/12 text-[#9cc7f5]", Icon: SignalMedium },
+  NORMAL: { cls: "border-[#c9a45c]/50 bg-[#c9a45c]/12 text-[#f0d08a]", Icon: SignalMedium },
 };
 const DONE_DAYS = 14;
 // عناوين جدول القائمة: لكل عمود أيقونة ولون من globals.css (.tx-h-*) — الترتيب ثابت
@@ -95,7 +95,7 @@ export default async function TrackingPage({ searchParams }: { searchParams: Pro
   const overdue = open.filter((t) => isOverdue(t)).length;
   const kpis = [
     { label: "الجارية", n: open.length, Icon: Layers, color: "#e7cf95" },
-    { label: "جديدة", n: open.filter((t) => t.stageId === firstStage?.id).length, Icon: Plus, color: "#338ced" },
+    { label: "جديدة", n: open.filter((t) => t.stageId === firstStage?.id).length, Icon: Plus, color: "#c9a45c" },
     { label: "متأخرة", n: overdue, Icon: Clock, color: "#e76624" },
     { label: "بانتظار العميل", n: open.filter((t) => t.waitingSince).length, Icon: Users, color: "#d28e05" },
     { label: "مكتملة هذا الشهر", n: doneMonth, Icon: CheckCircle2, color: "#00a888" },
@@ -262,7 +262,7 @@ export default async function TrackingPage({ searchParams }: { searchParams: Pro
                 </thead>
                 <tbody>
                   {[...open, ...done].map((t) => {
-                    const c = stageTone(t.stage) ?? stageColor(stages.find((s) => s.id === t.stageId) ?? doneStage ?? { kind: "DONE" as const }).solid;
+                    const c = stageHex(t.stage, stageColor(stages.find((s) => s.id === t.stageId) ?? doneStage ?? { kind: "DONE" as const }).solid);
                     const SIcon = stageIcon(t.stage);
                     const pct = txProgress(t, openOrders);
                     const late = t.stage.kind === "OPEN" && isOverdue(t);
@@ -294,7 +294,7 @@ export default async function TrackingPage({ searchParams }: { searchParams: Pro
         <BoardDnd enabled={edit}>
           <div className="flex gap-3 overflow-x-auto pb-4">
             {cols.map(({ s, list }) => {
-              const c = stageColor(s).solid;
+              const c = stageHex(s, stageColor(s).solid);
               const total = totals.get(s.id) ?? 0;
               return (
                 <DropColumn key={s.id} stageId={s.id} className="flex w-72 shrink-0 flex-col rounded-2xl border border-[var(--nx-line)] bg-[var(--nx-card)] p-2.5">

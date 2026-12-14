@@ -26,7 +26,7 @@ const ICONS: Record<TowerStatus | "total", typeof Layers> = { total: Layers, act
 const TILE_ORDER: (TowerStatus | "total")[] = ["total", "active", "done", "overdue", "waiting", "stalled"];
 const TILE_TONE: Record<TowerStatus | "total", string> = {
   total: "border-[#c9a45c]/50 from-[#3a3020]/70",
-  active: "border-[#338ced]/50 from-[#12304f]/80",
+  active: "border-[#c9a45c]/50 from-[#2a2316]/80",
   done: "border-[#00a888]/50 from-[#0d3a33]/80",
   overdue: "border-[#e76624]/50 from-[#45231a]/80",
   waiting: "border-[#d28e05]/50 from-[#3d2e0f]/80",
@@ -35,7 +35,7 @@ const TILE_TONE: Record<TowerStatus | "total", string> = {
 const ALERT_TONE = {
   red: "border-[#e76624]/50 bg-[#e76624]/10 text-[#f5b48f]",
   gold: "border-[#d28e05]/50 bg-[#d28e05]/10 text-[#f0cf80]",
-  blue: "border-[#338ced]/50 bg-[#338ced]/10 text-[#9cc7f5]",
+  blue: "border-[#c9a45c]/50 bg-[#c9a45c]/10 text-[#f0d08a]",
 } as const;
 const ALERT_ICON = { red: AlertTriangle, gold: FileClock, blue: Info } as const;
 const fmt = (d: Date) => `${d.getUTCDate()} ${GREGORIAN_MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
@@ -133,7 +133,7 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
               {d.depts.map((x) => (
                 <li key={x.name} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_3rem] items-center gap-3 text-sm" title={`${x.name}: ${x.done} من ${x.n} مكتملة`}>
                   <span className="truncate">{x.name}</span>
-                  <span className="h-2 rounded-full bg-[var(--nx-line)]"><span className="block h-full rounded-full bg-[#338ced]" style={{ width: `${x.pct}%` }} /></span>
+                  <span className="h-2 rounded-full bg-[var(--nx-line)]"><span className="block h-full rounded-full bg-[#c9a45c]" style={{ width: `${x.pct}%` }} /></span>
                   <span className="nx-num text-end font-semibold">{x.pct}%</span>
                 </li>
               ))}

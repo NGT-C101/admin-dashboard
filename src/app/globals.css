@@ -392,7 +392,7 @@ a.nx-chip:hover, button.nx-chip:hover { border-color: var(--nx-gold); color: var
   --t-gold: #e9c46a; --t-gold-2: #f6d98b; --t-gold-line: rgba(233, 196, 106, 0.55); --t-gold-soft: rgba(233, 196, 106, 0.28);
   --t-line: rgba(140, 160, 200, 0.12); --t-fg: #f3f5fa; --t-muted: #d5dbe8; --t-track: #2a3347;
   --h-no: #e9c46a; --h-title: #f3f5fa; --h-company: #35d6c4; --h-entity: #7fa8ff; --h-stage: #b18cff;
-  --h-prio: #ff6fa3; --h-person: #c7cffb; --h-pct: #4aa3ff; --h-due: #f2b84b;
+  --h-prio: #ff6fa3; --h-person: #c7cffb; --h-pct: #8fb8e8; --h-due: #f2b84b;
   --p-urgent: #f3f5fa; --p-high: #ff6fa3; --p-normal: #aab4c8; --late: #ff9468;
 }
 [data-theme="light"] :is(.tx-zone, .tx-shell, .tx-toolbar, .tx-grid-card) {
@@ -574,3 +574,74 @@ a.nx-chip:hover, button.nx-chip:hover { border-color: var(--nx-gold); color: var
 .rail-cell { border: 1px solid transparent; }
 .rail-cell:hover { background: rgba(255, 255, 255, 0.06); border-color: rgba(233, 196, 106, 0.25); }
 .rail-cell.is-on { background: rgba(233, 196, 106, 0.12); border-color: rgba(233, 196, 106, 0.6); }
+
+/* ===== هوية قسم المعاملات الموحّدة (كل صفحات /requests عبر .tx-zone) =====
+   كحلي قريب من الأسود + ذهبي، بلا أزرق ساطع، عناوين أكبر ونص أخف، وتلوين رأسي خفيف للأعمدة بدل الشرائط الأفقية.
+   كل القواعد محصورة في .tx-zone فلا تتأثر الأقسام الأخرى. */
+@media screen {
+  /* إعادة تعريف ألوان القوالب داخل القسم فقط: "navy" كحلي حقيقي بدل البترولي، والأزرق والسماوي والنيلي بدرجات هادئة */
+  .tx-zone {
+    --color-navy-50: #eef1f8; --color-navy-100: #d6dceb; --color-navy-200: #aeb9d2; --color-navy-300: #8592b0; --color-navy-400: #5d6b8c;
+    --color-navy-500: #3d4b6c; --color-navy-600: #2a3756; --color-navy-700: #1c2742; --color-navy-800: #131c33; --color-navy-900: #0c1426; --color-navy-950: #070d1b;
+    --color-sky-50: #eef2f8; --color-sky-100: #dfe6f1; --color-sky-200: #c5d1e3; --color-sky-300: #a9b9d1; --color-sky-400: #8ea2c0;
+    --color-sky-500: #7a8fae; --color-sky-600: #667c9c; --color-sky-700: #53688a; --color-sky-800: #415473; --color-sky-900: #31405a;
+    --color-blue-50: #eef2f8; --color-blue-100: #dfe6f1; --color-blue-200: #c5d1e3; --color-blue-300: #a9b9d1; --color-blue-400: #8ea2c0;
+    --color-blue-500: #7a8fae; --color-blue-600: #667c9c; --color-blue-700: #53688a; --color-blue-800: #415473; --color-blue-900: #31405a;
+    --color-indigo-50: #f1eff8; --color-indigo-100: #e3dff1; --color-indigo-200: #cbc3e3; --color-indigo-300: #b0a6d1; --color-indigo-400: #978bc0;
+    --color-indigo-500: #8276ae; --color-indigo-600: #6d629c; --color-indigo-700: #594f8a; --color-indigo-800: #463e73; --color-indigo-900: #352f5a;
+    --t-col: rgba(233, 196, 106, 0.035); /* تلوين العمود الزوجي */
+  }
+  [data-theme="light"] .tx-zone { --t-col: rgba(15, 29, 58, 0.035); }
+
+  /* خلفية الصفحة كحلية قريبة من الأسود (الوضع الداكن) */
+  html:not([data-theme="light"]) .app-shell main:has(> .tx-zone) {
+    background: radial-gradient(90% 60% at 50% 0%, #0c1834 0%, #070d1b 55%, #050a15 100%);
+  }
+  html:not([data-theme="light"]) .tx-zone .nx {
+    --nx-glass: rgba(10, 20, 40, 0.7); --nx-glass-line: rgba(233, 196, 106, 0.22);
+    --nx-card: #0a1428; --nx-card-2: #0e1a33; --nx-line: rgba(233, 196, 106, 0.14);
+    --nx-teal: #13213d; --nx-teal-2: #1a2a4a; --nx-gold: #e9c46a; --nx-fg: #f3f5fa; --nx-muted: #b9c2d4; --nx-faint: #8a96ad;
+  }
+  html:not([data-theme="light"]) .tx-zone .nx-hero { background: linear-gradient(135deg, #0a1428, #101d3a 50%, #0c1730); border: 1px solid rgba(233, 196, 106, 0.3); }
+
+  /* البطاقات: لوح كحلي بإطار ذهبي رفيع */
+  html:not([data-theme="light"]) .tx-zone :is(.card, .card-dark, .nx-card) {
+    background: linear-gradient(180deg, #0b162d, #08111f); border: 1px solid rgba(233, 196, 106, 0.2);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), 0 14px 34px rgba(0, 0, 0, 0.4); color: #e6eaf2;
+  }
+  html:not([data-theme="light"]) .tx-zone .nx-card-2 { background: #0e1a33; border-color: rgba(233, 196, 106, 0.12); }
+  html:not([data-theme="light"]) .tx-zone .nx-frame { background: rgba(8, 16, 31, 0.75); border-color: rgba(233, 196, 106, 0.22); }
+  html:not([data-theme="light"]) .tx-zone :is(.bg-white\/5, .bg-white\/10) { background-color: rgba(233, 196, 106, 0.06); }
+  .tx-zone .card { border-radius: 18px; }
+
+  /* الخط: عناوين أكبر بخط العرض، ونص أخف بمسافات مريحة */
+  .tx-zone { font-weight: 400; line-height: 1.75; }
+  .tx-zone h1 { font-family: var(--font-display); font-size: clamp(1.55rem, 1.2rem + 1vw, 2rem); font-weight: 800; letter-spacing: 0; line-height: 1.45; }
+  .tx-zone :is(h2, h3) { font-family: var(--font-display); line-height: 1.55; }
+  .tx-zone .card > :is(h2, h3):first-child, .tx-zone section > h2:first-child { font-size: 1.07rem; font-weight: 700; margin-bottom: 0.85rem; }
+  html:not([data-theme="light"]) .tx-zone h1 { color: #ffffff; }
+  html:not([data-theme="light"]) .tx-zone :is(h2, h3) { color: #f6e2b0; }
+  html:not([data-theme="light"]) .tx-zone :is(p, li) { color: #cfd6e3; }
+  html:not([data-theme="light"]) .tx-zone :is(.text-neutral-500, .text-neutral-400) { color: #a3adc2; }
+  html:not([data-theme="light"]) .tx-zone :is(.text-neutral-600, .text-neutral-700) { color: #c2cad9; }
+  .tx-zone .module-bar { background: linear-gradient(90deg, #f6d98b, #b8862f) !important; width: 4.5rem; }
+  .tx-zone nav a:hover { color: var(--t-gold-2); }
+
+  /* الجداول: صفوف بلون واحد، وتلوين رأسي خفيف للأعمدة الزوجية بدل الشرائط الأفقية */
+  .tx-zone table.table tbody tr:nth-child(odd), .tx-zone table.table tbody tr:nth-child(even),
+  .tx-grid tbody tr:nth-child(odd), .tx-grid tbody tr:nth-child(even) { background: var(--t-row); }
+  .tx-zone table.table :is(td, th):nth-child(even), .tx-grid :is(td, th):nth-child(even) { background-image: linear-gradient(var(--t-col), var(--t-col)); }
+  .tx-zone table.table thead th:nth-child(even), .tx-grid thead th:nth-child(even) { background-image: linear-gradient(rgba(233, 196, 106, 0.06), rgba(233, 196, 106, 0.06)); }
+  .tx-zone table.table tbody tr:hover, .tx-grid tbody tr:hover { background: var(--t-hover); }
+  .tx-zone table.table td, .tx-grid td { border-top: 0; border-bottom: 1px solid var(--t-line); }
+  .tx-zone table.table td { padding-block: 12px; }
+  /* عدم قص اسم الشركة أو الموعد */
+  .tx-zone table.table td:has(> .tx-co), .tx-zone table.table td:has(> a.tx-co) { white-space: normal; }
+  .tx-zone table.table td.tx-d, .tx-grid .tx-due { white-space: nowrap; min-width: 7.5rem; }
+  /* الخط الجانبي للمرحلة في الجداول بلون المرحلة الموحّد */
+  .tx-zone table.table td[style*="--st"] { border-right-color: var(--st) !important; }
+
+  /* تنبيه التأخير يبقى أحمر واضحًا */
+  .tx-zone .is-late, .tx-zone td.tx-d.is-late { color: var(--late) !important; }
+  html:not([data-theme="light"]) .tx-zone { --late: #ff7a6b; }
+}

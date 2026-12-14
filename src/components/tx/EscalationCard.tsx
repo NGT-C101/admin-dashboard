@@ -6,7 +6,7 @@ import { DUE_ESCALATION, daysAr } from "@/lib/tx-workflow";
 type Row = { id: string; kind: "DUE" | "STAGE"; level: number; reason: string; notified: string[]; createdAt: Date };
 const LEVEL = ["", "الموظف المسؤول", "المدير المباشر", "إدارة المعاملات"];
 // اللون للنقطة والإطار فقط، والنص بلون النص الأساسي ليُقرأ في الوضعين
-const HUE = ["", "#338ced", "#d28e05", "#e76624"];
+const HUE = ["", "#c9a45c", "#d28e05", "#e76624"];
 
 export default function EscalationCard({ rows, stageMax }: { rows: Row[]; stageMax: number | null }) {
   return (

@@ -7,7 +7,7 @@ import type { Fingerprint } from "@/lib/tx-fingerprint";
 // ترتيب مُتحقَّق منه (تباين الأزواج المتجاورة وعمى الألوان) في الوضعين
 const SEG = [
   { key: "unreimbursed", label: "رسوم دفعها المكتب ولم تُسترد", color: "#e24d8b" },
-  { key: "staff", label: "وقت الفريق", color: "#338ced" },
+  { key: "staff", label: "وقت الفريق", color: "#c9a45c" },
   { key: "external", label: "الإسناد الخارجي", color: "#e76624" },
   { key: "profit", label: "صافي الربح", color: "#00a888" },
 ] as const;

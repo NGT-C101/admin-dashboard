@@ -18,9 +18,9 @@ type Props = {
   fee: number | null; progress: number; currentStep?: string | null; countdown: Countdown; flags: React.ReactNode; actions: React.ReactNode;
 };
 
-const PRIO_TONE = { URGENT: "text-[#ff9a9d]", HIGH: "text-[#f5b48f]", NORMAL: "text-[#9cc7f5]" } as const;
+const PRIO_TONE = { URGENT: "text-[#ff9a9d]", HIGH: "text-[#f5b48f]", NORMAL: "text-[#d6dde8]" } as const;
 const CD_TONE: Record<Countdown["state"], { box: string; Icon: typeof AlarmClock }> = {
-  left: { box: "border-[#338ced]/50 bg-[#338ced]/10 text-[#9cc7f5]", Icon: Hourglass },
+  left: { box: "border-[#c9a45c]/50 bg-[#c9a45c]/10 text-[#f0d08a]", Icon: Hourglass },
   today: { box: "border-[#d28e05]/60 bg-[#d28e05]/12 text-[#f0cf80]", Icon: AlarmClock },
   late: { box: "border-[#e76624]/60 bg-[#e76624]/12 text-[#f5b48f]", Icon: AlarmClock },
   waiting: { box: "border-[#d28e05]/50 bg-[#d28e05]/10 text-[#f0cf80]", Icon: PauseCircle },

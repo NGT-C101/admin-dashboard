@@ -24,8 +24,8 @@ export default function MonthlyLine({ months }: { months: Pt[] }) {
         aria-label={`الإنجاز في الموعد: ${months.map((m) => `${m.label} ${m.pct == null ? "لا منجزات" : `${m.pct}%`}`).join("، ")}`}>
         <defs>
           <linearGradient id="ml-fill" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0%" stopColor="#338ced" stopOpacity=".28" />
-            <stop offset="100%" stopColor="#338ced" stopOpacity="0" />
+            <stop offset="0%" stopColor="#e9c46a" stopOpacity=".28" />
+            <stop offset="100%" stopColor="#e9c46a" stopOpacity="0" />
           </linearGradient>
         </defs>
         {[0, 20, 40, 60, 80, 100].map((v) => (
@@ -35,13 +35,13 @@ export default function MonthlyLine({ months }: { months: Pt[] }) {
           </g>
         ))}
         {area && <path d={area} fill="url(#ml-fill)" />}
-        {segs.map((s) => <polyline key={s} points={s} fill="none" stroke="#338ced" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />)}
+        {segs.map((s) => <polyline key={s} points={s} fill="none" stroke="#e9c46a" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />)}
         {months.map((m, i) => (
           <text key={m.key} x={x(i)} y={H - 10} textAnchor="middle" fontSize="13" fill="var(--nx-muted)">{m.label}</text>
         ))}
         {valid.map((p) => (
           <g key={p.key}>
-            <circle cx={p.cx} cy={p.cy} r="5" fill="#338ced" stroke="var(--nx-card)" strokeWidth="2" />
+            <circle cx={p.cx} cy={p.cy} r="5" fill="#e9c46a" stroke="var(--nx-card)" strokeWidth="2" />
             <text x={p.cx} y={p.cy - 11} textAnchor="middle" fontSize="13.5" fontWeight="700" fill="var(--nx-fg)" className="nx-num">{p.pct}%</text>
             <rect x={p.cx - 22} y={T - 10} width="44" height={H - T - B + 10} fill="transparent">
               <title>{`${p.label}: ${p.onTime} من ${p.done} في موعدها (${p.pct}%)`}</title>

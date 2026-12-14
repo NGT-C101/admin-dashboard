@@ -4,7 +4,7 @@ import Link from "next/link";
 type Row = { id: string; name: string; open: number; overdue: number; cells: number[] };
 const DAYS = ["أحد", "إثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"];
 // خطوات التدرج من فاتح إلى داكن (على الخلفية الداكنة يزداد التشبع)
-const STEPS = ["transparent", "rgba(51,140,237,.22)", "rgba(51,140,237,.45)", "rgba(51,140,237,.7)", "#338ced"];
+const STEPS = ["transparent", "rgba(233,196,106,.22)", "rgba(233,196,106,.45)", "rgba(233,196,106,.7)", "#e9c46a"];
 const step = (n: number) => (n <= 0 ? 0 : n === 1 ? 1 : n === 2 ? 2 : n <= 4 ? 3 : 4);
 
 export default function PressureHeat({ days, rows }: { days: Date[]; rows: Row[] }) {

@@ -9,7 +9,7 @@ import { STALLED_DAYS, stuckLevel } from "./tx-workflow";
 export type TowerStatus = "active" | "done" | "overdue" | "waiting" | "stalled";
 // ألوان من اللوحة الفئوية المعتمدة على الخلفية الداكنة (ترتيب الدائرة ثابت ومتحقق منه: كل لونين متجاورين مميزان لعمى الألوان)
 export const TOWER_STATUS: { key: TowerStatus; label: string; color: string }[] = [
-  { key: "active", label: "قيد التنفيذ", color: "#338ced" },
+  { key: "active", label: "قيد التنفيذ", color: "#8fa3c2" },
   { key: "overdue", label: "متأخرة", color: "#e76624" },
   { key: "done", label: "مكتملة", color: "#00a888" },
   { key: "waiting", label: "بانتظار العميل", color: "#d28e05" },

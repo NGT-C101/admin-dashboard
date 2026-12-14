@@ -5,6 +5,7 @@ import StageBadge from "@/components/ui/StageBadge";
 import Badge from "@/components/ui/Badge";
 import { ConfidentialBadge, OverdueBadge } from "@/components/ui/TxFlags";
 import { stageColor } from "@/lib/stage-colors";
+import { stageHex } from "@/lib/stage-icons";
 import { formatDate, txNumber } from "@/lib/format";
 import { PRIORITY_LABELS, PRIORITY_STYLES } from "@/lib/transactions";
 import { daysSince, stuckLevel } from "@/lib/tx-workflow";
@@ -69,7 +70,7 @@ export default function TransactionsTable({ transactions, showCompany, newIds, s
                   <input type="checkbox" name="ids" value={t.id} form={selectForm} className="size-4 accent-brand-600" aria-label={`تحديد ${txNumber(t.number)}`} />
                 </td>
               )}
-              <td dir="ltr" className="text-right whitespace-nowrap" style={{ borderRight: `4px solid ${stageColor(t.stage).solid}` }}>
+              <td dir="ltr" className="text-right whitespace-nowrap" style={{ borderRight: `4px solid ${stageColor(t.stage).solid}`, ["--st" as string]: stageHex(t.stage, stageColor(t.stage).solid) }}>
                 <Link href={`/requests/all/${t.id}`} className="link">{txNumber(t.number)}</Link>
               </td>
               <td>
