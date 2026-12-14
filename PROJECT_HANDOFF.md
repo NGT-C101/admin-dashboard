@@ -1173,6 +1173,32 @@ What this batch adds:
   - tsc, eslint, design-check, build and the smoke test (187 pages) all pass.
   - The tower was checked at 1440 and 390 px without overflow, with and without the client and period filters.
 
+### 2.69 Transactions from the NGTC mockups — batch 2 of 6: Kanban board (session 7, owner: «كمّل الدفعة 2»)
+- **`/requests/tracking` redesigned** after mockup 2 («لوحة إدارة المعاملات»).
+  - **Header:** a navy banner with the skyline, a client picker (`GetSelect`) and the client's logo.
+  - **KPIs (5):** الجارية، جديدة (first open stage)، متأخرة، بانتظار العميل، مكتملة هذا الشهر.
+  - **Toolbar:**
+    - «معاملة جديدة», which keeps the client.
+    - Search over title, company and number (`TR-0059` or `59`).
+    - Board/list toggle (`?view=list`).
+    - «معاملاتي فقط».
+    - «تصفية» popover: priority, gov entity, assignee and «إخفاء المراحل الفارغة» (`?empty=1`). It becomes a fixed sheet on phones.
+- **Columns** stay the real open stages, so every drop maps to a real stage and its rules. Each column has a header tinted with the stage colour and a count or WIP chip.
+  - A last column «مكتملة» shows transactions done in the last 14 days. Dropping on it moves to the first DONE stage through `moveTxStage` (review, sub-transaction and acceptance rules still apply).
+- **Cards:**
+  - Priority chip (عاجلة / مهمة / عادية, with an icon) and the number.
+  - Gov entity logo (`entityGov()` in `lib/gov-logos.ts` maps entity names to logo keys), title and entity.
+  - Confidential / waiting / stuck flags.
+  - Assignee photo (`EmployeeAvatar` + `/api/employees/[id]/photo`) or initials, and «بانتظار الاستلام».
+  - Due date, and a progress bar in the stage colour (`txProgress`).
+  - Overdue cards get an orange border; stuck cards get a gold border.
+- **Phones:** HTML5 drag doesn't work on touch, so each card has a «نقل إلى…» select below it on screens under `lg` (`MoveSelect` in `BoardDnd.tsx`, sharing the same `move()` and result bar).
+- **List view:** number, title, company (hidden when a client is picked), entity, stage chip, priority, assignee, progress and due/done date.
+- **Checks:**
+  - tsc, eslint, design-check, build and smoke (187 pages) pass.
+  - Board and list at 1440 and 390 px without page overflow.
+  - Drag on desktop (TR-0059 → «قيد الدراسة») and «نقل إلى» on iPhone 13 (TR-0073) both moved the transaction and logged «نُقلت من لوحة المتابعة».
+
 ## 9. Exact current status (2026-12-09, session 7)
 
 - **Git:** PR module pushed (`881672b`), clients batch 1 (`4ea9bc0`, §2.34) and batch 2 (`12ac193`, §2.35) pushed after «ارفع». Batch 3 (§2.36) pushed (`25920b9`). Batch 4 (§2.37) pushed (`a917cd0`). Transactions batch 1 (§2.38) pushed (`40ff2a0`). Transactions batch 2 (§2.39) pushed (`aff7470`). Transactions batch 3 (§2.40) + verify-page comments + company rename pushed (`8ed5a29`). Transactions batch 4 (§2.41) pushed (`d4a2f6b`). Transactions batch 5 (§2.42) pushed (`0edab59`). Transactions batch 6 (§2.43) pushed (`a452ef3`); the owner created the Anthropic Console account (org NGT) and put `ANTHROPIC_API_KEY` in the server `.env`. Batch 7 «اسأل فوزي» (§2.44) — pushed (`8f27995`); «فوزي (2)» (§2.45) pushed (`e77379e`), fixes `853d141` + `d8b31a0` pushed and verified by the owner on the server. «فوزي (3)» (§2.46) pushed (`3e0ee8f`). Accounts (1) invoices (§2.47) pushed (`f011109`). Accounts (2) (§2.48) pushed (`7aea9e5`). ZATCA phase 2 (§2.49) pushed (`8fb0a59`); after deploy the owner follows the go-live steps in §2.49. Accounts (3) debit notes + collections (§2.50, `1e7ed02`), Accounts (4) installments / bank matching / cash flow (§2.51, `47d2f7e`) and Accounts (5) gov fees / recurring expenses / budget (§2.52, `a9a5a54`) pushed. Client account link + payment proofs (§2.53, `75d5cd6`) and the accounts guide `docs/ACCOUNTS_MODULE.md` (`608aa18`) pushed. Ledger (§2.54), incentives (§2.55), the executive dashboard (§2.56) and TV board + points + auto-assignment (§2.57) pushed (`1242093`). TV board redesign (§2.58) — local commit, **not pushed: push only after the owner says «ارفع»**. Owner's queue (in order): ledger ✔, employee incentives → payroll ✔, executive dashboard ✔, office TV board + points & badges + skill-based auto-assignment ✔ (WhatsApp API cancelled). Next idea offered to the owner (not started): visual per-tx timeline. Still open from the ideas list: invoices from transactions (with the accounts section). **Postponed by the owner on 2026-12-14 («اجلها بس متنساهاش») — offer it first at the start of the next work session: one button on a completed transaction that drafts an invoice (client, company, service, price) linked to the client statement.** Still optional from the transactions proposal: time tracking per transaction (idea 13).

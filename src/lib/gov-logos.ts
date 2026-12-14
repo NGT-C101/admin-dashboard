@@ -52,3 +52,15 @@ export function licenseGov(key: string, title: string): GovKey | null {
   if (/تجار|سجل/.test(t)) return "moc";
   return null;
 }
+
+/** شعار الجهة الحكومية من اسمها في قائمة الجهات (لبطاقات المعاملات) */
+export function entityGov(name: string | null | undefined): GovKey | null {
+  const t = name ?? "";
+  const rules: [RegExp, GovKey][] = [
+    [/المركز السعودي للأعمال/, "sbc"], [/قوى/, "qiwa"], [/مُ?دد|حماية الأجور/, "mudad"], [/التأمينات/, "gosi"],
+    [/الموارد البشرية/, "hrsd"], [/الاستثمار/, "misa"], [/الصناعة/, "mim"], [/بلدي|البلدي/, "balady"],
+    [/الدفاع المدني/, "civil"], [/الغرفة/, "chamber"], [/الزكاة|الضريبة/, "zatca"], [/سبل|العنوان الوطني|البريد/, "spl"],
+    [/مقيم/, "muqeem"], [/أبشر/, "absher"], [/نفاذ/, "nafath"], [/وزارة التجارة/, "moc"],
+  ];
+  return rules.find(([re]) => re.test(t))?.[1] ?? null;
+}

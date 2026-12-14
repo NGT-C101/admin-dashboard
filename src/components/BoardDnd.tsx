@@ -5,30 +5,31 @@ import { createContext, useContext, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { moveTxStage } from "@/app/(dashboard)/requests/workflow-actions";
 
-type Ctx = { enabled: boolean; dragging: string | null; setDragging: (v: string | null) => void; drop: (stageId: string) => void; pending: boolean };
-const C = createContext<Ctx>({ enabled: false, dragging: null, setDragging: () => {}, drop: () => {}, pending: false });
+type Ctx = { enabled: boolean; dragging: string | null; setDragging: (v: string | null) => void; drop: (stageId: string) => void; move: (id: string, stageId: string) => void; pending: boolean };
+const C = createContext<Ctx>({ enabled: false, dragging: null, setDragging: () => {}, drop: () => {}, move: () => {}, pending: false });
 
 export function BoardDnd({ enabled, children }: { enabled: boolean; children: React.ReactNode }) {
   const [dragging, setDragging] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ error?: string; ok?: string } | null>(null);
   const [pending, start] = useTransition();
   const router = useRouter();
-  const drop = (stageId: string) => {
-    const id = dragging;
-    setDragging(null);
-    if (!id) return;
+  const move = (id: string, stageId: string) =>
     start(async () => {
       const r = await moveTxStage(id, stageId);
       setMsg(r.error || r.ok ? r : null);
       if (r.ok) router.refresh();
     });
+  const drop = (stageId: string) => {
+    const id = dragging;
+    setDragging(null);
+    if (id) move(id, stageId);
   };
   return (
-    <C.Provider value={{ enabled, dragging, setDragging, drop, pending }}>
-      {enabled && <p className="hidden text-xs text-navy-200 lg:block">اسحب البطاقة إلى عمود آخر لنقل المعاملة إلى تلك المرحلة.</p>}
+    <C.Provider value={{ enabled, dragging, setDragging, drop, move, pending }}>
+      {enabled && <p className="hidden text-xs text-[var(--nx-muted,#8a96a3)] lg:block">اسحب البطاقة إلى عمود آخر لنقل المعاملة إلى تلك المرحلة. على الجوال استخدم «نقل إلى» أسفل البطاقة.</p>}
       {msg && (
-        <p role={msg.error ? "alert" : "status"} className={`card p-3 text-sm font-semibold ${msg.error ? "text-rose-700" : "text-emerald-700"}`}>
-          {msg.error ?? msg.ok} <button type="button" onClick={() => setMsg(null)} className="ms-2 text-xs font-normal text-neutral-500 hover:underline">إخفاء</button>
+        <p role={msg.error ? "alert" : "status"} className={`rounded-xl border p-3 text-sm font-semibold ${msg.error ? "border-rose-400/50 bg-rose-500/10 text-rose-300" : "border-emerald-400/50 bg-emerald-500/10 text-emerald-300"}`}>
+          {msg.error ?? msg.ok} <button type="button" onClick={() => setMsg(null)} className="ms-2 text-xs font-normal opacity-70 hover:underline">إخفاء</button>
         </p>
       )}
       <div className={pending ? "pointer-events-none opacity-70" : ""}>{children}</div>
@@ -65,5 +66,18 @@ export function DragCard({ id, children }: { id: string; children: React.ReactNo
     >
       {children}
     </div>
+  );
+}
+
+// نقل بدون سحب (الجوال واللمس): قائمة «نقل إلى» أسفل البطاقة
+export function MoveSelect({ id, current, stages }: { id: string; current: string; stages: { id: string; name: string }[] }) {
+  const { enabled, move } = useContext(C);
+  if (!enabled) return null;
+  return (
+    <select aria-label="نقل المعاملة إلى مرحلة" value="" onChange={(e) => e.target.value && move(id, e.target.value)}
+      className="mt-1.5 w-full rounded-lg border border-[var(--nx-line,#3a4244)] bg-transparent px-2 py-1 text-xs text-[var(--nx-muted,#8a96a3)] lg:hidden">
+      <option value="">نقل إلى…</option>
+      {stages.filter((s) => s.id !== current).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+    </select>
   );
 }
