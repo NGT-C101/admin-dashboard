@@ -1,10 +1,10 @@
 // رأس ملف العميل (ثابت فوق كل التبويبات): الشعار، الاسم، الرقم، الحالة، أفق الرياض، والإجراءات السريعة
 import Link from "next/link";
-import { Archive, ArchiveRestore, Building2, ArrowLeft, FileBarChart, FileSignature, FileText, MessageCircle, Phone, Receipt } from "lucide-react";
+import { Building2, ArrowLeft, FileBarChart, FileSignature, FileText, MessageCircle, Phone, Receipt } from "lucide-react";
 import type { Client } from "@prisma/client";
 import ImageUploader from "@/components/ImageUploader";
 import { removeClientLogo, uploadClientLogo } from "@/app/(dashboard)/clients/logo-actions";
-import { toggleArchiveClient } from "@/app/(dashboard)/clients/actions";
+import ArchiveClientButton from "./ArchiveClientButton";
 import { type CurrentUser, can } from "@/lib/auth";
 import { BRAND } from "@/lib/brand";
 import { CLIENT_STATUS_LABELS, whatsappLink } from "@/lib/clients";
@@ -48,6 +48,7 @@ export default function ClientBanner({ client, user, manager }: { client: Client
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-[#c8d3dc]">
             <span>رقم العميل: <b dir="ltr" className="nx-num text-white">{clientCode(client.number)}</b></span>
             <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${STATUS_TONE[client.status]}`}>{CLIENT_STATUS_LABELS[client.status]}</span>
+            {client.archivedAt && <span className="rounded-full border border-rose-300/60 bg-rose-500/15 px-2.5 py-0.5 text-xs font-semibold text-rose-200" title="العميل مخفي من قائمة العملاء">مؤرشف</span>}
             {client.vip && <span className="rounded-full border border-[#e7cf95]/60 px-2.5 py-0.5 text-xs text-[#e7cf95]">عميل مميز</span>}
             {manager && <span>مدير الحساب: <span className="text-[#e7cf95]">{manager}</span></span>}
           </p>
@@ -60,10 +61,7 @@ export default function ClientBanner({ client, user, manager }: { client: Client
             {client.phone && <a href={`tel:${client.phone}`} className="nx-hero-btn" aria-label="اتصال" title={client.phone}><Phone size={17} /></a>}
             {wa && <a href={wa} target="_blank" rel="noopener" className="nx-hero-btn" aria-label="واتساب" title="واتساب"><MessageCircle size={17} /></a>}
             {can(user, "clients", "MANAGE") && (
-              <form action={toggleArchiveClient}>
-                <input type="hidden" name="id" value={client.id} />
-                <button className="nx-hero-btn" aria-label={client.archivedAt ? "إلغاء الأرشفة" : "أرشفة"} title={client.archivedAt ? "إلغاء الأرشفة" : "أرشفة"}>{client.archivedAt ? <ArchiveRestore size={17} /> : <Archive size={17} />}</button>
-              </form>
+              <ArchiveClientButton id={client.id} archived={!!client.archivedAt} name={client.name} />
             )}
           </div>
         </div>

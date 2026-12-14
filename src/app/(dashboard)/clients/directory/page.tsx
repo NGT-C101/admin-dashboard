@@ -51,7 +51,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
   if (sp.tag) and.push({ tags: { has: sp.tag } });
   and.push({ archivedAt: sp.archived ? { not: null } : null });
 
-  const [clients, users, counts, tags, formOpts] = await Promise.all([
+  const [clients, users, counts, tags, hiddenArchived, formOpts] = await Promise.all([
     db.client.findMany({
       where: { AND: and },
       orderBy: [{ vip: "desc" }, { createdAt: "desc" }],
@@ -66,6 +66,8 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
     db.user.findMany({ where: { active: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
     db.client.groupBy({ by: ["status"], where: { archivedAt: null }, _count: true }),
     clientTags(),
+    // عملاء مؤرشفون يطابقون البحث نفسه (مخفيون من القائمة): نُنبّه إليهم حتى لا يُظن أنهم غير موجودين
+    sp.archived ? Promise.resolve(0) : db.client.count({ where: { AND: [...and.slice(0, -1), { archivedAt: { not: null } }] } }),
     can(user, "clients", "EDIT") ? clientFormOptions() : Promise.resolve(undefined),
   ]);
   const countOf = (s: string) => counts.find((c) => c.status === s)?._count ?? 0;
@@ -153,7 +155,14 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
         </label>
       </SearchBox>
 
-      <p className="text-sm text-navy-100">{shown.length} عميل</p>
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-navy-100">
+        <span>{shown.length} عميل</span>
+        {hiddenArchived > 0 && (
+          <Link href={`/clients/directory?${new URLSearchParams({ ...Object.fromEntries(Object.entries(sp).filter(([, v]) => typeof v === "string")), archived: "1" })}`} className="link">
+            + {hiddenArchived} {hiddenArchived === 1 ? "عميل مؤرشف لا يظهر" : "عملاء مؤرشفون لا يظهرون"} هنا — اعرضهم
+          </Link>
+        )}
+      </p>
       {!tableView && (
         shown.length === 0 ? <p className="card p-10 text-center text-neutral-500">{sp.q || sp.status || sp.manager || sp.vip ? "لا توجد نتائج" : "لا يوجد عملاء بعد — ابدأ بإضافة أول عميل"}</p> : (
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-4">

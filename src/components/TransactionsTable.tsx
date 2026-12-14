@@ -26,7 +26,7 @@ export function TxFlowFlags({ t }: { t: TxRow }) {
 }
 
 export const TX_INCLUDE = {
-  company: { select: { id: true, name: true, client: { select: { id: true, name: true } } } },
+  company: { select: { id: true, name: true, client: { select: { id: true, name: true, archivedAt: true } } } },
   stage: true,
   serviceType: { select: { name: true } },
   govEntity: { select: { name: true } },
@@ -85,7 +85,7 @@ export default function TransactionsTable({ transactions, showCompany, newIds, s
               {showCompany && (
                 <td>
                   <Link href={`/clients/companies/${t.company.id}`} className="tx-co hover:underline">{t.company.name}</Link>
-                  <div className="text-xs text-neutral-500">{t.company.client.name}</div>
+                  <div className="text-xs text-neutral-500">{t.company.client.name}{t.company.client.archivedAt && <span className="ms-1.5 rounded-full bg-rose-50 px-1.5 text-[11px] font-semibold text-rose-700" title="العميل مؤرشف ولا يظهر في قائمة العملاء إلا بخيار «المؤرشفون»">مؤرشف</span>}</div>
                 </td>
               )}
               <td className="text-neutral-600">{t.govEntity?.name ?? "—"}</td>
