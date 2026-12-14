@@ -91,3 +91,18 @@ export type ImportReport = {
   errors: { row: number; msg: string }[];
   notes: { row: number; msg: string }[];
 };
+
+/** تاريخ من خانة Excel بأي صيغة شائعة: yyyy-mm-dd أو dd-mm-yyyy (بـ - أو / أو .)، رقم تسلسلي من Excel، أرقام عربية. يعيد null إن لم يُفهم */
+export function parseDay(v: string): Date | null {
+  const t = v.trim().replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+  if (!t) return null;
+  let m = t.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+  let y: number, mo: number, d: number;
+  if (m) { y = +m[1]; mo = +m[2]; d = +m[3]; }
+  else if ((m = t.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/))) { d = +m[1]; mo = +m[2]; y = +m[3]; if (mo > 12 && d <= 12) [d, mo] = [mo, d]; }
+  else if (/^\d{5}$/.test(t)) { const x = new Date(Date.UTC(1899, 11, 30) + +t * 86400000); return isNaN(x.getTime()) ? null : x; }
+  else return null;
+  if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+  const x = new Date(Date.UTC(y, mo - 1, d));
+  return isNaN(x.getTime()) ? null : x;
+}

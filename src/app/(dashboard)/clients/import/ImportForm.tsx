@@ -41,7 +41,7 @@ export default function ImportForm() {
           ) : r.errors.length ? (
             <p className="flex items-center gap-2 text-rose-700 font-semibold"><XCircle size={20} /> توجد أخطاء في الملف — يرجى تصحيحها وإعادة الفحص. لم يتم حفظ أي بيانات.</p>
           ) : (
-            <p className="flex items-center gap-2 text-emerald-700 font-semibold"><CheckCircle2 size={20} /> الملف سليم — راجع الملخص ثم اضغط &quot;استيراد&quot;</p>
+            <p className="flex items-center gap-2 text-emerald-700 font-semibold"><CheckCircle2 size={20} /> {r.notes.length ? "الملف مقبول — الخانات غير الصحيحة عولجت تلقائياً وموضّحة في الملاحظات أدناه. راجعها ثم اضغط «استيراد»" : "الملف سليم — راجع الملخص ثم اضغط «استيراد»"}</p>
           )}
           <div className="grid gap-3 grid-cols-2 sm:grid-cols-4 text-center">
             {[["صفوف", r.rows], ["عملاء جدد", r.newClients], ["مسجّلون مسبقاً", r.existingClients], ["شركات جديدة", r.newCompanies]].map(([l, v]) => (

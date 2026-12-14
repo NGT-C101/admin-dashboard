@@ -37,11 +37,11 @@ export default function ImportForm() {
       {r && (
         <div className="card p-5 space-y-4">
           {r.mode === "commit" ? (
-            <p className="flex items-center gap-2 text-emerald-700 font-semibold"><CheckCircle2 size={20} /> تم الاستيراد بنجاح 🎉</p>
+            <p className="flex items-center gap-2 text-emerald-700 font-semibold"><CheckCircle2 size={20} /> تم استيراد {r.newEmployees} موظف بنجاح 🎉</p>
           ) : r.errors.length ? (
             <p className="flex items-center gap-2 text-rose-700 font-semibold"><XCircle size={20} /> توجد أخطاء في الملف — يرجى تصحيحها وإعادة الفحص. لم يتم حفظ أي بيانات.</p>
           ) : (
-            <p className="flex items-center gap-2 text-emerald-700 font-semibold"><CheckCircle2 size={20} /> الملف سليم — راجع الملخص ثم اضغط &quot;استيراد&quot;</p>
+            <p className="flex items-center gap-2 text-emerald-700 font-semibold"><CheckCircle2 size={20} /> {r.notes.length ? "الملف مقبول — الخانات غير الصحيحة عولجت تلقائياً وموضّحة في الملاحظات أدناه. راجعها ثم اضغط «استيراد»" : "الملف سليم — راجع الملخص ثم اضغط «استيراد»"}</p>
           )}
           <div className="grid gap-3 grid-cols-3 text-center">
             {[["صفوف", r.rows], ["موظفون جدد", r.newEmployees], ["مسجّلون مسبقاً", r.skipped]].map(([l, v]) => (
@@ -52,15 +52,15 @@ export default function ImportForm() {
             <div>
               <h3 className="font-semibold text-rose-700 mb-2">الأخطاء ({r.errors.length})</h3>
               <ul className="text-sm space-y-1 max-h-72 overflow-y-auto">
-                {r.errors.map((e, i) => <li key={i} className="rounded bg-rose-50 px-3 py-1.5">{e.row ? `صف ${e.row}: ` : ""}{e.msg}</li>)}
+                {r.errors.map((e, i) => <li key={i} className="rounded bg-rose-50 px-3 py-1.5 text-rose-900">{e.row ? `صف ${e.row}: ` : ""}{e.msg}</li>)}
               </ul>
             </div>
           )}
           {r.notes.length > 0 && (
             <div>
-              <h3 className="font-semibold text-amber-700 mb-2">ملاحظات ({r.notes.length})</h3>
+              <h3 className="font-semibold text-amber-700 mb-2">ملاحظات عولجت تلقائياً ({r.notes.length}) — لا تمنع الاستيراد</h3>
               <ul className="text-sm space-y-1 max-h-72 overflow-y-auto">
-                {r.notes.map((e, i) => <li key={i} className="rounded bg-amber-50 px-3 py-1.5">{e.row ? `صف ${e.row}: ` : ""}{e.msg}</li>)}
+                {r.notes.map((e, i) => <li key={i} className="rounded bg-amber-50 px-3 py-1.5 text-amber-950">{e.row ? `صف ${e.row}: ` : ""}{e.msg}</li>)}
               </ul>
             </div>
           )}

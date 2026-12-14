@@ -4,25 +4,10 @@ import { revalidatePath } from "next/cache";
 import { requireSection } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { ExcelJS, cellText } from "@/lib/excel";
-import { IMPORT_COLUMNS, columnOfHeader, fixPhone, nameKey, type ImportKey, type ImportReport } from "@/lib/import-columns";
+import { IMPORT_COLUMNS, columnOfHeader, fixPhone, nameKey, parseDay, type ImportKey, type ImportReport } from "@/lib/import-columns";
 
 const STATUS: Record<string, "ACTIVE" | "LEAD" | "INACTIVE"> = { "نشط": "ACTIVE", "محتمل": "LEAD", "عميل محتمل": "LEAD", "متوقف": "INACTIVE" };
 const MAX_ROWS = 2000;
-
-// يقبل: 2027-03-15 أو 15-03-2027 أو 15/03/2027 أو 2027/03/15 أو تاريخ Excel؛ يعيد null إن لم يُفهم
-function parseDay(v: string): Date | null {
-  const t = v.trim().replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
-  if (!t) return null;
-  let m = t.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
-  let y: number, mo: number, d: number;
-  if (m) { y = +m[1]; mo = +m[2]; d = +m[3]; }
-  else if ((m = t.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/))) { d = +m[1]; mo = +m[2]; y = +m[3]; if (mo > 12 && d <= 12) [d, mo] = [mo, d]; }
-  else if (/^\d{5}$/.test(t)) { const x = new Date(Date.UTC(1899, 11, 30) + +t * 86400000); return isNaN(x.getTime()) ? null : x; }
-  else return null;
-  if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
-  const x = new Date(Date.UTC(y, mo - 1, d));
-  return isNaN(x.getTime()) ? null : x;
-}
 
 export type ImportState = { error?: string; report?: ImportReport } | undefined;
 

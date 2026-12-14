@@ -78,7 +78,7 @@ const HEADERS: [key: string, names: string[]][] = [
 ];
 const DATE_KEYS = ["iqamaExpiry", "workPermitExpiry", "insuranceExpiry", "passportExpiry"];
 
-export type WorkerImport = { error?: string; success?: string; errors?: { row: number; msg: string }[] } | undefined;
+export type WorkerImport = { error?: string; success?: string; notes?: { row: number; msg: string }[] } | undefined;
 
 export async function importWorkers(_prev: WorkerImport, fd: FormData): Promise<WorkerImport> {
   const user = await requireSection("clients", "EDIT");
@@ -102,43 +102,51 @@ export async function importWorkers(_prev: WorkerImport, fd: FormData): Promise<
   });
   if (!col.has("name")) return { error: "لم يُعثر على عمود «الاسم» في الصف الأول. استخدم القالب الجاهز" };
 
-  const errors: { row: number; msg: string }[] = [];
+  // متسامح: الخانة غير الصحيحة تُترك فارغة أو تُحفظ كما هي مع ملاحظة، ولا يُرفض الملف
+  const notes: { row: number; msg: string }[] = [];
   const rows: { row: number; data: Record<string, unknown> }[] = [];
   ws.eachRow((r, i) => {
     if (i === 1) return;
     const get = (k: string) => (col.has(k) ? cellText(r.getCell(col.get(k)!).value) : "");
     const name = get("name");
     if (!name && !get("iqamaNumber")) return;
-    const data: Record<string, unknown> = { name };
-    if (name.length < 2) errors.push({ row: i, msg: "الاسم مفقود" });
     const iq = digits(get("iqamaNumber"));
-    if (iq && !validIqama(iq)) errors.push({ row: i, msg: "رقم الإقامة 10 أرقام ويبدأ بـ 2" });
+    const data: Record<string, unknown> = { name: name.length >= 2 ? name : `عامل ${iq}` };
+    if (name.length < 2) notes.push({ row: i, msg: `الاسم مفقود — سُجّل «عامل ${iq}»، عدّله لاحقاً` });
+    if (iq && !validIqama(iq)) notes.push({ row: i, msg: `رقم الإقامة "${get("iqamaNumber")}" لا يطابق الصيغة المعتادة (10 أرقام تبدأ بـ 2) — حُفظ كما هو، راجعه` });
     data.iqamaNumber = iq || null;
     for (const k of ["nationality", "occupation", "phone", "passportNumber"]) data[k] = get(k).slice(0, 100) || null;
     for (const k of DATE_KEYS) {
       const v = parseAnyDate(get(k));
-      if (v === "invalid") errors.push({ row: i, msg: `تاريخ غير مفهوم في «${HEADERS.find(([x]) => x === k)![1][0]}»: ${get(k)}` });
+      if (v === "invalid") notes.push({ row: i, msg: `تاريخ غير مفهوم في «${HEADERS.find(([x]) => x === k)![1][0]}»: ${get(k)} — تُرك فارغاً` });
       else data[k] = v;
     }
+    data._row = i;
+    if (name.length < 2) data._noName = true;
     rows.push({ row: i, data });
   });
   if (!rows.length) return { error: "لا توجد بيانات في الملف" };
   if (rows.length > 1000) return { error: "الحد الأقصى 1000 عامل في الملف الواحد" };
-  if (errors.length) return { error: "يوجد أخطاء في الملف ولم يُحفظ شيء. صحّحها ثم أعد الرفع", errors: errors.slice(0, 100) };
 
   // نفس رقم الإقامة: نحدّث التواريخ والبيانات (لتحديث السجل شهرياً من تصدير قوى)
   const existing = new Map((await db.companyWorker.findMany({ where: { companyId, iqamaNumber: { in: rows.map((r) => r.data.iqamaNumber as string).filter(Boolean) } }, select: { id: true, iqamaNumber: true } })).map((w) => [w.iqamaNumber!, w.id]));
   let added = 0, updated = 0;
   const seen = new Set<string>();
-  for (const { data } of rows) {
+  for (const { data: withRow } of rows) {
+    const data = { ...withRow };
+    const noName = data._noName === true;
+    delete data._row; delete data._noName;
     const iq = data.iqamaNumber as string | null;
-    if (iq && seen.has(iq)) continue;
+    if (iq && seen.has(iq)) { notes.push({ row: Number(withRow._row), msg: `رقم الإقامة ${iq} مكرر في الملف — اعتُمد أول صف` }); continue; }
     if (iq) seen.add(iq);
-    const clean = Object.fromEntries(Object.entries(data).filter(([, v]) => v !== null && v !== ""));
-    if (iq && existing.has(iq)) { await db.companyWorker.update({ where: { id: existing.get(iq)! }, data: clean }); updated++; }
-    else { await db.companyWorker.create({ data: { ...(data as { name: string }), companyId, createdById: user.id } }); added++; }
+    // العامل المسجّل لا يُستبدل اسمه بالاسم المؤقت
+    const clean = Object.fromEntries(Object.entries(data).filter(([k, v]) => v !== null && v !== "" && !(noName && k === "name")));
+    try {
+      if (iq && existing.has(iq)) { await db.companyWorker.update({ where: { id: existing.get(iq)! }, data: clean }); updated++; }
+      else { await db.companyWorker.create({ data: { ...(data as { name: string }), companyId, createdById: user.id } }); added++; }
+    } catch { notes.push({ row: Number(withRow._row), msg: "تعذّر حفظ هذا الصف — أضف العامل يدوياً" }); }
   }
   back(companyId);
   const n = (k: number, one: string, two: string, few: string, many: string) => (k === 1 ? one : k === 2 ? two : k <= 10 ? `${k} ${few}` : `${k} ${many}`);
-  return { success: `تم الاستيراد: ${added ? n(added, "عامل جديد", "عاملان جديدان", "عمال جدد", "عاملاً جديداً") : "لا عمال جدد"}${updated ? ` وتحديث بيانات ${n(updated, "عامل", "عاملين", "عمال", "عاملاً")}` : ""}` };
+  return { success: `تم الاستيراد: ${added ? n(added, "عامل جديد", "عاملان جديدان", "عمال جدد", "عاملاً جديداً") : "لا عمال جدد"}${updated ? ` وتحديث بيانات ${n(updated, "عامل", "عاملين", "عمال", "عاملاً")}` : ""}`, notes: notes.sort((a, b) => a.row - b.row).slice(0, 200) };
 }
