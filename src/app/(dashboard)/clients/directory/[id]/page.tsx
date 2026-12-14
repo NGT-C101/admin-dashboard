@@ -64,6 +64,7 @@ import OverviewTop from "@/components/clients/v2/OverviewTop";
 import IdentityHero from "@/components/clients/v2/IdentityHero";
 import DocumentsV2 from "@/components/clients/v2/DocumentsV2";
 import ProjectsV2 from "@/components/clients/v2/ProjectsV2";
+import CompaniesV2 from "@/components/clients/v2/CompaniesV2";
 import { Glass, SectionHead } from "@/components/clients/v2/ui";
 import { ArrowLeftRight, ChevronLeft, FileText, MessageSquareText } from "lucide-react";
 
@@ -71,7 +72,7 @@ const TABS = ["overview", "basic", "identity", "health", "licenses", "journey", 
 
 export default async function ClientPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ tab?: string; edit?: string; done?: string; err?: string; co?: string; lf?: string; aq?: string; ac?: string; vq?: string; vc?: string; dq?: string; dt?: string; pq?: string }>;
+  searchParams: Promise<{ tab?: string; edit?: string; done?: string; err?: string; co?: string; lf?: string; aq?: string; ac?: string; vq?: string; vc?: string; dq?: string; dt?: string; pq?: string; cq?: string }>;
 }) {
   const user = await requireSection("clients");
   const { id } = await params;
@@ -125,9 +126,9 @@ export default async function ClientPage({ params, searchParams }: {
           { key: "transactions", label: "المعاملات", icon: "transactions", count: txCount },
           { key: "projects", label: "المشاريع", icon: "projects" },
           { key: "notes", label: "الملاحظات", icon: "notes", count: client._count.interactions || undefined },
+          { key: "companies", label: "شركات العميل", icon: "companies", count: client.companies.length },
         ]}
         more={[
-          { key: "companies", label: "الشركات", icon: "companies", count: client.companies.length },
           { key: "health", label: "صحة المنشأة", icon: "health" },
           { key: "licenses", label: "محفظة التراخيص", icon: "licenses" },
           { key: "journey", label: "رحلة المستثمر", icon: "journey" },
@@ -150,7 +151,7 @@ export default async function ClientPage({ params, searchParams }: {
       {tab === "archive" && <ArchiveTab clientId={id} base={base} q={(sp.aq ?? "").slice(0, 80)} cat={sp.ac ?? ""} user={user} />}
       {tab === "timeline" && <Timeline />}
       {tab === "representatives" && <Representatives />}
-      {tab === "companies" && <Companies />}
+      {tab === "companies" && <><CompaniesV2 clientId={id} base={base} q={(sp.cq ?? "").slice(0, 80)} canAdd={can(user, "clients", "EDIT")} /><div id="company-add" className="scroll-mt-24 space-y-3"><h3 className="cl-legacy-title">جدول الشركات وإضافة شركة</h3><Companies /></div></>}
       {tab === "documents" && <><DocumentsV2 clientId={id} base={base} q={(sp.dq ?? "").slice(0, 80)} type={sp.dt ?? ""} /><div id="doc-upload" className="scroll-mt-24"><h3 className="cl-legacy-title mb-3">إدارة مستندات العميل ورفعها</h3><Documents /></div></>}
       {tab === "projects" && <ProjectsV2 clientId={id} base={base} q={(sp.pq ?? "").slice(0, 80)} />}
       {tab === "contracts" && <Contracts />}

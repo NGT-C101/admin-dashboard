@@ -1,10 +1,9 @@
 import Link from "next/link";
 import NitaqatBadge from "@/components/ui/NitaqatBadge";
 import { notFound } from "next/navigation";
-import { FileSignature, Plus } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, Building2, ChevronLeft, FileSignature, FileText, FolderOpen, GitBranch, MessageSquareText, Plus, ShieldCheck, Users } from "lucide-react";
 import ContractsTable, { CONTRACT_INCLUDE } from "@/components/ContractsTable";
 import ImageUploader from "@/components/ImageUploader";
-import OrgTile from "@/components/clients/OrgTile";
 import ClientAlertBanner from "@/components/clients/ClientAlertBanner";
 import { companyCode, logoUrl } from "@/lib/crm";
 import { removeCompanyLogo, uploadCompanyLogo } from "../../logo-actions";
@@ -13,8 +12,9 @@ import { INTERACTION_INCLUDE, InteractionForm, InteractionList } from "@/compone
 import TransactionsTable, { TX_INCLUDE } from "@/components/TransactionsTable";
 import ActionForm from "@/components/ui/ActionForm";
 import Collapsible from "@/components/ui/Collapsible";
-import PageHeader from "@/components/ui/PageHeader";
-import Tabs from "@/components/ui/Tabs";
+import ClientTabs from "@/components/clients/ClientTabs";
+import { Glass, SectionHead } from "@/components/clients/v2/ui";
+import { BRAND } from "@/lib/brand";
 import { can, requireSection } from "@/lib/auth";
 import { daysText, daysUntil, saudizationRate } from "@/lib/clients";
 import { db } from "@/lib/db";
@@ -59,31 +59,50 @@ export default async function CompanyPage({ params, searchParams }: {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="ملف الشركة" crumbs={[
-        { label: "العملاء", href: "/clients/directory" },
-        { label: company.client.name, href: `/clients/directory/${company.client.id}` },
-        { label: company.name },
-      ]} />
+      <nav aria-label="مسار الصفحة" className="flex flex-wrap items-center gap-1.5 text-sm text-[var(--cl-sub)]">
+        <Link href="/clients/directory" className="hover:underline">العملاء</Link>
+        <ChevronLeft size={14} aria-hidden="true" />
+        <Link href={`/clients/directory/${company.client.id}`} className="hover:underline">{company.client.name}</Link>
+        <ChevronLeft size={14} aria-hidden="true" />
+        <Link href={`/clients/directory/${company.client.id}?tab=companies`} className="hover:underline">شركات العميل</Link>
+        <ChevronLeft size={14} aria-hidden="true" />
+        <span className="truncate">{company.name}</span>
+      </nav>
       <ClientAlertBanner client={company.client} showClient />
-      <section className="overflow-hidden rounded-3xl border border-gold-500/35 bg-gradient-to-br from-navy-900 via-navy-800 to-[#1B3268] text-white shadow-2xl shadow-black/40">
-        <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:p-6">
-          <div className="relative mx-auto shrink-0 sm:mx-0">
-            <OrgTile name={company.name} logo={logo} size="xl" ring />
+      <header className="nx relative overflow-hidden rounded-[22px] border border-[#c9a45c]/30 bg-[#0b1530] text-[#eef2f1] shadow-[0_14px_40px_rgba(0,0,0,0.35)]">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={BRAND.skyline} alt="" aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 left-0 h-full w-full object-cover object-left-bottom opacity-90 sm:w-[58%] [mask-image:linear-gradient(to_left,transparent,black_45%)]" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-l from-[#0b1530] via-[#0b1530]/85 to-[#0b1530]/10" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-l from-transparent via-[#e7cf95] to-transparent" />
+        <div className="relative flex flex-wrap items-center gap-4 p-4 sm:p-5">
+          <div className="flex flex-col items-center gap-1.5">
+            <div className="grid size-20 place-items-center overflow-hidden rounded-2xl border border-[#e7cf95]/70 bg-gradient-to-b from-[#1a2747] to-[#0c1630] shadow-[0_0_0_4px_rgba(201,164,92,0.08)] sm:size-24">
+              {logo
+                // eslint-disable-next-line @next/next/no-img-element
+                ? <img src={logo} alt={company.name} className="size-full bg-white object-contain p-2" />
+                : <Building2 size={44} strokeWidth={1.5} className="text-[#e7cf95]" aria-label={company.name} />}
+            </div>
             {can(user, "clients", "EDIT") && (
-              <div className="absolute -bottom-3 inset-x-0 flex justify-center gap-1">
+              <div className="flex gap-1">
                 <ImageUploader action={uploadCompanyLogo} id={company.id} has={!!logo} mode="contain" labels={["إضافة الشعار", "تغيير الشعار"]} />
                 {logo && <form action={removeCompanyLogo}><input type="hidden" name="id" value={company.id} /><button className="rounded-lg bg-white/90 px-2 py-1 text-xs text-rose-600 shadow hover:bg-white">حذف</button></form>}
               </div>
             )}
           </div>
-          <div className="min-w-0 flex-1 space-y-1.5 text-center sm:text-right">
-            <span dir="ltr" className="inline-block rounded-lg bg-gradient-to-br from-[#F8EBC8] to-gold-500 px-2.5 py-0.5 font-display text-sm font-extrabold tracking-wide text-navy-950">{companyCode(company.number)}</span>
-            <h1 className="!text-white text-3xl font-bold">{company.name}</h1>
-            <p className="text-navy-100">{[company.legalForm, company.city, company.activity].filter(Boolean).join(" · ")}</p>
-            <p className="text-sm">المالك: <Link href={`/clients/directory/${company.client.id}`} className="text-gold-300 hover:underline">{company.client.name}</Link></p>
-            <div className="flex flex-wrap justify-center gap-2 pt-2 sm:justify-start">
-              {can(user, "clients", "EDIT") && <Link href={`/clients/contracts/new?clientId=${company.clientId}&companyId=${id}`} className="btn-secondary !py-1.5"><FileSignature size={16} /> عقد</Link>}
-              {can(user, "requests", "EDIT") && <Link href={`/requests/all/new?companyId=${id}`} className="btn-primary !py-1.5"><Plus size={16} /> معاملة جديدة</Link>}
+          <div className="min-w-0 flex-1 space-y-1">
+            <span className="text-[13px] text-[#c9b48a]">ملف الشركة</span>
+            <h1 className="!text-white text-[clamp(20px,3vw,30px)] font-bold leading-tight" style={{ fontFamily: "Alexandria, var(--font-sans)" }}>{company.name}</h1>
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-[#c8d3dc]">
+              <span>رقم الشركة: <b dir="ltr" className="nx-num text-white">{companyCode(company.number)}</b></span>
+              {company.legalForm && <span>{company.legalForm}</span>}
+              {company.city && <span>{company.city}</span>}
+              <span>المالك: <Link href={`/clients/directory/${company.client.id}`} className="text-[#e7cf95] hover:underline">{company.client.name}</Link></span>
+            </p>
+            <div className="flex flex-wrap items-center gap-2 pt-2">
+              {can(user, "requests", "EDIT") && <Link href={`/requests/all/new?companyId=${id}`} className="nx-pill-gold !py-2 !text-[13px]">معاملة جديدة <ArrowLeft size={15} /></Link>}
+              {can(user, "clients", "EDIT") && <Link href={`/clients/contracts/new?clientId=${company.clientId}&companyId=${id}`} className="nx-hero-btn" aria-label="عقد جديد" title="عقد جديد"><FileSignature size={17} /></Link>}
+              <Link href={`/clients/directory/${company.clientId}?tab=companies`} className="nx-hero-btn" aria-label="كل شركات العميل" title="كل شركات العميل"><Building2 size={17} /></Link>
             </div>
           </div>
           {rate !== null && (
@@ -91,51 +110,52 @@ export default async function CompanyPage({ params, searchParams }: {
               <div className="relative size-24">
                 <svg viewBox="0 0 84 84" className="size-24 -rotate-90" aria-hidden="true">
                   <circle cx="42" cy="42" r="34" fill="none" stroke="rgba(255,255,255,.12)" strokeWidth="8" />
-                  <circle cx="42" cy="42" r="34" fill="none" stroke="#10B981" strokeWidth="8" strokeLinecap="round" strokeDasharray={`${(rate / 100) * 213.6} 213.6`} />
+                  <circle cx="42" cy="42" r="34" fill="none" stroke="#d9b25f" strokeWidth="8" strokeLinecap="round" strokeDasharray={`${(rate / 100) * 213.6} 213.6`} />
                 </svg>
                 <span className="absolute inset-0 flex items-center justify-center stat-value text-2xl text-white">{rate}%</span>
               </div>
-              <div className="text-xs font-semibold text-emerald-300">نسبة السعودة</div>
+              <div className="text-xs font-semibold text-[#e7cf95]">نسبة السعودة</div>
               {company.nitaqat && <div className="mt-1"><NitaqatBadge value={company.nitaqat} /></div>}
             </div>
           )}
         </div>
-        <div className="grid grid-cols-2 gap-px border-t border-white/10 bg-white/10 sm:grid-cols-3 lg:grid-cols-6">
-          {[
-            ["السجل التجاري", company.crNumber ? <span dir="ltr">{company.crNumber}</span> : "—"],
-            ["انتهاء السجل", company.crExpiry ? <span className={crLeft! < 0 ? "text-rose-300" : crLeft! <= 60 ? "text-amber-300" : ""}>{formatDate(company.crExpiry)}{crLeft! < 0 ? " (منتهٍ)" : crLeft! <= 60 ? ` (${daysText(crLeft!)})` : ""}</span> : "—"],
-            ["الرقم الموحد", company.unifiedNumber ? <span dir="ltr">{company.unifiedNumber}</span> : "—"],
-            ["المعاملات", `${openTx} جارية من ${company._count.transactions}`],
-            ["العقود والمستندات", `${company._count.contracts} عقد · ${company._count.documents} مستند`],
-            ["الامتثال النظامي", <Link key="c" href={`${base}?tab=compliance`} className="flex items-center gap-2 hover:underline"><ScoreRing score={cScore} size="sm" dark />{cIssues > 0 && <span className="text-xs text-amber-300">{cIssues} بحاجة لتجديد</span>}</Link>],
-          ].map(([label, value]) => (
-            <div key={label as string} className="bg-navy-900/60 p-4">
-              <div className="text-[11px] text-navy-200">{label}</div>
-              <div className="font-semibold text-white">{value}</div>
-            </div>
-          ))}
-        </div>
-      </section>
+      </header>
 
-      <Tabs base={base} current={tab} tabs={[
-        { key: "overview", label: "البيانات" },
-        { key: "compliance", label: "الالتزامات", count: cIssues || undefined },
-        { key: "workers", label: "العمالة", count: company._count.workers },
-        { key: "branches", label: "الفروع", count: company._count.branches },
-        { key: "documents", label: "المستندات", count: company._count.documents },
-        { key: "contracts", label: "العقود", count: company._count.contracts },
-        { key: "communications", label: "التواصل", count: company._count.interactions },
-        { key: "transactions", label: "المعاملات", count: company._count.transactions },
+      <Glass className="grid grid-cols-2 gap-px p-0 sm:grid-cols-3 lg:grid-cols-6">
+        {[
+          ["السجل التجاري", company.crNumber ? <span dir="ltr">{company.crNumber}</span> : "—"],
+          ["انتهاء السجل", company.crExpiry ? <span className={crLeft! < 0 ? "text-rose-700" : crLeft! <= 60 ? "text-amber-700" : ""}>{formatDate(company.crExpiry)}{crLeft! < 0 ? " (منتهٍ)" : crLeft! <= 60 ? ` (${daysText(crLeft!)})` : ""}</span> : "—"],
+          ["الرقم الموحد", company.unifiedNumber ? <span dir="ltr">{company.unifiedNumber}</span> : "—"],
+          ["المعاملات", `${openTx} جارية من ${company._count.transactions}`],
+          ["العقود والمستندات", `${company._count.contracts} عقد · ${company._count.documents} مستند`],
+          ["الامتثال النظامي", <Link key="c" href={`${base}?tab=compliance`} className="flex items-center gap-2 hover:underline"><ScoreRing score={cScore} size="sm" />{cIssues > 0 && <span className="text-xs text-amber-700">{cIssues} بحاجة لتجديد</span>}</Link>],
+        ].map(([label, value]) => (
+          <div key={label as string} className="p-4">
+            <div className="cl-muted text-[11px]">{label}</div>
+            <div className="font-bold">{value}</div>
+          </div>
+        ))}
+      </Glass>
+
+      <ClientTabs base={base} current={tab} label="أقسام ملف الشركة" more={[]} main={[
+        { key: "overview", label: "البيانات", icon: "basic" },
+        { key: "compliance", label: "الالتزامات", icon: "compliance", count: cIssues || undefined },
+        { key: "workers", label: "العمالة", icon: "workers", count: company._count.workers },
+        { key: "branches", label: "الفروع", icon: "branches", count: company._count.branches },
+        { key: "documents", label: "المستندات", icon: "documents", count: company._count.documents },
+        { key: "contracts", label: "العقود", icon: "contracts", count: company._count.contracts },
+        { key: "communications", label: "التواصل", icon: "notes", count: company._count.interactions },
+        { key: "transactions", label: "المعاملات", icon: "transactions", count: company._count.transactions },
       ]} />
 
-      {tab === "overview" && <Overview />}
-      {tab === "compliance" && <Compliance />}
-      {tab === "workers" && <Workers />}
-      {tab === "branches" && <Branches />}
-      {tab === "documents" && <Documents />}
-      {tab === "contracts" && <Contracts />}
-      {tab === "communications" && <Communications />}
-      {tab === "transactions" && <Transactions />}
+      {tab === "overview" && <><SectionHead icon={FileText} title="بيانات الشركة" sub="البيانات العامة والأرقام الرسمية والعمالة" /><Overview /></>}
+      {tab === "compliance" && <><SectionHead icon={ShieldCheck} title="الالتزامات النظامية" sub="السجل والرخص والشهادات ومواعيد تجديدها" /><Compliance /></>}
+      {tab === "workers" && <><SectionHead icon={Users} title="العمالة" sub="سجل عمالة الشركة ووثائقهم" /><Workers /></>}
+      {tab === "branches" && <><SectionHead icon={GitBranch} title="الفروع" sub="فروع الشركة وسجلاتها ورخصها" /><Branches /></>}
+      {tab === "documents" && <><SectionHead icon={FolderOpen} title="المستندات" sub="مستندات الشركة والتحقق من جاهزيتها للخدمات" /><Documents /></>}
+      {tab === "contracts" && <><SectionHead icon={FileSignature} title="العقود" sub="عقود الخدمات المبرمة مع الشركة" /><Contracts /></>}
+      {tab === "communications" && <><SectionHead icon={MessageSquareText} title="التواصل" sub="سجل التواصل الخاص بالشركة" /><Communications /></>}
+      {tab === "transactions" && <><SectionHead icon={ArrowLeftRight} title="المعاملات" sub="معاملات الشركة بكل مراحلها" /><Transactions /></>}
     </div>
   );
 
@@ -180,12 +200,12 @@ export default async function CompanyPage({ params, searchParams }: {
     return (
       <div className="space-y-6">
         {groups.map(([title, items]) => (
-          <div key={title} className="card p-5">
-            <h2 className="font-semibold mb-3 text-neutral-700">{title}</h2>
-            <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {items.map(([l, v]) => <div key={l}><dt className="text-xs text-neutral-500">{l}</dt><dd className="font-medium">{v ?? "—"}</dd></div>)}
+          <Glass key={title} className="p-5">
+            <h3 className="cl-card-title mb-3 text-base">{title}</h3>
+            <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {items.map(([l, v]) => <div key={l} className="cl-tile min-w-0 p-3"><dt className="cl-muted text-xs">{l}</dt><dd className="mt-0.5 break-words font-bold">{v ?? "—"}</dd></div>)}
             </dl>
-          </div>
+          </Glass>
         ))}
         {reps.length > 0 && (
           <div className="card p-5">

@@ -3,22 +3,23 @@ import Link from "next/link";
 import TabScroll from "./v2/TabScroll";
 import {
   Archive, ArrowLeftRight, BadgeCheck, Building2, ChevronDown, FileText, FolderOpen, HeartPulse, Home, IdCard, Layers,
-  Lightbulb, MessageSquareText, MoreHorizontal, Route, BriefcaseBusiness, Wallet,
+  Lightbulb, MessageSquareText, MoreHorizontal, Route, BriefcaseBusiness, Wallet, ShieldCheck, Users, GitBranch, FileSignature,
 } from "lucide-react";
 
 const ICONS = {
   home: Home, basic: FileText, identity: IdCard, health: HeartPulse, licenses: BadgeCheck, journey: Route, archive: Archive, finance: Wallet,
   advisor: Lightbulb, vault: Layers, documents: FolderOpen, transactions: ArrowLeftRight, projects: BriefcaseBusiness, notes: MessageSquareText, companies: Building2,
+  compliance: ShieldCheck, workers: Users, branches: GitBranch, contracts: FileSignature,
 } as const;
 export type ClientTab = { key: string; label: string; count?: number; icon?: keyof typeof ICONS };
 
-export default function ClientTabs({ base, current, main, more, home = "overview" }: { base: string; current: string; main: ClientTab[]; more: ClientTab[]; home?: string }) {
+export default function ClientTabs({ base, current, main, more, home = "overview", label = "أقسام ملف العميل" }: { base: string; current: string; main: ClientTab[]; more: ClientTab[]; home?: string; label?: string }) {
   const href = (k: string) => (k === home ? base : `${base}?tab=${k}`);
   const inMore = more.find((t) => t.key === current);
   return (
     <div className="relative">
       <TabScroll current={current} />
-      <nav className="cl-tabs" aria-label="أقسام ملف العميل">
+      <nav className="cl-tabs" aria-label={label}>
         {main.map((t) => {
           const Icon = t.icon ? ICONS[t.icon] : null;
           const on = t.key === current;

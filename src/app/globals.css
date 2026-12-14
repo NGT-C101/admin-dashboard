@@ -719,8 +719,8 @@ a.nx-chip:hover, button.nx-chip:hover { border-color: var(--nx-gold); color: var
   .cl-tabs { display: flex; align-items: flex-end; gap: 0.25rem; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid rgba(233, 196, 106, 0.18); padding-bottom: 0; }
   .cl-tabs::-webkit-scrollbar { display: none; }
   .cl-tab {
-    position: relative; display: inline-flex; align-items: center; gap: 0.5rem; white-space: nowrap; padding: 0.8rem 1.15rem; border-radius: 14px 14px 0 0;
-    font-size: 15px; font-weight: 600; color: #c9d1e0; transition: color 0.15s;
+    position: relative; display: inline-flex; align-items: center; gap: 0.4rem; white-space: nowrap; padding: 0.8rem 0.8rem; border-radius: 14px 14px 0 0;
+    font-size: 14.5px; font-weight: 600; color: #c9d1e0; transition: color 0.15s;
   }
   .cl-tab:hover { color: #ffffff; }
   .cl-tab.is-on {
@@ -742,6 +742,7 @@ a.nx-chip:hover, button.nx-chip:hover { border-color: var(--nx-gold); color: var
   .cl-glass table.cl-table td { color: var(--cl-ink); background: transparent; border-color: var(--cl-line); }
   .cl-glass table.cl-table tbody tr:hover td { background: rgba(255, 255, 255, 0.55); }
   .cl-glass table.cl-table .cl-muted { color: var(--cl-muted); }
+  .cl-glass .link { color: #8a5a07; }
   /* شريط تقدّم ذهبي */
   .cl-bar { height: 8px; border-radius: 99px; background: rgba(14, 26, 51, 0.09); overflow: hidden; }
   .cl-bar > i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #c39646, #f0d68e); }
