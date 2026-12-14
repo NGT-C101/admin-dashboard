@@ -1,6 +1,6 @@
 // لوحة المتابعة (Kanban): كل مرحلة عمود ومعه المكتملة حديثاً، بالسحب والإفلات على الكمبيوتر و«نقل إلى» على الجوال
 import Link from "next/link";
-import { BarChart3, Building2, CalendarDays, CheckCircle2, ChevronsUp, ClipboardList, Clock, Columns3, FileText, Filter, Flag, Landmark, Layers, Layers3, List, Plus, Search, SignalMedium, Sparkles, UserRound, Users, Zap } from "lucide-react";
+import { BarChart3, Building2, CalendarDays, CheckCircle2, ChevronsUp, ClipboardList, Clock, Columns3, Filter, Flag, Layers, Layers3, Network, Sheet, Trash2, Plus, Search, SignalMedium, Sparkles, UserRound, Users, Zap } from "lucide-react";
 import type { Prisma, TxPriority } from "@prisma/client";
 import EmployeeAvatar, { photoUrl } from "@/components/EmployeeAvatar";
 import GovLogo from "@/components/clients/GovLogo";
@@ -16,7 +16,7 @@ import { formatDate, txNumber } from "@/lib/format";
 import { entityGov } from "@/lib/gov-logos";
 import { initials } from "@/lib/hr";
 import { stageColor } from "@/lib/stage-colors";
-import { stageIcon } from "@/lib/stage-icons";
+import { stageIcon, stageTone } from "@/lib/stage-icons";
 import { DAY_MS, riyadhToday } from "@/lib/time";
 import { PRIORITY_LABELS, visibleTxWhere } from "@/lib/transactions";
 import { txProgress } from "@/lib/tx-tower";
@@ -33,9 +33,9 @@ const DONE_DAYS = 14;
 // عناوين جدول القائمة: لكل عمود أيقونة ولون من globals.css (.tx-h-*) — الترتيب ثابت
 const HEADS = [
   { k: "no", label: "رقم المعاملة", Icon: ClipboardList },
-  { k: "title", label: "المعاملة", Icon: FileText },
+  { k: "title", label: "المعاملة", Icon: Layers },
   { k: "company", label: "الشركة", Icon: Building2 },
-  { k: "entity", label: "الجهة", Icon: Landmark },
+  { k: "entity", label: "الجهة", Icon: Network },
   { k: "stage", label: "المرحلة", Icon: Layers3 },
   { k: "prio", label: "الأولوية", Icon: Flag },
   { k: "person", label: "المسؤول", Icon: UserRound },
@@ -208,23 +208,24 @@ export default async function TrackingPage({ searchParams }: { searchParams: Pro
         ))}
       </div>
 
+      <div className={view === "list" ? "tx-shell" : "contents"}>
       {/* شريط الأدوات */}
-      <div className="flex flex-wrap items-center gap-2">
-        {edit && <Link href={`/requests/all/new${client ? `?clientId=${client.id}` : ""}`} className="nx-pill-gold"><Plus size={16} aria-hidden="true" /> معاملة جديدة</Link>}
-        <form method="get" className="nx-search min-w-56 !flex-1">
+      <div className="tx-toolbar">
+        {edit && <Link href={`/requests/all/new${client ? `?clientId=${client.id}` : ""}`} className="tx-btn-gold"><Plus size={18} aria-hidden="true" /> معاملة جديدة</Link>}
+        <form method="get" className="tx-search">
           {Object.entries(keep).filter(([k, v]) => v && k !== "q").map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
-          <Search size={16} className="shrink-0 opacity-60" aria-hidden="true" />
+          <Search size={18} className="shrink-0" aria-hidden="true" />
           <input name="q" defaultValue={q} placeholder="بحث في المعاملات: العنوان، الشركة، أو الرقم…" aria-label="بحث في المعاملات" />
         </form>
-        <span className="inline-flex rounded-xl border border-[var(--nx-line)] p-1" role="group" aria-label="طريقة العرض">
+        <span className="tx-toggle" role="group" aria-label="طريقة العرض">
           <Link href={href({ view: undefined })} aria-label="عرض اللوحة" aria-current={view === "board" ? "page" : undefined}
-            className={`grid size-8 place-items-center rounded-lg ${view === "board" ? "bg-[#c9a45c] text-[#2a2110]" : "text-[var(--nx-muted)] hover:text-[var(--nx-fg)]"}`}><Columns3 size={17} /></Link>
+            className={view === "board" ? "on" : ""}><Columns3 size={18} /></Link>
           <Link href={href({ view: "list" })} aria-label="عرض القائمة" aria-current={view === "list" ? "page" : undefined}
-            className={`grid size-8 place-items-center rounded-lg ${view === "list" ? "bg-[#c9a45c] text-[#2a2110]" : "text-[var(--nx-muted)] hover:text-[var(--nx-fg)]"}`}><List size={17} /></Link>
+            className={view === "list" ? "on" : ""}><Sheet size={18} /></Link>
         </span>
-        <Link href={href({ mine: sp.mine ? undefined : "1", assignee: undefined })} className={`nx-chip !px-3 !py-2 !text-sm ${sp.mine ? "gold" : ""}`}>معاملاتي فقط</Link>
+        <Link href={href({ mine: sp.mine ? undefined : "1", assignee: undefined })} className={`tx-chip ${sp.mine ? "on" : ""}`}>معاملاتي فقط</Link>
         <details className="relative">
-          <summary className="nx-chip cursor-pointer list-none !px-3 !py-2 !text-sm"><Filter size={15} aria-hidden="true" /> تصفية{filterCount ? ` (${filterCount})` : ""}</summary>
+          <summary className="tx-chip cursor-pointer list-none"><Filter size={17} aria-hidden="true" /> تصفية{filterCount ? ` (${filterCount})` : ""}</summary>
           <form method="get" className="fixed inset-x-3 top-24 z-40 grid gap-2 rounded-2xl border border-[var(--nx-line)] bg-[var(--nx-card)] p-4 shadow-2xl sm:absolute sm:inset-x-auto sm:end-0 sm:top-auto sm:mt-2 sm:w-80">
             {Object.entries(keep).filter(([k, v]) => v && ["mine", "q", "client", "view"].includes(k)).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
             <label className="text-xs text-[var(--nx-muted)]">الأولوية
@@ -242,7 +243,9 @@ export default async function TrackingPage({ searchParams }: { searchParams: Pro
             <div className="flex gap-2"><button className="btn-primary flex-1">تطبيق</button><Link href={href({ priority: undefined, entity: undefined, assignee: undefined, empty: undefined })} className="btn-secondary">مسح</Link></div>
           </form>
         </details>
-        {filtered && <Link href="/requests/tracking" className="nx-link">إزالة كل الفلاتر</Link>}
+        {filtered
+          ? <Link href="/requests/tracking" className="tx-clear"><Trash2 size={17} aria-hidden="true" /> إزالة كل الفلاتر</Link>
+          : <span className="tx-clear is-off" aria-disabled="true" title="لا توجد فلاتر مطبّقة"><Trash2 size={17} aria-hidden="true" /> إزالة كل الفلاتر</span>}
       </div>
 
       {view === "list" ? (
@@ -259,7 +262,7 @@ export default async function TrackingPage({ searchParams }: { searchParams: Pro
                 </thead>
                 <tbody>
                   {[...open, ...done].map((t) => {
-                    const c = stageColor(stages.find((s) => s.id === t.stageId) ?? doneStage ?? { kind: "DONE" as const }).solid;
+                    const c = stageTone(t.stage) ?? stageColor(stages.find((s) => s.id === t.stageId) ?? doneStage ?? { kind: "DONE" as const }).solid;
                     const SIcon = stageIcon(t.stage);
                     const pct = txProgress(t, openOrders);
                     const late = t.stage.kind === "OPEN" && isOverdue(t);
@@ -269,13 +272,13 @@ export default async function TrackingPage({ searchParams }: { searchParams: Pro
                         <td className="tx-title"><Link href={`/requests/all/${t.id}`}>{t.title}</Link></td>
                         {!client && <td className="tx-company">{t.company.name}</td>}
                         <td className="tx-entity">{t.govEntity?.name ?? "—"}</td>
-                        <td><span className="tx-stage" style={{ borderColor: c, background: `${c}33`, boxShadow: `0 0 12px ${c}33` }}><SIcon size={15} aria-hidden="true" style={{ color: c }} className="tx-stage-ic" />{t.stage.name}</span></td>
+                        <td><span className="tx-stage" style={{ borderColor: c, background: `linear-gradient(180deg, ${c}a6, ${c}5c)`, boxShadow: `0 0 14px ${c}55, inset 0 1px 0 ${c}80` }}>{t.stage.name}<SIcon size={16} aria-hidden="true" className="tx-stage-ic" /></span></td>
                         <td className={`tx-prio tx-prio-${t.priority.toLowerCase()}`}>{t.stage.kind === "OPEN" ? PRIORITY_LABELS[t.priority] : "—"}</td>
                         <td className="tx-person">{t.assignee?.name ?? "—"}</td>
                         <td>
                           <span className="flex items-center gap-2" role="img" aria-label={`نسبة الإنجاز ${pct}%`}>
                             <span className="nx-num w-9 text-end font-semibold">{pct}%</span>
-                            <span className="tx-bar"><span style={{ width: `${Math.max(pct, pct ? 6 : 0)}%`, background: c, boxShadow: `0 0 8px ${c}99` }} /></span>
+                            <span className="tx-bar" dir="ltr"><span style={{ width: `${Math.max(pct, pct ? 6 : 0)}%`, background: c, boxShadow: `0 0 8px ${c}99` }} /></span>
                           </span>
                         </td>
                         <td className={`tx-due nx-num ${late ? "is-late" : ""}`}>{t.stage.kind === "DONE" ? formatDate(t.stageChangedAt) : t.dueDate ? formatDate(t.dueDate) : "—"}</td>
@@ -331,6 +334,7 @@ export default async function TrackingPage({ searchParams }: { searchParams: Pro
           </div>
         </BoardDnd>
       )}
+      </div>
       {overdue > 0 && view === "board" && <p className="flex items-center gap-1.5 text-xs nx-muted"><Sparkles size={13} aria-hidden="true" /> البطاقة بإطار برتقالي متأخرة عن موعدها، وبإطار ذهبي متعثرة في مرحلتها.</p>}
     </div>
   );
