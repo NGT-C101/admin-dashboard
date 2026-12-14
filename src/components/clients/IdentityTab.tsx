@@ -160,7 +160,7 @@ export default async function IdentityTab({ companyId, clientId, user }: { compa
                         <div className="flex gap-2">
                           <details className="relative">
                             <summary className="cursor-pointer list-none text-xs text-[#e7cf95] hover:underline">تعديل</summary>
-                            <div className="absolute end-0 z-20 mt-2 w-[min(90vw,40rem)] rounded-xl bg-white p-4 text-neutral-900 shadow-2xl">
+                            <div className="fixed inset-x-3 top-20 z-40 max-h-[80vh] overflow-y-auto rounded-xl bg-white p-4 sm:absolute sm:inset-x-auto sm:end-0 sm:top-auto sm:mt-2 sm:w-[40rem] sm:max-w-[90vw] text-neutral-900 shadow-2xl">
                               <ActionForm action={saveOwner} submitLabel="حفظ" resetOnSuccess={false}><OwnerFields companyId={co.id} o={o} /></ActionForm>
                             </div>
                           </details>

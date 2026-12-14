@@ -53,15 +53,17 @@ import { clientBrief } from "../../fawzi-client-actions";
 import ClientBanner from "@/components/clients/ClientBanner";
 import ClientTabs from "@/components/clients/ClientTabs";
 import CompanyPicker from "@/components/clients/CompanyPicker";
+import ArchiveTab from "@/components/clients/ArchiveTab";
 import HealthTab from "@/components/clients/HealthTab";
+import JourneyTab from "@/components/clients/JourneyTab";
 import IdentityTab from "@/components/clients/IdentityTab";
 import LicensesTab from "@/components/clients/LicensesTab";
 
-const TABS = ["overview", "basic", "identity", "health", "licenses", "timeline", "representatives", "companies", "documents", "contracts", "communications", "complaints", "renewals", "transactions"] as const;
+const TABS = ["overview", "basic", "identity", "health", "licenses", "journey", "archive", "timeline", "representatives", "companies", "documents", "contracts", "communications", "complaints", "renewals", "transactions"] as const;
 
 export default async function ClientPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ tab?: string; edit?: string; done?: string; err?: string; co?: string; lf?: string }>;
+  searchParams: Promise<{ tab?: string; edit?: string; done?: string; err?: string; co?: string; lf?: string; aq?: string; ac?: string }>;
 }) {
   const user = await requireSection("clients");
   const { id } = await params;
@@ -107,6 +109,8 @@ export default async function ClientPage({ params, searchParams }: {
           { key: "identity", label: "الهوية الرقمية", icon: "identity" },
           { key: "health", label: "صحة المنشأة", icon: "health" },
           { key: "licenses", label: "محفظة التراخيص", icon: "licenses" },
+          { key: "journey", label: "رحلة المستثمر", icon: "journey" },
+          { key: "archive", label: "الأرشيف", icon: "archive" },
         ]}
         more={[
           { key: "transactions", label: "المعاملات", count: txCount },
@@ -122,7 +126,8 @@ export default async function ClientPage({ params, searchParams }: {
 
       {tab === "overview" && <><ClientNx client={client} user={user} health={health} /><Overview /></>}
       {tab === "basic" && <Basic />}
-      {(tab === "identity" || tab === "health" || tab === "licenses") && <CompanyTab />}
+      {(tab === "identity" || tab === "health" || tab === "licenses" || tab === "journey") && <CompanyTab />}
+      {tab === "archive" && <ArchiveTab clientId={id} base={base} q={(sp.aq ?? "").slice(0, 80)} cat={sp.ac ?? ""} user={user} />}
       {tab === "timeline" && <Timeline />}
       {tab === "representatives" && <Representatives />}
       {tab === "companies" && <Companies />}
@@ -396,7 +401,7 @@ export default async function ClientPage({ params, searchParams }: {
     );
   }
 
-  // تبويبات الشركة (الهوية الرقمية، صحة المنشأة، محفظة التراخيص): الشركة المختارة أو الأولى
+  // تبويبات الشركة (الهوية الرقمية، صحة المنشأة، محفظة التراخيص، رحلة المستثمر): الشركة المختارة أو الأولى
   async function CompanyTab() {
     const cos = client!.companies;
     if (!cos.length) return <p className="card p-6 text-center text-sm text-neutral-500">لا توجد شركات مسجّلة لهذا العميل. أضف شركة من «البيانات الأساسية».</p>;
@@ -407,6 +412,7 @@ export default async function ClientPage({ params, searchParams }: {
         {tab === "identity"
           ? <IdentityTab companyId={co.id} clientId={id} user={user} />
           : tab === "health" ? <HealthTab companyId={co.id} user={user} />
+          : tab === "journey" ? <JourneyTab companyId={co.id} user={user} />
           : <LicensesTab companyId={co.id} base={base} filter={["ok", "soon", "expired"].includes(sp.lf ?? "") ? sp.lf! : "all"} user={user} />}
       </div>
     );
