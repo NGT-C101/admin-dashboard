@@ -10,7 +10,7 @@ export default function GovLogo({ gov, size = 44 }: { gov: GovKey | null; size?:
       title={gov ? GOV[gov].name : undefined}>
       {url
         // eslint-disable-next-line @next/next/no-img-element
-        ? <img src={url} alt={GOV[gov!].name} className="size-full object-contain" />
+        ? <img src={url} alt={GOV[gov!].name} width={(wide ? Math.round(size * 2) : size) - 8} height={size - 8} className="object-contain" style={{ width: (wide ? Math.round(size * 2) : size) - 8, height: size - 8 }} />
         : gov
           // بلا ملف شعار: اسم الجهة المختصر بدلاً من أيقونة عامة
           ? <span className="line-clamp-2 px-0.5 text-center font-display font-extrabold leading-tight text-[#6b521f]" style={{ fontSize: Math.max(10, Math.round(size * (GOV[gov].short.length > 8 ? 0.2 : 0.27))) }}>{GOV[gov].short}</span>

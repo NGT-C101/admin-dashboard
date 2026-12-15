@@ -29,10 +29,19 @@ export const GOV_LOGO_FILES: Partial<Record<GovKey, string>> = {
   spl: "spl.svg",
   gosi: "gosi.svg",
   nafath: "nafath.svg",
+  balady: "balady.png",
+  absher: "absher.png",
+  muqeem: "muqeem.png",
+  civil: "civil.png",
+  chamber: "chamber.png",
+  moc: "moc.png",
+  mim: "mim.png",
+  mudad: "mudad.png",
+  sbc: "sbc.png",
 };
 
 /** شعارات عريضة (نص بجانب الرمز) تُعرض في مربع أعرض */
-export const GOV_LOGO_WIDE: ReadonlySet<GovKey> = new Set(["misa", "zatca", "hrsd", "nafath"]);
+export const GOV_LOGO_WIDE: ReadonlySet<GovKey> = new Set(["misa", "zatca", "hrsd", "nafath", "balady", "absher", "muqeem", "chamber", "mim", "mudad", "sbc"]);
 
 export const govLogoUrl = (k: GovKey) => (GOV_LOGO_FILES[k] ? `/logos/gov/${GOV_LOGO_FILES[k]}` : null);
 
