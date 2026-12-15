@@ -28,9 +28,9 @@ export default async function ClientAccountPage({ params }: { params: Promise<{ 
   const { token } = await params;
   const client = validPortalToken(token) ? await db.client.findUnique({ where: { portalToken: token }, select: { id: true, name: true } }) : null;
   const shell = (body: React.ReactNode) => (
-    <main className="min-h-screen bg-[#eef2f1] px-3 py-6 text-ink sm:py-10">
+    <main className="min-h-screen bg-[#e8ecf4] px-3 py-6 text-ink sm:py-10">
       <div className="mx-auto w-full max-w-2xl overflow-hidden rounded-3xl bg-white shadow-xl">
-        <div className="flex items-center justify-between gap-3 bg-[#1f4b49] px-5 py-4 text-[#e7cf95]">
+        <div className="flex items-center justify-between gap-3 bg-[#0d1a3d] px-5 py-4 text-[#e7cf95]">
           <div><b className="font-display text-lg">حساب العميل</b><p className="text-xs text-white/80">{BRAND.company}</p></div>
           <Image src={BRAND.logoOnDark} alt={BRAND.short} width={80} height={44} className="h-9 w-auto" />
         </div>
@@ -82,7 +82,7 @@ export default async function ClientAccountPage({ params }: { params: Promise<{ 
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <div className="rounded-2xl bg-[#1f4b49] p-4 text-white"><div className="text-xs text-white/80">إجمالي المستحق عليكم</div><div className="mt-1 text-2xl font-bold">{formatSAR(due)}</div></div>
+        <div className="rounded-2xl bg-[#0d1a3d] p-4 text-white"><div className="text-xs text-white/80">إجمالي المستحق عليكم</div><div className="mt-1 text-2xl font-bold">{formatSAR(due)}</div></div>
         <div className={`rounded-2xl p-4 ${overdue > 0 ? "bg-rose-50 text-rose-800" : "bg-emerald-50 text-emerald-800"}`}>
           <div className="text-xs">المتأخر عن موعده</div><div className="mt-1 text-2xl font-bold">{overdue > 0 ? formatSAR(overdue) : "لا يوجد"}</div>
         </div>
@@ -104,7 +104,7 @@ export default async function ClientAccountPage({ params }: { params: Promise<{ 
                     ? <>{i.plan.overdue > 0 && <b className="text-rose-700"> · أقساط متأخرة {formatSAR(i.plan.overdue)}</b>}{i.plan.next && <> · القسط القادم {formatSAR(i.plan.next.remaining)} في {formatDate(i.plan.next.dueOn)}</>}</>
                     : i.dueDate && <> · {i.dueDate < today ? <b className="text-rose-700">استحقت {formatDate(i.dueDate)}</b> : <>تستحق {formatDate(i.dueDate)}</>}</>}
                 </span>
-                {downloadable(i) && <Link href={`/account/${token}/invoice/${i.id}`} className="flex items-center gap-1 font-semibold text-[#1f4b49] hover:underline"><FileText size={14} /> عرض / تنزيل</Link>}
+                {downloadable(i) && <Link href={`/account/${token}/invoice/${i.id}`} className="flex items-center gap-1 font-semibold text-[#0d1a3d] hover:underline"><FileText size={14} /> عرض / تنزيل</Link>}
               </div>
             </div>
           ))}
@@ -136,7 +136,7 @@ export default async function ClientAccountPage({ params }: { params: Promise<{ 
         </section>
       )}
 
-      <section className="space-y-3 rounded-2xl border border-[#1f4b49]/20 p-4">
+      <section className="space-y-3 rounded-2xl border border-[#0d1a3d]/20 p-4">
         <h2 className="font-bold">إرسال إثبات تحويل</h2>
         <ActionForm action={submitProof} submitLabel="إرسال الإثبات">
           <input type="hidden" name="token" value={token} />
@@ -180,7 +180,7 @@ export default async function ClientAccountPage({ params }: { params: Promise<{ 
             {history.map((i) => (
               <div key={i.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
                 <span>{KIND_LABELS[i.kind]} <b dir="ltr">{invoiceNumber(i.kind, i.number)}</b> <span className="text-xs text-neutral-500">— {formatDate(i.issueDate)} — {formatSAR(i.total)}{i.kind === "INVOICE" && " — مسددة"}</span></span>
-                {downloadable(i) && <Link href={`/account/${token}/invoice/${i.id}`} className="text-xs font-semibold text-[#1f4b49] hover:underline">عرض / تنزيل</Link>}
+                {downloadable(i) && <Link href={`/account/${token}/invoice/${i.id}`} className="text-xs font-semibold text-[#0d1a3d] hover:underline">عرض / تنزيل</Link>}
               </div>
             ))}
           </div>
@@ -194,7 +194,7 @@ export default async function ClientAccountPage({ params }: { params: Promise<{ 
             {txs.map((t) => (
               <div key={t.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
                 <span><bdi dir="ltr">{txNumber(t.number)}</bdi> {t.title} <span className="text-xs text-neutral-500">— {t.company.name}</span></span>
-                {t.trackToken ? <Link href={`/track/${t.trackToken}`} className="text-xs font-semibold text-[#1f4b49] hover:underline">{t.stage.name} — متابعة</Link> : <span className="text-xs text-neutral-600">{t.stage.name}</span>}
+                {t.trackToken ? <Link href={`/track/${t.trackToken}`} className="text-xs font-semibold text-[#0d1a3d] hover:underline">{t.stage.name} — متابعة</Link> : <span className="text-xs text-neutral-600">{t.stage.name}</span>}
               </div>
             ))}
           </div>

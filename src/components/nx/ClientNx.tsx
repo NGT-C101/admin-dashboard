@@ -75,9 +75,9 @@ export default async function ClientNx({ client, user, health }: { client: C; us
         <div className="nx-card s-4 overflow-hidden !p-0">
           <div className="nx-tint p-4">
             <div className="nx-metal">
-              <div className="flex items-center justify-between gap-2"><b style={{ fontFamily: "Alexandria, sans-serif" }}>بطاقة العميل</b><span className="rounded-full border border-black/20 px-2.5 py-0.5 text-[11px]">{client.vip ? "عميل مميز" : CLIENT_STATUS_LABELS[client.status]}</span></div>
+              <div className="flex items-center justify-between gap-2"><b style={{ fontFamily: "var(--font-display)" }}>بطاقة العميل</b><span className="rounded-full border border-black/20 px-2.5 py-0.5 text-[11px]">{client.vip ? "عميل مميز" : CLIENT_STATUS_LABELS[client.status]}</span></div>
               <span className="truncate text-[11px] opacity-75">{firstCo ? [firstCo.unifiedNumber && `الرقم الموحد ${firstCo.unifiedNumber}`, firstCo.nitaqat && `نطاق ${firstCo.nitaqat}`].filter(Boolean).join(" · ") || firstCo.name : "لا توجد شركات مسجّلة"}</span>
-              <span className="text-[15px] tracking-[0.08em]" dir="ltr" style={{ fontFamily: "Alexandria, sans-serif", textAlign: "right" }}>CL · {String(client.number).padStart(4, "0")}</span>
+              <span className="text-[15px] tracking-[0.08em]" dir="ltr" style={{ fontFamily: "var(--font-display)", textAlign: "right" }}>CL · {String(client.number).padStart(4, "0")}</span>
               <div className="mt-1 flex flex-wrap gap-2">
                 {can(user, "requests", "EDIT") && <Link href={`/requests/quotes/new?clientId=${id}`} className="nx-metal-btn gold">عرض سعر جديد</Link>}
                 <Link href={`${base}?tab=communications`} className="nx-metal-btn">تسجيل تواصل</Link>
@@ -113,7 +113,7 @@ export default async function ClientNx({ client, user, health }: { client: C; us
         {/* صحة العلاقة */}
         <div className="nx-card s-2 grid place-items-center text-center" title={health?.reasons.join("، ") || undefined}>
           <Ring pct={health?.score ?? null} color={health ? HEALTH_COLORS[health.level] : undefined}>
-            <div><b className="block text-[22px] font-semibold text-[var(--nx-fg)]" style={{ fontFamily: "Alexandria, sans-serif" }}>{health?.score ?? "—"}</b>صحة<br />العلاقة</div>
+            <div><b className="block text-[22px] font-semibold text-[var(--nx-fg)]" style={{ fontFamily: "var(--font-display)" }}>{health?.score ?? "—"}</b>صحة<br />العلاقة</div>
           </Ring>
           {health && <span className="mt-1 text-xs font-semibold" style={{ color: HEALTH_COLORS[health.level] }}>{HEALTH_LABELS[health.level]}</span>}
         </div>

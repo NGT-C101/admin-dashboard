@@ -62,7 +62,7 @@ export default async function AttendanceCalendar({ searchParams }: { searchParam
                 <tr>
                   <th className="sticky right-0 z-10 bg-white p-2 text-right text-xs font-semibold min-w-44">الموظف</th>
                   {days.map((d) => (
-                    <th key={d.getTime()} className={`w-7 p-0.5 text-center font-normal ${d.getUTCDay() >= 5 ? "text-neutral-300" : "text-neutral-500"} ${d.getTime() === data.today.getTime() ? "text-brand-700 font-bold" : ""}`}>{d.getUTCDate()}</th>
+                    <th key={d.getTime()} className={`w-7 p-0.5 text-center font-normal ${d.getUTCDay() >= 5 ? "text-neutral-400" : "text-neutral-600"} ${d.getTime() === data.today.getTime() ? "text-brand-700 font-bold" : ""}`}>{d.getUTCDate()}</th>
                   ))}
                   <th className="p-2 text-xs font-semibold">الالتزام</th>
                 </tr>

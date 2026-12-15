@@ -21,9 +21,9 @@ export default async function PublicSurvey({ params }: { params: Promise<{ token
   const state = !s || s.status === "CANCELLED" ? "invalid" : s.status === "ANSWERED" ? "answered" : s.expiresAt < new Date() ? "expired" : "open";
 
   return (
-    <main className="min-h-screen bg-[#eef2f1] px-3 py-6 text-ink sm:py-10">
+    <main className="min-h-screen bg-[#e8ecf4] px-3 py-6 text-ink sm:py-10">
       <div className="mx-auto w-full max-w-xl overflow-hidden rounded-3xl bg-white shadow-xl">
-        <div className="flex items-center justify-between gap-3 bg-[#1f4b49] px-5 py-4 text-[#e7cf95]">
+        <div className="flex items-center justify-between gap-3 bg-[#0d1a3d] px-5 py-4 text-[#e7cf95]">
           <div>
             <b className="font-display text-lg">استبيان رضا العملاء</b>
             <p className="text-xs text-white/80">{company}</p>

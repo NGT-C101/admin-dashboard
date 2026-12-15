@@ -52,3 +52,7 @@ const SUB_ICONS: Record<string, LucideIcon> = {
 export function subIcon(section: string, sub: string): LucideIcon {
   return SUB_ICONS[`${section}/${sub}`] ?? Circle;
 }
+// أيقونة الصفحة الفرعية إن وُجدت (لرأس الصفحة)
+export function subIconOrNull(section: string, sub: string): LucideIcon | null {
+  return SUB_ICONS[`${section}/${sub}`] ?? null;
+}

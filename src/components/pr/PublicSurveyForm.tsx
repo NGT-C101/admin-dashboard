@@ -29,7 +29,7 @@ export default function PublicSurveyForm({ token }: { token: string }) {
       <input type="hidden" name="token" value={token} />
       <SurveyQuestions />
       <div aria-live="polite">{state?.error && <p role="alert" className="rounded-lg bg-red-50 p-2 text-sm text-red-700">{state.error}</p>}</div>
-      <button disabled={pending} className="w-full rounded-xl bg-[#1f4b49] py-3 font-bold text-white transition-colors hover:bg-[#163a38] disabled:opacity-60">
+      <button disabled={pending} className="w-full rounded-xl bg-[#0d1a3d] py-3 font-bold text-white transition-colors hover:bg-[#163a38] disabled:opacity-60">
         {pending ? "جارٍ الإرسال…" : "إرسال التقييم"}
       </button>
     </form>

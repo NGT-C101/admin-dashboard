@@ -92,7 +92,7 @@ export default async function CompanyPage({ params, searchParams }: {
           </div>
           <div className="min-w-0 flex-1 space-y-1">
             <span className="text-[13px] text-[#c9b48a]">ملف الشركة</span>
-            <h1 className="!text-white text-[clamp(20px,3vw,30px)] font-bold leading-tight" style={{ fontFamily: "Alexandria, var(--font-sans)" }}>{company.name}</h1>
+            <h1 className="!text-white text-[clamp(20px,3vw,30px)] font-bold leading-tight" style={{ fontFamily: "var(--font-display)" }}>{company.name}</h1>
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-[#c8d3dc]">
               <span>رقم الشركة: <b dir="ltr" className="nx-num text-white">{companyCode(company.number)}</b></span>
               {company.legalForm && <span>{company.legalForm}</span>}

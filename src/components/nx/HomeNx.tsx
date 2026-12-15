@@ -157,7 +157,7 @@ export default async function HomeNx({ user, sp, actions }: { user: CurrentUser;
     <section className="nx nx-frame space-y-3" aria-labelledby="nx-center">
       <div className="flex flex-wrap items-end justify-between gap-3 px-1 pt-1">
         <div>
-          <h2 id="nx-center" className="text-xl font-semibold text-[var(--nx-fg)]" style={{ fontFamily: "Alexandria, var(--font-sans)" }}>مركز المتابعة</h2>
+          <h2 id="nx-center" className="text-xl font-semibold text-[var(--nx-fg)]" style={{ fontFamily: "var(--font-display)" }}>مركز المتابعة</h2>
           <p className="text-[12.5px] text-[var(--nx-muted)]">أداء المعاملات والعملاء والفريق في لمحة واحدة · {label}</p>
         </div>
         <HomeFilters periods={PERIODS} departments={can(user, "employees") ? departments.map((d) => ({ value: d.orgDepartment!, label: d.orgDepartment! })) : []} entities={entities.map((e) => ({ value: e.id, label: e.name }))} />

@@ -66,7 +66,7 @@ export default function NotificationBell() {
         aria-expanded={open}
         aria-haspopup="true"
         aria-label={unread ? `الإشعارات، ${unread} غير مقروءة` : "الإشعارات"}
-        className="relative flex items-center justify-center size-10 rounded-xl text-neutral-600 hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-gold-500"
+        className="ng-top-btn focus-visible:outline-2 focus-visible:outline-gold-500"
       >
         <Bell size={19} />
         {unread > 0 && (

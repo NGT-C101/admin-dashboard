@@ -59,7 +59,7 @@ export function Gauge({ value, size = 200 }: { value: number | null; size?: numb
         <path d="M18 104 A 82 82 0 0 1 182 104" fill="none" stroke="url(#nx-gauge)" strokeWidth={16} strokeLinecap="round" strokeDasharray={len} strokeDashoffset={len * (1 - v / 100)}
           className="nx-anim-ring" style={{ "--nx-full": len } as CSSProperties} />
       )}
-      <text x={100} y={96} textAnchor="middle" direction="ltr" style={{ unicodeBidi: "bidi-override" }} fontSize={26} fontFamily="Alexandria, sans-serif" fill="var(--nx-fg)">{value === null ? "—" : `${Math.round(v)} / 100`}</text>
+      <text x={100} y={96} textAnchor="middle" direction="ltr" style={{ unicodeBidi: "bidi-override" }} fontSize={26} fontFamily="IBM Plex Sans Arabic, sans-serif" fill="var(--nx-fg)">{value === null ? "—" : `${Math.round(v)} / 100`}</text>
     </svg>
   );
 }
@@ -95,7 +95,7 @@ export function Funnel({ steps, size = 240 }: { steps: { label: string; value: n
         return (
           <div key={s.label} className="absolute bottom-0 left-1/2 -translate-x-1/2 rounded-full flex justify-center text-white"
             style={{ width: d, height: d, maxWidth: "100%", background: colors[i] ?? colors[3], paddingTop: d <= minD + 4 ? 16 : 12 }}>
-            <span className="text-center font-semibold leading-tight" style={{ fontFamily: "Alexandria, sans-serif", fontSize: d <= minD + 4 ? 13 : 15 }}>
+            <span className="text-center font-semibold leading-tight" style={{ fontFamily: "var(--font-display)", fontSize: d <= minD + 4 ? 13 : 15 }}>
               {fmt(s.value)}<small className="block text-[10.5px] font-medium opacity-85" style={{ fontFamily: "inherit" }}>{s.label}</small>
             </span>
           </div>

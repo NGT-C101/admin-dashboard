@@ -12,9 +12,9 @@ export default async function VerifySignature({ params }: { params: Promise<{ to
   const { token } = await params;
   const s = /^[a-f0-9]{24}$/.test(token) ? await db.signature.findUnique({ where: { token } }) : null;
   return (
-    <main className="grid min-h-screen place-items-center bg-[#eef2f1] px-4 py-10 text-ink">
+    <main className="grid min-h-screen place-items-center bg-[#e8ecf4] px-4 py-10 text-ink">
       <div className="w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-xl">
-        <div className="flex items-center justify-between gap-3 bg-[#1f4b49] px-6 py-4 text-[#e7cf95]">
+        <div className="flex items-center justify-between gap-3 bg-[#0d1a3d] px-6 py-4 text-[#e7cf95]">
           <b className="font-display">التحقق من توقيع إلكتروني</b>
           <Image src={BRAND.logoOnDark} alt={BRAND.short} width={72} height={40} className="h-8 w-auto" />
         </div>

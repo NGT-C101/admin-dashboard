@@ -125,7 +125,7 @@ export default async function EmployeeNx({ e, canEdit, canManage, alerts, base }
             {photo
               // eslint-disable-next-line @next/next/no-img-element
               ? <img src={photo} alt={e.fullName} className="size-full object-cover" />
-              : <span className="grid size-full place-items-center text-5xl font-bold text-[#e7cf95]" style={{ fontFamily: "Alexandria, sans-serif" }} aria-hidden="true">{initials(e.fullName)}</span>}
+              : <span className="grid size-full place-items-center text-5xl font-bold text-[#e7cf95]" style={{ fontFamily: "var(--font-display)" }} aria-hidden="true">{initials(e.fullName)}</span>}
             <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-2 pb-2 pt-6 text-center text-xs leading-snug">
               <b className="block text-[13px]">{e.fullName.split(" ").slice(0, 2).join(" ")}</b><span dir="ltr" className="nx-num">{empNo(e.number)}</span>
             </span>
@@ -139,14 +139,14 @@ export default async function EmployeeNx({ e, canEdit, canManage, alerts, base }
         </div>
         <div className="relative z-10 min-w-0 space-y-1.5 text-center sm:text-right">
           <span className="text-[13px] font-medium text-[#e7cf95]">ملف الموظف · {EMPLOYEE_STATUS_LABELS[e.status]}{e.position ? ` · ${e.position.title}` : ""}</span>
-          <h1 className="!text-white text-[clamp(22px,3vw,32px)] font-semibold leading-tight" style={{ fontFamily: "Alexandria, var(--font-sans)" }}>{e.fullName}</h1>
+          <h1 className="!text-white text-[clamp(22px,3vw,32px)] font-semibold leading-tight" style={{ fontFamily: "var(--font-display)" }}>{e.fullName}</h1>
           {e.fullNameEn && <p className="text-sm text-[#b9cbc8]" dir="ltr">{e.fullNameEn}</p>}
           <p className="text-[13px] text-[#b9cbc8]">
             {e.jobTitle}{e.orgDepartment ? ` — ${e.orgDepartment}` : ""}
             {e.manager && <> · المدير المباشر: <Link href={`/employees/profiles/${e.manager.id}`} className="text-[#e7cf95] hover:underline">{e.manager.fullName}</Link></>}
           </p>
           <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1.5 sm:justify-start">
-            <span className="grid size-16 place-items-center rounded-full border-[1.5px] border-white/35 text-[22px]" style={{ fontFamily: "Alexandria, sans-serif" }}>{today.getUTCDate()}</span>
+            <span className="grid size-16 place-items-center rounded-full border-[1.5px] border-white/35 text-[22px]" style={{ fontFamily: "var(--font-display)" }}>{today.getUTCDate()}</span>
             <span className="text-[13px] leading-snug text-[#cfdcda]">{WEEKDAYS[today.getUTCDay()]}<br />{GREGORIAN_MONTHS[today.getUTCMonth()]} {today.getUTCFullYear()}</span>
             {canEdit && (
               <Link href={`${base}?tab=hr`} className="nx-pill-gold">طلباته المفتوحة ({openCount}) <ArrowLeft size={16} /></Link>
@@ -166,9 +166,9 @@ export default async function EmployeeNx({ e, canEdit, canManage, alerts, base }
         <div className="nx-card s-4 overflow-hidden !p-0">
           <div className="nx-tint p-4">
             <div className="nx-metal">
-              <div className="flex items-center justify-between gap-2"><b style={{ fontFamily: "Alexandria, sans-serif" }}>بطاقة الموظف</b><span className="rounded-full border border-black/20 px-2.5 py-0.5 text-[11px]">{EMPLOYEE_STATUS_LABELS[e.status]}</span></div>
+              <div className="flex items-center justify-between gap-2"><b style={{ fontFamily: "var(--font-display)" }}>بطاقة الموظف</b><span className="rounded-full border border-black/20 px-2.5 py-0.5 text-[11px]">{EMPLOYEE_STATUS_LABELS[e.status]}</span></div>
               <span className="text-[11px] opacity-75">{e.jobTitle}{e.orgDepartment ? ` · ${e.orgDepartment}` : ""}</span>
-              <span className="text-[15px] tracking-[0.08em]" dir="ltr" style={{ fontFamily: "Alexandria, sans-serif", textAlign: "right" }}>EMP · {String(e.number).padStart(4, "0")}</span>
+              <span className="text-[15px] tracking-[0.08em]" dir="ltr" style={{ fontFamily: "var(--font-display)", textAlign: "right" }}>EMP · {String(e.number).padStart(4, "0")}</span>
               {canEdit && <div className="mt-1 flex flex-wrap gap-2"><Link href={`${base}/card`} className="nx-metal-btn gold"><Printer size={13} /> طباعة البطاقة</Link>{wa && <a href={wa} target="_blank" rel="noopener" className="nx-metal-btn">واتساب</a>}</div>}
             </div>
           </div>
@@ -226,7 +226,7 @@ export default async function EmployeeNx({ e, canEdit, canManage, alerts, base }
           </div>
           {showStats && (
             <div className="nx-card grid place-items-center">
-              <Ring pct={commitment}><div><b className="block text-[22px] font-semibold text-[var(--nx-fg)]" style={{ fontFamily: "Alexandria, sans-serif" }}>{commitment === null ? "—" : `${commitment}%`}</b>الالتزام<br />بالحضور</div></Ring>
+              <Ring pct={commitment}><div><b className="block text-[22px] font-semibold text-[var(--nx-fg)]" style={{ fontFamily: "var(--font-display)" }}>{commitment === null ? "—" : `${commitment}%`}</b>الالتزام<br />بالحضور</div></Ring>
             </div>
           )}
         </div>
@@ -283,7 +283,7 @@ export default async function EmployeeNx({ e, canEdit, canManage, alerts, base }
             <span className="nx-title">مناسبات قادمة</span>
             {occasions.length ? (
               <div className="mt-2 flex flex-wrap gap-2">
-                {occasions.map((o) => <div key={o.label} className="nx-card-2 min-w-[110px] flex-1 !p-2.5 text-xs"><b className="block text-sm" style={{ fontFamily: "Alexandria, sans-serif" }}>{shortDate(o.date)}</b>{o.label}</div>)}
+                {occasions.map((o) => <div key={o.label} className="nx-card-2 min-w-[110px] flex-1 !p-2.5 text-xs"><b className="block text-sm" style={{ fontFamily: "var(--font-display)" }}>{shortDate(o.date)}</b>{o.label}</div>)}
               </div>
             ) : <p className="mt-2 text-sm text-[var(--nx-faint)]">لا توجد مناسبات مسجّلة</p>}
           </div>

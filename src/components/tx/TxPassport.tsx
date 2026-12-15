@@ -112,7 +112,7 @@ export default function TxPassport(p: Props) {
             {p.client.logo
               // eslint-disable-next-line @next/next/no-img-element
               ? <img src={p.client.logo} alt={p.client.name} className="size-full bg-white object-contain p-2" />
-              : <span className="text-[40px] font-bold text-[#e7cf95]" style={{ fontFamily: "Alexandria, sans-serif" }} aria-hidden="true">{initials(p.client.name)}</span>}
+              : <span className="text-[40px] font-bold text-[#e7cf95]" style={{ fontFamily: "var(--font-display)" }} aria-hidden="true">{initials(p.client.name)}</span>}
           </div>
           <p className="relative mt-3 text-lg font-extrabold text-[#e7cf95]">{p.client.name}</p>
           <Link href={`/clients/companies/${p.company.id}`} className="relative text-xs text-[#b8c4ce] hover:underline">{p.company.name}</Link>

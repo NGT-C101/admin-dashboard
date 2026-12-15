@@ -24,13 +24,16 @@ export default function LoginPage() {
   return (
     <main className="relative min-h-screen overflow-hidden bg-navy-950 text-white">
       {/* الخلفية: ليل كحلي بإضاءة ذهبية خلف معالم المملكة */}
-      <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(900px_600px_at_30%_45%,rgba(212,165,72,0.16),transparent_65%),radial-gradient(700px_500px_at_90%_10%,rgba(53,89,181,0.22),transparent_60%),linear-gradient(180deg,var(--color-navy-900),var(--color-navy-950))]" />
+      <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(900px_600px_at_30%_45%,rgba(212,165,72,0.16),transparent_65%),radial-gradient(1100px_640px_at_80%_-10%,rgba(40,64,132,0.6),transparent_62%),linear-gradient(180deg,#0d1836,#081127)]" />
+      {/* أفق الرياض أسفل الصفحة */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={BRAND.skyline} alt="" aria-hidden="true" className="ng-skyline pointer-events-none absolute inset-x-0 bottom-0 h-[38vh] w-full object-cover object-bottom opacity-45" />
 
       <div className="relative mx-auto grid min-h-screen max-w-7xl items-center gap-10 px-4 py-10 lg:grid-cols-[440px_1fr] lg:px-10">
         {/* بطاقة الدخول الزجاجية */}
         <form
           onSubmit={(e) => { e.preventDefault(); const d = new FormData(e.currentTarget); startTransition(() => action(d)); }}
-          className="w-full max-w-md justify-self-center rounded-3xl border border-white/70 bg-white/92 p-8 text-ink shadow-2xl shadow-black/40 ring-1 ring-gold-400/40 backdrop-blur-xl sm:p-10 lg:justify-self-start"
+          className="ng-pearl w-full max-w-md justify-self-center rounded-3xl p-8 text-ink sm:p-10 lg:justify-self-start"
         >
           <div className="flex flex-col items-center gap-2 text-center">
             <Image src={BRAND.landmarks} alt="" width={1080} height={705} priority className="-mt-2 mb-1 h-auto w-56 lg:hidden" />
@@ -71,7 +74,7 @@ export default function LoginPage() {
           {state?.error ? <p role="alert" className="mt-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{state.error}</p>
             : expired && <p role="status" className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">انتهت جلستك. يرجى تسجيل الدخول مرة أخرى.</p>}
 
-          <button disabled={pending} className="btn-primary mt-6 min-h-13 w-full rounded-2xl text-base">
+          <button disabled={pending} className="ng-btn-gold mt-6 min-h-13 w-full rounded-2xl text-base">
             <LogIn size={18} /> {pending ? "جارٍ الدخول..." : "دخول"}
           </button>
 

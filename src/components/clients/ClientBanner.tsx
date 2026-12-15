@@ -44,7 +44,7 @@ export default function ClientBanner({ client, user, manager }: { client: Client
 
         <div className="min-w-0 flex-1 space-y-1">
           <span className="text-[13px] text-[#c9b48a]">ملف العميل</span>
-          <h1 className="!text-white text-[clamp(20px,3vw,30px)] font-bold leading-tight" style={{ fontFamily: "Alexandria, var(--font-sans)" }}>{client.name}</h1>
+          <h1 className="!text-white text-[clamp(20px,3vw,30px)] font-bold leading-tight" style={{ fontFamily: "var(--font-display)" }}>{client.name}</h1>
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-[#c8d3dc]">
             <span>رقم العميل: <b dir="ltr" className="nx-num text-white">{clientCode(client.number)}</b></span>
             <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${STATUS_TONE[client.status]}`}>{CLIENT_STATUS_LABELS[client.status]}</span>

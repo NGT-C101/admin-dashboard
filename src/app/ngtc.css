@@ -1,0 +1,293 @@
+/* ==========================================================================
+   نظام التصميم الموحّد «NGTC» (إعادة التصميم الشاملة 2026-12-15)
+   المرجع: خلفية كحلية عميقة + أسطح لؤلؤية للبيانات والنماذج + ذهبي للأزرار الأساسية والتبويب النشط والأيقونات المهمة،
+   مع لمسة أبراج الرياض في رؤوس الصفحات. خط واحد: IBM Plex Sans Arabic.
+   يُحمَّل بعد globals.css فيعلو عليه. الأسطح اللؤلؤية للبطاقات نفسها في globals.css («الأسطح اللؤلؤية»).
+   كله للشاشة فقط — الطباعة تبقى بيضاء.
+   ========================================================================== */
+
+:root {
+  --ng-bg-0: #070f24;
+  --ng-bg-1: #0c1734;
+  --ng-bg-2: #12214a;
+  --ng-panel: rgba(16, 29, 64, 0.72);
+  --ng-panel-line: rgba(233, 196, 106, 0.2);
+  --ng-line: rgba(255, 255, 255, 0.1);
+  --ng-gold: #e9c46a;
+  --ng-gold-2: #f3d98f;
+  --ng-gold-ink: #1d1606;
+  --ng-gold-grad: linear-gradient(180deg, #f6e1a6 0%, #dcb766 55%, #c39646 100%);
+  --ng-ink: #0e1a33;
+  --ng-muted: #5d6880;
+  --ng-text: #eef1f7;
+  --ng-text-2: #c3cbdc;
+  --ng-text-3: #93a0bb;
+}
+
+@media screen {
+  /* ===== ألوان الوضع الداكن: رماديات مائلة للكحلي بدل الفحمي/البترولي ===== */
+  .app-shell, .shell-dark {
+    color: var(--ng-text);
+    --surface: #111e42;
+    --surface-2: #0c1734;
+    --surface-line: rgba(255, 255, 255, 0.1);
+    --color-neutral-50: #0f1a38;
+    --color-neutral-100: #142146;
+    --color-neutral-200: #1d2c57;
+    --color-neutral-300: #2b3b6a;
+    --color-neutral-400: #7d89a6;
+    --color-neutral-500: #a3adc4;
+    --color-neutral-600: #bcc4d6;
+    --color-neutral-700: #d3d9e6;
+    --color-neutral-800: #e5e9f1;
+    --color-neutral-900: #eef1f7;
+    --color-neutral-950: #f7f8fb;
+  }
+  [data-theme="light"] .app-shell .shell-dark {
+    --color-neutral-50: #0f1a38; --color-neutral-100: #142146; --color-neutral-200: #1d2c57; --color-neutral-300: #2b3b6a;
+    --color-neutral-400: #7d89a6; --color-neutral-500: #a3adc4; --color-neutral-600: #bcc4d6; --color-neutral-700: #d3d9e6;
+    --color-neutral-800: #e5e9f1; --color-neutral-900: #eef1f7; --color-neutral-950: #f7f8fb;
+  }
+
+  /* خلفية واحدة لكل الأقسام (كانت مختلفة للمعاملات والعملاء) */
+  .app-shell,
+  html:not([data-theme="light"]) .app-shell main:has(> .tx-zone),
+  html:not([data-theme="light"]) .app-shell main:has(> .cl-zone) {
+    background:
+      radial-gradient(1200px 640px at 70% -12%, rgba(40, 64, 132, 0.55), transparent 62%),
+      radial-gradient(900px 600px at 0% 105%, rgba(233, 196, 106, 0.07), transparent 60%),
+      linear-gradient(180deg, #0d1836 0%, #0a1430 55%, #081127 100%);
+    background-attachment: fixed;
+  }
+  html:not([data-theme="light"]) .app-shell main:has(> .tx-zone),
+  html:not([data-theme="light"]) .app-shell main:has(> .cl-zone) { background: transparent; }
+  [data-theme="light"] .app-shell {
+    background:
+      radial-gradient(1100px 600px at 85% -10%, rgba(40, 64, 132, 0.12), transparent 60%),
+      radial-gradient(900px 600px at 0% 100%, rgba(212, 165, 72, 0.1), transparent 60%),
+      #e8ecf4;
+    background-attachment: fixed;
+  }
+
+  /* ===== الإطار: القائمة الجانبية والشريط العلوي ===== */
+  .shell-side {
+    background: linear-gradient(180deg, #0b1532 0%, #091229 60%, #070f22 100%);
+    border-inline-start: 1px solid rgba(233, 196, 106, 0.14);
+    box-shadow: -10px 0 40px rgba(0, 0, 0, 0.25);
+  }
+  .shell-bar {
+    background: rgba(10, 19, 44, 0.82);
+    border-color: rgba(233, 196, 106, 0.14);
+    box-shadow: 0 8px 26px rgba(0, 0, 0, 0.22);
+  }
+
+  /* عنصر في القائمة */
+  .ng-nav {
+    position: relative; display: flex; align-items: center; gap: 0.8rem; min-height: 46px; padding-inline: 0.85rem;
+    border-radius: 14px; font-size: 15px; font-weight: 600; color: #dfe5f1; transition: background 0.15s, color 0.15s;
+  }
+  .ng-nav:hover { background: rgba(255, 255, 255, 0.06); color: #ffffff; }
+  .ng-nav .ng-nav-ic { color: var(--ng-gold); flex-shrink: 0; }
+  .ng-nav.is-on {
+    color: var(--ng-gold-ink); font-weight: 800;
+    background: linear-gradient(90deg, #8f6a26 0%, #c9a24f 38%, #f0d48c 100%);
+    box-shadow: 0 8px 22px rgba(201, 161, 77, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 0 0 1px rgba(255, 236, 180, 0.35);
+  }
+  .ng-nav.is-on .ng-nav-ic { color: var(--ng-gold-ink); }
+  .ng-sub { min-height: 40px; font-size: 14px; font-weight: 500; color: #c3cbdc; }
+  .ng-sub.is-on { font-weight: 700; }
+  /* الشريط المصغّر: الأيقونة وحدها في مربع */
+  @media (min-width: 1024px) {
+    [data-rail="1"] .ng-nav { width: 52px; height: 52px; min-height: 0; padding: 0; margin-inline: auto; justify-content: center; border-radius: 16px; }
+    [data-rail="1"] .ng-nav:not(.is-on) { border: 1px solid rgba(255, 255, 255, 0.06); }
+  }
+  .ng-skyline { -webkit-mask-image: linear-gradient(to top, black 35%, transparent); mask-image: linear-gradient(to top, black 35%, transparent); }
+
+  /* أزرار الشريط العلوي */
+  .ng-top-btn {
+    display: inline-grid; place-items: center; width: 42px; height: 42px; border-radius: 999px; color: #dfe5f1; position: relative;
+    background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); transition: background 0.15s, color 0.15s;
+  }
+  .ng-top-btn:hover { background: rgba(255, 255, 255, 0.1); color: var(--ng-gold-2); }
+  .ng-account {
+    display: inline-flex; align-items: center; gap: 0.6rem; border-radius: 16px; padding: 0.3rem 0.45rem 0.3rem 0.8rem; cursor: pointer; list-style: none;
+    background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); color: #eef1f7;
+  }
+  .ng-account::-webkit-details-marker { display: none; }
+  .ng-account:hover { border-color: rgba(233, 196, 106, 0.4); }
+  .ng-menu {
+    position: absolute; inset-inline-end: 0; top: calc(100% + 8px); min-width: 15rem; border-radius: 16px; padding: 0.4rem; z-index: 50;
+    background: linear-gradient(180deg, #13214a, #0c1734); border: 1px solid rgba(233, 196, 106, 0.22); box-shadow: 0 20px 44px rgba(0, 0, 0, 0.45);
+  }
+  .ng-menu a, .ng-menu button { display: flex; width: 100%; align-items: center; gap: 0.6rem; border-radius: 10px; padding: 0.6rem 0.75rem; font-size: 14px; color: #dfe5f1; }
+  .ng-menu a:hover, .ng-menu button:hover { background: rgba(255, 255, 255, 0.07); color: #ffffff; }
+
+  /* ===== رأس الصفحة الموحّد (PageHeader): لوح كحلي بأفق الرياض يذوب على اليسار ===== */
+  .ng-head {
+    position: relative; overflow: hidden; isolation: isolate; border-radius: 22px; padding: 1.15rem 1.35rem;
+    background: linear-gradient(120deg, #0d1a3d 0%, #0b1634 55%, #0a1430 100%);
+    border: 1px solid rgba(233, 196, 106, 0.24);
+    box-shadow: 0 16px 38px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    color: #ffffff;
+  }
+  .ng-head-sky {
+    position: absolute; inset-block: 0; left: 0; width: 46%; height: 100%; object-fit: cover; object-position: left bottom; z-index: -2; opacity: 0.75; pointer-events: none;
+    -webkit-mask-image: linear-gradient(to left, transparent 0%, black 55%); mask-image: linear-gradient(to left, transparent 0%, black 55%);
+  }
+  .ng-head::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(90deg, rgba(10, 20, 48, 0.15), rgba(10, 20, 48, 0.55) 45%, transparent 70%); }
+  .ng-head::after { content: ""; position: absolute; inset-inline: 0; bottom: 0; height: 1px; background: linear-gradient(90deg, transparent, #e7cf95, transparent); pointer-events: none; }
+  .ng-head-ic {
+    display: grid; place-items: center; flex-shrink: 0; width: 58px; height: 58px; border-radius: 18px; color: var(--ng-gold-2);
+    background: linear-gradient(180deg, #1a2850, #0c1734); border: 1px solid rgba(231, 207, 149, 0.6);
+    box-shadow: 0 0 0 4px rgba(201, 164, 92, 0.08), 0 10px 24px rgba(0, 0, 0, 0.35);
+  }
+  .ng-head h1 { color: #ffffff !important; font-size: clamp(1.4rem, 1.1rem + 1vw, 1.95rem); font-weight: 700; line-height: 1.35; }
+  .ng-head .ng-crumbs { color: #b9c2d4; font-size: 13px; }
+  .ng-head .ng-crumbs a:hover { color: var(--ng-gold-2); }
+  .ng-head .ng-sub-text { color: #c3cbdc; font-size: 14px; margin-top: 0.15rem; }
+  .ng-head .btn-secondary { background-color: rgba(10, 20, 42, 0.7) !important; border-color: rgba(233, 196, 106, 0.32) !important; color: #eef1f7 !important; }
+  @media (max-width: 639.98px) {
+    .ng-head { padding: 0.95rem 1rem; }
+    .ng-head-ic { width: 46px; height: 46px; border-radius: 14px; }
+    .ng-head-sky { width: 100%; opacity: 0.35; }
+  }
+  [data-theme="light"] .ng-head { box-shadow: 0 12px 28px rgba(14, 26, 51, 0.18); }
+
+  /* عنوان قسم داخل الصفحة (مثل «البيانات الأساسية»): أيقونة ذهبية + عنوان + وصف */
+  .ng-section-title { display: flex; align-items: center; gap: 0.6rem; font-size: 1.25rem; font-weight: 700; }
+  .ng-section-title svg { color: var(--ng-gold); }
+
+  /* ===== التبويبات (مكوّن Tabs): مثل تبويبات ملف العميل ===== */
+  .ng-tabs { display: flex; align-items: flex-end; gap: 0.25rem; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid rgba(233, 196, 106, 0.18); }
+  .ng-tabs::-webkit-scrollbar { display: none; }
+  .ng-tab {
+    position: relative; display: inline-flex; align-items: center; gap: 0.4rem; white-space: nowrap; padding: 0.7rem 1rem; border-radius: 14px 14px 0 0;
+    font-size: 14.5px; font-weight: 600; color: #c9d1e0; transition: color 0.15s;
+  }
+  .ng-tab:hover { color: #ffffff; }
+  .ng-tab.is-on { color: #f6dd9a; font-weight: 800; background: linear-gradient(180deg, rgba(80, 64, 30, 0.85), rgba(40, 32, 18, 0.9)); box-shadow: inset 0 1px 0 rgba(246, 221, 154, 0.25); }
+  .ng-tab.is-on::after { content: ""; position: absolute; inset-inline: 10%; bottom: -1px; height: 3px; border-radius: 3px; background: linear-gradient(90deg, transparent, #f6dd9a, transparent); box-shadow: 0 0 14px 2px rgba(246, 221, 154, 0.7); }
+  .ng-tab .ng-count { border-radius: 999px; background: rgba(255, 255, 255, 0.1); padding: 0 0.45rem; font-size: 11px; }
+  [data-theme="light"] .ng-tab { color: #34405a; }
+  [data-theme="light"] .ng-tab:hover { color: var(--ng-ink); }
+  [data-theme="light"] .ng-tab.is-on { color: #6b4d12; background: linear-gradient(180deg, #fbefcd, #f3dfa6); }
+  /* التبويبات داخل بطاقة لؤلؤية */
+  html:not([data-theme="light"]) .app-shell main :is(.card, .card-dark, .nx-card, .nx-frame, .cl-glass) .ng-tab:not(.is-on) { color: #34405a; }
+  html:not([data-theme="light"]) .app-shell main :is(.card, .card-dark, .nx-card, .nx-frame, .cl-glass) .ng-tab.is-on { color: #6b4d12; background: linear-gradient(180deg, #fbefcd, #f3dfa6); }
+
+  /* ===== الأزرار ===== */
+  .app-shell .btn-primary:not(.btn-danger), .app-shell .btn-gold, .app-shell .tx-btn-gold {
+    background-image: var(--ng-gold-grad); color: var(--ng-gold-ink); font-weight: 800;
+    box-shadow: 0 8px 20px rgba(201, 161, 77, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  }
+  .app-shell .btn-primary:not(.btn-danger) :is(svg, span) { color: inherit; }
+  .app-shell .btn-success {
+    background-image: var(--ng-gold-grad); color: var(--ng-gold-ink); font-weight: 800;
+    box-shadow: 0 8px 20px rgba(201, 161, 77, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  }
+  /* الحذف والرفض يبقيان أحمر واضحاً */
+  .app-shell .btn-danger { background-image: linear-gradient(180deg, #ef5350, #c62828 60%, #8e1b1b); color: #ffffff; }
+
+  /* ===== الحقول على الخلفية الكحلية (خارج البطاقات): كحلي بإطار ذهبي خفيف ===== */
+  html:not([data-theme="light"]) .app-shell main :is(.input, .btn-secondary):not(:is(.card, .card-dark, .nx-card, .nx-frame, .cl-lane, .cl-glass, dialog) *) {
+    background-color: rgba(9, 18, 42, 0.72); border-color: rgba(233, 196, 106, 0.28); color: #e6eaf2;
+  }
+  html:not([data-theme="light"]) .app-shell main .btn-secondary:not(:is(.card, .card-dark, .nx-card, .nx-frame, .cl-lane, .cl-glass, dialog) *):hover { border-color: rgba(233, 196, 106, 0.55); background-color: rgba(18, 33, 74, 0.85); }
+  .app-shell .input:focus { border-color: #d9b25f; box-shadow: 0 0 0 3px rgba(217, 178, 95, 0.22); }
+
+  /* ===== الجداول العامة (.table) داخل البطاقات اللؤلؤية: رأس ذهبي خفيف وصفوف هادئة ===== */
+  html:not([data-theme="light"]) .app-shell main :is(.card, .card-dark, .nx-card, .nx-frame, .cl-glass):not(.keep-dark) table.table:not(.tx-zone *) th {
+    background: rgba(233, 196, 106, 0.14); color: #4a3a12; font-weight: 700; font-size: 13px;
+  }
+  .app-shell main table.table tbody tr { transition: background 0.12s; }
+
+  /* ===== التنبيهات والحالات الفارغة ===== */
+  .ng-empty { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; padding: 2.5rem 1rem; text-align: center; }
+  .ng-empty .ng-empty-ic { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 20px; color: #b8862f; background: linear-gradient(180deg, #ffffff, #eef1f7); box-shadow: 0 8px 18px rgba(14, 26, 51, 0.12); }
+
+  /* ===== الحوارات (dialog) لؤلؤية مثل البطاقات ===== */
+  html:not([data-theme="light"]) .app-shell dialog { border-radius: 20px; border: 1px solid rgba(255, 255, 255, 0.85); box-shadow: 0 30px 70px rgba(0, 0, 0, 0.55); }
+  .app-shell dialog::backdrop { background: rgba(4, 9, 22, 0.62); backdrop-filter: blur(3px); }
+
+  /* ===== nx (الرئيسية وملفات الموظف والعميل): كحلي بدل البترولي ===== */
+  .nx {
+    --nx-glass: rgba(120, 150, 220, 0.1);
+    --nx-glass-line: rgba(233, 196, 106, 0.2);
+    --nx-card: #111e42;
+    --nx-card-2: #0c1734;
+    --nx-line: rgba(255, 255, 255, 0.09);
+    --nx-fg: #eef1f7;
+    --nx-muted: #a3adc4;
+    --nx-faint: #7d89a6;
+    --nx-teal: #13214a;
+    --nx-teal-2: #1d2f63;
+    --nx-teal-soft: #17264f;
+    --nx-gold: #d9b25f;
+    --nx-gold-2: #f3d98f;
+  }
+  .nx-hero { background: linear-gradient(135deg, #0d1a3d, #13234f 50%, #0f1c42); border: 1px solid rgba(233, 196, 106, 0.28); }
+
+  /* ===== قسم المعاملات: جدول المعاملات الرئيسي على سطح لؤلؤي مع بقاء التلوين الرأسي وألوان المراحل وتنبيه التأخير ===== */
+  html:not([data-theme="light"]) .app-shell .tx-grid-card {
+    background: linear-gradient(155deg, #f7f8fc 0%, #eceef7 48%, #e2e5f1 100%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.85) !important; border-radius: 20px;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.32), inset 0 1px 0 #ffffff !important;
+    --t-bg: rgba(233, 196, 106, 0.16); --t-row: transparent; --t-row-2: transparent; --t-hover: rgba(255, 255, 255, 0.7);
+    --t-fg: #0e1a33; --t-muted: #5d6880; --t-line: rgba(14, 26, 51, 0.08); --t-gold: #8a5a07; --t-gold-2: #7a4f06;
+    --t-gold-line: rgba(184, 134, 47, 0.4); --t-track: #dde0ea; --t-col: rgba(14, 26, 51, 0.04);
+    --h-no: #6b4d12; --h-title: #0e1a33; --h-company: #0a7c70; --h-entity: #1f56b8; --h-stage: #5b3fc4; --h-prio: #b0265a;
+    --h-person: #34406a; --h-pct: #1f62c4; --h-due: #8a5d12; --late: #c0391b;
+    --p-urgent: #c0261e; --p-high: #b85a08; --p-normal: #34406a;
+  }
+  html:not([data-theme="light"]) .app-shell .tx-grid-card .tx-grid thead th:nth-child(even) { background-image: linear-gradient(rgba(184, 134, 47, 0.08), rgba(184, 134, 47, 0.08)); }
+  html:not([data-theme="light"]) .app-shell .tx-grid-card .tx-grid thead tr { background: rgba(233, 196, 106, 0.16); }
+  html:not([data-theme="light"]) .app-shell .tx-grid-card::before { display: none; }
+
+  /* ===== التمرير ===== */
+  .app-shell { scrollbar-color: rgba(233, 196, 106, 0.3) transparent; }
+
+  /* ===== التركيز من لوحة المفاتيح ===== */
+  .app-shell :is(a, button, summary):focus-visible { outline: 2px solid #e9c46a; outline-offset: 2px; }
+}
+
+@media screen {
+  /* البحث في الشريط العلوي: كبسولة كحلية */
+  .shell-bar .input { border-radius: 999px; background-color: rgba(255, 255, 255, 0.05); border-color: rgba(255, 255, 255, 0.12); color: #eef1f7; min-width: min(30rem, 42vw); }
+  .shell-bar .input:focus { border-color: rgba(233, 196, 106, 0.6); }
+}
+
+/* ===== عناصر عامة خارج إطار المنصة (صفحة الدخول والصفحات العامة) ===== */
+.ng-pearl {
+  position: relative; isolation: isolate; color: #0e1a33;
+  background: linear-gradient(155deg, #f8f9fc 0%, #eceff6 46%, #e0e5ef 100%);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45), inset 0 1px 0 #ffffff;
+}
+.ng-btn-gold {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.65rem 1.2rem; font-weight: 800; color: #1d1606;
+  background-image: linear-gradient(180deg, #f6e1a6 0%, #dcb766 55%, #c39646 100%);
+  box-shadow: 0 10px 24px rgba(201, 161, 77, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.6); transition: filter 0.15s;
+}
+.ng-btn-gold:hover { filter: brightness(1.06); }
+.ng-btn-gold:disabled { opacity: 0.6; }
+
+@media screen {
+  /* القسم المفتوح في القائمة (وصفحة فرعية منه نشطة): تمييز ذهبي هادئ، والصفحة نفسها هي الكبسولة الذهبية */
+  .ng-nav.is-in { color: var(--ng-gold-2); background: rgba(233, 196, 106, 0.08); box-shadow: inset 0 0 0 1px rgba(233, 196, 106, 0.22); }
+  @media (min-width: 1024px) {
+    [data-rail="1"] .ng-nav.is-in {
+      color: var(--ng-gold-ink); background: linear-gradient(90deg, #8f6a26 0%, #c9a24f 38%, #f0d48c 100%);
+      box-shadow: 0 8px 22px rgba(201, 161, 77, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    }
+    [data-rail="1"] .ng-nav.is-in .ng-nav-ic { color: var(--ng-gold-ink); }
+  }
+  .tx-grid .tx-person { white-space: nowrap; }
+}
+
+@media screen {
+  /* شارات المراحل داخل الأسطح اللؤلؤية: نص كحلي واضح مع بقاء لون المرحلة في الإطار والخلفية */
+  html:not([data-theme="light"]) .app-shell main :is(.card, .card-dark, .nx-card, .nx-frame, .cl-glass, .cl-lane, dialog):not(header, .keep-dark, .nx-hero, .cl-dark) .stage-badge {
+    color: #0b1530 !important; background: color-mix(in srgb, var(--st) 22%, #ffffff) !important; box-shadow: inset 0 0 0 1.5px var(--st);
+  }
+  html:not([data-theme="light"]) .app-shell main :is(.card, .card-dark, .nx-card, .nx-frame, .cl-glass, .cl-lane, dialog):not(header, .keep-dark, .nx-hero, .cl-dark) .stage-badge .stage-ic { color: #0b1530; }
+}

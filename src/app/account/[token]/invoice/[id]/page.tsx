@@ -13,5 +13,5 @@ export default async function ClientInvoicePage({ params }: { params: Promise<{ 
   if (!client) notFound();
   const doc = await InvoiceDocument({ id, backHref: `/account/${token}`, clientId: client.id });
   if (!doc) notFound();
-  return <main className="min-h-screen bg-[#eef2f1] px-3 py-6 print:bg-white print:p-0">{doc}</main>;
+  return <main className="min-h-screen bg-[#e8ecf4] px-3 py-6 print:bg-white print:p-0">{doc}</main>;
 }

@@ -42,9 +42,9 @@ export default async function TrackPage({ params }: { params: Promise<{ token: s
   const types = docTypesFor("company");
 
   return (
-    <main className="min-h-screen bg-[#eef2f1] px-3 py-6 text-ink sm:py-10">
+    <main className="min-h-screen bg-[#e8ecf4] px-3 py-6 text-ink sm:py-10">
       <div className="mx-auto w-full max-w-xl overflow-hidden rounded-3xl bg-white shadow-xl">
-        <div className="flex items-center justify-between gap-3 bg-[#1f4b49] px-5 py-4 text-[#e7cf95]">
+        <div className="flex items-center justify-between gap-3 bg-[#0d1a3d] px-5 py-4 text-[#e7cf95]">
           <div><b className="font-display text-lg">تابع معاملتك</b><p className="text-xs text-white/80">{BRAND.company}</p></div>
           <Image src={BRAND.logoOnDark} alt={BRAND.short} width={80} height={44} className="h-9 w-auto" />
         </div>
@@ -89,7 +89,7 @@ export default async function TrackPage({ params }: { params: Promise<{ token: s
                   <div key={a.id} className="space-y-3 rounded-2xl border-2 border-amber-300 bg-amber-50/60 p-4">
                     <div>
                       <p className="font-bold">{a.title}</p>
-                      {a.amount != null && <p className="mt-1 text-lg font-extrabold text-[#1f4b49]">{formatSAR(a.amount)}</p>}
+                      {a.amount != null && <p className="mt-1 text-lg font-extrabold text-[#0d1a3d]">{formatSAR(a.amount)}</p>}
                       {a.details && <p className="mt-1 whitespace-pre-line text-sm text-neutral-700">{a.details}</p>}
                     </div>
                     <ActionForm action={clientDecideApproval} submitLabel="إرسال القرار" className="space-y-2">
@@ -131,7 +131,7 @@ export default async function TrackPage({ params }: { params: Promise<{ token: s
                   <select name="docType" defaultValue={missing[0] ?? "OTHER"} className="w-full rounded-xl border border-neutral-300 bg-white p-2.5 text-sm" aria-label="نوع المستند">
                     {types.map((t) => <option key={t} value={t}>{DOC_TYPE_LABELS[t]}</option>)}
                   </select>
-                  <input type="file" name="file" required accept="application/pdf,image/jpeg,image/png,image/webp" className="block w-full text-sm file:me-3 file:rounded-lg file:border-0 file:bg-[#1f4b49] file:px-3 file:py-2 file:text-white" aria-label="الملف" />
+                  <input type="file" name="file" required accept="application/pdf,image/jpeg,image/png,image/webp" className="block w-full text-sm file:me-3 file:rounded-lg file:border-0 file:bg-[#0d1a3d] file:px-3 file:py-2 file:text-white" aria-label="الملف" />
                   <input name="note" maxLength={300} placeholder="ملاحظة (اختياري)" className="w-full rounded-xl border border-neutral-300 bg-white p-2.5 text-sm" aria-label="ملاحظة" />
                   <p className="text-[11px] text-neutral-500">PDF أو صورة، حتى 10 ميجابايت.</p>
                 </ActionForm>

@@ -1,9 +1,18 @@
 @import "tailwindcss";
 
+/* القائمة الجانبية مصغّرة لأيقونات (زر ☰): <html data-rail="1"> على الشاشات الكبيرة */
+@custom-variant rail {
+  @media (min-width: 1024px) {
+    &:where([data-rail="1"], [data-rail="1"] *) {
+      @slot;
+    }
+  }
+}
+
 /* هوية NGT: كحلي ليلي + ذهبي + أحمر الشعار */
 @theme {
   --font-sans: "IBM Plex Sans Arabic", system-ui, sans-serif; /* خط الواجهة والجداول (محفوظ داخل المنصة) */
-  --font-display: "Noto Kufi Arabic", "IBM Plex Sans Arabic", sans-serif; /* خط العناوين والأرقام الكبيرة */
+  --font-display: "IBM Plex Sans Arabic", system-ui, sans-serif; /* العناوين بنفس الخط الموحّد بوزن أثقل (إعادة التصميم 2026-12-15) */
 
   /* ألوان هوية NGT (مأخوذة من البروفايل) */
   --color-brand-50: #fdf3f3;
@@ -18,18 +27,18 @@
   --color-brand-900: #5e0000;
   --color-brand-950: #2b0507;
 
-  /* البترولي (كان كحلياً حتى 2026-12-04 — عمّم المالك هوية «nx»): خلفية المنصة والقائمة. الأسماء navy بقيت كما هي حتى لا تتغير الأصناف في الصفحات */
-  --color-navy-50: #eef5f4;
-  --color-navy-100: #d3e4e1;
-  --color-navy-200: #a8c8c3;
-  --color-navy-300: #7aa9a3;
-  --color-navy-400: #4f8a83;
-  --color-navy-500: #2e6b66;
-  --color-navy-600: #245955;
-  --color-navy-700: #1f4b49;
-  --color-navy-800: #183b3a;
-  --color-navy-900: #122d2c;
-  --color-navy-950: #0b1c1c;
+  /* الكحلي العميق (إعادة التصميم الشاملة 2026-12-15 — مرجع NGTC): خلفية المنصة والقائمة. كان بترولياً قبلها */
+  --color-navy-50: #eef1f8;
+  --color-navy-100: #d6dceb;
+  --color-navy-200: #aeb9d2;
+  --color-navy-300: #8592b0;
+  --color-navy-400: #5d6b8c;
+  --color-navy-500: #3d4b6c;
+  --color-navy-600: #2a3756;
+  --color-navy-700: #1c2742;
+  --color-navy-800: #131c33;
+  --color-navy-900: #0c1426;
+  --color-navy-950: #070d1b;
 
   /* الذهبي: التمييز والعناصر النشطة */
   --color-gold-100: #fbf1d9;
@@ -287,7 +296,7 @@ body {
   --nx-bad: #c8492f;
   --nx-shadow: 0 10px 30px rgba(20, 40, 38, 0.14);
 }
-.nx .nx-num { font-family: "Alexandria", var(--font-sans); font-variant-numeric: tabular-nums; }
+.nx .nx-num { font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
 .nx-frame { border-radius: 28px; background: var(--nx-glass); border: 1px solid var(--nx-glass-line); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); box-shadow: var(--nx-shadow); padding: 14px; }
 .nx-hero { border-radius: 22px; background: linear-gradient(135deg, #173a39, #1f4b49 45%, #24504d); color: #eef2f1; padding: 18px; position: relative; overflow: hidden; }
 .nx-hero::after { content: ""; position: absolute; inset: auto -10% -60% 30%; height: 220px; background: radial-gradient(closest-side, rgba(214, 180, 109, 0.18), transparent); pointer-events: none; }
@@ -297,7 +306,7 @@ body {
 /* عناوين البطاقات: خط كوفي عريض وأفخم (طلب المالك 2026-11-30) */
 .nx-title { font-family: var(--font-display); font-size: 15px; font-weight: 700; color: var(--nx-fg); line-height: 1.5; }
 .nx-h { font-family: var(--font-display); font-size: 17px; font-weight: 800; color: var(--nx-fg); line-height: 1.5; }
-.nx-big { font-family: "Alexandria", var(--font-sans); font-variant-numeric: tabular-nums; font-size: 26px; font-weight: 600; line-height: 1.25; }
+.nx-big { font-family: var(--font-sans); font-variant-numeric: tabular-nums; font-size: 26px; font-weight: 600; line-height: 1.25; }
 .nx-label { font-size: 12px; color: var(--nx-faint); }
 .nx-muted { color: var(--nx-muted); }
 .nx-chip { font-size: 11px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--nx-line); color: var(--nx-muted); white-space: nowrap; display: inline-flex; gap: 4px; align-items: center; }
@@ -621,10 +630,10 @@ a.nx-chip:hover, button.nx-chip:hover { border-color: var(--nx-gold); color: var
   .tx-zone .card > :is(h2, h3):first-child, .tx-zone section > h2:first-child { font-size: 1.07rem; font-weight: 700; margin-bottom: 0.85rem; }
   html:not([data-theme="light"]) .tx-zone h1 { color: #ffffff; }
   /* (البطاقات الفضية .cl-glass في قسم العملاء مستثناة: نصها داكن) */
-  html:not([data-theme="light"]) .tx-zone :is(h2, h3):not(.cl-glass *) { color: #f6e2b0; }
-  html:not([data-theme="light"]) .tx-zone :is(p, li):not(.cl-glass, .cl-glass *, [class*="text-"]) { color: #cfd6e3; }
-  html:not([data-theme="light"]) .tx-zone :is(.text-neutral-500, .text-neutral-400):not(.cl-glass *) { color: #a3adc2; }
-  html:not([data-theme="light"]) .tx-zone :is(.text-neutral-600, .text-neutral-700):not(.cl-glass *) { color: #c2cad9; }
+  html:not([data-theme="light"]) .tx-zone :is(h2, h3):not(:is(.card, .card-dark, .nx-card, .nx-frame, .cl-glass, .cl-lane, .tx-grid-card, dialog):not(header, .keep-dark, .nx-hero, .cl-dark) *) { color: #f6e2b0; }
+  html:not([data-theme="light"]) .tx-zone :is(p, li):not(:is(.card, .card-dark, .nx-card, .nx-frame, .cl-glass, .cl-lane, .tx-grid-card, dialog):not(header, .keep-dark, .nx-hero, .cl-dark), :is(.card, .card-dark, .nx-card, .nx-frame, .cl-glass, .cl-lane, .tx-grid-card, dialog):not(header, .keep-dark, .nx-hero, .cl-dark) *, [class*="text-"]) { color: #cfd6e3; }
+  html:not([data-theme="light"]) .tx-zone :is(.text-neutral-500, .text-neutral-400):not(:is(.card, .card-dark, .nx-card, .nx-frame, .cl-glass, .cl-lane, .tx-grid-card, dialog):not(header, .keep-dark, .nx-hero, .cl-dark), :is(.card, .card-dark, .nx-card, .nx-frame, .cl-glass, .cl-lane, .tx-grid-card, dialog):not(header, .keep-dark, .nx-hero, .cl-dark) *) { color: #a3adc2; }
+  html:not([data-theme="light"]) .tx-zone :is(.text-neutral-600, .text-neutral-700):not(:is(.card, .card-dark, .nx-card, .nx-frame, .cl-glass, .cl-lane, .tx-grid-card, dialog):not(header, .keep-dark, .nx-hero, .cl-dark), :is(.card, .card-dark, .nx-card, .nx-frame, .cl-glass, .cl-lane, .tx-grid-card, dialog):not(header, .keep-dark, .nx-hero, .cl-dark) *) { color: #c2cad9; }
   .tx-zone .module-bar { background: linear-gradient(90deg, #f6d98b, #b8862f) !important; width: 4.5rem; }
   .tx-zone nav a:hover { color: var(--t-gold-2); }
 
@@ -649,11 +658,11 @@ a.nx-chip:hover, button.nx-chip:hover { border-color: var(--nx-gold); color: var
 
 /* ===== هوية قسم العملاء (.cl-zone من clients/layout.tsx): خلفية كحلية + بطاقات زجاجية فضية بلمسة ذهبية + أزرار ذهبية =====
    القواعد كلها محصورة في .cl-zone فلا تتأثر بقية الأقسام. */
-.cl-zone {
+.app-shell, .cl-zone {
   --cl-ink: #0e1a33; --cl-ink-2: #34405a; --cl-muted: #5d6880; --cl-gold: #b8862f; --cl-gold-2: #d9b25f; --cl-gold-3: #f4dc9b;
   --cl-head: #ffffff; --cl-sub: #b9c2d4; --cl-line: rgba(14, 26, 51, 0.08);
 }
-[data-theme="light"] .cl-zone { --cl-head: #0e1a33; --cl-sub: #56617a; }
+[data-theme="light"] :is(.app-shell, .cl-zone) { --cl-head: #0e1a33; --cl-sub: #56617a; }
 @media screen {
   html:not([data-theme="light"]) .app-shell main:has(> .cl-zone) {
     background: radial-gradient(110% 70% at 60% 0%, #16244a 0%, #111c3a 45%, #0d1630 100%);
@@ -755,70 +764,72 @@ a.nx-chip:hover, button.nx-chip:hover { border-color: var(--nx-gold); color: var
   .cl-bar > i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #c39646, #f0d68e); }
 
   /* زر الحفظ ذهبي كبقية أزرار القسم، والمربعات الذهبية الفاتحة داكنة في الوضع الداكن */
-  .cl-zone .btn-success {
+  .app-shell .btn-success {
     background-image: linear-gradient(180deg, #ffe08a 0%, #e9b949 100%); color: #1d1606; font-weight: 800;
     box-shadow: 0 0 16px rgba(246, 200, 90, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.5);
   }
-  html:not([data-theme="light"]) .cl-zone :is([class*="bg-gold-50"], [class*="bg-gold-100"]):not(.cl-glass *) { background-color: rgba(233, 196, 106, 0.08); }
+  html:not([data-theme="light"]) .cl-zone :is(.bg-gold-50, .bg-gold-100, [class*="bg-gold-50/"], [class*="bg-gold-100/"]):not(.cl-glass *) { background-color: rgba(233, 196, 106, 0.08); }
 
   /* المحتوى القديم داخل التبويبات على الخلفية الكحلية */
   .cl-zone .cl-legacy-title { font-family: var(--font-display); font-size: 1.1rem; font-weight: 800; color: var(--cl-head); }
 
-  /* ===== مطابقة ألوان الصور (الوضع الداكن): كل البطاقات القديمة داخل قسم العملاء تصبح فضية بنص داكن =====
+  /* ===== الأسطح اللؤلؤية (إعادة التصميم الشاملة 2026-12-15، كانت في قسم العملاء فقط): كل البطاقات في المنصة فضية بنص داكن على خلفية كحلية =====
+     استثناء بطاقة تبقى داكنة: أضف لها .keep-dark
      الخلفية كحلية والعناوين خارج البطاقات بيضاء، أما محتوى البطاقات فبألوان الوضع الفاتح. */
-  html:not([data-theme="light"]) .cl-zone :is(.card, .card-dark, .nx-card, .nx-frame, .cl-lane):not(header, .cl-glass, .cl-dark) {
+  html:not([data-theme="light"]) .app-shell main :is(.card, .card-dark, .nx-card, .nx-frame, article.bg-white, .cl-lane):not(header, .cl-glass, .cl-dark, .keep-dark, .nx-hero) {
     position: relative; isolation: isolate;
     background: linear-gradient(155deg, #f7f8fc 0%, #eceef7 48%, #dfe2f0 100%) !important;
     border: 1px solid rgba(255, 255, 255, 0.85) !important; border-radius: 20px;
     box-shadow: 0 18px 40px rgba(0, 0, 0, 0.32), inset 0 1px 0 #ffffff !important;
     backdrop-filter: none; color: var(--cl-ink);
   }
-  html:not([data-theme="light"]) .cl-zone :is(.card, .card-dark, .nx-card, .nx-frame, .cl-lane):not(header, .cl-glass, .cl-dark) :is(.card, .card-dark, .nx-card, .nx-card-2) {
+  html:not([data-theme="light"]) .app-shell main :is(.card, .card-dark, .nx-card, .nx-frame, article.bg-white, .cl-lane):not(header, .cl-glass, .cl-dark, .keep-dark, .nx-hero) :is(.card, .card-dark, .nx-card, .nx-card-2) {
     background: rgba(255, 255, 255, 0.78) !important; border-color: rgba(255, 255, 255, 0.95) !important; box-shadow: 0 6px 16px rgba(14, 26, 51, 0.08) !important;
   }
   /* متغيرات الوضع الفاتح داخل البطاقة الفضية */
-  html:not([data-theme="light"]) .cl-zone :is(.card, .card-dark, .nx-card, .nx-frame, .cl-lane, .cl-glass):not(header, .cl-dark),
-  html:not([data-theme="light"]) .cl-zone :is(.card, .card-dark, .nx-card, .nx-frame, .cl-lane, .cl-glass):not(header, .cl-dark) .nx {
+  html:not([data-theme="light"]) .app-shell main :is(.card, .card-dark, .nx-card, .nx-frame, article.bg-white, .cl-lane, .cl-glass):not(header, .cl-dark, .keep-dark, .nx-hero),
+  html:not([data-theme="light"]) .app-shell main :is(.card, .card-dark, .nx-card, .nx-frame, article.bg-white, .cl-lane, .cl-glass):not(header, .cl-dark, .keep-dark, .nx-hero) .nx {
     --heading: var(--cl-ink); --link: #8a5a07; --surface: #ffffff; --surface-2: #f4f5fa; --surface-line: rgba(14, 26, 51, 0.1);
-    --color-neutral-50: #f6f7fb; --color-neutral-100: #eceef5; --color-neutral-200: #dde0ea; --color-neutral-300: #c9cede;
-    --color-neutral-400: #8d95a8; --color-neutral-500: #5d6880; --color-neutral-600: #4a5570; --color-neutral-700: #34405a;
+    --color-neutral-50: #f6f7fb; --color-neutral-100: #eceef5; --color-neutral-200: #dde0ea; --color-neutral-300: #b4bacb;
+    --color-neutral-400: #6f7891; --color-neutral-500: #5d6880; --color-neutral-600: #4a5570; --color-neutral-700: #34405a;
     --color-neutral-800: #222d45; --color-neutral-900: #0e1a33; --color-neutral-950: #0a1428;
     --nx-glass: rgba(255, 255, 255, 0.6); --nx-glass-line: rgba(255, 255, 255, 0.9); --nx-card: rgba(255, 255, 255, 0.78); --nx-card-2: #f4f5fa;
-    --nx-line: rgba(14, 26, 51, 0.1); --nx-fg: #0e1a33; --nx-muted: #5d6880; --nx-faint: #8d95a8; --nx-teal-soft: #d8e7e4; --nx-teal-3: #2e6b66;
+    --nx-line: rgba(14, 26, 51, 0.1); --nx-fg: #0e1a33; --nx-muted: #5d6880; --nx-faint: #6f7891; --nx-teal-soft: #d8e7e4; --nx-teal-3: #2e6b66;
     --nx-coral-soft: #f7ddd4; --nx-ok: #1f8a4c; --nx-bad: #c8492f; --nx-gold: #b8862f; --nx-gold-2: #8a5a07; --nx-shadow: 0 10px 30px rgba(14, 26, 51, 0.14);
-    --t-row: transparent; --t-row-2: transparent; --t-hover: rgba(255, 255, 255, 0.55); --t-fg: #0e1a33; --t-muted: #5d6880;
+    --t-row: transparent; --t-row-2: transparent; --t-hover: rgba(255, 255, 255, 0.55); --t-fg: #0e1a33; --t-muted: #5d6880; --t-panel: #ffffff; --t-bg: rgba(233, 196, 106, 0.14);
     --t-line: rgba(14, 26, 51, 0.08); --t-gold: #8a5a07; --t-gold-2: #8a5a07; --t-gold-line: rgba(184, 134, 47, 0.35); --t-track: #dde0ea;
     --h-no: #6b4d12; --h-title: #0e1a33; --h-company: #0a7c70; --h-entity: #1f56b8; --h-stage: #5b3fc4; --h-prio: #b0265a;
     --h-person: #34406a; --h-pct: #1f62c4; --h-due: #8a5d12; --late: #b8441c;
     color: var(--cl-ink);
   }
-  html:not([data-theme="light"]) .cl-zone :is(.card, .card-dark, .nx-card, .nx-frame, .cl-lane, .cl-glass):not(header, .cl-dark) {
-    & :is(h1, h2, h3, h4, .nx-h) { color: var(--cl-ink); }
-    & :is(.input, .btn-secondary) { background-color: #ffffff; border-color: #c9cede; color: var(--cl-ink); }
-    & .btn-secondary:hover { background-color: #f6f7fb; }
-    & select option { background: #ffffff; color: var(--cl-ink); }
-    & :is(.text-navy-950, .text-navy-900, .text-navy-800, .text-ink) { color: var(--cl-ink); }
-    & .text-navy-700 { color: #34405a; }
+  html:not([data-theme="light"]) .app-shell main :is(.card, .card-dark, .nx-card, .nx-frame, article.bg-white, .cl-lane, .cl-glass):not(header, .cl-dark, .keep-dark, .nx-hero) {
+    & :is(h1, h2, h3, h4, .nx-h):not(:is(.keep-dark, .nx-hero, .cl-dark, header[class*="bg-"]) *) { color: var(--cl-ink); }
+    & :is(.input, .btn-secondary):not(:is(.keep-dark, .nx-hero, .cl-dark, header[class*="bg-"]) *) { background-color: #ffffff; border-color: #c9cede; color: var(--cl-ink); }
+    & .btn-secondary:hover:not(:is(.keep-dark, .nx-hero, .cl-dark, header[class*="bg-"]) *) { background-color: #f6f7fb; }
+    & select option:not(:is(.keep-dark, .nx-hero, .cl-dark, header[class*="bg-"]) *) { background: #ffffff; color: var(--cl-ink); }
+    & :is(.text-navy-950, .text-navy-900, .text-navy-800, .text-ink):not(:is(.keep-dark, .nx-hero, .cl-dark, header[class*="bg-"]) *) { color: var(--cl-ink); }
+    & .text-navy-700:not(:is(.keep-dark, .nx-hero, .cl-dark, header[class*="bg-"]) *) { color: #34405a; }
     /* نصوص صُممت للخلفية الداكنة: تتحول لدرجات داكنة مقروءة على الفضي */
-    & :is(.text-white, [class*="text-white/"], .text-\[\#eef2f1\], .text-\[\#dbe4ea\], .text-\[\#c8d3dc\], .text-\[\#e6edf3\], .text-navy-100, .text-navy-200):not([style*="background"], [class*="bg-"]:not([class*="bg-white/"], [class*="bg-transparent"], [class*="bg-[#0"], [class*="bg-[#1"], [class*="bg-gradient"]), [class*="from-"]:not([class*="from-[#0"], [class*="from-[#1"]), :is(.btn-primary, .btn-success, .btn-danger, .btn-gold, .cl-btn-gold, [class*="bg-[#c9a45c]"], [class*="bg-[#d9b25f]"], [class*="bg-gradient"]:not([class*="from-[#0"], [class*="from-[#1"]), [class*="bg-emerald-6"], [class*="bg-rose-6"], [class*="bg-red-6"], [class*="bg-navy"], .cl-dark) *) { color: var(--cl-ink); }
-    & :is(.text-\[\#9fb0bd\], .text-\[\#7d8f9c\], .text-\[\#b8c4ce\], .text-\[\#6f818e\], .text-\[\#9aa3b5\], .text-\[\#b9d9c9\]) { color: #5d6880; }
-    & :is(.text-\[\#e7cf95\], .text-\[\#f3dfa6\], .text-\[\#c9b48a\], .text-\[\#c9a45c\], .text-gold-300, .text-gold-200, .text-amber-200, .text-amber-300) { color: #8a5a07; }
-    & :is(.text-emerald-300, .text-emerald-400) { color: #0c7a43; }
-    & :is(.text-rose-300, .text-rose-400, .text-red-300, .text-red-400) { color: #b3261e; }
-    & :is(.text-sky-300, .text-sky-400) { color: #2d4f9c; }
-    & :is(.text-teal-300, .text-teal-400) { color: #0a7c70; }
+    & :is(.text-white, [class*="text-white/"], .text-\[\#eef2f1\], .text-\[\#dbe4ea\], .text-\[\#c8d3dc\], .text-\[\#e6edf3\], .text-navy-100, .text-navy-200):not([style*="background"]:not(:is(.keep-dark, .nx-hero, .cl-dark, header[class*="bg-"]) *), [class*="bg-"]:not([class*="bg-white/"], [class*="bg-transparent"], [class*="bg-[#0"], [class*="bg-[#1"], [class*="bg-gradient"]):not(:is(.keep-dark, .nx-hero, .cl-dark, header[class*="bg-"]) *), [class*="from-"]:not([class*="from-[#0"], [class*="from-[#1"]):not(:is(.keep-dark, .nx-hero, .cl-dark, header[class*="bg-"]) *), :is(.btn-primary:not(:is(.keep-dark, .nx-hero, .cl-dark, header[class*="bg-"]) *), .btn-success:not(:is(.keep-dark, .nx-hero, .cl-dark, header[class*="bg-"]) *), .btn-danger:not(:is(.keep-dark, .nx-hero, .cl-dark, header[class*="bg-"]) *), .btn-gold:not(:is(.keep-dark, .nx-hero, .cl-dark, header[class*="bg-"]) *), .cl-btn-gold:not(:is(.keep-dark, .nx-hero, .cl-dark, header[class*="bg-"]) *), [class*="bg-[#c9a45c]"]:not(:is(.keep-dark, .nx-hero, .cl-dark, header[class*="bg-"]) *), [class*="bg-[#d9b25f]"]:not(:is(.keep-dark, .nx-hero, .cl-dark, header[class*="bg-"]) *), [class*="bg-gradient"]:not([class*="from-[#0"], [class*="from-[#1"]), [class*="bg-emerald-6"], [class*="bg-rose-6"], [class*="bg-red-6"], [class*="bg-navy"], .cl-dark) *):not(:is(.keep-dark, .nx-hero, .cl-dark, header[class*="bg-"]) *) { color: var(--cl-ink); }
+    & :is(.text-\[\#9fb0bd\], .text-\[\#7d8f9c\], .text-\[\#b8c4ce\], .text-\[\#6f818e\], .text-\[\#9aa3b5\], .text-\[\#b9d9c9\]):not(:is(.keep-dark, .nx-hero, .cl-dark, header[class*="bg-"]) *) { color: #5d6880; }
+    & :is(.text-\[\#e7cf95\], .text-\[\#f3dfa6\], .text-\[\#c9b48a\], .text-\[\#c9a45c\], .text-gold-300, .text-gold-200, .text-amber-200, .text-amber-300):not(:is(.keep-dark, .nx-hero, .cl-dark, header[class*="bg-"]) *) { color: #8a5a07; }
+    & :is(.text-emerald-300, .text-emerald-400):not(:is(.keep-dark, .nx-hero, .cl-dark, header[class*="bg-"]) *) { color: #0c7a43; }
+    & :is(.text-rose-300, .text-rose-400, .text-red-300, .text-red-400):not(:is(.keep-dark, .nx-hero, .cl-dark, header[class*="bg-"]) *) { color: #b3261e; }
+    & :is(.text-sky-300, .text-sky-400):not(:is(.keep-dark, .nx-hero, .cl-dark, header[class*="bg-"]) *) { color: #2d4f9c; }
+    & :is(.text-teal-300, .text-teal-400):not(:is(.keep-dark, .nx-hero, .cl-dark, header[class*="bg-"]) *) { color: #0a7c70; }
     /* خلفيات وحدود صُممت للداكن */
-    & :is(.bg-white\/5, .bg-white\/10, .bg-white\/15, [class*="bg-white/[0"]) { background-color: rgba(255, 255, 255, 0.62); }
-    & :is([class*="bg-[#0f1c2b]"], [class*="bg-[#132232]"], [class*="bg-[#1d2b3c]"], [class*="bg-[#0b1530]"]):not(.cl-dark) { background-color: rgba(255, 255, 255, 0.72); }
-    & [class*="border-white/"] { border-color: rgba(14, 26, 51, 0.1); }
-    & [class*="from-[#0"], & [class*="from-[#1"] { background-image: linear-gradient(180deg, #ffffff, #f1f3f9); border-color: rgba(255, 255, 255, 0.95); box-shadow: 0 6px 16px rgba(14, 26, 51, 0.08); }
+    & :is(.bg-white\/5, .bg-white\/10, .bg-white\/15, [class*="bg-white/[0"]):not(:is(.keep-dark, .nx-hero, .cl-dark, header[class*="bg-"]) *) { background-color: rgba(255, 255, 255, 0.62); }
+    & :is([class*="bg-[#0f1c2b]"], [class*="bg-[#132232]"], [class*="bg-[#1d2b3c]"], [class*="bg-[#0b1530]"]):not(.cl-dark):not(:is(.keep-dark, .nx-hero, .cl-dark, header[class*="bg-"]) *) { background-color: rgba(255, 255, 255, 0.72); }
+    & [class*="border-white/"]:not(:is(.keep-dark, .nx-hero, .cl-dark, header[class*="bg-"]) *) { border-color: rgba(14, 26, 51, 0.1); }
+    & [class*="from-[#0"]:not(:is(.keep-dark, .nx-hero, .cl-dark, header[class*="bg-"]) *), & [class*="from-[#1"]:not(:is(.keep-dark, .nx-hero, .cl-dark, header[class*="bg-"]) *) { background-image: linear-gradient(180deg, #ffffff, #f1f3f9); border-color: rgba(255, 255, 255, 0.95); box-shadow: 0 6px 16px rgba(14, 26, 51, 0.08); }
     & svg text[fill="#e6edf3"] { fill: var(--cl-ink); }
-    & .bg-white\/10 { background-color: rgba(14, 26, 51, 0.09); }
-    & :is([class*="bg-gold-50"], [class*="bg-gold-100"]) { background-color: #fbf1d9; }
+    & .bg-white\/10:not(:is(.keep-dark, .nx-hero, .cl-dark, header[class*="bg-"]) *) { background-color: rgba(14, 26, 51, 0.09); }
+    & :is(.bg-gold-50, .bg-gold-100, [class*="bg-gold-50/"], [class*="bg-gold-100/"]):not(:is(.keep-dark, .nx-hero, .cl-dark, header[class*="bg-"]) *) { background-color: #fbf1d9; }
+    & :is(.text-gold-500, .text-gold-400):not(:is(.keep-dark, .nx-hero, .cl-dark, header[class*="bg-"]) *) { color: #8a5a07; }
     /* الجداول: رأس بنص داكن عادي من غير تلوين */
-    & table.table th { background: rgba(255, 255, 255, 0.55); color: #34405a; border-color: rgba(14, 26, 51, 0.08); }
-    & table.table td { border-color: rgba(14, 26, 51, 0.08); }
-    & table.table tbody tr:hover { background: rgba(255, 255, 255, 0.55); }
+    & table.table th:not(:is(.keep-dark, .nx-hero, .cl-dark, header[class*="bg-"]) *) { background: rgba(255, 255, 255, 0.55); color: #34405a; border-color: rgba(14, 26, 51, 0.08); }
+    & table.table td:not(:is(.keep-dark, .nx-hero, .cl-dark, header[class*="bg-"]) *) { border-color: rgba(14, 26, 51, 0.08); }
+    & table.table tbody tr:hover:not(:is(.keep-dark, .nx-hero, .cl-dark, header[class*="bg-"]) *) { background: rgba(255, 255, 255, 0.55); }
   }
   /* عنوان قسم داخل لوح فضي (المشاريع) */
   .cl-glass .cl-head h2 { color: var(--cl-ink); }
@@ -826,15 +837,15 @@ a.nx-chip:hover, button.nx-chip:hover { border-color: var(--nx-gold); color: var
   .cl-glass .cl-head-ic { color: var(--cl-gold); }
   .cl-glass .cl-field { background: #ffffff; color: var(--cl-ink); border-color: rgba(14, 26, 51, 0.12); }
   /* حقول البحث والأزرار الثانوية على الخلفية الكحلية (خارج البطاقات) كحقول الصور */
-  html:not([data-theme="light"]) .cl-zone :is(.input, .btn-secondary) { background-color: rgba(10, 20, 42, 0.65); border-color: rgba(233, 196, 106, 0.28); color: #e6eaf2; }
+  html:not([data-theme="light"]) .app-shell main :is(.input, .btn-secondary) { background-color: rgba(10, 20, 42, 0.65); border-color: rgba(233, 196, 106, 0.28); color: #e6eaf2; }
   .cl-lane.is-over { outline: 2px solid var(--cl-gold-2); outline-offset: 2px; }
   /* الجدول الفضي في المستندات: رأس عادي */
   .cl-glass table.cl-table th { color: #34405a; background: transparent; }
   /* عناوين الصفحات خارج البطاقات: بيضاء، والوصف رمادي فاتح */
-  html:not([data-theme="light"]) .cl-zone :is(h1, h2):not(:is(.card, .card-dark, .nx-card, .nx-frame, .cl-lane, .cl-glass, header) *) { color: #ffffff; }
-  html:not([data-theme="light"]) .cl-zone .module-bar { background: linear-gradient(90deg, #f6d98b, #b8862f) !important; }
+  html:not([data-theme="light"]) .app-shell main :is(h1, h2):not(:is(.card, .card-dark, .nx-card, .nx-frame, article.bg-white, .cl-lane, .cl-glass, header) *) { color: #ffffff; }
+  html:not([data-theme="light"]) .app-shell main .module-bar { background: linear-gradient(90deg, #f6d98b, #b8862f) !important; }
   /* الأزرار الأساسية في القسم ذهبية كالصور */
-  .cl-zone .btn-primary { background-image: linear-gradient(180deg, #f6e1a6 0%, #dcb766 55%, #c39646 100%); color: #1d1606; font-weight: 800; box-shadow: 0 8px 20px rgba(201, 161, 77, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.6); }
+  .app-shell .btn-primary:not(.btn-danger) { background-image: linear-gradient(180deg, #f6e1a6 0%, #dcb766 55%, #c39646 100%); color: #1d1606; font-weight: 800; box-shadow: 0 8px 20px rgba(201, 161, 77, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.6); }
   /* شريط تقدّم أخضر وعلامات إنجاز خضراء (المشاريع) */
   .cl-bar.is-green > i { background: linear-gradient(90deg, #5c8f2b, #8fb84a); }
   .cl-done { color: #ffffff; background: linear-gradient(180deg, #4caf50, #2e8b3d); box-shadow: 0 3px 8px rgba(46, 139, 61, 0.35); }
