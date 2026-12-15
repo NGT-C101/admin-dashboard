@@ -9,7 +9,7 @@ export type ArtKind =
 function Defs({ p }: { p: string }) {
   return (
     <defs>
-      <linearGradient id={`${p}-sand`} x1="0" y1="0" x2="0" y2="1">
+      <linearGradient id={`${p}-sand`} x1="0" y1="0" x2="0" y2="200" gradientUnits="userSpaceOnUse">
         <stop offset="0" stopColor="#fdfaf4" />
         <stop offset="1" stopColor="#f1e6d1" />
       </linearGradient>
@@ -40,16 +40,16 @@ function Defs({ p }: { p: string }) {
   );
 }
 
-// كثبان الرمال في الخلفية
+// كثبان الرمال في الخلفية — ممتدة خارج حدود الرسم حتى تملأ البطاقة بأي مقاس بدون قص الرسم نفسه
 function Dunes({ p }: { p: string }) {
   return (
     <g>
-      <rect width="320" height="200" fill={`url(#${p}-sand)`} />
-      <path d="M0 120 C 50 100, 110 112, 160 104 S 260 86, 320 96 V200 H0 Z" fill="#f3e8d2" />
-      <path d="M0 120 C 50 100, 110 112, 160 104 S 260 86, 320 96" fill="none" stroke="#fffaf0" strokeWidth="1.2" />
-      <path d="M0 150 C 70 132, 140 150, 210 138 S 290 128, 320 134 V200 H0 Z" fill="#ecdfc4" />
-      <path d="M0 150 C 70 132, 140 150, 210 138 S 290 128, 320 134" fill="none" stroke="#fffaf0" strokeWidth="1" opacity="0.8" />
-      <path d="M0 178 C 90 164, 170 180, 250 170 S 310 166, 320 168 V200 H0 Z" fill="#e6d6b6" opacity="0.8" />
+      <rect x="-500" y="-400" width="1320" height="800" fill={`url(#${p}-sand)`} />
+      <path d="M-500 112 C -300 96, -120 124, 0 120 C 50 100, 110 112, 160 104 S 260 86, 320 96 C 450 110, 650 90, 820 100 V400 H-500 Z" fill="#f3e8d2" />
+      <path d="M-500 112 C -300 96, -120 124, 0 120 C 50 100, 110 112, 160 104 S 260 86, 320 96 C 450 110, 650 90, 820 100" fill="none" stroke="#fffaf0" strokeWidth="1.2" />
+      <path d="M-500 146 C -320 136, -140 156, 0 150 C 70 132, 140 150, 210 138 S 290 128, 320 134 C 460 144, 640 128, 820 136 V400 H-500 Z" fill="#ecdfc4" />
+      <path d="M-500 146 C -320 136, -140 156, 0 150 C 70 132, 140 150, 210 138 S 290 128, 320 134 C 460 144, 640 128, 820 136" fill="none" stroke="#fffaf0" strokeWidth="1" opacity="0.8" />
+      <path d="M-500 172 C -300 164, -120 182, 0 178 C 90 164, 170 180, 250 170 S 310 166, 320 168 C 480 176, 660 162, 820 170 V400 H-500 Z" fill="#e6d6b6" opacity="0.8" />
     </g>
   );
 }
@@ -350,7 +350,7 @@ function Settings({ p }: { p: string }) {
 export default function SectionArt({ kind, bubble }: { kind: ArtKind; bubble?: string }) {
   const p = `art-${kind}`;
   return (
-    <svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" className="ngs-art" aria-hidden="true">
+    <svg viewBox={kind === "requests" ? "14 22 292 166" : "0 0 320 200"} preserveAspectRatio="xMidYMax meet" className="ngs-art" overflow="visible" aria-hidden="true">
       <Defs p={p} />
       <Dunes p={p} />
       {kind === "clients" && <Clients p={p} />}
