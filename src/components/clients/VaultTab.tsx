@@ -15,7 +15,7 @@ import { PLATFORMS, lookOf, platformOf } from "@/lib/vault";
 
 const FIELD_LABELS: Record<string, string> = { username: "اسم المستخدم", secret: "كلمة المرور", phone: "الجوال المرتبط" };
 
-function CredFields({ clientId, companies, c }: { clientId: string; companies: { id: string; name: string }[]; c?: { id: string; platform: string; label: string | null; companyId: string | null; hint: string | null } }) {
+function CredFields({ clientId, companies, c, defaultCompanyId }: { clientId: string; companies: { id: string; name: string }[]; defaultCompanyId?: string; c?: { id: string; platform: string; label: string | null; companyId: string | null; hint: string | null } }) {
   return (
     <FieldGrid>
       <input type="hidden" name="clientId" value={clientId} />
@@ -25,7 +25,7 @@ function CredFields({ clientId, companies, c }: { clientId: string; companies: {
       </Field>
       <Field label="اسم المنصة (إن كانت «أخرى»)"><input name="label" defaultValue={c?.label ?? ""} className="input" /></Field>
       <Field label="الشركة">
-        <select name="companyId" defaultValue={c?.companyId ?? ""} className="input"><option value="">العميل نفسه</option>{companies.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+        <select name="companyId" defaultValue={c ? c.companyId ?? "" : defaultCompanyId ?? ""} className="input"><option value="">العميل نفسه</option>{companies.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
       </Field>
       <Field label={c ? "اسم المستخدم / رقم الهوية (اتركه فارغاً لإبقائه)" : "اسم المستخدم / رقم الهوية"}><input name="username" autoComplete="off" dir="ltr" className="input" /></Field>
       <Field label={c ? "كلمة المرور (اتركها فارغة لإبقائها)" : "كلمة المرور"}><input name="secret" type="password" autoComplete="new-password" dir="ltr" className="input" /></Field>
@@ -35,11 +35,13 @@ function CredFields({ clientId, companies, c }: { clientId: string; companies: {
   );
 }
 
-export default async function VaultTab({ clientId, base, q = "", co = "" }: { clientId: string; base?: string; q?: string; co?: string }) {
+/** companyId: عرض بطاقات شركة واحدة فقط (من صفحة الشركة) */
+export default async function VaultTab({ clientId, base, q = "", co = "", companyId }: { clientId: string; base?: string; q?: string; co?: string; companyId?: string }) {
+  const scope = companyId ? { clientId, companyId } : { clientId };
   const ready = true;
   const [all, companies, reveals] = await Promise.all([
     db.clientCredential.findMany({
-      where: { clientId }, orderBy: { createdAt: "asc" },
+      where: scope, orderBy: { createdAt: "asc" },
       select: {
         id: true, platform: true, label: true, hint: true, companyId: true, updatedAt: true,
         usernameEnc: true, secretEnc: true, phoneEnc: true,
@@ -49,32 +51,33 @@ export default async function VaultTab({ clientId, base, q = "", co = "" }: { cl
     }),
     db.company.findMany({ where: { clientId }, select: { id: true, name: true }, orderBy: { createdAt: "asc" } }),
     db.credentialReveal.findMany({
-      where: { credential: { clientId } }, orderBy: { createdAt: "desc" }, take: 15,
+      where: { credential: scope }, orderBy: { createdAt: "desc" }, take: 15,
       select: { id: true, field: true, createdAt: true, user: { select: { name: true } }, credential: { select: { platform: true, label: true } } },
     }),
   ]);
   const nameOf = (c: { platform: string; label: string | null }) => (c.platform === "OTHER" ? c.label ?? "منصة أخرى" : platformOf(c.platform).name);
   const norm = (x: string) => x.replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").toLowerCase();
-  const creds = all.filter((c) => (!co || (co === "self" ? !c.companyId : c.companyId === co))
+  const creds = all.filter((c) => (companyId || !co || (co === "self" ? !c.companyId : c.companyId === co))
     && (!q || norm(`${nameOf(c)} ${lookOf(c.platform, c.label).desc ?? ""} ${c.hint ?? ""} ${c.company?.name ?? ""}`).includes(norm(q))));
   const active = all.filter((c) => c.usernameEnc || c.secretEnc || c.phoneEnc).length;
   const last = all.reduce<Date | null>((m, c) => (!m || c.updatedAt > m ? c.updatedAt : m), null);
 
   return (
     <div className="space-y-5 print:hidden">
-      <SectionHead icon={Layers} title="بطاقات العميل" sub="إدارة بيانات الدخول للمنصات الحكومية والخدمية الخاصة بالعميل"
+      <SectionHead icon={Layers} title={companyId ? "بطاقات الشركة" : "بطاقات العميل"} sub={companyId ? "بيانات الدخول للمنصات الحكومية والخدمية الخاصة بهذه الشركة" : "إدارة بيانات الدخول للمنصات الحكومية والخدمية الخاصة بالعميل"}
         actions={<>
           <form action={base} className="flex flex-wrap items-center gap-2">
             <input type="hidden" name="tab" value="vault" />
-            <label className="cl-field w-52"><Filter size={18} aria-hidden="true" />
+            {!companyId && <label className="cl-field w-52"><Filter size={18} aria-hidden="true" />
               <select name="vc" defaultValue={co} aria-label="التصنيف">
                 <option value="">كل التصنيفات</option><option value="self">العميل نفسه</option>
                 {companies.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
               </select>
-            </label>
+            </label>}
             <label className="cl-field w-52"><Search size={18} aria-hidden="true" /><input name="vq" defaultValue={q} placeholder="بحث في البطاقات..." aria-label="بحث في البطاقات" /></label>
             <button className="sr-only">بحث</button>
           </form>
+          {companyId && <Link href={`/clients/directory/${clientId}?tab=vault`} className="cl-pill"><Layers size={16} aria-hidden="true" /> كل بطاقات العميل</Link>}
           <Link href="/clients/vault-import" className="cl-pill"><FileSpreadsheet size={16} aria-hidden="true" /> استيراد من Excel</Link>
           {ready && <a href="#vault-add" className="cl-btn-gold"><Plus size={18} aria-hidden="true" /> إضافة بطاقة جديدة</a>}
         </>} />
@@ -155,7 +158,7 @@ export default async function VaultTab({ clientId, base, q = "", co = "" }: { cl
       {ready && (
         <div id="vault-add" className="scroll-mt-24 rounded-xl bg-white p-1 text-neutral-900">
           <Collapsible label="إضافة بطاقة">
-            <ActionForm action={saveCredential} submitLabel="إضافة"><CredFields clientId={clientId} companies={companies} /></ActionForm>
+            <ActionForm action={saveCredential} submitLabel="إضافة"><CredFields clientId={clientId} companies={companies} defaultCompanyId={companyId} /></ActionForm>
           </Collapsible>
         </div>
       )}

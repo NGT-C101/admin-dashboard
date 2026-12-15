@@ -47,6 +47,7 @@ export async function saveCredential(_prev: FormState, fd: FormData): Promise<Fo
     await db.clientCredential.create({ data: { ...data, clientId, createdById: user.id } });
   }
   revalidatePath(`/clients/directory/${clientId}`);
+  revalidatePath("/clients/companies/[id]", "page");
   return { success: id ? "تم حفظ البطاقة" : "تمت إضافة البطاقة" };
 }
 
@@ -56,6 +57,7 @@ export async function deleteCredential(fd: FormData) {
   if (!r) return;
   await db.clientCredential.delete({ where: { id: r.id } });
   revalidatePath(`/clients/directory/${r.clientId}`);
+  revalidatePath("/clients/companies/[id]", "page");
 }
 
 const FIELDS = { username: "usernameEnc", secret: "secretEnc", phone: "phoneEnc" } as const;

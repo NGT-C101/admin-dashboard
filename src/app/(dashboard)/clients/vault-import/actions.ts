@@ -167,5 +167,6 @@ export async function importCredentials(_prev: VaultImportState, fd: FormData): 
   await db.$transaction(toCreate.map((data) => db.clientCredential.create({ data, select: { id: true } })));
   await audit({ action: "IMPORT", userId: user.id, userName: user.name, model: "ClientCredential", note: `استيراد بطاقات العملاء — عدد البطاقات: ${toCreate.length}، عدد العملاء: ${new Set(toCreate.map((d) => d.clientId)).size}` });
   for (const id of new Set(toCreate.map((d) => d.clientId as string))) revalidatePath(`/clients/directory/${id}`);
+  revalidatePath("/clients/companies/[id]", "page");
   return { report: { ...report, created: toCreate.length } };
 }

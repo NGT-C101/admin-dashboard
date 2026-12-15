@@ -31,12 +31,13 @@ import ComplianceSection, { ScoreRing } from "@/components/clients/ComplianceSec
 import { STANDARD, companyItems, complianceScore } from "@/lib/compliance";
 import { CompanyFields } from "../../fields";
 import RequiredDocsCard from "@/components/clients/RequiredDocsCard";
+import VaultTab from "@/components/clients/VaultTab";
 
-const TABS = ["overview", "compliance", "workers", "branches", "documents", "contracts", "communications", "transactions"] as const;
+const TABS = ["overview", "compliance", "workers", "branches", "documents", "contracts", "communications", "vault", "transactions"] as const;
 
 export default async function CompanyPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ tab?: string; edit?: string; svc?: string }>;
+  searchParams: Promise<{ tab?: string; edit?: string; svc?: string; vq?: string }>;
 }) {
   const user = await requireSection("clients");
   const { id } = await params;
@@ -45,10 +46,11 @@ export default async function CompanyPage({ params, searchParams }: {
 
   const company = await db.company.findUnique({
     where: { id },
-    include: { client: true, compliance: true, _count: { select: { documents: true, contracts: true, interactions: true, transactions: true, branches: true, workers: { where: { status: { in: TRACKED_STATUSES } } } } } },
+    include: { client: true, compliance: true, _count: { select: { credentials: true, documents: true, contracts: true, interactions: true, transactions: true, branches: true, workers: { where: { status: { in: TRACKED_STATUSES } } } } } },
   });
   if (!company) notFound();
   const base = `/clients/companies/${id}`;
+  const canVault = can(user, "clients", "MANAGE");
   const logo = logoUrl("company", company);
   const rate = saudizationRate(company.saudiCount, company.nonSaudiCount);
   const crLeft = company.crExpiry ? daysUntil(company.crExpiry) : null;
@@ -145,6 +147,7 @@ export default async function CompanyPage({ params, searchParams }: {
         { key: "documents", label: "المستندات", icon: "documents", count: company._count.documents },
         { key: "contracts", label: "العقود", icon: "contracts", count: company._count.contracts },
         { key: "communications", label: "التواصل", icon: "notes", count: company._count.interactions },
+        ...(canVault ? [{ key: "vault", label: "بطاقات الشركة", icon: "vault" as const, count: company._count.credentials || undefined }] : []),
         { key: "transactions", label: "المعاملات", icon: "transactions", count: company._count.transactions },
       ]} />
 
@@ -155,6 +158,7 @@ export default async function CompanyPage({ params, searchParams }: {
       {tab === "documents" && <><SectionHead icon={FolderOpen} title="المستندات" sub="مستندات الشركة والتحقق من جاهزيتها للخدمات" /><Documents /></>}
       {tab === "contracts" && <><SectionHead icon={FileSignature} title="العقود" sub="عقود الخدمات المبرمة مع الشركة" /><Contracts /></>}
       {tab === "communications" && <><SectionHead icon={MessageSquareText} title="التواصل" sub="سجل التواصل الخاص بالشركة" /><Communications /></>}
+      {tab === "vault" && canVault && <VaultTab clientId={company.clientId} base={base} companyId={id} q={(sp.vq ?? "").slice(0, 80)} />}
       {tab === "transactions" && <><SectionHead icon={ArrowLeftRight} title="المعاملات" sub="معاملات الشركة بكل مراحلها" /><Transactions /></>}
     </div>
   );
