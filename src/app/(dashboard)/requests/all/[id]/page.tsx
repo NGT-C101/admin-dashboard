@@ -6,7 +6,7 @@ import { trackUrl, trackWhatsapp } from "@/lib/track";
 import { ConfidentialBadge } from "@/components/ui/TxFlags";
 import { notFound } from "next/navigation";
 import type { TxEventType } from "@prisma/client";
-import { MessageCircle, Paperclip, Printer, QrCode } from "lucide-react";
+import { MessageCircle, Paperclip, Printer, QrCode, Receipt } from "lucide-react";
 import ActionForm from "@/components/ui/ActionForm";
 import Badge from "@/components/ui/Badge";
 import Collapsible from "@/components/ui/Collapsible";
@@ -178,6 +178,9 @@ export default async function TransactionPage({ params, searchParams }: { params
   const countdown = txCountdown(tx);
   const hourlyRate = tab === "quality" && edit ? await getHourlyRate() : 0;
   const tUrl = tx.trackToken ? await trackUrl(tx.trackToken) : null;
+  // منجزة ولم تصدر لها فاتورة: تنبيه لفريق الحسابات في النظرة العامة مع رابط لإصدارها
+  const unbilled = tab === "overview" && tx.stage.kind === "DONE" && can(user, "accounts", "EDIT")
+    && !(await db.invoice.count({ where: { transactionId: tx.id, kind: "INVOICE", status: { not: "DRAFT" } } }));
   // متغيرات الردود الجاهزة ورسائل إبلاغ العميل
   const vars = {
     "اسم_العميل": tx.company.client.name, "الشركة": tx.company.name, "رقم_المعاملة": txNumber(tx.number), "عنوان_المعاملة": tx.title,
@@ -247,6 +250,11 @@ export default async function TransactionPage({ params, searchParams }: { params
       ]} />
 
       {tab === "overview" && <>
+      {unbilled && (
+        <Link href="?tab=quality#billing" className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-300/60 bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-900 hover:bg-amber-100">
+          <Receipt size={16} aria-hidden="true" /> المعاملة منجزة ولم تصدر لها فاتورة — اضغط لمعاينة الفاتورة وإصدارها
+        </Link>
+      )}
       {/* ثلاثة أعمدة: البيانات يميناً، التعليقات في الوسط (المساحة الأكبر)، الإجراءات يساراً */}
       <div className="grid gap-6 lg:grid-cols-[17rem_minmax(0,1fr)] xl:grid-cols-[18rem_minmax(0,1fr)_19rem] [&>*]:min-w-0">
         <aside className="space-y-6">

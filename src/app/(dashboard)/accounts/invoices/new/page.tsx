@@ -4,10 +4,10 @@ import ActionForm from "@/components/ui/ActionForm";
 import PageHeader from "@/components/ui/PageHeader";
 import { requireSection } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { txNumber } from "@/lib/format";
 import { getInvoiceSettings } from "@/lib/invoice-data";
 import { invoiceNumber } from "@/lib/invoices";
 import { dateKey, DAY_MS, riyadhToday } from "@/lib/time";
+import { txInvoiceDraft } from "@/lib/tx-invoice";
 import { loadQuoteOptions } from "../../../requests/quotes/options";
 import { createInvoice } from "../../invoice-actions";
 import InvoiceFields, { type InvoiceDraft } from "../InvoiceFields";
@@ -31,25 +31,12 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
     q.items.map((i) => ({ description: i.description, quantity: s(i.quantity), unitPrice: s(i.unitPrice), serviceTypeId: i.serviceTypeId }));
 
   if (sp.transactionId) {
-    const t = await db.transaction.findUnique({
-      where: { id: sp.transactionId },
-      include: {
-        company: { select: { id: true, clientId: true } }, serviceType: { select: { id: true, name: true } },
-        quote: { include: { items: { orderBy: { order: "asc" } } } },
-        invoices: { where: { kind: "INVOICE" }, select: { id: true, kind: true, number: true } },
-      },
-    });
+    const t = await txInvoiceDraft(sp.transactionId);
     if (t) {
-      Object.assign(draft, { clientId: t.company.clientId, companyId: t.company.id, transactionId: t.id });
-      existing = t.invoices;
-      if (t.quote?.status === "ACCEPTED" && t.quote.items.length) {
-        draft.items = quoteItems(t.quote);
-        draft.quoteId = t.quote.id;
-        source = `المعاملة ${txNumber(t.number)} (بنود عرض السعر المقبول)`;
-      } else {
-        draft.items = [{ description: t.serviceType?.name ? `${t.serviceType.name} — ${t.title}` : t.title, quantity: "1", unitPrice: s(t.fee ?? ""), serviceTypeId: t.serviceType?.id ?? null }];
-        source = `المعاملة ${txNumber(t.number)}`;
-      }
+      Object.assign(draft, { clientId: t.clientId, companyId: t.companyId, transactionId: t.transactionId, quoteId: t.quoteId ?? undefined });
+      draft.items = t.items.map((i) => ({ description: i.description, quantity: s(i.quantity), unitPrice: i.unitPrice ? s(i.unitPrice) : "", serviceTypeId: i.serviceTypeId }));
+      existing = t.existing;
+      source = t.source;
     }
   } else if (sp.quoteId) {
     const q = await db.quote.findUnique({ where: { id: sp.quoteId }, include: { items: { orderBy: { order: "asc" } }, invoices: { where: { kind: "INVOICE" }, select: { id: true, kind: true, number: true } } } });

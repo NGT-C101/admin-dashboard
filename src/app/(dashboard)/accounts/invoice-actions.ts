@@ -12,7 +12,8 @@ import { balanceOf, invoiceNumber, num, validVat } from "@/lib/invoices";
 import { parseItems } from "@/lib/line-items";
 import { notify } from "@/lib/notifications";
 import { lineTotal, quoteTotals } from "@/lib/quotes";
-import { parseDateKey, riyadhToday } from "@/lib/time";
+import { DAY_MS, parseDateKey, riyadhToday } from "@/lib/time";
+import { txInvoiceDraft } from "@/lib/tx-invoice";
 import { submitToZatca, zatcaReadiness, type ClearOutcome } from "@/lib/zatca";
 
 const dateRe = /^\d{4}-\d{2}-\d{2}$/;
@@ -93,7 +94,10 @@ export async function deleteInvoice(fd: FormData) {
 // الإصدار: رقم تسلسلي بلا فجوات + لقطة بيانات البائع والمشتري، ولا تعديل بعده
 export async function issueInvoice(_prev: FormState, fd: FormData): Promise<FormState> {
   const user = await requireSection("accounts", "EDIT");
-  const id = String(fd.get("id"));
+  return issueDraft(String(fd.get("id")), user.id);
+}
+
+async function issueDraft(id: string, userId: string): Promise<FormState> {
   const inv = await db.invoice.findUnique({ where: { id }, include: { _count: { select: { items: true } } } });
   if (!inv) return { error: "الفاتورة غير موجودة" };
   if (inv.status !== "DRAFT") return { error: "الفاتورة صادرة بالفعل" };
@@ -115,7 +119,7 @@ export async function issueInvoice(_prev: FormState, fd: FormData): Promise<Form
         const n = await nextInvoiceNumber(tx, "INVOICE");
         const done = await tx.invoice.updateMany({
           where: { id, status: "DRAFT" },
-          data: { status: "ISSUED", number: n, issueDate: today, issuedAt: new Date(), issuedById: user.id, seller: seller.snap, buyer },
+          data: { status: "ISSUED", number: n, issueDate: today, issuedAt: new Date(), issuedById: userId, seller: seller.snap, buyer },
         });
         if (!done.count) throw new Error("ALREADY");
         return n;
@@ -128,6 +132,41 @@ export async function issueInvoice(_prev: FormState, fd: FormData): Promise<Form
       if (!isUniqueClash(e) || attempt === 2) throw e;
     }
   }
+}
+
+// من صفحة المعاملة بضغطة واحدة: تُبنى الفاتورة من بنود عرض السعر المقبول أو من الخدمة والأتعاب،
+// ثم تُحفظ مسودة أو تصدر مباشرة. لو تعذّر الإصدار تبقى المسودة لتصحيحها.
+export async function invoiceFromTransaction(_prev: FormState, fd: FormData): Promise<FormState> {
+  const user = await requireSection("accounts", "EDIT");
+  const txId = String(fd.get("transactionId") ?? "");
+  const issue = fd.get("mode") === "issue";
+  const d = await txInvoiceDraft(txId);
+  if (!d) return { error: "المعاملة غير موجودة" };
+  const txPath = `/requests/all/${txId}`;
+  if (d.existing.some((e) => e.status !== "DRAFT")) return { error: "لهذه المعاملة فاتورة صادرة بالفعل — لتصحيحها أصدر إشعاراً دائناً أو مديناً من صفحة الفاتورة" };
+
+  let id = d.existing.find((e) => e.status === "DRAFT")?.id;
+  if (!id) {
+    if (d.totals.total <= 0) return { error: "أتعاب المعاملة غير محددة — أدخل الأتعاب في المعاملة أو اختر «تعديل قبل الإصدار» لكتابة البنود" };
+    const settings = await getInvoiceSettings();
+    const inv = await db.invoice.create({
+      data: {
+        clientId: d.clientId, companyId: d.companyId, transactionId: d.transactionId, quoteId: d.quoteId, notes: settings.notes || null,
+        dueDate: new Date(riyadhToday().getTime() + settings.dueDays * DAY_MS), ...d.totals, createdById: user.id,
+        items: { create: d.items.map((it, order) => ({ ...it, order, lineTotal: lineTotal(it) })) },
+      },
+      select: { id: true },
+    });
+    id = inv.id;
+  } else if (!issue) return { error: "توجد مسودة فاتورة لهذه المعاملة بالفعل" };
+
+  revalidatePath(txPath);
+  refresh(id);
+  if (!issue) return { success: "حُفظت مسودة الفاتورة — راجعها ثم أصدرها" };
+  const r = await issueDraft(id, user.id);
+  revalidatePath(txPath);
+  if (!r?.error) return r;
+  return { error: r.error.includes("مسودة") ? r.error : `${r.error}. حُفظت الفاتورة مسودة ويمكن إصدارها بعد التصحيح.` };
 }
 
 const paySchema = z.object({
