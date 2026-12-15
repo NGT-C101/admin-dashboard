@@ -43,7 +43,46 @@ export const PLATFORMS: Platform[] = [
   { key: "zatca", name: "هيئة الزكاة والضريبة والجمارك", gov: "zatca", desc: "الزكاة والضرائب والجمارك", url: "https://zatca.gov.sa" },
   { key: "qiwa", name: "قوى", gov: "qiwa", desc: "إدارة شؤون الموظفين والتوطين", url: "https://qiwa.sa" },
   { key: "muqeem", name: "مقيم", gov: "muqeem", desc: "خدمات المقيمين والإقامات", url: "https://muqeem.sa" },
+  { key: "mudad", name: "مُدد", gov: "mudad", desc: "حماية الأجور ومسيرات الرواتب", url: "https://mudad.com.sa" },
+  { key: "spl", name: "سبل — العنوان الوطني", gov: "spl", desc: "العنوان الوطني والبريد", url: "https://splonline.com.sa" },
+  { key: "hrsd", name: "مكتب العمل", gov: "hrsd", desc: "وزارة الموارد البشرية والتنمية الاجتماعية", url: "https://www.hrsd.gov.sa" },
+  { key: "gosi", name: "التأمينات الاجتماعية", gov: "gosi", desc: "اشتراكات العاملين والتأمينات", url: "https://www.gosi.gov.sa" },
+  { key: "mim", name: "صناعي — وزارة الصناعة", gov: "mim", desc: "التراخيص والخدمات الصناعية", url: "https://mim.gov.sa" },
+  { key: "moc", name: "وزارة التجارة", gov: "moc", desc: "السجلات التجارية والعلامات", url: "https://mc.gov.sa" },
+  { key: "chamber", name: "الغرفة التجارية", gov: "chamber", desc: "عضوية الغرفة والتصديقات" },
   { key: "OTHER", name: "منصة أخرى", gov: null, desc: "منصة غير مدرجة" },
 ];
+
+/** كلمات تعرّف المنصة من اسمها المكتوب (للبطاقات «الأخرى» والاستيراد) — بعد توحيد الهمزات والتاء المربوطة */
+export const PLATFORM_ALIASES: [string, string[]][] = [
+  ["nafath", ["نفاذ", "iam.gov"]],
+  ["misa", ["استثمار", "misa"]],
+  ["zatca", ["الزكاه", "الضريبه", "زكاه", "zatca"]],
+  ["muqeem", ["مقيم", "muqeem"]],
+  ["sbc", ["المركز السعودي", "business.sa"]],
+  ["qiwa", ["قوي", "qiwa"]],
+  ["absher", ["ابشر", "absher"]],
+  ["balady", ["بلدي", "balady"]],
+  ["mudad", ["مدد", "mudad"]],
+  ["spl", ["سبل", "العنوان الوطني", "splonline"]],
+  ["hrsd", ["مكتب العمل", "الموارد البشريه", "hrsd"]],
+  ["gosi", ["تامينات", "gosi"]],
+  ["mim", ["صناعي", "الصناعه", "mim.gov"]],
+  ["moc", ["وزاره التجاره", "mc.gov"]],
+  ["chamber", ["غرفه", "الغرف"]],
+];
+export const normPlatform = (s: string) => s.trim().toLowerCase().replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/[ـً-ْ]/g, "").replace(/\s+/g, " ");
+/** مفتاح المنصة من نص حر، أو null */
+export function platformFromText(text: string): string | null {
+  const n = normPlatform(text);
+  for (const [key, words] of PLATFORM_ALIASES) if (words.some((w) => n.includes(w))) return key;
+  return null;
+}
+/** شكل البطاقة: المنصة المعروفة، أو المستنتجة من الاسم المكتوب لبطاقة «أخرى» */
+export function lookOf(platform: string, label: string | null): Platform {
+  if (platform !== "OTHER") return platformOf(platform);
+  const k = label ? platformFromText(label) : null;
+  return k ? platformOf(k) : platformOf("OTHER");
+}
 export const platformOf = (k: string) => PLATFORMS.find((p) => p.key === k) ?? PLATFORMS[PLATFORMS.length - 1];
 

@@ -7,7 +7,7 @@ import { requireSection } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { ExcelJS, cellText } from "@/lib/excel";
-import { toStore } from "@/lib/vault";
+import { platformFromText, toStore } from "@/lib/vault";
 
 const MAX_ROWS = 3000;
 type Key = "company" | "platform" | "username" | "secret" | "phone" | "email" | "note";
@@ -21,16 +21,6 @@ const HEADERS: Record<Key, string[]> = {
   note: ["ملاحظات", "ملاحظه"],
 };
 // المنصة المكتوبة في الملف ← مفتاحها في المنصة (الباقي «منصة أخرى» باسمه)
-const PLATFORM_WORDS: [string, string[]][] = [
-  ["nafath", ["نفاذ", "النفاذ"]],
-  ["misa", ["الاستثمار", "misa"]],
-  ["zatca", ["الزكاه", "الضريبه", "zatca"]],
-  ["muqeem", ["مقيم"]],
-  ["sbc", ["المركز السعودي", "business"]],
-  ["qiwa", ["قوي", "qiwa"]],
-  ["absher", ["ابشر", "absher"]],
-  ["balady", ["بلدي", "balady"]],
-];
 
 const norm = (s: string) => s.trim().toLowerCase().replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/[ـً-ْ]/g, "").replace(/\s+/g, " ");
 // اسم الشركة للمطابقة: بلا «شركة/مؤسسة» ولا رموز
@@ -38,7 +28,8 @@ const nameKey = (s: string) => norm(s).replace(/^(شركه|مؤسسه|مجموع
 
 function platformOf(raw: string): { platform: string; label: string | null } {
   const n = norm(raw);
-  for (const [key, words] of PLATFORM_WORDS) if (words.some((w) => n.includes(w))) return { platform: key, label: null };
+  const key = platformFromText(n);
+  if (key) return { platform: key, label: null };
   return { platform: "OTHER", label: raw.trim().slice(0, 80) };
 }
 

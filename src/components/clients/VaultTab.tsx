@@ -11,7 +11,7 @@ import RevealSecret from "@/components/clients/RevealSecret";
 import { deleteCredential, saveCredential } from "@/app/(dashboard)/clients/vault-actions";
 import { db } from "@/lib/db";
 import { formatDate, formatDateTime } from "@/lib/format";
-import { PLATFORMS, platformOf } from "@/lib/vault";
+import { PLATFORMS, lookOf, platformOf } from "@/lib/vault";
 
 const FIELD_LABELS: Record<string, string> = { username: "اسم المستخدم", secret: "كلمة المرور", phone: "الجوال المرتبط" };
 
@@ -56,7 +56,7 @@ export default async function VaultTab({ clientId, base, q = "", co = "" }: { cl
   const nameOf = (c: { platform: string; label: string | null }) => (c.platform === "OTHER" ? c.label ?? "منصة أخرى" : platformOf(c.platform).name);
   const norm = (x: string) => x.replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").toLowerCase();
   const creds = all.filter((c) => (!co || (co === "self" ? !c.companyId : c.companyId === co))
-    && (!q || norm(`${nameOf(c)} ${platformOf(c.platform).desc ?? ""} ${c.hint ?? ""} ${c.company?.name ?? ""}`).includes(norm(q))));
+    && (!q || norm(`${nameOf(c)} ${lookOf(c.platform, c.label).desc ?? ""} ${c.hint ?? ""} ${c.company?.name ?? ""}`).includes(norm(q))));
   const active = all.filter((c) => c.usernameEnc || c.secretEnc || c.phoneEnc).length;
   const last = all.reduce<Date | null>((m, c) => (!m || c.updatedAt > m ? c.updatedAt : m), null);
 
@@ -82,7 +82,7 @@ export default async function VaultTab({ clientId, base, q = "", co = "" }: { cl
       {creds.length ? (
         <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {creds.map((c) => {
-            const pf = platformOf(c.platform);
+            const pf = lookOf(c.platform, c.label);
             const has = !!(c.usernameEnc || c.secretEnc || c.phoneEnc);
             return (
               <li key={c.id} className="cl-glass flex min-w-0 flex-col [isolation:auto]">
@@ -98,7 +98,7 @@ export default async function VaultTab({ clientId, base, q = "", co = "" }: { cl
                   </div>
                 </div>
                 <div className="flex items-center gap-2 border-t border-[#c9a14d]/25 px-3 py-2.5">
-                  {pf.url ? <a href={pf.url} target="_blank" rel="noopener noreferrer" className="cl-icon-btn" aria-label={`فتح منصة ${nameOf(c)}`} title="فتح المنصة"><ExternalLink size={17} /></a> : <span className="size-9" />}
+                  {pf.url && <a href={pf.url} target="_blank" rel="noopener noreferrer" className="cl-pill shrink-0" aria-label={`فتح منصة ${nameOf(c)} في تبويب جديد`} title={pf.url}><ExternalLink size={14} aria-hidden="true" /> فتح المنصة</a>}
                   <details className="group flex-1">
                     <summary className="cl-pill w-full cursor-pointer list-none justify-center"><KeyRound size={14} aria-hidden="true" /> عرض بيانات الدخول</summary>
                     <div className="absolute inset-x-2 bottom-14 z-20 space-y-1.5 rounded-xl border border-[#c9a45c]/40 bg-[#0b1530] p-3 shadow-2xl">

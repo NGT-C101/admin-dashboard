@@ -28,10 +28,11 @@ export const GOV_LOGO_FILES: Partial<Record<GovKey, string>> = {
   qiwa: "qiwa.png",
   spl: "spl.svg",
   gosi: "gosi.svg",
+  nafath: "nafath.svg",
 };
 
 /** شعارات عريضة (نص بجانب الرمز) تُعرض في مربع أعرض */
-export const GOV_LOGO_WIDE: ReadonlySet<GovKey> = new Set(["misa", "zatca", "hrsd"]);
+export const GOV_LOGO_WIDE: ReadonlySet<GovKey> = new Set(["misa", "zatca", "hrsd", "nafath"]);
 
 export const govLogoUrl = (k: GovKey) => (GOV_LOGO_FILES[k] ? `/logos/gov/${GOV_LOGO_FILES[k]}` : null);
 
