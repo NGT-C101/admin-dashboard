@@ -15,7 +15,7 @@ import Skyline from "@/components/ui/Skyline";
 import { MODULE_COLORS, SECTION_MODULE } from "@/lib/module-colors";
 import { subIcon } from "@/lib/nav-icons";
 
-// على الشاشات الكبيرة: قائمة بالعناوين (افتراضي) أو شريط أيقونات فقط بزر ☰ (يُحفظ على الجهاز). على الجوال: درج كامل بالعناوين
+// على الشاشات الكبيرة: شريط أيقونات (افتراضي — قرار المالك) أو قائمة بالعناوين بزر ☰ (يُحفظ على الجهاز). على الجوال: درج كامل بالعناوين
 const isDesktop = () => typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches;
 const isRail = () => isDesktop() && document.documentElement.dataset.rail === "1";
 
