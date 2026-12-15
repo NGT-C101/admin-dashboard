@@ -1,13 +1,13 @@
 "use server";
 
-// بطاقات العميل: حفظ وحذف وإظهار بيانات الدخول المشفّرة. الإظهار لمن له «إدارة» العملاء فقط ويُسجَّل.
+// بطاقات العميل: حفظ وحذف وإظهار بيانات الدخول (نص عادي بقرار المالك). الإظهار لمن له «إدارة» العملاء فقط ويُسجَّل.
 // هذه البيانات لا تُرسل لفوزي ولا تدخل في التصدير أو الطباعة أو شاشة المكتب.
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireSection } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { type FormState, firstError } from "@/lib/forms";
-import { open, platformOf, PLATFORMS, seal, vaultReady } from "@/lib/vault";
+import { PLATFORMS, readValue, toStore } from "@/lib/vault";
 
 const REVEALS_PER_HOUR = 40;
 const opt = (max: number) => z.string().trim().max(max).optional().transform((v) => v || null);
@@ -26,20 +26,17 @@ const schema = z.object({
 
 export async function saveCredential(_prev: FormState, fd: FormData): Promise<FormState> {
   const user = await requireSection("clients", "MANAGE");
-  if (!vaultReady()) return { error: "مفتاح التشفير غير مضبوط على الخادم بعد (VAULT_KEY)" };
   const p = schema.safeParse(Object.fromEntries(fd));
   if (!p.success) return { error: firstError(p.error) };
   const { id, clientId, companyId, platform, label, username, secret, phone, hint } = p.data;
-  const pf = platformOf(platform);
   if (platform === "OTHER" && !label) return { error: "اكتب اسم المنصة" };
-  if (pf.phoneOnly && secret) return { error: "لا تُحفظ كلمة مرور نفاذ — يُسجَّل الجوال المرتبط فقط" };
   if (companyId && !(await db.company.findFirst({ where: { id: companyId, clientId }, select: { id: true } }))) return { error: "الشركة لا تخص هذا العميل" };
 
   // الحقول الفارغة عند التعديل تُبقي القيمة المحفوظة كما هي
-  const enc = (v: string | null) => (v ? seal(v) : undefined);
+  const enc = (v: string | null) => (v ? toStore(v) : undefined);
   const data = {
     companyId, platform, label: platform === "OTHER" ? label : null, hint,
-    usernameEnc: enc(username), secretEnc: pf.phoneOnly ? null : enc(secret), phoneEnc: enc(phone),
+    usernameEnc: enc(username), secretEnc: enc(secret), phoneEnc: enc(phone),
   };
   if (id) {
     const r = await db.clientCredential.findFirst({ where: { id, clientId } });
@@ -71,8 +68,8 @@ export async function revealCredential(id: string, field: string): Promise<{ val
   const r = await db.clientCredential.findUnique({ where: { id: String(id) } });
   const sealed = r?.[FIELDS[field as keyof typeof FIELDS]];
   if (!r || !sealed) return { error: "لا توجد قيمة محفوظة" };
-  const value = open(sealed);
-  if (value == null) return { error: "تعذّر فك التشفير — تحقق من مفتاح الخادم" };
+  const value = readValue(sealed);
+  if (value == null) return { error: "تعذّرت قراءة القيمة القديمة المشفّرة — تحقق من مفتاح الخادم" };
   await db.credentialReveal.create({ data: { credentialId: r.id, userId: user.id, field } });
   return { value };
 }

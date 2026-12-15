@@ -1,7 +1,8 @@
-// تشفير بطاقات العميل (AES-256-GCM) بمفتاح موجود على الخادم فقط: متغير البيئة VAULT_KEY (32 بايت base64)
-// لا يُستورد هذا الملف إلا في كود الخادم. فقدان المفتاح = تعذّر فك البيانات المحفوظة، فاحتفظ بنسخة منه خارج الخادم.
+// بطاقات العميل: تُحفظ القيم نصاً عادياً بقرار المالك (2026-12-15). البطاقات القديمة المشفّرة (v1:…)
+// تُفك مرة واحدة عند تشغيل الخادم (prisma/seed.ts) بمفتاح VAULT_KEY إن وُجد، ويُقرأ أي متبقٍّ منها هنا.
+// لا يُستورد هذا الملف إلا في كود الخادم.
 import "server-only";
-import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import { createDecipheriv } from "node:crypto";
 import type { GovKey } from "@/lib/gov-logos";
 
 const PREFIX = "v1";
@@ -12,21 +13,16 @@ function key(): Buffer | null {
   const k = Buffer.from(raw, "base64");
   return k.length === 32 ? k : null;
 }
-export const vaultReady = () => key() !== null;
 
-export function seal(plain: string): string {
-  const k = key();
-  if (!k) throw new Error("VAULT_KEY غير مضبوط");
-  const iv = randomBytes(12);
-  const c = createCipheriv("aes-256-gcm", k, iv);
-  const ct = Buffer.concat([c.update(plain, "utf8"), c.final()]);
-  return [PREFIX, iv.toString("base64"), c.getAuthTag().toString("base64"), ct.toString("base64")].join(":");
-}
+// القيمة كما تُحفظ (بلا تشفير)
+export const toStore = (plain: string): string => plain;
 
-export function open(sealed: string): string | null {
+// القيمة للعرض: نص عادي كما هو، أو قيمة قديمة مشفّرة تُفك بالمفتاح
+export function readValue(stored: string): string | null {
+  const [v, iv, tag, ct] = stored.split(":");
+  if (v !== PREFIX || !iv || !tag || ct == null) return stored;
   const k = key();
-  const [v, iv, tag, ct] = sealed.split(":");
-  if (!k || v !== PREFIX || !iv || !tag || ct == null) return null;
+  if (!k) return null;
   try {
     const d = createDecipheriv("aes-256-gcm", k, Buffer.from(iv, "base64"));
     d.setAuthTag(Buffer.from(tag, "base64"));
@@ -39,7 +35,7 @@ export function open(sealed: string): string | null {
 export type Platform = { key: string; name: string; gov: GovKey | null; phoneOnly?: boolean; phone?: boolean; desc?: string; url?: string };
 /** نفاذ: الجوال المرتبط فقط — لا تُحفظ كلمة مرور نفاذ أبداً */
 export const PLATFORMS: Platform[] = [
-  { key: "nafath", name: "النفاذ الوطني الموحد", gov: "nafath", phoneOnly: true, desc: "الدخول الموحد للخدمات الحكومية", url: "https://www.iam.gov.sa" },
+  { key: "nafath", name: "النفاذ الوطني الموحد", gov: "nafath", phone: true, desc: "الدخول الموحد للخدمات الحكومية", url: "https://www.iam.gov.sa" },
   { key: "balady", name: "بلدي", gov: "balady", desc: "منصة التراخيص والخدمات البلدية", url: "https://balady.gov.sa" },
   { key: "sbc", name: "المركز السعودي للأعمال", gov: "sbc", desc: "Saudi Business Center", url: "https://business.sa" },
   { key: "misa", name: "وزارة الاستثمار", gov: "misa", desc: "الخدمات والتراخيص الاستثمارية", url: "https://misa.gov.sa" },

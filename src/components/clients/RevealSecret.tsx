@@ -1,6 +1,6 @@
 "use client";
 
-// زر «إظهار» لقيمة مشفّرة: تُجلب من الخادم عند الطلب فقط، وتختفي بعد 30 ثانية، ولا تُحفظ في الصفحة
+// زر «إظهار» لقيمة محفوظة: تُجلب من الخادم عند الطلب فقط، وتختفي بعد 30 ثانية، ولا تُحفظ في الصفحة
 import { useEffect, useState, useTransition } from "react";
 import { Copy, Eye, EyeOff, Loader2 } from "lucide-react";
 import { revealCredential } from "@/app/(dashboard)/clients/vault-actions";

@@ -1,11 +1,12 @@
 import { Download } from "lucide-react";
 import PageHeader from "@/components/ui/PageHeader";
-import { requireSection } from "@/lib/auth";
+import Link from "next/link";
+import { can, requireSection } from "@/lib/auth";
 import { IMPORT_GROUPS, TEMPLATE_COLUMNS } from "@/lib/import-columns";
 import ImportForm from "./ImportForm";
 
 export default async function ImportPage() {
-  await requireSection("clients", "EDIT");
+  const user = await requireSection("clients", "EDIT");
   return (
     <div className="space-y-6 max-w-4xl">
       <PageHeader title="استيراد العملاء من Excel" crumbs={[{ label: "العملاء", href: "/clients/directory" }, { label: "استيراد" }]} />
@@ -26,6 +27,7 @@ export default async function ImportPage() {
         {/* تحميل ملف: لازم رابط عادي مش تنقّل بين الصفحات */}
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
         <a href="/api/export/template" className="btn-primary w-fit"><Download size={16} /> تنزيل نموذج تسجيل العملاء</a>
+        {can(user, "clients", "MANAGE") && <p>لاستيراد بيانات دخول المنصات (بطاقات العميل) من ملف مجمّع: <Link href="/clients/vault-import" className="link">استيراد بطاقات العملاء</Link></p>}
       </div>
       <ImportForm />
     </div>

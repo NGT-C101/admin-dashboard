@@ -1,5 +1,6 @@
-// تبويب «بطاقات العميل»: بيانات دخول المنصات الحكومية مشفّرة — لمن له «إدارة» العملاء فقط، وكل إظهار مسجَّل
-import { CalendarDays, CheckCircle2, ExternalLink, Filter, History, KeyRound, Layers, LockKeyhole, MoreHorizontal, Pencil, Plus, Search, ShieldAlert, ShieldCheck } from "lucide-react";
+// تبويب «بطاقات العميل»: بيانات دخول المنصات الحكومية — لمن له «إدارة» العملاء فقط، وكل إظهار مسجَّل
+import Link from "next/link";
+import { CalendarDays, CheckCircle2, ExternalLink, Filter, History, KeyRound, Layers, LockKeyhole, MoreHorizontal, Pencil, Plus, Search, ShieldAlert, ShieldCheck, FileSpreadsheet } from "lucide-react";
 import { SectionHead } from "@/components/clients/v2/ui";
 import ActionForm from "@/components/ui/ActionForm";
 import Collapsible from "@/components/ui/Collapsible";
@@ -10,7 +11,7 @@ import RevealSecret from "@/components/clients/RevealSecret";
 import { deleteCredential, saveCredential } from "@/app/(dashboard)/clients/vault-actions";
 import { db } from "@/lib/db";
 import { formatDate, formatDateTime } from "@/lib/format";
-import { PLATFORMS, platformOf, vaultReady } from "@/lib/vault";
+import { PLATFORMS, platformOf } from "@/lib/vault";
 
 const FIELD_LABELS: Record<string, string> = { username: "اسم المستخدم", secret: "كلمة المرور", phone: "الجوال المرتبط" };
 
@@ -27,7 +28,7 @@ function CredFields({ clientId, companies, c }: { clientId: string; companies: {
         <select name="companyId" defaultValue={c?.companyId ?? ""} className="input"><option value="">العميل نفسه</option>{companies.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
       </Field>
       <Field label={c ? "اسم المستخدم / رقم الهوية (اتركه فارغاً لإبقائه)" : "اسم المستخدم / رقم الهوية"}><input name="username" autoComplete="off" dir="ltr" className="input" /></Field>
-      <Field label={c ? "كلمة المرور (اتركها فارغة لإبقائها)" : "كلمة المرور (لا تُحفظ لنفاذ)"}><input name="secret" type="password" autoComplete="new-password" dir="ltr" className="input" /></Field>
+      <Field label={c ? "كلمة المرور (اتركها فارغة لإبقائها)" : "كلمة المرور"}><input name="secret" type="password" autoComplete="new-password" dir="ltr" className="input" /></Field>
       <Field label={c ? "الجوال المرتبط (اتركه فارغاً لإبقائه)" : "الجوال المرتبط (نفاذ / أبشر)"}><input name="phone" inputMode="tel" autoComplete="off" dir="ltr" className="input" /></Field>
       <Field label="ملاحظة غير سرية"><input name="hint" defaultValue={c?.hint ?? ""} placeholder="مثال: الحساب باسم المدير العام" className="input" /></Field>
     </FieldGrid>
@@ -35,7 +36,7 @@ function CredFields({ clientId, companies, c }: { clientId: string; companies: {
 }
 
 export default async function VaultTab({ clientId, base, q = "", co = "" }: { clientId: string; base?: string; q?: string; co?: string }) {
-  const ready = vaultReady();
+  const ready = true;
   const [all, companies, reveals] = await Promise.all([
     db.clientCredential.findMany({
       where: { clientId }, orderBy: { createdAt: "asc" },
@@ -74,14 +75,9 @@ export default async function VaultTab({ clientId, base, q = "", co = "" }: { cl
             <label className="cl-field w-52"><Search size={18} aria-hidden="true" /><input name="vq" defaultValue={q} placeholder="بحث في البطاقات..." aria-label="بحث في البطاقات" /></label>
             <button className="sr-only">بحث</button>
           </form>
+          <Link href="/clients/vault-import" className="cl-pill"><FileSpreadsheet size={16} aria-hidden="true" /> استيراد من Excel</Link>
           {ready && <a href="#vault-add" className="cl-btn-gold"><Plus size={18} aria-hidden="true" /> إضافة بطاقة جديدة</a>}
         </>} />
-
-      {!ready && (
-        <p className="rounded-xl border border-amber-400/40 bg-amber-500/10 p-3 text-sm text-amber-100">
-          مفتاح التشفير لم يُضبط على الخادم بعد، فلا يمكن حفظ البطاقات أو إظهارها. يضيفه مدير النظام مرة واحدة في ملف الإعدادات على الخادم (VAULT_KEY).
-        </p>
-      )}
 
       {creds.length ? (
         <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -139,7 +135,7 @@ export default async function VaultTab({ clientId, base, q = "", co = "" }: { cl
           [CheckCircle2, "المنصات المفعّلة", `${active} من ${all.length}`, "bg-[#16a34a] text-white"],
           [Layers, "إجمالي البطاقات", `${all.length} ${all.length === 1 ? "بطاقة" : "بطاقات"}`, ""],
           [CalendarDays, "آخر تحديث", last ? formatDate(last) : "—", ""],
-          [ShieldCheck, "مستوى الأمان", "مشفّر بالكامل AES-256", ""],
+          [ShieldCheck, "الوصول", "إدارة العملاء فقط", ""],
         ] as const).map(([I, l, v, tone]) => (
           <div key={l} className="flex items-center gap-3 px-2">
             <span className={`grid size-12 shrink-0 place-items-center rounded-full ${tone || "cl-ico"}`} aria-hidden="true"><I size={24} /></span>
@@ -150,10 +146,9 @@ export default async function VaultTab({ clientId, base, q = "", co = "" }: { cl
 
       <section className="nx-card space-y-2 border-[#c9a45c]/25 bg-[#0b1530] text-[#c8d3dc]">
         <ul className="grid gap-2 text-xs sm:grid-cols-2">
-          <li className="flex gap-2"><LockKeyhole size={14} className="mt-0.5 shrink-0 text-[#e7cf95]" aria-hidden="true" /> القيم مشفّرة بمفتاح على الخادم فقط، ولا تظهر إلا بزر «إظهار» وتختفي بعد 30 ثانية.</li>
+          <li className="flex gap-2"><LockKeyhole size={14} className="mt-0.5 shrink-0 text-[#e7cf95]" aria-hidden="true" /> القيم لا تظهر إلا بزر «إظهار» وتختفي بعد 30 ثانية.</li>
           <li className="flex gap-2"><History size={14} className="mt-0.5 shrink-0 text-[#e7cf95]" aria-hidden="true" /> كل إظهار يُسجَّل باسم الموظف ووقته.</li>
           <li className="flex gap-2"><ShieldAlert size={14} className="mt-0.5 shrink-0 text-[#e7cf95]" aria-hidden="true" /> لا تُرسل لفوزي، ولا تدخل في التصدير أو الطباعة أو شاشة المكتب.</li>
-          <li className="flex gap-2"><ShieldAlert size={14} className="mt-0.5 shrink-0 text-[#e7cf95]" aria-hidden="true" /> نفاذ: يُسجَّل الجوال المرتبط فقط، ولا تُحفظ كلمة مروره.</li>
         </ul>
       </section>
 

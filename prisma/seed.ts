@@ -2,6 +2,7 @@
 // آمن إنه يتشغّل أكتر من مرة: مش بيكرر ولا بيمسح تعديلاتك
 import { PrismaClient, type StageKind } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import { createDecipheriv } from "node:crypto";
 import { CATALOG, GENERAL_SERVICES, RETIRED_GENERAL } from "./catalog";
 import { DISCIPLINE_CATALOG } from "./discipline-catalog";
 import { MONTHLY_TEMPLATE } from "./contract-templates";
@@ -68,6 +69,7 @@ async function main() {
   await acceptExistingTransactions();
   await seedLetterTemplates();
   await seedAssetCategories();
+  await unsealCredentials();
 }
 
 // مرة واحدة: تصنيفات الأصول الأساسية (قابلة للتعديل من الأصول والعُهد ← التصنيفات)
@@ -291,6 +293,35 @@ async function syncCatalog() {
 
   await prisma.appMeta.create({ data: { key: CATALOG_VERSION, value: new Date().toISOString() } });
   console.log(`✔ كتالوج الخدمات: ${added} خدمة جديدة، ${retired.count} خدمة عامة قديمة اتوقفت`);
+}
+
+// بطاقات العميل أصبحت تُحفظ نصاً عادياً بقرار المالك (2026-12-15): تُفك القيم القديمة المشفّرة (v1:…) مرة واحدة
+// بمفتاح VAULT_KEY من بيئة الخادم. آمنة للتكرار: لا تلمس إلا القيم التي ما زالت مشفّرة، وما يتعذّر فكه يبقى كما هو.
+async function unsealCredentials() {
+  const raw = process.env.VAULT_KEY?.trim();
+  const k = raw ? Buffer.from(raw, "base64") : null;
+  const rows = await prisma.clientCredential.findMany({
+    where: { OR: [{ usernameEnc: { startsWith: "v1:" } }, { secretEnc: { startsWith: "v1:" } }, { phoneEnc: { startsWith: "v1:" } }] },
+    select: { id: true, usernameEnc: true, secretEnc: true, phoneEnc: true },
+  });
+  if (!rows.length) return;
+  if (!k || k.length !== 32) { console.log(`⚠ ${rows.length} بطاقة عميل ما زالت مشفّرة ولا يوجد VAULT_KEY لفكها`); return; }
+  const unseal = (v: string | null) => {
+    if (!v?.startsWith("v1:")) return v;
+    const [, iv, tag, ct] = v.split(":");
+    try {
+      const d = createDecipheriv("aes-256-gcm", k, Buffer.from(iv, "base64"));
+      d.setAuthTag(Buffer.from(tag, "base64"));
+      return Buffer.concat([d.update(Buffer.from(ct, "base64")), d.final()]).toString("utf8");
+    } catch { return v; }
+  };
+  let done = 0;
+  for (const r of rows) {
+    const data = { usernameEnc: unseal(r.usernameEnc), secretEnc: unseal(r.secretEnc), phoneEnc: unseal(r.phoneEnc) };
+    await prisma.clientCredential.update({ where: { id: r.id }, data });
+    if (![data.usernameEnc, data.secretEnc, data.phoneEnc].some((v) => v?.startsWith("v1:"))) done++;
+  }
+  console.log(`✔ بطاقات العميل: فُك تشفير ${done} من ${rows.length}`);
 }
 
 main().finally(() => prisma.$disconnect());
