@@ -33,6 +33,17 @@ function intlPhone(v?: string | null) {
 }
 const showPhone = (d: string) => (d.startsWith("966") ? `+966 ${d.slice(3, 5)} ${d.slice(5, 8)} ${d.slice(8)}` : d);
 
+// الاسم الأول والأخير فقط على البطاقة، مع إبقاء المركّب معاً: «عبد الله»، «أبو بكر»، «آل سعود»، «بن علي»
+const JOIN = new Set(["عبد", "أبو", "ابو", "أبا", "ابا", "آل", "ال", "بن", "ابن", "بنت"]);
+function shortName(full: string) {
+  const w = full.trim().split(/\s+/);
+  if (w.length <= 2) return w.join(" ");
+  const first = JOIN.has(w[0]) && w.length > 2 ? 2 : 1;
+  const last = JOIN.has(w[w.length - 2]) && w.length - 2 >= first ? 2 : 1;
+  if (first + last >= w.length) return w.join(" ");
+  return [...w.slice(0, first), ...w.slice(-last)].join(" ");
+}
+
 export default async function EmployeeCardPage({ params }: { params: Promise<{ id: string }> }) {
   await requireSection("employees", "EDIT");
   const { id } = await params;
@@ -94,7 +105,7 @@ export default async function EmployeeCardPage({ params }: { params: Promise<{ i
               <span className="emp-heading">بطاقة الموظف</span>
             </div>
             {dept && <span className="emp-dept">{dept}</span>}
-            <p className="emp-name">{e.fullName}</p>
+            <p className="emp-name" title={e.fullName}>{shortName(e.fullName)}</p>
             <p className="emp-title">{e.jobTitle}</p>
             <div className="emp-row">
               <span className="emp-num" dir="ltr">{num}</span>

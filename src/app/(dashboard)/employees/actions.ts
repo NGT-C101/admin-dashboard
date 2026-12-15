@@ -9,11 +9,10 @@ import { z } from "zod";
 import { can, requireAdmin, requireSection } from "@/lib/auth";
 import { OPEN_CUSTODY, assetNumber } from "@/lib/assets";
 import { db } from "@/lib/db";
-import { type FormState, firstError, optionalDate, optionalMoney, optionalText, tenDigits, uniqueError } from "@/lib/forms";
+import { type FormState, firstError, optionalDate, optionalMoney, optionalText, uniqueError } from "@/lib/forms";
 import { isValidSaudiIban, normalizeIban } from "@/lib/hr";
 import { parsePermissions, savePermissions } from "@/lib/permissions";
 
-const phoneOk = (v: string | null) => v === null || /^(05\d{8}|\+?\d{9,15})$/.test(v.replace(/\s/g, ""));
 const emailOk = (v: string | null) => v === null || z.string().email().safeParse(v).success;
 
 const baseSchema = z.object({
@@ -23,17 +22,18 @@ const baseSchema = z.object({
   birthDate: optionalDate,
   maritalStatus: optionalText,
   nationality: optionalText,
-  nationalId: tenDigits("رقم الهوية / الإقامة", "12"),
+  // رقم الهوية/الإقامة/الجواز: يُقبل بأي صيغة (طلب المالك) — يبقى منع التكرار فقط
+  nationalId: optionalText,
   idExpiry: optionalDate,
   passportNumber: optionalText,
   passportExpiry: optionalDate,
-  phone: optionalText.refine(phoneOk, { message: "رقم الجوال غير صحيح" }),
+  phone: optionalText,
   personalEmail: optionalText.refine(emailOk, { message: "البريد الشخصي غير صحيح" }),
   city: optionalText,
   address: optionalText,
   emergencyName: optionalText,
   emergencyRelation: optionalText,
-  emergencyPhone: optionalText.refine(phoneOk, { message: "رقم جوال الطوارئ غير صحيح" }),
+  emergencyPhone: optionalText,
   jobTitle: z.string().trim().min(2, "يرجى إدخال المسمى الوظيفي"),
   orgDepartment: optionalText,
   orgUnitId: optionalText,

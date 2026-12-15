@@ -47,7 +47,7 @@ export function IdentityFields({ e }: { e?: Employee }) {
   return (
     <FieldGrid>
       <Field label="رقم الهوية / الإقامة">
-        <input name="nationalId" inputMode="numeric" maxLength={10} dir="ltr" defaultValue={e?.nationalId ?? ""} className="input" />
+        <input name="nationalId" dir="ltr" defaultValue={e?.nationalId ?? ""} className="input" />
       </Field>
       <Field label="تاريخ انتهاء الهوية / الإقامة"><DateField name="idExpiry" defaultValue={dateInputValue(e?.idExpiry)} /></Field>
       <span className="hidden lg:block" />

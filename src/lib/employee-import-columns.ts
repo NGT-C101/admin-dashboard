@@ -10,18 +10,18 @@ export const EMPLOYEE_IMPORT_COLUMNS = [
   { key: "maritalStatus", header: "الحالة الاجتماعية", group: "personal", width: 14, list: "marital", hint: "اختر من القائمة", example: "متزوج" },
   { key: "nationality", header: "الجنسية", group: "personal", width: 13, list: "nationalities", hint: "اختر من القائمة أو اكتب الجنسية", example: "سعودي" },
   // الهوية
-  { key: "nationalId", header: "رقم الهوية / الإقامة", aliases: ["رقم الهوية", "رقم الإقامة"], group: "identity", width: 16, text: true, length: 10, hint: "10 أرقام تبدأ بـ 1 أو 2", example: "1000000002" },
+  { key: "nationalId", header: "رقم الهوية / الإقامة", aliases: ["رقم الهوية", "رقم الإقامة"], group: "identity", width: 16, text: true, hint: "رقم الهوية أو الإقامة أو الجواز بأي صيغة", example: "1000000002" },
   { key: "idExpiry", header: "انتهاء الهوية / الإقامة", aliases: ["انتهاء الهوية", "انتهاء الإقامة"], group: "identity", width: 16, date: true, hint: "ميلادي، مثال: 2027-08-01", example: "2027-08-01" },
   { key: "passportNumber", header: "رقم الجواز", group: "identity", width: 14, text: true, hint: "رقم جواز السفر", example: "A0000001" },
   { key: "passportExpiry", header: "انتهاء الجواز", group: "identity", width: 14, date: true, hint: "ميلادي، مثال: 2029-01-10", example: "2029-01-10" },
   // التواصل
-  { key: "phone", header: "الجوال", aliases: ["رقم الجوال"], group: "contact", width: 14, text: true, length: [10, 13], hint: "مثال: 0551234567", example: "0500000002" },
+  { key: "phone", header: "الجوال", aliases: ["رقم الجوال"], group: "contact", width: 14, text: true, hint: "أي رقم جوال، مثال: 0551234567", example: "0500000002" },
   { key: "personalEmail", header: "البريد الشخصي", aliases: ["البريد الإلكتروني", "البريد"], group: "contact", width: 24, hint: "مثال: name@example.com", example: "employee@example.com" },
   { key: "city", header: "المدينة", group: "contact", width: 13, list: "cities", hint: "مدينة السكن", example: "الرياض" },
   { key: "address", header: "العنوان", group: "contact", width: 24, hint: "عنوان السكن", example: "حي النرجس" },
   { key: "emergencyName", header: "اسم جهة الطوارئ", group: "contact", width: 20, hint: "شخص يُتصل به عند الطوارئ", example: "سعد المطيري" },
   { key: "emergencyRelation", header: "صلة القرابة", group: "contact", width: 12, hint: "مثال: أخ، زوجة", example: "أخ" },
-  { key: "emergencyPhone", header: "جوال الطوارئ", group: "contact", width: 14, text: true, length: [10, 13], hint: "مثال: 0551234567", example: "0500000003" },
+  { key: "emergencyPhone", header: "جوال الطوارئ", group: "contact", width: 14, text: true, hint: "أي رقم جوال، مثال: 0551234567", example: "0500000003" },
   // الوظيفة
   { key: "jobTitle", header: "المسمى الوظيفي", required: true, group: "job", width: 22, hint: "إلزامي، مثال: محاسب", example: "أخصائي معاملات حكومية" },
   { key: "orgDepartment", header: "الإدارة", group: "job", width: 18, list: "departments", hint: "اختر من القائمة", example: "المعاملات الحكومية" },

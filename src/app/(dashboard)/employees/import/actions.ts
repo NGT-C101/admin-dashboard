@@ -105,13 +105,9 @@ export async function importEmployees(_prev: EmployeeImportState, formData: Form
       continue;
     }
     if (nationalId && seenIds.has(nationalId)) { note(r.row, `رقم الهوية ${nationalId} مكرر في الملف — حُفظ الموظف دون رقم هوية`); nationalId = ""; }
-    else if (nationalId && !/^[12]\d{9}$/.test(nationalId)) note(r.row, `رقم الهوية "${r.nationalId}" لا يطابق الصيغة المعتادة (10 أرقام تبدأ بـ 1 أو 2) — حُفظ كما هو، راجعه`);
 
     const phone = fixPhone(r.phone);
     const emergencyPhone = fixPhone(r.emergencyPhone);
-    for (const [v, label] of [[phone, "رقم الجوال"], [emergencyPhone, "جوال الطوارئ"]] as const) {
-      if (v && !/^(05\d{8}|\+?\d{9,15})$/.test(v)) note(r.row, `${label} "${v}" بصيغة غير معتادة — حُفظ كما هو`);
-    }
     let personalEmail = r.personalEmail.trim();
     if (personalEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(personalEmail)) { note(r.row, `البريد الشخصي "${personalEmail}" غير صحيح — تُرك فارغاً`); personalEmail = ""; }
     const gender = r.gender ? GENDER[r.gender.trim()] ?? null : null;
