@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   Bot, BookUser, Building2, ChevronDown, ClipboardList, Clock, Fingerprint, FolderOpen, Handshake, Award, Inbox, LayoutDashboard, ListChecks, History, UserCircle,
-  Megaphone, Menu, Gavel, Target, Settings, Trophy, Tv, Users, Wallet, X, CalendarClock, HandCoins,
+  Layers, Megaphone, Menu, Gavel, Target, Settings, Trophy, Tv, Users, Wallet, X, CalendarClock, HandCoins,
   type LucideIcon,
 } from "lucide-react";
 import { BRAND } from "@/lib/brand";
@@ -142,11 +142,13 @@ export default function Sidebar({ sections, isAdmin, hasEmployee, pendingApprova
           onScroll={() => setTip(null)}
           onClick={(e) => (e.target as HTMLElement).closest("a") && setMobileOpen(false)}
         >
+          {/* الترتيب بقرار المالك: شاشة المكتب ← الرئيسية ← أقسام المنصة */}
           <a href="/office-board" target="_blank" rel="noopener noreferrer" className={linkCls(false)} {...tipProps("شاشة المكتب — تُفتح في نافذة جديدة")}>
             <Tile color={GOLD} Icon={Tv} /> <span className="rail:sr-only">شاشة المكتب</span>
           </a>
-          <Item cls={linkCls} tip={tipProps} href="/leaderboard" label="لوحة الشرف" Icon={Trophy} color={AMBER} active={pathname.startsWith("/leaderboard")} />
           <Item cls={linkCls} tip={tipProps} href="/" label="الرئيسية" Icon={LayoutDashboard} active={pathname === "/"} />
+          <Item cls={linkCls} tip={tipProps} href="/sections" label="أقسام المنصة" Icon={Layers} active={pathname === "/sections"} />
+          <Item cls={linkCls} tip={tipProps} href="/leaderboard" label="لوحة الشرف" Icon={Trophy} color={AMBER} active={pathname.startsWith("/leaderboard")} />
           {hasEmployee && <Item cls={linkCls} tip={tipProps} href="/me" label="خدماتي" Icon={UserCircle} active={pathname === "/me"} />}
           {hasEmployee && <Item cls={linkCls} tip={tipProps} href="/attendance/mine" label="حضوري وطلباتي" Icon={Fingerprint} active={pathname === "/attendance/mine"} />}
           <Item cls={linkCls} tip={tipProps} href="/directory" label="دليل الموظفين" Icon={BookUser} active={pathname === "/directory"} />
