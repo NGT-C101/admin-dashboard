@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
-import Image from "next/image";
 import Link from "next/link";
+import { FolderOpen, Mail, MessageCircleMore, Phone } from "lucide-react";
 import { notFound } from "next/navigation";
 import { photoUrl } from "@/components/EmployeeAvatar";
 import PrintButton from "@/components/PrintButton";
@@ -8,25 +8,48 @@ import { requireSection } from "@/lib/auth";
 import { BRAND } from "@/lib/brand";
 import { getCompanyProfile } from "@/lib/company";
 import { db } from "@/lib/db";
-import { formatDate } from "@/lib/format";
 import { initials } from "@/lib/hr";
 import { qrSvg, verifyUrl } from "@/lib/letters";
 import { reissueCard } from "../../../hr-actions";
 
 export const metadata = { title: "بطاقة الموظف" };
 
-// بطاقة موظف بمقاس البطاقة البنكية (85.6 × 54 مم): وجه بالصورة والاسم والرقم، وظهر برمز QR للتحقق
+// بطاقة موظف بمقاس البطاقة البنكية (85.6 × 54 مم) بتصميم المالك المعتمد:
+// الوجه: لوحة كحلية منحنية بالصورة، والشعار، والقسم، والاسم، والمسمى، والرقم الوظيفي، والحالة، والبريد، والجوال، وزرّا «فتح الملف» و«تواصل»
+// الظهر: الشعار، ورمز QR لصفحة التحقق العامة، والرقم الوظيفي
+
+const STATUS: Record<string, [string, string, string]> = {
+  // [مذكر، مؤنث، لون]
+  ACTIVE: ["نشط", "نشطة", "ok"], ON_LEAVE: ["في إجازة", "في إجازة", "warn"],
+  SUSPENDED: ["موقوف", "موقوفة", "bad"], TERMINATED: ["منتهية خدمته", "منتهية خدمتها", "bad"],
+};
+
+// رقم الجوال بصيغة دولية للعرض ولرابط واتساب
+function intlPhone(v?: string | null) {
+  const d = (v ?? "").replace(/\D/g, "");
+  if (/^05\d{8}$/.test(d)) return "966" + d.slice(1);
+  if (/^9665\d{8}$/.test(d)) return d;
+  return d || null;
+}
+const showPhone = (d: string) => (d.startsWith("966") ? `+966 ${d.slice(3, 5)} ${d.slice(5, 8)} ${d.slice(8)}` : d);
+
 export default async function EmployeeCardPage({ params }: { params: Promise<{ id: string }> }) {
   await requireSection("employees", "EDIT");
   const { id } = await params;
-  let e = await db.employee.findUnique({ where: { id } });
+  let e = await db.employee.findUnique({ where: { id }, include: { user: { select: { email: true } } } });
   if (!e) notFound();
-  if (!e.cardToken) e = await db.employee.update({ where: { id }, data: { cardToken: randomBytes(12).toString("hex") } });
+  if (!e.cardToken) e = await db.employee.update({ where: { id }, data: { cardToken: randomBytes(12).toString("hex") }, include: { user: { select: { email: true } } } });
   const [p, link] = await Promise.all([getCompanyProfile(), verifyUrl(`emp/${e.cardToken}`)]);
   const qr = await qrSvg(link);
   const photo = photoUrl(e);
   const company = p.legalName || BRAND.company;
-  const card = "relative h-[54mm] w-[85.6mm] overflow-hidden rounded-[3.2mm] shadow-xl print:shadow-none print:break-inside-avoid";
+  const num = `EMP-${String(e.number).padStart(4, "0")}`;
+  const [male, female, tone] = STATUS[e.status] ?? STATUS.ACTIVE;
+  const status = e.gender === "FEMALE" ? female : male;
+  const email = e.user?.email ?? e.personalEmail;
+  const phone = intlPhone(e.phone);
+  const dept = e.orgDepartment ? (e.orgDepartment.startsWith("قسم") ? e.orgDepartment : `قسم ${e.orgDepartment}`) : null;
+  const contact = phone ? `https://wa.me/${phone}` : email ? `mailto:${email}` : null;
 
   return (
     <div className="space-y-6">
@@ -38,52 +61,78 @@ export default async function EmployeeCardPage({ params }: { params: Promise<{ i
           <PrintButton />
         </div>
       </div>
-      <p className="print:hidden text-sm text-navy-100">اطبع بمقاس 100% (بدون تكبير) ثم قص البطاقة والصق الوجهين، أو أرسل الملف لمطبعة بطاقات PVC. رمز QR يفتح صفحة تحقق عامة تبيّن إن كان الموظف على رأس العمل.</p>
+      <p className="print:hidden text-sm text-navy-100">اطبع بمقاس 100% (بدون تكبير) ثم قص البطاقة والصق الوجهين، أو أرسل الملف لمطبعة بطاقات PVC. رمز QR يفتح صفحة تحقق عامة بالاسم والمسمى وحالة العمل فقط.</p>
 
-      <div className="flex flex-wrap justify-center gap-8 print:block print:space-y-6" dir="rtl">
+      <div className="emp-cards" dir="rtl">
         {/* الوجه */}
-        <div className={`${card} bg-gradient-to-br from-navy-950 via-navy-800 to-[#1B3268] text-white`}>
-          <div className="absolute inset-y-0 left-0 w-[2.2mm] bg-gradient-to-b from-gold-300 to-gold-600" />
-          <div className="flex h-full gap-[3mm] p-[3.5mm]">
-            <div className="flex w-[24mm] shrink-0 flex-col items-center gap-[2mm]">
-              {photo
-                // eslint-disable-next-line @next/next/no-img-element
-                ? <img src={photo} alt={e.fullName} className="h-[30mm] w-[24mm] rounded-[2mm] object-cover ring-[0.6mm] ring-gold-500" />
-                : <div className="flex h-[30mm] w-[24mm] items-center justify-center rounded-[2mm] bg-gradient-to-br from-[#c9b38a] to-[#8a6d3b] text-2xl font-bold ring-[0.6mm] ring-gold-500">{initials(e.fullName)}</div>}
-              <span dir="ltr" className="rounded-[1mm] bg-gradient-to-br from-[#F8EBC8] to-gold-500 px-[1.5mm] text-[8pt] font-extrabold text-navy-950">EMP-{String(e.number).padStart(4, "0")}</span>
+        <div className="emp-card" aria-label={`بطاقة ${e.fullName} — الوجه`}>
+          <svg className="emp-card-bg" viewBox="0 0 856 540" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="ec-navy" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#30507f" /><stop offset="1" stopColor="#0f2244" /></linearGradient>
+              <linearGradient id="ec-gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#f3dc9b" /><stop offset="0.5" stopColor="#c99a42" /><stop offset="1" stopColor="#f0d48a" /></linearGradient>
+              <clipPath id="ec-photo"><path d="M20 20 H352 C414 130, 416 372, 288 520 H20 Z" /></clipPath>
+            </defs>
+            <path d="M0 0 H380 C450 124, 452 392, 318 540 H0 Z" fill="url(#ec-navy)" />
+            <path d="M394 0 C466 124, 468 392, 332 540" fill="none" stroke="url(#ec-gold)" strokeWidth="5" />
+            <path d="M600 540 C700 470, 780 470, 856 420" fill="none" stroke="#ffffff" strokeWidth="2" opacity="0.7" />
+            {photo ? (
+              <image href={photo} x="0" y="0" width="420" height="540" preserveAspectRatio="xMidYMin slice" clipPath="url(#ec-photo)" />
+            ) : (
+              <g>
+                <circle cx="180" cy="250" r="112" fill="#e9d3a0" opacity="0.18" />
+                <text x="180" y="290" textAnchor="middle" fontSize="120" fontWeight="700" fill="#f3dc9b" fontFamily="var(--font-display)">{initials(e.fullName)}</text>
+              </g>
+            )}
+          </svg>
+
+          <div className="emp-face">
+            <div className="emp-top">
+              <span className="emp-logo">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={BRAND.logoOnLight} alt={BRAND.short} />
+              </span>
+              <span className="emp-heading">بطاقة الموظف</span>
             </div>
-            <div className="flex min-w-0 flex-1 flex-col">
-              <Image src={BRAND.logoOnDark} alt={BRAND.short} width={120} height={66} className="h-auto w-[20mm] self-end" />
-              <div className="mt-auto space-y-[0.6mm]">
-                <p className="text-[11pt] font-bold leading-tight">{e.fullName}</p>
-                {e.fullNameEn && <p className="text-[7pt] text-navy-200" dir="ltr">{e.fullNameEn}</p>}
-                <p className="text-[8pt] text-gold-300">{e.jobTitle}</p>
-                {e.orgDepartment && <p className="text-[7pt] text-navy-200">{e.orgDepartment}</p>}
-              </div>
+            {dept && <span className="emp-dept">{dept}</span>}
+            <p className="emp-name">{e.fullName}</p>
+            <p className="emp-title">{e.jobTitle}</p>
+            <div className="emp-row">
+              <span className="emp-num" dir="ltr">{num}</span>
+              <span className={`emp-status is-${tone}`}><i aria-hidden="true" /> {status}</span>
+            </div>
+            {email && <span className="emp-line"><span dir="ltr">{email}</span><Mail aria-hidden="true" /></span>}
+            {phone && <span className="emp-line"><span dir="ltr">{showPhone(phone)}</span><Phone aria-hidden="true" /></span>}
+            <div className="emp-actions">
+              <Link href={`/employees/profiles/${id}`} className="emp-btn is-solid"><FolderOpen aria-hidden="true" /> فتح الملف</Link>
+              {contact
+                ? <a href={contact} target="_blank" rel="noopener noreferrer" className="emp-btn"><MessageCircleMore aria-hidden="true" /> تواصل</a>
+                : <span className="emp-btn"><MessageCircleMore aria-hidden="true" /> تواصل</span>}
             </div>
           </div>
         </div>
 
         {/* الظهر */}
-        <div className={`${card} bg-white text-navy-900 ring-1 ring-neutral-200`}>
-          <div className="flex h-full gap-[3mm] p-[3.5mm]">
-            <div className="flex flex-1 flex-col justify-between text-[7pt] leading-snug">
-              <div>
-                <p className="text-[8.5pt] font-bold">{company}</p>
-                <p className="text-neutral-600">{BRAND.slogan}</p>
-              </div>
-              <div className="space-y-[0.6mm] text-neutral-700">
-                <p>تاريخ الالتحاق: {formatDate(e.hireDate)}</p>
-                <p>هذه البطاقة ملك للشركة، وتُعاد عند انتهاء الخدمة. في حال العثور عليها يرجى إعادتها.</p>
-                {p.phone && <p dir="ltr" className="text-right">{p.phone}</p>}
-              </div>
-            </div>
-            <div className="flex w-[26mm] shrink-0 flex-col items-center justify-center gap-[1mm]">
-              <div className="w-[24mm]" dangerouslySetInnerHTML={{ __html: qr }} />
-              <p className="text-[6pt] text-neutral-500">امسح للتحقق</p>
-            </div>
+        <div className="emp-card" aria-label={`بطاقة ${e.fullName} — الظهر`}>
+          <svg className="emp-card-bg" viewBox="0 0 856 540" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="ec-navy2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#30507f" /><stop offset="1" stopColor="#0f2244" /></linearGradient>
+              <linearGradient id="ec-gold2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#f3dc9b" /><stop offset="0.5" stopColor="#c99a42" /><stop offset="1" stopColor="#f0d48a" /></linearGradient>
+            </defs>
+            <path d="M0 0 H246 C150 150, 136 384, 226 540 H0 Z" fill="url(#ec-navy2)" />
+            <path d="M262 0 C166 150, 152 384, 242 540" fill="none" stroke="url(#ec-gold2)" strokeWidth="5" />
+            <path d="M300 120 C460 60, 640 70, 856 30" fill="none" stroke="#ffffff" strokeWidth="2" opacity="0.7" />
+            <path d="M330 520 C520 430, 700 470, 856 380" fill="none" stroke="#ffffff" strokeWidth="2" opacity="0.6" />
+          </svg>
+          <div className="emp-back">
+            <span className="emp-logo is-lg">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={BRAND.logoOnLight} alt={company} />
+            </span>
+            <div className="emp-qr" dangerouslySetInnerHTML={{ __html: qr }} />
+            <p className="emp-scan">امسح لعرض الملف الوظيفي</p>
+            <span className="emp-rule" aria-hidden="true" />
+            <span className="emp-num" dir="ltr">{num}</span>
           </div>
-          <div className="absolute inset-x-0 bottom-0 h-[1.6mm] bg-gradient-to-l from-navy-900 via-gold-500 to-navy-900" />
         </div>
       </div>
     </div>
