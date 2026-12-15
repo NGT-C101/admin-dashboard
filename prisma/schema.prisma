@@ -692,6 +692,10 @@ model Employee {
   // الوظيفة
   jobTitle           String
   orgDepartment      String? // الإدارة
+  orgUnit            OrgUnit?            @relation("OrgUnitMembers", fields: [orgUnitId], references: [id], onDelete: SetNull)
+  orgUnitId          String? // الإدارة الفرعية داخل القسم الإداري
+  managedOrgSections OrgSection[]        @relation("OrgSectionManager")
+  managedOrgUnits    OrgUnit[]           @relation("OrgUnitManager")
   manager            Employee?           @relation("Reports", fields: [managerId], references: [id])
   managerId          String?
   reports            Employee[]          @relation("Reports")
@@ -833,6 +837,35 @@ enum PositionLevel {
   EXECUTIVE // الإدارة التنفيذية العليا
   SENIOR // الإدارة الوسطى العليا (المدير الإداري، المالي...)
   DEPARTMENT // مديرو الأقسام
+}
+
+// ======================= الأقسام الإدارية (الهيكل الإداري للشركة) =======================
+// قسم إداري (مثل الدعم الفني) وتحته إداراته. اسم القسم هو نفسه خانة «الإدارة» في ملف الموظف
+model OrgSection {
+  id          String    @id @default(cuid())
+  name        String    @unique
+  description String?
+  icon        String    @default("building") // مفتاح الأيقونة (lib/org)
+  art         String    @default("admin-affairs") // مفتاح الرسم الذهبي (lib/org)
+  order       Int       @default(0)
+  manager     Employee? @relation("OrgSectionManager", fields: [managerId], references: [id], onDelete: SetNull)
+  managerId   String?
+  units       OrgUnit[]
+  createdAt   DateTime  @default(now())
+}
+
+model OrgUnit {
+  id        String     @id @default(cuid())
+  name      String
+  section   OrgSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  sectionId String
+  manager   Employee?  @relation("OrgUnitManager", fields: [managerId], references: [id], onDelete: SetNull)
+  managerId String?
+  order     Int        @default(0)
+  members   Employee[] @relation("OrgUnitMembers")
+  createdAt DateTime   @default(now())
+
+  @@unique([sectionId, name])
 }
 
 model Position {

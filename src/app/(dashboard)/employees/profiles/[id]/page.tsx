@@ -30,6 +30,7 @@ import {
 } from "@/lib/hr";
 import { getHrAlerts } from "@/lib/hr-alerts";
 import { loadLeaders } from "@/lib/leaders";
+import { loadOrg } from "@/lib/org";
 import { PERMISSION_SECTIONS } from "@/lib/permissions";
 import LeaveBalanceCard from "@/components/LeaveBalanceCard";
 import MonthAttendance from "@/components/MonthAttendance";
@@ -234,9 +235,10 @@ export default async function EmployeePage({ params, searchParams }: {
   }
 
   async function JobTab() {
-    const [managers, leaders] = await Promise.all([
+    const [managers, leaders, org] = await Promise.all([
       db.employee.findMany({ where: { status: { not: "TERMINATED" }, id: { not: id } }, select: { id: true, fullName: true, jobTitle: true }, orderBy: { fullName: "asc" } }),
       loadLeaders(),
+      loadOrg(),
     ]);
     return (
       <div className="space-y-5">
@@ -287,7 +289,7 @@ export default async function EmployeePage({ params, searchParams }: {
           <Collapsible label="تعديل البيانات الوظيفية">
             <ActionForm action={updateEmployee} submitLabel="حفظ التعديلات" resetOnSuccess={false}>
               <EditHidden except="job" />
-              <JobFields e={e!} managers={managers} leaders={leaders} />
+              <JobFields e={e!} managers={managers} leaders={leaders} org={org} />
             </ActionForm>
           </Collapsible>
         )}

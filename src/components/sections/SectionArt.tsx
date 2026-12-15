@@ -3,7 +3,7 @@
 
 export type ArtKind =
   | "clients" | "requests" | "accounts" | "employees" | "attendance"
-  | "admin-affairs" | "pr" | "executive" | "settings";
+  | "admin-affairs" | "pr" | "executive" | "settings" | "support" | "marketing" | "service";
 
 // تدرجات الذهب والرمال المشتركة (المعرّفات مسبوقة باسم الرسم لأن كل رسم يظهر مرة واحدة في الصفحة)
 function Defs({ p }: { p: string }) {
@@ -347,6 +347,81 @@ function Settings({ p }: { p: string }) {
   );
 }
 
+// الدعم الفني: شاشة ذهبية عليها ترس، وسماعة دعم
+function Support({ p }: { p: string }) {
+  return (
+    <g>
+      <ellipse cx="160" cy="160" rx="112" ry="8" fill={`url(#${p}-shadow)`} />
+      {/* الشاشة */}
+      <rect x="92" y="42" width="136" height="90" rx="8" fill={`url(#${p}-g)`} />
+      <rect x="100" y="50" width="120" height="72" rx="4" fill="#fffaf0" />
+      <path d="M148 132 L172 132 L178 150 L142 150 Z" fill={`url(#${p}-gs)`} />
+      <rect x="124" y="150" width="72" height="6" rx="3" fill={`url(#${p}-gv)`} />
+      {/* ترس داخل الشاشة */}
+      <g transform="translate(160 86)">
+        <path d={gear(8, 22, 17)} fill={`url(#${p}-gv)`} />
+        <circle r="9" fill="#fffaf0" />
+        <circle r="4" fill="#b48a45" />
+      </g>
+      <path d="M108 62 H130 M108 70 H122" stroke="#e5cf9c" strokeWidth="3" strokeLinecap="round" />
+      {/* سماعة الدعم */}
+      <g transform="translate(252 104)">
+        <path d="M-24 6 A 24 24 0 0 1 24 6" fill="none" stroke={`url(#${p}-g)`} strokeWidth="5" strokeLinecap="round" />
+        <rect x="-30" y="2" width="12" height="22" rx="5" fill={`url(#${p}-gv)`} />
+        <rect x="18" y="2" width="12" height="22" rx="5" fill={`url(#${p}-gv)`} />
+        <path d="M24 24 C 24 36, 12 40, 2 40" fill="none" stroke="#b48a45" strokeWidth="2.4" strokeLinecap="round" />
+        <circle cx="0" cy="40" r="3.4" fill="#7a5418" />
+      </g>
+      <g transform="translate(72 118)">
+        <circle r="13" fill="#ecfdf5" stroke="#10b981" strokeWidth="2" />
+        <path d="M-5 0 L-1.5 4 L6 -4.5" fill="none" stroke="#047857" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+      </g>
+    </g>
+  );
+}
+
+// التسويق: هدف ذهبي يصيبه سهم، وأعمدة نمو
+function Marketing({ p }: { p: string }) {
+  return (
+    <g>
+      <ellipse cx="160" cy="160" rx="112" ry="8" fill={`url(#${p}-shadow)`} />
+      {[30, 44, 60].map((h, i) => (
+        <g key={i}>
+          <rect x={70 + i * 24} y={150 - h} width="16" height={h} fill={`url(#${p}-gv)`} />
+          <path d={`M${86 + i * 24} ${150 - h} l5 -4 v${h} l-5 4 Z`} fill={`url(#${p}-gs)`} />
+        </g>
+      ))}
+      <g transform="translate(204 92)">
+        <circle r="54" fill={`url(#${p}-g)`} />
+        <circle r="42" fill="#fffaf0" />
+        <circle r="30" fill={`url(#${p}-gv)`} />
+        <circle r="18" fill="#fffaf0" />
+        <circle r="8" fill="#b48a45" />
+      </g>
+      <path d="M268 36 L208 90" stroke="#7a5418" strokeWidth="3.4" strokeLinecap="round" />
+      <path d="M268 36 L282 30 L276 44 Z M268 36 L262 22 L276 30 Z" fill={`url(#${p}-g)`} />
+      <path d="M212 86 L204 92 L208 82 Z" fill="#7a5418" />
+      <path d="M66 98 L98 82 L120 88 L150 64" fill="none" stroke="#10b981" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M142 62 L152 63 L149 73" fill="none" stroke="#10b981" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+    </g>
+  );
+}
+
+// خدمة العملاء: فقاعتا محادثة ذهبيتان ونجوم تقييم
+function Service({ p }: { p: string }) {
+  return (
+    <g>
+      <ellipse cx="160" cy="160" rx="112" ry="8" fill={`url(#${p}-shadow)`} />
+      <path d="M86 50 H196 A 14 14 0 0 1 210 64 V108 A 14 14 0 0 1 196 122 H122 L100 142 L104 122 H86 A 14 14 0 0 1 72 108 V64 A 14 14 0 0 1 86 50 Z" fill={`url(#${p}-g)`} />
+      <path d="M92 70 H186 M92 86 H170 M92 102 H150" stroke="#fff6d8" strokeWidth="5" strokeLinecap="round" opacity="0.8" />
+      <path d="M182 92 H254 A 12 12 0 0 1 266 104 V136 A 12 12 0 0 1 254 148 H246 L250 162 L232 148 H182 A 12 12 0 0 1 170 136 V104 A 12 12 0 0 1 182 92 Z" fill="#fffaf0" stroke={`url(#${p}-gv)`} strokeWidth="2.4" />
+      {[192, 214, 236].map((x) => (
+        <path key={x} d={`M${x + 8} 110 l2.6 5.4 5.9 0.8 -4.3 4.1 1 5.8 -5.2 -2.8 -5.2 2.8 1 -5.8 -4.3 -4.1 5.9 -0.8 Z`} fill={`url(#${p}-gv)`} />
+      ))}
+    </g>
+  );
+}
+
 export default function SectionArt({ kind, bubble }: { kind: ArtKind; bubble?: string }) {
   const p = `art-${kind}`;
   return (
@@ -362,6 +437,9 @@ export default function SectionArt({ kind, bubble }: { kind: ArtKind; bubble?: s
       {kind === "pr" && <Pr p={p} />}
       {kind === "executive" && <Executive p={p} />}
       {kind === "settings" && <Settings p={p} />}
+      {kind === "support" && <Support p={p} />}
+      {kind === "marketing" && <Marketing p={p} />}
+      {kind === "service" && <Service p={p} />}
     </svg>
   );
 }

@@ -4,15 +4,17 @@ import PageHeader from "@/components/ui/PageHeader";
 import { can, requireSection } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { loadLeaders } from "@/lib/leaders";
+import { loadOrg } from "@/lib/org";
 import { PERMISSION_SECTIONS } from "@/lib/permissions";
 import { createEmployee } from "../../actions";
 import { ContactFields, FormSection, IdentityFields, JobFields, PersonalFields, SalaryFields } from "../../fields";
 
 export default async function NewEmployeePage() {
   const user = await requireSection("employees", "EDIT");
-  const [managers, leaders] = await Promise.all([
+  const [managers, leaders, org] = await Promise.all([
     db.employee.findMany({ where: { status: { not: "TERMINATED" } }, select: { id: true, fullName: true, jobTitle: true }, orderBy: { fullName: "asc" } }),
     loadLeaders(),
+    loadOrg(),
   ]);
   return (
     <div className="space-y-6 max-w-5xl">
@@ -21,7 +23,7 @@ export default async function NewEmployeePage() {
         <FormSection title="البيانات الشخصية"><PersonalFields /></FormSection>
         <FormSection title="الهوية والجواز" hint="تُستخدم للتنبيه قبل انتهاء الإقامة أو الجواز بـ 60 يوماً"><IdentityFields /></FormSection>
         <FormSection title="بيانات التواصل"><ContactFields /></FormSection>
-        <FormSection title="البيانات الوظيفية"><JobFields managers={managers} leaders={leaders} /></FormSection>
+        <FormSection title="البيانات الوظيفية"><JobFields managers={managers} leaders={leaders} org={org} /></FormSection>
         {can(user, "employees", "MANAGE") && (
           <FormSection title="الراتب والحساب البنكي" hint="بيانات سرية لا تظهر إلا لمن لديه صلاحية الإدارة الكاملة على قسم الموظفين"><SalaryFields /></FormSection>
         )}

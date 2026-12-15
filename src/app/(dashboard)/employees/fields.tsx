@@ -2,7 +2,9 @@ import DateField from "@/components/ui/DateField";
 import type { Employee } from "@prisma/client";
 import { Field, FieldGrid } from "@/components/ui/Field";
 import { dateInputValue } from "@/lib/format";
-import { EMPLOYMENT_TYPE_LABELS, GENDER_LABELS, MARITAL_STATUSES, ORG_DEPARTMENTS, formatIban } from "@/lib/hr";
+import OrgPicker from "@/components/hr/OrgPicker";
+import type { OrgOption } from "@/lib/org";
+import { EMPLOYMENT_TYPE_LABELS, GENDER_LABELS, MARITAL_STATUSES, formatIban } from "@/lib/hr";
 
 export function FormSection({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -71,8 +73,9 @@ export function ContactFields({ e }: { e?: Employee }) {
 
 export type Leader = { title: string; holder: { id: string; fullName: string } | null };
 
-export function JobFields({ e, managers, leaders = [] }: {
+export function JobFields({ e, managers, leaders = [], org = [] }: {
   e?: Employee;
+  org?: OrgOption[]; // الأقسام الإدارية وإداراتها
   managers: { id: string; fullName: string; jobTitle: string }[];
   leaders?: Leader[]; // المناصب القيادية بالترتيب
 }) {
@@ -80,10 +83,7 @@ export function JobFields({ e, managers, leaders = [] }: {
   return (
     <FieldGrid>
       <Field label="المسمى الوظيفي *"><input name="jobTitle" required defaultValue={e?.jobTitle} placeholder="مثال: أخصائي معاملات حكومية" className="input" /></Field>
-      <Field label="الإدارة">
-        <input name="orgDepartment" list="org-departments" defaultValue={e?.orgDepartment ?? ""} className="input" />
-        <datalist id="org-departments">{ORG_DEPARTMENTS.map((d) => <option key={d} value={d} />)}</datalist>
-      </Field>
+      <OrgPicker org={org} department={e?.orgDepartment} unitId={e?.orgUnitId} />
       <Field label="المدير المباشر">
         <select name="managerId" defaultValue={e?.managerId ?? ""} className="input">
           <option value="">—</option>

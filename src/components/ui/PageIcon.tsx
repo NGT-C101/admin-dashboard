@@ -4,14 +4,14 @@
 import { usePathname } from "next/navigation";
 import {
   BookUser, Bot, Building2, ClipboardList, Clock, Fingerprint, FolderOpen, Handshake, History, LayoutDashboard, ListChecks,
-  Megaphone, Search, Settings, Trophy, UserCircle, Users, Wallet, Bell, Crown, Layers, type LucideIcon,
+  Megaphone, Search, Settings, Trophy, UserCircle, Users, Wallet, Bell, Crown, Layers, Network, type LucideIcon,
 } from "lucide-react";
 import { subIconOrNull } from "@/lib/nav-icons";
 
 const TOP: Record<string, LucideIcon> = {
   employees: Users, attendance: Clock, clients: Handshake, requests: ClipboardList, "admin-affairs": FolderOpen,
   accounts: Wallet, pr: Megaphone, me: UserCircle, directory: BookUser, announcements: Megaphone, leaderboard: Trophy,
-  notifications: Bell, search: Search, account: UserCircle, executive: Crown, "fawzi-guide": Bot, "": LayoutDashboard, sections: Layers,
+  notifications: Bell, search: Search, account: UserCircle, executive: Crown, "fawzi-guide": Bot, "": LayoutDashboard, sections: Layers, org: Network,
 };
 const SETTINGS: Record<string, LucideIcon> = { users: Settings, company: Building2, lists: ListChecks, fawzi: Bot, audit: History };
 

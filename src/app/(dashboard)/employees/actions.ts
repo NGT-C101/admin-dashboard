@@ -36,6 +36,7 @@ const baseSchema = z.object({
   emergencyPhone: optionalText.refine(phoneOk, { message: "رقم جوال الطوارئ غير صحيح" }),
   jobTitle: z.string().trim().min(2, "يرجى إدخال المسمى الوظيفي"),
   orgDepartment: optionalText,
+  orgUnitId: optionalText,
   managerId: optionalText,
   employmentType: z.enum(["FULL_TIME", "PART_TIME", "TEMPORARY", "TRAINEE"]),
   hireDate: z.string().min(1, "يرجى تحديد تاريخ الالتحاق").transform((v) => new Date(v)),
@@ -63,6 +64,13 @@ const loginSchema = z.object({
 });
 
 const UNIQUE = { nationalId: "رقم الهوية / الإقامة", email: "البريد الإلكتروني", userId: "حساب الدخول" };
+
+// الإدارة المختارة لازم تكون داخل القسم المختار — الإدارة هي اللي بتحدد القسم
+async function syncOrg<T extends { orgDepartment: string | null; orgUnitId: string | null }>(d: T): Promise<T> {
+  if (!d.orgUnitId) return d;
+  const unit = await db.orgUnit.findUnique({ where: { id: d.orgUnitId }, select: { section: { select: { name: true } } } });
+  return unit ? { ...d, orgDepartment: unit.section.name } : { ...d, orgUnitId: null };
+}
 
 // المدير المباشر مينفعش يكون الموظف نفسه أو حد تحته في الهيكل
 async function managerCreatesCycle(employeeId: string, managerId: string | null) {
@@ -103,7 +111,7 @@ export async function createEmployee(_prev: FormState, formData: FormData): Prom
         await savePermissions(tx, u.id, parsePermissions(formData));
         userId = u.id;
       }
-      const e = await tx.employee.create({ data: { ...base.data, ...(salary?.success ? salary.data : {}), userId } });
+      const e = await tx.employee.create({ data: { ...(await syncOrg(base.data)), ...(salary?.success ? salary.data : {}), userId } });
       id = e.id;
     });
   } catch (e) {
@@ -120,7 +128,7 @@ export async function updateEmployee(_prev: FormState, formData: FormData): Prom
   if (!base.success) return { error: firstError(base.error) };
   if (await managerCreatesCycle(id, base.data.managerId)) return { error: "لا يمكن أن يكون المدير المباشر هو الموظف نفسه أو أحد مرؤوسيه" };
   try {
-    const emp = await db.employee.update({ where: { id }, data: base.data });
+    const emp = await db.employee.update({ where: { id }, data: await syncOrg(base.data) });
     if (emp.userId) await db.user.update({ where: { id: emp.userId }, data: { name: emp.fullName } });
   } catch (e) {
     return { error: uniqueError(e, UNIQUE) ?? "حدث خطأ، يرجى المحاولة مرة أخرى" };

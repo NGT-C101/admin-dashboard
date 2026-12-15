@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   Bot, BookUser, Building2, ChevronDown, ClipboardList, Clock, Fingerprint, FolderOpen, Handshake, Award, Inbox, LayoutDashboard, ListChecks, History, UserCircle,
-  Layers, Megaphone, Menu, Gavel, Target, Settings, Trophy, Tv, Users, Wallet, X, CalendarClock, HandCoins,
+  Layers, Megaphone, Menu, Network, Gavel, Target, Settings, Trophy, Tv, Users, Wallet, X, CalendarClock, HandCoins,
   type LucideIcon,
 } from "lucide-react";
 import { BRAND } from "@/lib/brand";
@@ -148,6 +148,7 @@ export default function Sidebar({ sections, isAdmin, hasEmployee, pendingApprova
           </a>
           <Item cls={linkCls} tip={tipProps} href="/" label="الرئيسية" Icon={LayoutDashboard} active={pathname === "/"} />
           <Item cls={linkCls} tip={tipProps} href="/sections" label="أقسام المنصة" Icon={Layers} active={pathname === "/sections"} />
+          <Item cls={linkCls} tip={tipProps} href="/org" label="الأقسام الإدارية" Icon={Network} active={pathname === "/org" || pathname.startsWith("/org/")} />
           <Item cls={linkCls} tip={tipProps} href="/leaderboard" label="لوحة الشرف" Icon={Trophy} color={AMBER} active={pathname.startsWith("/leaderboard")} />
           {hasEmployee && <Item cls={linkCls} tip={tipProps} href="/me" label="خدماتي" Icon={UserCircle} active={pathname === "/me"} />}
           {hasEmployee && <Item cls={linkCls} tip={tipProps} href="/attendance/mine" label="حضوري وطلباتي" Icon={Fingerprint} active={pathname === "/attendance/mine"} />}
