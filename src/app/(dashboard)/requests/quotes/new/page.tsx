@@ -1,7 +1,8 @@
 import Link from "next/link";
 import ActionForm from "@/components/ui/ActionForm";
 import PageHeader from "@/components/ui/PageHeader";
-import { requireSection } from "@/lib/auth";
+import { can, requireSection } from "@/lib/auth";
+import OverdueBanner from "@/components/clients/OverdueBanner";
 import { getCompanyProfile } from "@/lib/company";
 import { dateKey, DAY_MS, riyadhToday } from "@/lib/time";
 import { createQuote } from "../../quote-actions";
@@ -9,7 +10,7 @@ import QuoteFields from "../QuoteFields";
 import { loadQuoteOptions } from "../options";
 
 export default async function NewQuotePage({ searchParams }: { searchParams: Promise<{ clientId?: string; companyId?: string; dealId?: string }> }) {
-  await requireSection("requests", "EDIT");
+  const user = await requireSection("requests", "EDIT");
   const { clientId, companyId, dealId } = await searchParams;
   const [{ clients, services, special }, profile] = await Promise.all([loadQuoteOptions(clientId), getCompanyProfile()]);
   const validUntil = dateKey(new Date(riyadhToday().getTime() + profile.quoteValidityDays * DAY_MS));
@@ -17,6 +18,7 @@ export default async function NewQuotePage({ searchParams }: { searchParams: Pro
   return (
     <div className="space-y-6">
       <PageHeader title="عرض سعر جديد" crumbs={[{ label: "عروض الأسعار", href: "/requests/quotes" }, { label: "جديد" }]} />
+      {clientId && <OverdueBanner clientId={clientId} showAmounts={can(user, "accounts")} />}
       <div className="card p-5">
         {clients.length === 0 ? (
           <p className="text-sm text-neutral-600">

@@ -15,6 +15,7 @@ import { isEditable, lineTotal, quoteNumber, quoteTotals } from "@/lib/quotes";
 import { DAY_MS, riyadhToday } from "@/lib/time";
 import { parseItems } from "@/lib/line-items";
 import { nextTxNumber } from "@/lib/tx-number";
+import { overdueNewWorkAlert } from "@/lib/client-overdue";
 
 const headSchema = z.object({
   clientId: z.string().min(1, "يرجى اختيار العميل"),
@@ -64,6 +65,7 @@ export async function createQuote(_prev: FormState, fd: FormData): Promise<FormS
       if (early) await db.dealStageLog.create({ data: { dealId: deal.id, from: deal.stage, to: "PROPOSAL", byId: user.id } });
     }
   }
+  await overdueNewWorkAlert(q.clientId, `عرض سعر جديد ${quoteNumber(q.number)}`, `/requests/quotes/${q.id}`, user.id);
   redirect(`/requests/quotes/${q.id}`);
 }
 

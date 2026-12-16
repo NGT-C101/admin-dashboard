@@ -1,11 +1,12 @@
 import Link from "next/link";
 import ActionForm from "@/components/ui/ActionForm";
 import PageHeader from "@/components/ui/PageHeader";
-import { requireSection } from "@/lib/auth";
+import { can, requireSection } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { createTransaction } from "../../actions";
 import TransactionFields, { loadTxOptions } from "../../fields";
 import RequiredDocsHint from "@/components/clients/RequiredDocsHint";
+import OverdueBanner from "@/components/clients/OverdueBanner";
 import TxServiceHint from "@/components/TxServiceHint";
 import { txNumber } from "@/lib/format";
 import { validDocTypesByCompany } from "@/lib/client-service";
@@ -13,7 +14,7 @@ import { validDocTypesByCompany } from "@/lib/client-service";
 export default async function NewTransactionPage({
   searchParams,
 }: { searchParams: Promise<{ companyId?: string; clientId?: string; title?: string; description?: string; serviceId?: string; workerId?: string; complianceId?: string; dealId?: string; template?: string; intake?: string }> }) {
-  await requireSection("requests", "EDIT");
+  const user = await requireSection("requests", "EDIT");
   const sp = await searchParams;
   const { workerId, complianceId, dealId, template } = sp;
   // طلب خدمة إلكتروني من العميل: يعبّئ النموذج ويُغلق محوّلاً عند الإنشاء
@@ -45,6 +46,7 @@ export default async function NewTransactionPage({
   return (
     <div className="space-y-6">
       <PageHeader title="معاملة جديدة" crumbs={[{ label: "المعاملات", href: "/requests/all" }, { label: "جديدة" }]} />
+      {clientId && <OverdueBanner clientId={clientId} showAmounts={can(user, "accounts")} />}
       {intake && (
         <p className="card border-s-4 border-gold-500 p-3 text-sm">
           تحويل طلب العميل الإلكتروني <b>{intake.client.name}</b> إلى معاملة{intake._count.documents === 1 ? " — وينتقل مرفقه إلى سجل المعاملة" : intake._count.documents > 1 ? ` — وتنتقل مرفقاته (${intake._count.documents}) إلى سجل المعاملة` : ""}، ويصله رابط المتابعة في صفحة طلباته.

@@ -48,8 +48,12 @@ export default async function IncentivesPage({ searchParams }: { searchParams: P
               <L label="مكافأة التقييم (ر.س)"><input name="ratingBonus" defaultValue={s.ratingBonus || ""} inputMode="decimal" dir="ltr" className="input" placeholder="200" /></L>
               <L label="لمتوسط تقييم لا يقل عن (من 5)"><input name="ratingMin" defaultValue={s.ratingMin} inputMode="decimal" dir="ltr" className="input" /></L>
               <L label="وعدد تقييمات لا يقل عن"><input name="ratingCount" defaultValue={s.ratingCount} inputMode="numeric" dir="ltr" className="input" /></L>
+              <L label="مكافأة رضا العملاء (ر.س)"><input name="surveyBonus" defaultValue={s.surveyBonus || ""} inputMode="decimal" dir="ltr" className="input" placeholder="200" /></L>
+              <L label="لمتوسط رضا لا يقل عن (من 5)"><input name="surveyMin" defaultValue={s.surveyMin} inputMode="decimal" dir="ltr" className="input" /></L>
+              <L label="وعدد استبيانات مُجابة لا يقل عن"><input name="surveyCount" defaultValue={s.surveyCount} inputMode="numeric" dir="ltr" className="input" /></L>
               <L label="الحد الأعلى الشهري للموظف (0 = بلا حد)"><input name="cap" defaultValue={s.cap || ""} inputMode="decimal" dir="ltr" className="input" placeholder="3000" /></L>
             </div>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="complaintHold" defaultChecked={s.complaintHold} /> حجب حافز المعاملة التي عليها شكوى عميل قائمة حتى تُحل</label>
             {services.length > 0 && (
               <details className="text-sm">
                 <summary className="cursor-pointer text-sky-700">مبلغ خاص لخدمات بعينها (يحل محل المبلغ الثابت)</summary>
@@ -92,10 +96,11 @@ export default async function IncentivesPage({ searchParams }: { searchParams: P
                   {a && <span className="rounded bg-emerald-50 px-2 py-0.5 text-emerald-700 ring-1 ring-emerald-200">معتمد {formatSAR(a.amount)} — {a.approvedBy.name} {formatDate(a.approvedAt)}</span>}
                 </div>
               </div>
-              <div className="grid gap-2 text-sm sm:grid-cols-3">
-                <div className="rounded-lg bg-neutral-50 p-2">معاملات منجزة: <b>{r.txs.length}</b>{r.txs.some((t) => t.late) && <span className="text-xs text-rose-700"> ({r.txs.filter((t) => t.late).length} متأخرة)</span>} → <b>{formatSAR(r.txTotal)}</b></div>
+              <div className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
+                <div className="rounded-lg bg-neutral-50 p-2">معاملات منجزة: <b>{r.txs.length}</b>{r.txs.some((t) => t.late) && <span className="text-xs text-rose-700"> ({r.txs.filter((t) => t.late).length} متأخرة)</span>}{r.txs.some((t) => t.held) && <span className="text-xs text-rose-700"> ({r.txs.filter((t) => t.held).length} محجوبة بشكوى)</span>} → <b>{formatSAR(r.txTotal)}</b></div>
                 <div className="rounded-lg bg-neutral-50 p-2">تحصيل من عملائه: {formatSAR(r.collected)} (قبل الضريبة {formatSAR(r.collectedNet)}) → <b>{formatSAR(r.collectionTotal)}</b></div>
                 <div className="rounded-lg bg-neutral-50 p-2">التقييم: {r.ratingAvg ?? "—"} من 5 ({r.ratingCount} تقييم) → <b>{formatSAR(r.ratingTotal)}</b></div>
+                <div className="rounded-lg bg-neutral-50 p-2">رضا العملاء: {r.surveyAvg ?? "—"} من 5 ({r.surveyCount} استبيان) → <b>{formatSAR(r.surveyTotal)}</b></div>
               </div>
               {r.txs.length > 0 && (
                 <details className="text-sm">
@@ -103,7 +108,7 @@ export default async function IncentivesPage({ searchParams }: { searchParams: P
                   <table className="table mt-2 text-xs">
                     <thead><tr><th>المعاملة</th><th>الخدمة</th><th>الأتعاب</th><th>أُنجزت</th><th>الحافز</th></tr></thead>
                     <tbody>{r.txs.map((t) => (
-                      <tr key={t.id}><td><Link href={`/requests/all/${t.id}`} className="link">{txNumber(t.number)}</Link> {t.title}</td><td>{t.service ?? "—"}</td><td>{formatSAR(t.fee)}</td><td>{formatDate(new Date(t.doneAt))}{t.late && <span className="text-rose-700"> · متأخرة</span>}</td><td>{formatSAR(t.amount)}</td></tr>
+                      <tr key={t.id}><td><Link href={`/requests/all/${t.id}`} className="link">{txNumber(t.number)}</Link> {t.title}</td><td>{t.service ?? "—"}</td><td>{formatSAR(t.fee)}</td><td>{formatDate(new Date(t.doneAt))}{t.late && <span className="text-rose-700"> · متأخرة</span>}{t.held && <span className="text-rose-700"> · محجوبة: شكوى قائمة</span>}</td><td>{formatSAR(t.amount)}</td></tr>
                     ))}</tbody>
                   </table>
                 </details>

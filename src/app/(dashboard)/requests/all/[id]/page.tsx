@@ -16,6 +16,7 @@ import StageBadge from "@/components/ui/StageBadge";
 import TxPassport from "@/components/tx/TxPassport";
 import TxVaultCard from "@/components/tx/TxVaultCard";
 import TxLettersCard from "@/components/tx/TxLettersCard";
+import OverdueBanner from "@/components/clients/OverdueBanner";
 import TxTabs, { type TxTabKey } from "@/components/tx/TxTabs";
 import EscalationCard from "@/components/tx/EscalationCard";
 import PathStepper from "@/components/tx/PathStepper";
@@ -272,6 +273,7 @@ export default async function TransactionPage({ params, searchParams }: { params
             </dl>
             {tx.description && <p className="mt-4 text-sm text-neutral-600 whitespace-pre-line border-t border-neutral-100 pt-4">{tx.description}</p>}
           </div>
+          {open && <OverdueBanner clientId={tx.company.client.id} showAmounts={can(user, "accounts")} />}
           {open && <WaitingCard txId={tx.id} since={tx.waitingSince} reason={tx.waitingReason} pausedDays={tx.pausedDays} canEdit={edit}
             whatsapp={tx.waitingSince ? waitingWhatsapp(tx.company.client.phone, { clientName: tx.company.client.name, title: tx.title, txNo: txNumber(tx.number), reason: tx.waitingReason }) : null} />}
           <InsightCard risk={risk} exp={exp} due={tx.dueDate} open={open} />

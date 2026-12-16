@@ -38,11 +38,13 @@ export async function saveIncentiveSettingsAction(_prev: FormState, fd: FormData
     txFlat: toNum(fd.get("txFlat")), txPercent: toNum(fd.get("txPercent")), services,
     lateFactor: toNum(fd.get("lateFactor"), 50), collectionPercent: toNum(fd.get("collectionPercent")),
     ratingBonus: toNum(fd.get("ratingBonus")), ratingMin: toNum(fd.get("ratingMin"), 4.5), ratingCount: Math.round(toNum(fd.get("ratingCount"), 3)), cap: toNum(fd.get("cap")),
+    complaintHold: fd.get("complaintHold") === "on",
+    surveyBonus: toNum(fd.get("surveyBonus")), surveyMin: toNum(fd.get("surveyMin"), 4.5), surveyCount: Math.round(toNum(fd.get("surveyCount"), 2)),
   };
-  const nums = [s.txFlat, s.txPercent, s.lateFactor, s.collectionPercent, s.ratingBonus, s.ratingMin, s.ratingCount, s.cap];
+  const nums = [s.txFlat, s.txPercent, s.lateFactor, s.collectionPercent, s.ratingBonus, s.ratingMin, s.ratingCount, s.cap, s.surveyBonus, s.surveyMin, s.surveyCount];
   if (nums.some((n) => !Number.isFinite(n) || n < 0)) return { error: "كل القيم أرقام موجبة" };
   if (s.txPercent > 100 || s.collectionPercent > 100 || s.lateFactor > 100) return { error: "النسب لا تتجاوز 100%" };
-  if (s.ratingMin > 5) return { error: "متوسط التقييم من 5" };
+  if (s.ratingMin > 5 || s.surveyMin > 5) return { error: "متوسط التقييم والرضا من 5" };
   await saveIncentiveSettings(s);
   reval();
   return { success: "حُفظت قواعد الحوافز" };

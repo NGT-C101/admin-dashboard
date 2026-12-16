@@ -16,6 +16,7 @@ import { logTxChanges } from "@/lib/tx-changes";
 import { runRules } from "@/lib/tx-rules";
 import { newTrackToken } from "@/lib/track";
 import { nextTxNumber } from "@/lib/tx-number";
+import { overdueNewWorkAlert } from "@/lib/client-overdue";
 
 const MAX_COMMENT_FILES = 3;
 
@@ -119,6 +120,8 @@ export async function createTransaction(_prev: FormState, formData: FormData): P
     }
   }
   await runRules(db, "CREATED", tx.id);
+  const owner = await db.company.findUnique({ where: { id: tx.companyId }, select: { clientId: true } });
+  if (owner) await overdueNewWorkAlert(owner.clientId, `فُتحت المعاملة ${txNumber(tx.number)}`, `/requests/all/${tx.id}`, user.id);
   redirect(`/requests/all/${tx.id}`);
 }
 
