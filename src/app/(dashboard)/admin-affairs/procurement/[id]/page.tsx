@@ -14,6 +14,7 @@ import {
   PURCHASE_STATUS_LABELS, PURCHASE_STATUS_STYLES, SECTION, canApprovePurchase, canManagerDecide, canViewPurchase, estimateTotal, purchaseNumber,
 } from "@/lib/purchases";
 import { dateKey, riyadhToday } from "@/lib/time";
+import { purchaseBudgetCheck } from "@/lib/dept-budget";
 import { addQuote, approvalDecision, cancelPurchase, managerDecision, receivePurchase } from "../actions";
 
 function Decision({ action, id, okLabel }: { action: typeof managerDecision; id: string; okLabel: string }) {
@@ -53,6 +54,8 @@ export default async function PurchasePage({ params }: { params: Promise<{ id: s
     edit && ["PENDING_APPROVAL", "APPROVED"].includes(p.status) ? db.supplier.findMany({ where: { active: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }) : [],
   ]);
   const est = estimateTotal(p.items);
+  // موازنة القسم: لمن يقرّر في الطلب فقط (المدير المباشر أو الشؤون الإدارية)
+  const budget = (mgr || edit) && ["PENDING_MANAGER", "PENDING_APPROVAL", "APPROVED"].includes(p.status) ? await purchaseBudgetCheck(p) : null;
   const mayCancel = (p.requestedById === user.id && ["PENDING_MANAGER", "PENDING_APPROVAL"].includes(p.status)) || (manage && !["RECEIVED", "REJECTED", "CANCELLED"].includes(p.status));
   const cheapest = p.quotes[0]?.supplier.id;
 
@@ -164,6 +167,15 @@ export default async function PurchasePage({ params }: { params: Promise<{ id: s
         <div className="space-y-6">
           <div className="card space-y-3 p-5">
             <h2 className="font-semibold">الإجراءات</h2>
+            {budget && (
+              <div role={budget.over ? "alert" : undefined} className={`rounded-lg p-3 text-sm ${budget.over ? "bg-rose-50 text-rose-800" : budget.pct >= 80 ? "bg-amber-50 text-amber-800" : "bg-emerald-50 text-emerald-800"}`}>
+                <div className="font-semibold">موازنة مشتريات {budget.section} هذا الشهر</div>
+                <div className="mt-1 text-xs leading-relaxed">
+                  المصروف {formatSAR(budget.spent)} + الملتزم به {formatSAR(budget.committed)} + هذا الطلب (تقديري) {formatSAR(budget.thisAmount)}{" = "}{formatSAR(budget.after)} من {formatSAR(budget.budget)} ({budget.pct}%)
+                  {budget.over && " — اعتماد الطلب يتجاوز موازنة القسم."}
+                </div>
+              </div>
+            )}
             {p.status === "PENDING_MANAGER" && (mgr
               ? <><p className="text-sm font-medium">موافقة المدير المباشر</p><Decision action={managerDecision} id={p.id} okLabel="موافقة وإحالة للشؤون الإدارية" /></>
               : <p className="text-sm text-amber-700">بانتظار موافقة المدير المباشر لمقدّم الطلب.</p>)}

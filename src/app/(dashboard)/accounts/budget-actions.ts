@@ -133,3 +133,21 @@ export async function recordRecurring(_prev: FormState, fd: FormData): Promise<F
   const { formatDate } = await import("@/lib/format");
   return { success: `${skip ? "تم تخطي الدورة" : "سُجّل المصروف"} — الموعد القادم ${formatDate(next)}${!skip && Math.abs(amount - Number(r.amount)) >= 0.005 && Number(r.vatAmount) > 0 ? "\nتغيّر المبلغ فلم تُنسخ ضريبة المدخلات — أضفها من صفحة المصروف إن وُجدت فاتورة ضريبية" : ""}` };
 }
+
+// موازنة المشتريات الشهرية لكل قسم إداري
+export async function saveDeptBudgetAction(_prev: FormState, fd: FormData): Promise<FormState> {
+  await requireSection("accounts", "MANAGE");
+  const { saveDeptBudgets } = await import("@/lib/dept-budget");
+  const sections = new Map((await db.orgSection.findMany({ select: { id: true, name: true } })).map((s) => [s.id, s.name]));
+  const lines: { sectionId: string; monthly: number }[] = [];
+  for (const [k, v] of fd.entries()) {
+    if (!k.startsWith("d:") || typeof v !== "string") continue;
+    const id = k.slice(2), raw = v.replace(/[,\s]/g, "");
+    if (!raw || !sections.has(id)) continue;
+    if (!moneyRe.test(raw)) return { error: `موازنة «${sections.get(id)}» يجب أن تكون رقماً` };
+    if (Number(raw) > 0) lines.push({ sectionId: id, monthly: Number(raw) });
+  }
+  await saveDeptBudgets(lines);
+  revalidatePath("/accounts/expenses/budget");
+  return { success: lines.length ? `حُفظت موازنة مشتريات ${lines.length} قسم` : "أُزيلت موازنات الأقسام" };
+}

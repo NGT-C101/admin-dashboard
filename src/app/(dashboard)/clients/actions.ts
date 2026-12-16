@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { can, requireSection } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { notify } from "@/lib/notifications";
 import { type FormState, firstError, optionalDate, optionalInt, optionalText, tenDigits, uniqueError } from "@/lib/forms";
 
 // رقم الجوال (ممكن يكون مكتوب بمسافات)
@@ -75,26 +76,44 @@ const quickCompanySchema = z
   .object({ companyName: optionalText, companyCr: tenDigits("رقم السجل التجاري") })
   .refine((d) => !d.companyCr || d.companyName, { message: "يرجى إدخال اسم الشركة مع السجل التجاري" });
 
+const quickRepSchema = z
+  .object({ repName: optionalText, repRole: optionalText, repPhone: optionalText })
+  .refine((d) => !(d.repRole || d.repPhone) || d.repName, { message: "يرجى إدخال اسم المفوّض أو جهة الاتصال" });
+
 export async function createClient(_prev: FormState, formData: FormData): Promise<FormState> {
-  await requireSection("clients", "EDIT");
+  const user = await requireSection("clients", "EDIT");
   const raw = Object.fromEntries(formData);
   const parsed = clientSchema.safeParse(raw);
   if (!parsed.success) return { error: firstError(parsed.error) };
   const company = quickCompanySchema.safeParse(raw);
   if (!company.success) return { error: firstError(company.error) };
   const { companyName, companyCr } = company.data;
+  const rep = quickRepSchema.safeParse(raw);
+  if (!rep.success) return { error: firstError(rep.error) };
+  const next = String(raw.next ?? "profile");
+  if (next === "tx" && !companyName) return { error: "لفتح أول معاملة مباشرة يرجى إدخال اسم الشركة" };
 
-  let id: string;
+  let created: { id: string; companies: { id: string }[] };
   try {
-    id = (await db.client.create({
+    created = await db.client.create({
       data: {
         ...parsed.data,
         ...(companyName ? { companies: { create: { name: companyName, crNumber: companyCr } } } : {}),
+        ...(rep.data.repName ? { representatives: { create: { name: rep.data.repName, role: rep.data.repRole, phone: rep.data.repPhone, primary: true } } } : {}),
       },
-    })).id;
+      select: { id: true, companies: { select: { id: true } } },
+    });
   } catch (e) {
     return { error: uniqueError(e, { ...CLIENT_UNIQUE, ...COMPANY_UNIQUE }) ?? "حدث خطأ، يرجى المحاولة مرة أخرى" };
   }
+  const id = created.id;
+  // إبلاغ مدير الحساب المعيَّن ببدء استلام العميل
+  if (parsed.data.accountManagerId) {
+    await notify({ to: [parsed.data.accountManagerId], actorId: user.id, kind: "CLIENT", href: `/clients/directory/${id}`, title: `عميل جديد مسند إليك: ${parsed.data.name}`, body: "ابدأ قائمة استلام العميل من ملفه." });
+  }
+  const companyId = created.companies[0]?.id;
+  if (next === "tx" && companyId && can(user, "requests", "EDIT")) redirect(`/requests/all/new?clientId=${id}&companyId=${companyId}`);
+  if (next === "quote" && can(user, "requests", "EDIT")) redirect(`/requests/quotes/new?clientId=${id}${companyId ? `&companyId=${companyId}` : ""}`);
   redirect(`/clients/directory/${id}`);
 }
 

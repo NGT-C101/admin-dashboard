@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { can, requireSection, requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { deptBudgetAlert } from "@/lib/dept-budget";
 import { formatSAR } from "@/lib/format";
 import { type FormState, firstError, optionalMoney, optionalText } from "@/lib/forms";
 import { isValidSaudiIban, normalizeIban } from "@/lib/hr";
@@ -129,6 +130,7 @@ export async function approvalDecision(_prev: FormState, fd: FormData): Promise<
       to: (await sectionUsers(SECTION, "EDIT")).filter((id) => id !== p.requestedById), actorId: user.id, kind: "PURCHASE", href: path(p.id),
       title: `طلب الشراء ${purchaseNumber(p.number)} معتمد وجاهز للشراء`, body: p.title,
     });
+    await deptBudgetAlert(p.requestedById, user.id);
   }
   refresh(p.id);
   return { success: ok ? "تم اعتماد الطلب" : "تم رفض الطلب" };
@@ -224,6 +226,7 @@ export async function receivePurchase(_prev: FormState, fd: FormData): Promise<F
     to: [p.requestedById], actorId: user.id, kind: "PURCHASE", href: path(p.id),
     title: `تم شراء طلبك ${purchaseNumber(p.number)} واستلامه`, body: `${p.title} — من ${sup.name}`,
   });
+  await deptBudgetAlert(p.requestedById, user.id);
   refresh(p.id);
   return { success: assetRows.length ? `تم تسجيل الاستلام وإضافة ${assetRows.length} أصل لسجل الأصول` : "تم تسجيل الاستلام" };
 }

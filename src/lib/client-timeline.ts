@@ -7,6 +7,7 @@ import { db } from "./db";
 import { DEAL_STAGE_LABELS, dealCode } from "./deals";
 import { DOC_TYPE_LABELS } from "./documents";
 import { formatDate, formatSAR, txNumber } from "./format";
+import { letterNumber } from "./letters";
 import { quoteNumber } from "./quotes";
 import { surveyNumber } from "./surveys";
 import { visibleTxWhere } from "./transactions";
@@ -31,6 +32,11 @@ export async function clientTimeline(clientId: string, user: CurrentUser) {
     db.document.findMany({ where: { OR: [{ clientId }, { company: { clientId } }] }, orderBy: { createdAt: "desc" }, take: T, select: { id: true, type: true, title: true, createdAt: true, companyId: true, company: { select: { name: true } } } }),
     db.clientRepresentative.findMany({ where: { clientId }, select: { id: true, name: true, role: true, createdAt: true } }),
   ]);
+  // المراسلات الرسمية المرتبطة بالعميل أو بإحدى معاملاته
+  const letters = can(user, "admin-affairs") ? await db.letter.findMany({
+    where: { status: { not: "CANCELLED" }, OR: [{ clientId }, { transaction: { company: { clientId } } }] }, orderBy: { createdAt: "desc" }, take: T,
+    select: { id: true, direction: true, year: true, seq: true, subject: true, party: true, createdAt: true, receivedAt: true, approvedAt: true, transaction: { select: { number: true } } },
+  }) : [];
   const base = `/clients/directory/${clientId}`;
   const it = (id: string, kind: string, d: Date, title: string, o: Partial<ActivityItem> = {}): ActivityItem => ({ id, kind, title, date: d.toISOString(), dateText: formatDate(d), ...o });
   const items: ActivityItem[] = [
@@ -51,6 +57,9 @@ export async function clientTimeline(clientId: string, user: CurrentUser) {
     ...deals.map((d) => it(`d${d.id}`, "الصفقات", d.createdAt, `صفقة ${dealCode(d.number)} — ${d.title}`, { sub: [d.value ? formatSAR(d.value) : null, d.owner?.name].filter(Boolean).join(" · "), href: `/clients/pipeline/${d.id}`, tone: "gold" })),
     ...logs.map((l) => it(`dl${l.id}`, "الصفقات", l.at, `${DEAL_STAGE_LABELS[l.to]}: ${l.deal.title}`, { sub: l.to === "LOST" ? l.deal.lostReason ?? undefined : dealCode(l.deal.number), href: `/clients/pipeline/${l.deal.id}`, tone: l.to === "WON" ? "ok" : "bad" })),
     ...surveys.map((s) => it(`s${s.id}`, "الرضا", s.answeredAt!, `تقييم العميل ${s.overall ?? "—"} من 5`, { sub: surveyNumber(s.number), tone: (s.overall ?? 5) <= 2 ? "bad" : (s.overall ?? 0) >= 4 ? "ok" : "gold" })),
+    ...letters.map((l) => it(`lt${l.id}`, "المراسلات", l.receivedAt ?? l.approvedAt ?? l.createdAt, `${l.direction === "INCOMING" ? "خطاب وارد من" : "خطاب صادر إلى"} ${l.party}: ${l.subject}`, {
+      sub: [letterNumber(l), l.transaction ? txNumber(l.transaction.number) : null].filter(Boolean).join(" · ") || undefined, href: `/admin-affairs/correspondence/${l.id}`, tone: "muted",
+    })),
     ...docs.map((d) => it(`doc${d.id}`, "المستندات", d.createdAt, `${DOC_TYPE_LABELS[d.type]}${d.title ? ` — ${d.title}` : ""}`, { sub: d.company?.name, href: d.companyId ? `/clients/companies/${d.companyId}?tab=documents` : `${base}?tab=documents`, tone: "muted" })),
   ].sort((a, b) => b.date.localeCompare(a.date));
   return { items, kinds: [...new Set(items.map((i) => i.kind))] };

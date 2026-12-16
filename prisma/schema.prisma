@@ -435,6 +435,7 @@ model Transaction {
   fawziLogs       TxAiLog[]
   invoices        Invoice[]
   expenses        Expense[]
+  letters         Letter[]
   journeyStages   CompanyJourneyStage[]
   escalations     TxEscalation[]
 
@@ -1152,40 +1153,43 @@ enum LetterStatus {
 
 // الصادر والوارد
 model Letter {
-  id           String          @id @default(cuid())
-  direction    LetterDirection
-  year         Int? // سنة الترقيم
-  seq          Int? // الرقم داخل السنة (الصادر عند الاعتماد، الوارد عند التسجيل)
-  status       LetterStatus
-  subject      String
-  body         String? // نص الخطاب الصادر، أو ملخص الوارد
-  party        String // الصادر: الجهة الموجّه إليها — الوارد: الجهة المرسلة
-  partyRef     String? // رقم خطاب الجهة المرسلة (الوارد) أو رقم مرجعي
-  letterDate   DateTime?       @db.Date // تاريخ الخطاب: الصادر = تاريخ الاعتماد، الوارد = التاريخ المدوّن عليه
-  receivedAt   DateTime?       @db.Date // تاريخ استلام الوارد
-  hideLogo     Boolean         @default(false)
-  client       Client?         @relation(fields: [clientId], references: [id])
-  clientId     String?
-  createdBy    User            @relation("LetterCreator", fields: [createdById], references: [id])
-  createdById  String
-  reviewedBy   User?           @relation("LetterReviewer", fields: [reviewedById], references: [id])
-  reviewedById String?
-  reviewedAt   DateTime?
-  approvedBy   User?           @relation("LetterApprover", fields: [approvedById], references: [id])
-  approvedById String?
-  approvedAt   DateTime?
-  assignee     User?           @relation("LetterAssignee", fields: [assigneeId], references: [id])
-  assigneeId   String? // الوارد: الموظف المحال إليه
-  actionDone   Boolean         @default(false) // الوارد: تم الإجراء
-  verifyToken  String?         @unique // رمز صفحة التحقق العامة (QR)
-  documents    Document[]
-  events       LetterEvent[]
-  createdAt    DateTime        @default(now())
-  updatedAt    DateTime        @updatedAt
+  id            String          @id @default(cuid())
+  direction     LetterDirection
+  year          Int? // سنة الترقيم
+  seq           Int? // الرقم داخل السنة (الصادر عند الاعتماد، الوارد عند التسجيل)
+  status        LetterStatus
+  subject       String
+  body          String? // نص الخطاب الصادر، أو ملخص الوارد
+  party         String // الصادر: الجهة الموجّه إليها — الوارد: الجهة المرسلة
+  partyRef      String? // رقم خطاب الجهة المرسلة (الوارد) أو رقم مرجعي
+  letterDate    DateTime?       @db.Date // تاريخ الخطاب: الصادر = تاريخ الاعتماد، الوارد = التاريخ المدوّن عليه
+  receivedAt    DateTime?       @db.Date // تاريخ استلام الوارد
+  hideLogo      Boolean         @default(false)
+  client        Client?         @relation(fields: [clientId], references: [id])
+  clientId      String?
+  transaction   Transaction?    @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+  transactionId String? // المعاملة المرتبطة بالخطاب (صادر أو وارد)
+  createdBy     User            @relation("LetterCreator", fields: [createdById], references: [id])
+  createdById   String
+  reviewedBy    User?           @relation("LetterReviewer", fields: [reviewedById], references: [id])
+  reviewedById  String?
+  reviewedAt    DateTime?
+  approvedBy    User?           @relation("LetterApprover", fields: [approvedById], references: [id])
+  approvedById  String?
+  approvedAt    DateTime?
+  assignee      User?           @relation("LetterAssignee", fields: [assigneeId], references: [id])
+  assigneeId    String? // الوارد: الموظف المحال إليه
+  actionDone    Boolean         @default(false) // الوارد: تم الإجراء
+  verifyToken   String?         @unique // رمز صفحة التحقق العامة (QR)
+  documents     Document[]
+  events        LetterEvent[]
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
 
   @@unique([direction, year, seq])
   @@index([status])
   @@index([clientId])
+  @@index([transactionId])
 }
 
 // سجل الخطاب (إنشاء، إرسال للمراجعة، تصديق، إعادة، اعتماد، إحالة، إلغاء)

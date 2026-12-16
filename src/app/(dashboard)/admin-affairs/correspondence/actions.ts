@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { can, requireSection } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { txRefWhere } from "@/lib/tx-number";
 import { type FormState, firstError, optionalText } from "@/lib/forms";
 import { SECTION, canApprove, canEditLetter, canReview, letterNumber, nextSeq } from "@/lib/letters";
 import { approversOf, notify, sectionUsers } from "@/lib/notifications";
@@ -29,11 +30,25 @@ const outgoingSchema = z.object({
   hideLogo: z.string().optional().transform((v) => v === "on"),
 });
 
+// ربط الخطاب بمعاملة برقمها (NGT2026-00012 أو 12 أو TR-0042)، والعميل يُؤخذ منها إن لم يُحدَّد
+async function linkTx(fd: FormData, clientId: string | null): Promise<{ error: string } | { transactionId: string | null; clientId: string | null }> {
+  const raw = String(fd.get("txRef") ?? "").trim();
+  if (!raw) return { transactionId: null, clientId };
+  const where = txRefWhere(raw);
+  const tx = where ? await db.transaction.findFirst({ where, orderBy: { number: "desc" }, select: { id: true, company: { select: { clientId: true } } } }) : null;
+  if (!tx) return { error: `لم يُعثر على المعاملة «${raw}»` };
+  if (clientId && clientId !== tx.company.clientId) return { error: "المعاملة المختارة لا تخص العميل المرتبط بالخطاب" };
+  return { transactionId: tx.id, clientId: clientId ?? tx.company.clientId };
+}
+
 // إنشاء أو تعديل خطاب صادر (مسودة أو مُعاد للتعديل)
 export async function saveOutgoing(_prev: FormState, fd: FormData): Promise<FormState> {
   const user = await requireSection(SECTION, "EDIT");
   const parsed = outgoingSchema.safeParse(Object.fromEntries(fd));
   if (!parsed.success) return { error: firstError(parsed.error) };
+  const link = await linkTx(fd, parsed.data.clientId);
+  if ("error" in link) return link;
+  Object.assign(parsed.data, link);
   const id = String(fd.get("id") ?? "");
   if (id) {
     const l = await db.letter.findUnique({ where: { id } });
@@ -175,7 +190,9 @@ export async function registerIncoming(_prev: FormState, fd: FormData): Promise<
   const user = await requireSection(SECTION, "EDIT");
   const parsed = incomingSchema.safeParse(Object.fromEntries(fd));
   if (!parsed.success) return { error: firstError(parsed.error) };
-  const d = parsed.data;
+  const link = await linkTx(fd, parsed.data.clientId);
+  if ("error" in link) return link;
+  const d = { ...parsed.data, ...link };
   const receivedAt = d.receivedAt ?? riyadhToday();
   if (receivedAt > riyadhToday()) return { error: "لا يمكن أن يكون تاريخ الاستلام في المستقبل" };
   const year = Number(dateKey(receivedAt).slice(0, 4));

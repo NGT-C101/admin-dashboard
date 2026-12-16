@@ -15,6 +15,7 @@ import FilePicker from "@/components/ui/FilePicker";
 import StageBadge from "@/components/ui/StageBadge";
 import TxPassport from "@/components/tx/TxPassport";
 import TxVaultCard from "@/components/tx/TxVaultCard";
+import TxLettersCard from "@/components/tx/TxLettersCard";
 import TxTabs, { type TxTabKey } from "@/components/tx/TxTabs";
 import EscalationCard from "@/components/tx/EscalationCard";
 import PathStepper from "@/components/tx/PathStepper";
@@ -274,6 +275,7 @@ export default async function TransactionPage({ params, searchParams }: { params
           {open && <WaitingCard txId={tx.id} since={tx.waitingSince} reason={tx.waitingReason} pausedDays={tx.pausedDays} canEdit={edit}
             whatsapp={tx.waitingSince ? waitingWhatsapp(tx.company.client.phone, { clientName: tx.company.client.name, title: tx.title, txNo: txNumber(tx.number), reason: tx.waitingReason }) : null} />}
           <InsightCard risk={risk} exp={exp} due={tx.dueDate} open={open} />
+          {can(user, "admin-affairs") && <TxLettersCard txId={tx.id} canCreate={can(user, "admin-affairs", "EDIT")} />}
           {can(user, "clients", "MANAGE") && <TxVaultCard clientId={tx.company.client.id} companyId={tx.company.id} gov={entityGov(tx.govEntity?.name)} />}
           {(await fawziOn()) && !tx.confidential && (
             <TxAssistant txId={tx.id} canReply={canComment} slow={isOverdue(tx) || (open && !!stuck)}

@@ -5,6 +5,7 @@ import { ExternalLink, Printer } from "lucide-react";
 import DocumentsSection from "@/components/DocumentsSection";
 import FawziIncomingCard from "@/components/FawziIncomingCard";
 import LetterFields from "@/components/LetterForm";
+import { txNumber } from "@/lib/format";
 import ActionForm from "@/components/ui/ActionForm";
 import Collapsible from "@/components/ui/Collapsible";
 import PageHeader from "@/components/ui/PageHeader";
@@ -35,6 +36,7 @@ export default async function LetterPage({ params }: { params: Promise<{ id: str
     where: { id },
     include: {
       client: { select: { id: true, name: true } },
+      transaction: { select: { id: true, number: true, title: true } },
       createdBy: { select: { name: true } }, reviewedBy: { select: { name: true } }, approvedBy: { select: { name: true } },
       assignee: { select: { id: true, name: true } },
       documents: { orderBy: { createdAt: "asc" }, include: { uploadedBy: { select: { name: true } } } },
@@ -63,6 +65,7 @@ export default async function LetterPage({ params }: { params: Promise<{ id: str
     [out ? "رقم مرجعي" : "رقم خطابهم", l.partyRef],
     ...(!out ? [["تاريخ خطابهم", formatDate(l.letterDate)] as [string, React.ReactNode]] : []),
     ["العميل", l.client && <Link key="c" href={`/clients/directory/${l.client.id}`} className="link">{l.client.name}</Link>],
+    ["المعاملة", l.transaction && <Link key="t" href={`/requests/all/${l.transaction.id}`} className="link">{txNumber(l.transaction.number)} — {l.transaction.title}</Link>],
     [out ? "الكاتب" : "سجّله", l.createdBy.name],
     ...(out ? [
       ["المراجعة", l.reviewedBy ? `${l.reviewedBy.name} — ${formatDateTime(l.reviewedAt!)}` : "—"] as [string, React.ReactNode],
@@ -95,7 +98,7 @@ export default async function LetterPage({ params }: { params: Promise<{ id: str
             <Collapsible label="تعديل الخطاب" defaultOpen={l.status === "RETURNED"}>
               <ActionForm action={saveOutgoing} submitLabel="حفظ التعديلات" resetOnSuccess={false}>
                 <input type="hidden" name="id" value={l.id} />
-                <LetterFields templates={templates} clients={clients} letter={l} fawzi={await fawziOn()} />
+                <LetterFields templates={templates} clients={clients} letter={{ ...l, txRef: l.transaction ? txNumber(l.transaction.number) : "" }} fawzi={await fawziOn()} />
               </ActionForm>
             </Collapsible>
           )}

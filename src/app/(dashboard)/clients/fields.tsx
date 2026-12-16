@@ -88,6 +88,17 @@ export function ClientFields({ client, users, clients = [], tagOptions = [] }: {
           <Field label="رقم السجل التجاري">
             <input name="companyCr" inputMode="numeric" maxLength={10} dir="ltr" className="input" />
           </Field>
+          <SectionTitle hint="اختياري — يُسجَّل جهة الاتصال الرئيسية">المفوّض أو جهة الاتصال</SectionTitle>
+          <Field label="الاسم"><input name="repName" className="input" /></Field>
+          <Field label="الصفة"><input name="repRole" className="input" placeholder="مفوّض، مدير، محاسب…" /></Field>
+          <Field label="الجوال"><input name="repPhone" inputMode="tel" dir="ltr" className="input" /></Field>
+          <SectionTitle hint="رحلة العميل الجديد في مسار واحد">بعد الحفظ</SectionTitle>
+          <fieldset className="flex flex-wrap gap-x-5 gap-y-2 text-sm sm:col-span-2 lg:col-span-3">
+            <legend className="sr-only">الخطوة التالية بعد حفظ العميل</legend>
+            <label className="flex items-center gap-2"><input type="radio" name="next" value="profile" defaultChecked className="size-4 accent-brand-600" />فتح ملف العميل وقائمة الاستلام</label>
+            <label className="flex items-center gap-2"><input type="radio" name="next" value="tx" className="size-4 accent-brand-600" />فتح أول معاملة للشركة مباشرة</label>
+            <label className="flex items-center gap-2"><input type="radio" name="next" value="quote" className="size-4 accent-brand-600" />إعداد عرض سعر</label>
+          </fieldset>
         </>
       )}
       <Field label="ملاحظات" wide>

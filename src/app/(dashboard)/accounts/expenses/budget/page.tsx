@@ -9,7 +9,8 @@ import { EXPENSE_CATEGORIES } from "@/lib/expenses";
 import { formatSAR } from "@/lib/format";
 import { addMonths } from "@/lib/installments";
 import { monthLabel, riyadhToday } from "@/lib/time";
-import { saveBudgetAction } from "../../budget-actions";
+import { saveBudgetAction, saveDeptBudgetAction } from "../../budget-actions";
+import { deptBudgetReport } from "@/lib/dept-budget";
 
 export const dynamic = "force-dynamic";
 
@@ -25,9 +26,10 @@ export default async function BudgetPage({ searchParams }: { searchParams: Promi
   const start = ytd ? new Date(Date.UTC(mStart.getUTCFullYear(), 0, 1)) : mStart;
   const end = addMonths(mStart, 1);
   const monthsCount = ytd ? mStart.getUTCMonth() + 1 : 1;
-  const [rows, lines, usedCats] = await Promise.all([
+  const [rows, lines, usedCats, depts] = await Promise.all([
     budgetReport(start, end, monthsCount), getBudgets(),
     db.expense.findMany({ distinct: ["category"], select: { category: true } }),
+    deptBudgetReport(mStart),
   ]);
   const manage = can(user, "accounts", "MANAGE");
   const totB = rows.reduce((s, r) => s + r.budget, 0), totA = rows.reduce((s, r) => s + r.actual, 0);
@@ -84,6 +86,54 @@ export default async function BudgetPage({ searchParams }: { searchParams: Promi
           </tbody>
         </table>
       </div>
+
+      <section className="space-y-3" aria-labelledby="dept-b-h">
+        <h2 id="dept-b-h" className="text-lg font-semibold">موازنة المشتريات لكل قسم — {monthLabel(month)}</h2>
+        <p className="text-sm text-navy-100">المصروف = طلبات الشراء المستلمة في الشهر، والملتزم به = الطلبات المعتمدة التي لم تُشترَ بعد (بالسعر التقديري). يظهر للمدير المباشر وللشؤون الإدارية في صفحة الطلب قبل اعتماده.</p>
+        <div className="card overflow-x-auto p-0">
+          <table className="table min-w-[720px]">
+            <thead><tr><th>القسم</th><th>الموازنة</th><th>المصروف</th><th>الملتزم به</th><th className="w-1/3">الاستهلاك</th></tr></thead>
+            <tbody>
+              {depts.map((d) => {
+                const pct = d.pct ?? 0, tone = pct > 100 ? "bg-rose-500" : pct >= 80 ? "bg-amber-500" : "bg-emerald-500";
+                return (
+                  <tr key={d.id}>
+                    <td>{d.name}</td>
+                    <td className="whitespace-nowrap">{d.budget ? formatSAR(d.budget) : <span className="text-neutral-400">—</span>}</td>
+                    <td className="whitespace-nowrap font-semibold">{formatSAR(d.spent)}</td>
+                    <td className="whitespace-nowrap">{d.committed ? formatSAR(d.committed) : "—"}</td>
+                    <td>
+                      {d.pct === null ? <span className="text-xs text-neutral-400">بلا موازنة</span> : (
+                        <div className="flex items-center gap-2">
+                          <div className="h-2 flex-1 overflow-hidden rounded-full bg-neutral-200" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={d.name}>
+                            <div className={`h-full ${tone}`} style={{ width: `${Math.min(100, pct)}%` }} />
+                          </div>
+                          <span className={`w-12 text-xs tabular-nums ${pct > 100 ? "font-bold text-rose-700" : ""}`}>{pct}%</span>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        {manage && (
+          <Collapsible label="تحديد موازنة المشتريات الشهرية لكل قسم">
+            <ActionForm action={saveDeptBudgetAction} submitLabel="حفظ موازنات الأقسام" resetOnSuccess={false}>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {depts.map((d) => (
+                  <label key={d.id} className="block text-sm">
+                    <span className="mb-1 block text-neutral-600">{d.name}</span>
+                    <input name={`d:${d.id}`} inputMode="decimal" dir="ltr" className="input" defaultValue={d.budget || ""} placeholder="بلا موازنة" />
+                  </label>
+                ))}
+              </div>
+              <p className="text-xs text-neutral-500">المبالغ شهرية شاملة الضريبة. يصل تنبيه لمديري الحسابات ولمدير القسم عند بلوغ 80% وعند التجاوز.</p>
+            </ActionForm>
+          </Collapsible>
+        )}
+      </section>
 
       {manage && (
         <Collapsible label="تحديد الموازنة الشهرية لكل فئة">

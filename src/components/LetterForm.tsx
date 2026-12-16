@@ -8,14 +8,16 @@ import { Field, FieldGrid } from "@/components/ui/Field";
 import { FAWZI_NAME } from "@/lib/fawzi-labels";
 
 type Tpl = { id: string; name: string; subject: string | null; body: string };
-type Letter = { subject: string; party: string; partyRef: string | null; body: string | null; clientId: string | null; hideLogo: boolean };
+type Letter = { subject: string; party: string; partyRef: string | null; body: string | null; clientId: string | null; hideLogo: boolean; txRef?: string };
 
-export default function LetterFields({ templates, clients, letter, fawzi }: {
+export default function LetterFields({ templates, clients, letter: saved, prefill, fawzi }: {
   templates: Tpl[];
   clients: { id: string; name: string }[];
   letter?: Letter;
+  prefill?: Letter; // خطاب جديد من صفحة معاملة
   fawzi?: boolean; // المساعد الذكي مفعّل
 }) {
+  const letter = saved ?? prefill;
   const [subject, setSubject] = useState(letter?.subject ?? "");
   const [body, setBody] = useState(letter?.body ?? "");
   const partyRef = useRef<HTMLInputElement>(null);
@@ -40,7 +42,7 @@ export default function LetterFields({ templates, clients, letter, fawzi }: {
 
   return (
     <FieldGrid>
-      {!letter && templates.length > 0 && (
+      {!saved && templates.length > 0 && (
         <Field label="قالب جاهز (اختياري)" wide>
           <select
             defaultValue=""
@@ -67,6 +69,7 @@ export default function LetterFields({ templates, clients, letter, fawzi }: {
       <Field label="رقم مرجعي (اختياري)">
         <input name="partyRef" defaultValue={letter?.partyRef ?? ""} placeholder="مثال: رقم خطابهم الذي نرد عليه" className="input" />
       </Field>
+      <TxRefField defaultValue={letter?.txRef} />
       <Field label="العميل المرتبط (اختياري)">
         <select ref={clientRef} name="clientId" defaultValue={letter?.clientId ?? ""} className="input">
           <option value="">— لا يوجد —</option>
@@ -108,5 +111,14 @@ export default function LetterFields({ templates, clients, letter, fawzi }: {
         طباعة الخطاب دون شعار المنشأة (للطباعة على ورق رسمي مطبوع مسبقاً)
       </label>
     </FieldGrid>
+  );
+}
+
+// رقم المعاملة المرتبطة بالخطاب: يربط الخطاب بسجل المعاملة والسجل الزمني للعميل
+export function TxRefField({ defaultValue }: { defaultValue?: string }) {
+  return (
+    <Field label="رقم المعاملة المرتبطة (اختياري)">
+      <input name="txRef" defaultValue={defaultValue ?? ""} dir="ltr" placeholder="NGT2026-00012" className="input" />
+    </Field>
   );
 }
