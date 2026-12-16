@@ -59,7 +59,38 @@ export default async function LeavesPage({ searchParams }: { searchParams: Promi
 
   async function Pending() {
     const rows = await db.leaveRequest.findMany({ where: pendingForWhere(user), include: REQUEST_INCLUDE, orderBy: { startDate: "asc" } });
-    return rows.length === 0 ? <div className="card p-10 text-center text-neutral-500">لا توجد طلبات بانتظار موافقتك ✅</div> : <RequestsTable rows={rows} user={user} />;
+    if (rows.length === 0) return <div className="card p-10 text-center text-neutral-500">لا توجد طلبات بانتظار موافقتك ✅</div>;
+    // أثر الإجازة على المعاملات: عدد معاملات الموظف الجارية ومن سيستلمها يوم بدء الإجازة
+    const leaveEmpIds = [...new Set(rows.filter((r) => r.kind === "LEAVE").map((r) => r.employeeId))];
+    const impact = leaveEmpIds.length ? await db.employee.findMany({
+      where: { id: { in: leaveEmpIds }, userId: { not: null } },
+      select: { id: true, fullName: true, user: { select: { txBackup: { select: { name: true, active: true } }, _count: { select: { assignedTransactions: { where: { stage: { kind: "OPEN" } } } } } } } },
+    }) : [];
+    const withTx = impact.filter((e) => (e.user?._count.assignedTransactions ?? 0) > 0);
+    return (
+      <div className="space-y-4">
+        {withTx.length > 0 && (
+          <section className="card space-y-2 p-4" aria-labelledby="leave-tx-h">
+            <h2 id="leave-tx-h" className="text-sm font-semibold">أثر الإجازات المطلوبة على المعاملات</h2>
+            <ul className="space-y-1 text-sm">
+              {withTx.map((e) => {
+                const b = e.user!.txBackup, n = e.user!._count.assignedTransactions;
+                return (
+                  <li key={e.id} className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium">{e.fullName}</span>
+                    <span className="text-neutral-500">— {n === 1 ? "معاملة جارية واحدة" : n === 2 ? "معاملتان جاريتان" : n <= 10 ? `${n} معاملات جارية` : `${n} معاملة جارية`}</span>
+                    {b?.active
+                      ? <span className="text-emerald-700">تُحوَّل تلقائياً إلى {b.name} يوم بدء الإجازة وتعود بعدها</span>
+                      : <span className="text-rose-700">لا يوجد بديل معتمد: ستبقى معه أثناء الإجازة{can(user, "requests", "MANAGE") && <> — <Link href="/requests/backups" className="link">تحديد بديل</Link></>}</span>}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
+        <RequestsTable rows={rows} user={user} />
+      </div>
+    );
   }
 
   async function All() {

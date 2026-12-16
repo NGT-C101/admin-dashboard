@@ -8,7 +8,9 @@ import { can, requireSection, requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { type FormState, firstError, optionalText } from "@/lib/forms";
 import { totalWage } from "@/lib/hr";
-import { DEFAULT_TASKS, HR_STATUS_LABELS, HR_TYPE_LABELS, hrNumber } from "@/lib/hr-requests";
+import { DEFAULT_TASKS, HR_STATUS_LABELS, HR_TYPE_LABELS, LETTER_TYPES, hrNumber } from "@/lib/hr-requests";
+import { letterNumber, nextSeq } from "@/lib/letters";
+import { dateKey, riyadhToday } from "@/lib/time";
 import { notify, sectionUsers } from "@/lib/notifications";
 import { deleteStoredFile, detectType, saveFile } from "@/lib/storage";
 
@@ -102,7 +104,7 @@ export async function handleHrRequest(_prev: FormState, fd: FormData): Promise<F
   const user = await requireSection("employees", "EDIT");
   const r = await db.hrRequest.findUnique({
     where: { id: String(fd.get("id")) },
-    include: { employee: { select: { userId: true, basicSalary: true, housingAllowance: true, transportAllowance: true, otherAllowances: true } } },
+    include: { employee: { select: { userId: true, fullName: true, basicSalary: true, housingAllowance: true, transportAllowance: true, otherAllowances: true } } },
   });
   if (!r || ["COMPLETED", "REJECTED", "CANCELLED"].includes(r.status)) return { error: "الطلب غير متاح" };
   const status = String(fd.get("status"));
@@ -117,6 +119,8 @@ export async function handleHrRequest(_prev: FormState, fd: FormData): Promise<F
     where: { id: r.id },
     data: { status: s, note, handledById: user.id, handledAt: new Date(), ...(s === "COMPLETED" ? { issuedAt: new Date() } : {}) },
   });
+  // خطاب تعريف أو خبرة: يُقيَّد في سجل الصادر برقم ورمز تحقق (QR) دون نصه، لاحتوائه على بيانات شخصية
+  if (s === "COMPLETED" && LETTER_TYPES.includes(r.type) && !r.letterId) await registerHrLetter(r.id, `${HR_TYPE_LABELS[r.type]} — ${r.employee.fullName}`, r.addressee, hrNumber(r.number), user.id);
   await notify({
     to: [r.employee.userId, r.createdById], actorId: user.id, kind: "HR", href: "/me",
     title: `طلبك ${hrNumber(r.number)} (${HR_TYPE_LABELS[r.type]}): ${HR_STATUS_LABELS[s]}`, body: note,
@@ -164,4 +168,28 @@ export async function deleteTask(fd: FormData) {
   if (!t) return;
   await db.employeeTask.delete({ where: { id: t.id } });
   revalidatePath(profile(t.employeeId));
+}
+
+async function registerHrLetter(hrRequestId: string, subject: string, addressee: string | null, ref: string, userId: string) {
+  const today = riyadhToday();
+  const year = Number(dateKey(today).slice(0, 4));
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      await db.$transaction(async (tx) => {
+        const seq = await nextSeq(tx, "OUTGOING", year);
+        const l = await tx.letter.create({
+          data: {
+            direction: "OUTGOING", status: "APPROVED", year, seq, subject, party: addressee || "إلى من يهمه الأمر", partyRef: ref,
+            body: `خطاب موارد بشرية صادر من طلب ${ref}. نصه محفوظ لدى الموارد البشرية ولا يُعرض هنا لاحتوائه على بيانات شخصية.`,
+            letterDate: today, createdById: userId, approvedById: userId, approvedAt: new Date(), verifyToken: randomBytes(16).toString("hex"),
+            events: { create: { userId, note: `قُيّد تلقائياً عند إصدار ${ref} برقم صادر ${letterNumber({ direction: "OUTGOING", year, seq })}` } },
+          },
+        });
+        await tx.hrRequest.update({ where: { id: hrRequestId }, data: { letterId: l.id } });
+      });
+      return;
+    } catch (e) {
+      if (attempt === 2) console.error("registerHrLetter failed", e);
+    }
+  }
 }

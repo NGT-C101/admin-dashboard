@@ -1187,6 +1187,7 @@ model Letter {
   verifyToken   String?         @unique // رمز صفحة التحقق العامة (QR)
   documents     Document[]
   events        LetterEvent[]
+  hrRequest     HrRequest? // خطاب موارد بشرية (تعريف، خبرة): نصه لا يُحفظ هنا لاحتوائه على بيانات شخصية
   createdAt     DateTime        @default(now())
   updatedAt     DateTime        @updatedAt
 
@@ -1634,6 +1635,8 @@ model HrRequest {
   handledAt    DateTime?
   note         String? // رد الموارد البشرية
   issuedAt     DateTime? // تاريخ إصدار الخطاب
+  letter       Letter?         @relation(fields: [letterId], references: [id], onDelete: SetNull)
+  letterId     String?         @unique // قيد الخطاب في سجل الصادر (رقم صادر ورمز تحقق)
   createdAt    DateTime        @default(now())
 
   @@index([employeeId])

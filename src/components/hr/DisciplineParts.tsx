@@ -46,19 +46,19 @@ export function ViolationRow({ v, showEmployee = true }: { v: Row; showEmployee?
 
 type TypeOpt = { id: string; name: string; category: ViolationCategory };
 
-export function ReportViolationForm({ employees, types }: { employees: { id: string; fullName: string }[]; types: TypeOpt[] }) {
+export function ReportViolationForm({ employees, types, prefill }: { employees: { id: string; fullName: string }[]; types: TypeOpt[]; prefill?: { employeeId: string; typeId: string | null; occurredAt: string; description: string } }) {
   const today = dateKey(riyadhToday());
   return (
     <ActionForm action={reportViolation} submitLabel="تسجيل المخالفة وإبلاغ الموظف">
       <FieldGrid>
         <Field label="الموظف *">
-          <select name="employeeId" required defaultValue="" className="input">
+          <select name="employeeId" required defaultValue={prefill?.employeeId ?? ""} className="input">
             <option value="" disabled>اختر الموظف</option>
             {employees.map((e) => <option key={e.id} value={e.id}>{e.fullName}</option>)}
           </select>
         </Field>
         <Field label="المخالفة (من اللائحة) *" wide>
-          <select name="typeId" required defaultValue="" className="input">
+          <select name="typeId" required defaultValue={prefill?.typeId ?? ""} className="input">
             <option value="" disabled>اختر المخالفة</option>
             {(Object.keys(CATEGORY_LABELS) as ViolationCategory[]).map((c) => (
               <optgroup key={c} label={CATEGORY_LABELS[c]}>
@@ -67,9 +67,9 @@ export function ReportViolationForm({ employees, types }: { employees: { id: str
             ))}
           </select>
         </Field>
-        <div className="space-y-1"><span className="text-sm text-neutral-600">تاريخ وقوع المخالفة *</span><DateField name="occurredAt" defaultValue={today} required ariaLabel="تاريخ وقوع المخالفة" /></div>
+        <div className="space-y-1"><span className="text-sm text-neutral-600">تاريخ وقوع المخالفة *</span><DateField name="occurredAt" defaultValue={prefill?.occurredAt ?? today} required ariaLabel="تاريخ وقوع المخالفة" /></div>
         <div className="space-y-1"><span className="text-sm text-neutral-600">تاريخ اكتشافها *</span><DateField name="discoveredAt" defaultValue={today} required ariaLabel="تاريخ اكتشاف المخالفة" /></div>
-        <Field label="وصف المخالفة *" wide><textarea name="description" required rows={3} maxLength={2000} placeholder="ماذا حدث؟ متى وأين؟ ومن شهد ذلك؟" className="input" /></Field>
+        <Field label="وصف المخالفة *" wide><textarea name="description" required rows={3} maxLength={2000} defaultValue={prefill?.description} placeholder="ماذا حدث؟ متى وأين؟ ومن شهد ذلك؟" className="input" /></Field>
       </FieldGrid>
       <p className="text-xs text-neutral-500">
         يصل الموظف إشعار بالمخالفة ويكتب إفادته خلال 3 أيام عمل، ثم تبتّ الموارد البشرية في الجزاء. لا يجوز التبليغ عن مخالفة مضى على اكتشافها أكثر من 30 يوماً.

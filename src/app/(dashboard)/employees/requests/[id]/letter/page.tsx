@@ -9,6 +9,7 @@ import { db } from "@/lib/db";
 import { formatDate, formatHijri, formatSAR } from "@/lib/format";
 import { serviceText, totalWage } from "@/lib/hr";
 import { LETTER_TYPES, hrNumber } from "@/lib/hr-requests";
+import { letterNumber, qrSvg, verifyUrl } from "@/lib/letters";
 
 export const metadata = { title: "خطاب الموارد البشرية" };
 
@@ -17,7 +18,7 @@ export default async function HrLetterPage({ params }: { params: Promise<{ id: s
   const user = await requireUser();
   const { id } = await params;
   const [r, p] = await Promise.all([
-    db.hrRequest.findUnique({ where: { id }, include: { employee: true, handledBy: { select: { name: true } } } }),
+    db.hrRequest.findUnique({ where: { id }, include: { employee: true, handledBy: { select: { name: true } }, letter: { select: { direction: true, year: true, seq: true, verifyToken: true } } } }),
     getCompanyProfile(),
   ]);
   if (!r || !LETTER_TYPES.includes(r.type) || r.status !== "COMPLETED") notFound();
@@ -35,6 +36,9 @@ export default async function HrLetterPage({ params }: { params: Promise<{ id: s
   const who = `${g("السيد", "السيدة")}/ ${e.fullName}${idLine ? `، ${idLine}` : ""}`;
   const left = e.status === "TERMINATED";
   const allowances = totalWage(e) - Number(e.basicSalary ?? 0);
+  // رقم الصادر ورمز التحقق (للخطابات المقيّدة في سجل الصادر)
+  const outNo = r.letter ? letterNumber(r.letter) : null;
+  const qr = r.letter?.verifyToken ? await qrSvg(await verifyUrl(r.letter.verifyToken)) : null;
 
   const body = r.type === "EXPERIENCE_CERT"
     ? `تشهد ${company} بأن ${who}، ${left ? g("عمل", "عملت") : g("يعمل", "تعمل")} لدينا بمسمى «${e.jobTitle}» خلال الفترة من ${formatDate(e.hireDate)} ${e.terminationDate ? `إلى ${formatDate(e.terminationDate)}` : "حتى تاريخه"}، بمدة خدمة ${serviceText(e.hireDate, e.terminationDate ?? undefined)}، وقد ${g("كان", "كانت")} خلال فترة ${g("عمله", "عملها")} مثالاً للجد والالتزام وحسن السيرة والسلوك.`
@@ -59,7 +63,7 @@ export default async function HrLetterPage({ params }: { params: Promise<{ id: s
           <Image src={BRAND.logoOnLight} alt={BRAND.short} width={140} height={78} className="h-auto w-28" />
         </header>
         <div className="mt-4 flex justify-between text-sm">
-          <span>الرقم: <b dir="ltr">{hrNumber(r.number)}</b></span>
+          <span>الرقم: <b dir="ltr">{outNo ?? hrNumber(r.number)}</b>{outNo && <span className="text-xs text-neutral-500"> (الطلب {hrNumber(r.number)})</span>}</span>
           <span>التاريخ: {formatDate(issued)} م — الموافق {formatHijri(issued)}</span>
         </div>
         <h1 className="mt-10 text-center text-2xl font-extrabold text-navy-900 underline decoration-gold-500 decoration-2 underline-offset-8">{title}</h1>
@@ -72,6 +76,12 @@ export default async function HrLetterPage({ params }: { params: Promise<{ id: s
           <div className="space-y-6"><p className="font-bold text-navy-800">الموارد البشرية</p><p>التوقيع: ..............................</p></div>
           <div className="space-y-6"><p className="font-bold text-navy-800">الختم</p></div>
         </div>
+        {qr && (
+          <div className="mt-8 flex items-center gap-3 text-xs text-neutral-500">
+            <div className="size-20 shrink-0" dangerouslySetInnerHTML={{ __html: qr }} />
+            <p>للتحقق من صحة هذا الخطاب امسح الرمز، أو راجع الشركة برقم الصادر {outNo}.</p>
+          </div>
+        )}
         <footer className="mt-auto flex justify-between border-t border-neutral-200 pt-3 text-xs text-neutral-500">
           <span>{company} — {BRAND.slogan}</span>
           <span>{[p.phone, p.email].filter(Boolean).join(" · ")}</span>
