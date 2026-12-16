@@ -5,6 +5,7 @@ import AutoSelect from "@/components/pr/AutoSelect";
 import CheckList from "@/components/pr/CheckList";
 import { EventForm, GuestForm, ResultForm, TaskForm } from "@/components/pr/EventForms";
 import PrFiles from "@/components/pr/PrFiles";
+import DealSourceImpact from "@/components/pr/DealSourceImpact";
 import ActionForm from "@/components/ui/ActionForm";
 import Badge from "@/components/ui/Badge";
 import Collapsible from "@/components/ui/Collapsible";
@@ -151,6 +152,9 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
                           </td>
                           <td className="p-2">
                             <div className="flex items-center justify-end gap-3 text-xs">
+                              {!g.client && (g.status === "ATTENDED" || g.status === "CONFIRMED") && can(user, "clients", "EDIT") && (
+                                <Link href={`/clients/pipeline/new?${new URLSearchParams({ eventId: e.id, guestId: g.id, name: g.organization || g.name, ...(g.phone ? { phone: g.phone } : {}), title: `فرصة من فعالية «${e.title}»`, source: "فعالية", notes: [g.name, g.title].filter(Boolean).join(" — ") })}`} className="link whitespace-nowrap">تحويل لعميل محتمل</Link>
+                              )}
                               {wa && edit && <a href={wa} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-emerald-700 hover:underline"><MessageCircle size={14} /> دعوة واتساب</a>}
                               {edit && <ConfirmForm action={deleteGuest} fields={{ id: g.id }} confirm={`حذف ${g.name} من الضيوف؟`} label="حذف" className="text-rose-600 hover:underline" />}
                             </div>
@@ -175,6 +179,9 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
               </div>
             )}
           </section>
+
+          <DealSourceImpact by={{ eventId: e.id }} cost={e.actualCost != null ? Number(e.actualCost) : e.budget != null ? Number(e.budget) : null} canSee={can(user, "clients")}
+            newHref={can(user, "clients", "EDIT") ? `/clients/pipeline/new?${new URLSearchParams({ eventId: e.id, source: "فعالية" })}` : null} />
 
           {/* النتائج */}
           {(e.status === "DONE" || (v === "AWAITING" || v === "RUNNING")) && (

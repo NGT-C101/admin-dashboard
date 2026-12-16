@@ -7,7 +7,7 @@ import FilePicker from "@/components/ui/FilePicker";
 import { saveMention } from "@/app/(dashboard)/pr/media-actions";
 import { MENTION_KIND_LABELS, SENTIMENT_LABELS, dayInput, enumKeys } from "@/lib/pr";
 
-export default function MentionForm({ m, orgs }: { m?: PrMention; orgs: { id: string; name: string }[] }) {
+export default function MentionForm({ m, orgs, clients = [] }: { m?: PrMention; orgs: { id: string; name: string }[]; clients?: { id: string; name: string }[] }) {
   return (
     <ActionForm action={saveMention} submitLabel={m ? "حفظ التعديلات" : "إضافة التغطية"} resetOnSuccess={!m}>
       {m && <input type="hidden" name="id" value={m.id} />}
@@ -32,6 +32,14 @@ export default function MentionForm({ m, orgs }: { m?: PrMention; orgs: { id: st
             {orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
           </select>
         </Field>
+        {clients.length > 0 && (
+          <Field label="عميل مذكور في التغطية (اختياري)">
+            <select name="clientId" defaultValue={m?.clientId ?? ""} className="input">
+              <option value="">—</option>
+              {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </Field>
+        )}
         <Field label="الرابط" wide><input name="url" dir="ltr" defaultValue={m?.url ?? ""} className="input" placeholder="https://…" /></Field>
         <Field label="ملاحظات" wide><textarea name="notes" rows={2} defaultValue={m?.notes ?? ""} className="input" placeholder="ملخص التغطية، أو الإجراء المطلوب إن كانت سلبية" /></Field>
       </FieldGrid>

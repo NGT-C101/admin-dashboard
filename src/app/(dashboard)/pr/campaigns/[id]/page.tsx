@@ -15,6 +15,7 @@ import {
 } from "@/lib/pr";
 import { riyadhToday } from "@/lib/time";
 import { cancelCampaign, deleteCampaign } from "../../campaign-actions";
+import DealSourceImpact from "@/components/pr/DealSourceImpact";
 
 export const metadata = { title: "حملة" };
 const fmt = (n: number) => n.toLocaleString("en-US");
@@ -118,6 +119,9 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
           {edit && (v === "AWAITING" ? <CampaignResultForm c={c} /> : <Collapsible label={c.status === "DONE" ? "تعديل النتائج" : "تسجيل النتائج وإغلاق الحملة مبكراً"}><CampaignResultForm c={c} /></Collapsible>)}
         </section>
       )}
+
+      <DealSourceImpact by={{ campaignId: c.id }} cost={c.spent != null ? Number(c.spent) : c.budget != null ? Number(c.budget) : null} canSee={can(user, "clients")}
+        newHref={can(user, "clients", "EDIT") ? `/clients/pipeline/new?${new URLSearchParams({ campaignId: c.id, source: "حملة تسويقية" })}` : null} />
 
       <div className="flex flex-wrap gap-4">
         {edit && c.status !== "DONE" && (

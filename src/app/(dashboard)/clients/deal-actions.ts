@@ -22,6 +22,8 @@ const fields = {
   nextStep: text(200),
   nextStepAt: optDate,
   notes: text(2000),
+  campaignId: optId,
+  eventId: optId,
 };
 const createSchema = z.object({
   ...fields,
@@ -29,6 +31,7 @@ const createSchema = z.object({
   newClientName: text(150),
   newClientPhone: text(30),
   opportunityKey: text(120),
+  guestId: optId,
 });
 
 const back = (id?: string, clientId?: string) => {
@@ -42,7 +45,7 @@ export async function createDeal(_prev: FormState, fd: FormData): Promise<FormSt
   const user = await requireSection("clients", "EDIT");
   const p = createSchema.safeParse(Object.fromEntries(fd));
   if (!p.success) return { error: firstError(p.error) };
-  const { clientId, newClientName, newClientPhone, opportunityKey, ...d } = p.data;
+  const { clientId, newClientName, newClientPhone, opportunityKey, guestId, ...d } = p.data;
   let cid = clientId;
   if (!cid) {
     if (!newClientName || newClientName.length < 2) return { error: "يرجى اختيار العميل أو كتابة اسم العميل المحتمل" };
@@ -55,6 +58,10 @@ export async function createDeal(_prev: FormState, fd: FormData): Promise<FormSt
   if (deal.ownerId && deal.ownerId !== user.id) {
     await notify({ to: [deal.ownerId], actorId: user.id, kind: "CLIENT", href: `/clients/pipeline/${deal.id}`, title: `أُسندت إليك الصفقة ${dealCode(deal.number)}`, body: deal.title });
   }
+  // ضيف فعالية تحوّل لعميل محتمل: يُربط بالعميل حتى لا يُحوَّل مرتين
+  if (guestId && d.eventId) await db.prEventGuest.updateMany({ where: { id: guestId, eventId: d.eventId, clientId: null }, data: { clientId: cid } });
+  if (d.eventId) revalidatePath(`/pr/events/${d.eventId}`);
+  if (d.campaignId) revalidatePath(`/pr/campaigns/${d.campaignId}`);
   back(undefined, cid);
   redirect(`/clients/pipeline/${deal.id}`);
 }

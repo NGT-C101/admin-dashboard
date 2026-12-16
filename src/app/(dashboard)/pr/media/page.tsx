@@ -42,13 +42,14 @@ export default async function MediaPage({ searchParams }: { searchParams: Promis
       sentiment ? { sentiment } : {}, kind ? { kind } : {},
     ],
   };
-  const [rows, year, orgs] = await Promise.all([
+  const [rows, year, orgs, clients] = await Promise.all([
     db.prMention.findMany({
       where, orderBy: [{ date: "desc" }, { createdAt: "desc" }], take: 300,
       include: { org: { select: { id: true, name: true } }, createdBy: { select: { name: true } }, files: true },
     }),
     db.prMention.findMany({ where: { date: { gte: yearStart } }, select: { sentiment: true, reach: true } }),
     edit ? db.prOrg.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }) : [],
+    edit ? db.client.findMany({ where: { archivedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true } }) : [],
   ]);
   const pos = year.filter((m) => m.sentiment === "POSITIVE").length;
   const neg = year.filter((m) => m.sentiment === "NEGATIVE").length;
@@ -75,7 +76,7 @@ export default async function MediaPage({ searchParams }: { searchParams: Promis
         <Kpi label="تغطيات سلبية" value={neg} tone={neg ? "text-rose-300" : "text-white"} icon={ThumbsDown} />
       </div>
 
-      {edit && <Collapsible label="تسجيل تغطية إعلامية"><MentionForm orgs={orgs} /></Collapsible>}
+      {edit && <Collapsible label="تسجيل تغطية إعلامية"><MentionForm orgs={orgs} clients={clients} /></Collapsible>}
 
       {sp.id ? <Link href="/pr/media" className="link text-sm">عرض كل السجل</Link> : (
         <>
@@ -116,7 +117,7 @@ export default async function MediaPage({ searchParams }: { searchParams: Promis
                 {edit && (manage || m.createdById === user.id) && <ConfirmForm action={deleteMention} fields={{ id: m.id }} confirm="حذف هذه التغطية من السجل؟" label="حذف" className="text-rose-600 hover:underline" />}
               </div>
               <PrFiles files={m.files} canDelete={edit} back="/pr/media" />
-              {edit && sp.id && <Collapsible label="تعديل التغطية أو إرفاق ملف" defaultOpen><MentionForm m={m} orgs={orgs} /></Collapsible>}
+              {edit && sp.id && <Collapsible label="تعديل التغطية أو إرفاق ملف" defaultOpen><MentionForm m={m} orgs={orgs} clients={clients} /></Collapsible>}
             </li>
           ))}
         </ul>

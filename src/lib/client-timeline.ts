@@ -37,6 +37,10 @@ export async function clientTimeline(clientId: string, user: CurrentUser) {
     where: { status: { not: "CANCELLED" }, OR: [{ clientId }, { transaction: { company: { clientId } } }] }, orderBy: { createdAt: "desc" }, take: T,
     select: { id: true, direction: true, year: true, seq: true, subject: true, party: true, createdAt: true, receivedAt: true, approvedAt: true, transaction: { select: { number: true } } },
   }) : [];
+  // التغطية الإعلامية التي ذُكر فيها العميل
+  const mentions = can(user, "pr") || can(user, "clients") ? await db.prMention.findMany({
+    where: { clientId }, orderBy: { date: "desc" }, take: T, select: { id: true, date: true, outlet: true, title: true, sentiment: true },
+  }) : [];
   const base = `/clients/directory/${clientId}`;
   const it = (id: string, kind: string, d: Date, title: string, o: Partial<ActivityItem> = {}): ActivityItem => ({ id, kind, title, date: d.toISOString(), dateText: formatDate(d), ...o });
   const items: ActivityItem[] = [
@@ -60,6 +64,7 @@ export async function clientTimeline(clientId: string, user: CurrentUser) {
     ...letters.map((l) => it(`lt${l.id}`, "المراسلات", l.receivedAt ?? l.approvedAt ?? l.createdAt, `${l.direction === "INCOMING" ? "خطاب وارد من" : "خطاب صادر إلى"} ${l.party}: ${l.subject}`, {
       sub: [letterNumber(l), l.transaction ? txNumber(l.transaction.number) : null].filter(Boolean).join(" · ") || undefined, href: `/admin-affairs/correspondence/${l.id}`, tone: "muted",
     })),
+    ...mentions.map((m) => it(`mn${m.id}`, "الإعلام", m.date, `تغطية في ${m.outlet}: ${m.title}`, { href: can(user, "pr") ? `/pr/media?id=${m.id}` : undefined, tone: m.sentiment === "NEGATIVE" ? "bad" : m.sentiment === "POSITIVE" ? "ok" : "muted" })),
     ...docs.map((d) => it(`doc${d.id}`, "المستندات", d.createdAt, `${DOC_TYPE_LABELS[d.type]}${d.title ? ` — ${d.title}` : ""}`, { sub: d.company?.name, href: d.companyId ? `/clients/companies/${d.companyId}?tab=documents` : `${base}?tab=documents`, tone: "muted" })),
   ].sort((a, b) => b.date.localeCompare(a.date));
   return { items, kinds: [...new Set(items.map((i) => i.kind))] };

@@ -16,12 +16,16 @@ export const OPEN_TX = { stage: { kind: "OPEN" as const } };
 
 // خيارات نموذج الصفقة
 export async function dealOptions(withClients = true) {
-  const [clients, services, users] = await Promise.all([
+  const since = new Date(Date.now() - 400 * 86400000);
+  const [clients, services, users, campaigns, events] = await Promise.all([
     withClients ? db.client.findMany({ where: { archivedAt: null }, select: { id: true, name: true }, orderBy: { name: "asc" } }) : Promise.resolve(undefined),
     db.serviceType.findMany({ where: { active: true }, select: { id: true, name: true }, orderBy: { order: "asc" } }),
     db.user.findMany({ where: { active: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    // مصدر الصفقة: الحملات والفعاليات خلال آخر سنة تقريباً
+    db.prCampaign.findMany({ where: { status: { not: "CANCELLED" }, startDate: { gte: since } }, select: { id: true, name: true }, orderBy: { startDate: "desc" } }),
+    db.prEvent.findMany({ where: { status: { not: "CANCELLED" }, startAt: { gte: since } }, select: { id: true, title: true }, orderBy: { startAt: "desc" } }),
   ]);
-  return { clients, services, users };
+  return { clients, services, users, campaigns, events: events.map((e) => ({ id: e.id, name: e.title })) };
 }
 
 // أكثر التصنيفات استخداماً (للفلترة والاقتراح)

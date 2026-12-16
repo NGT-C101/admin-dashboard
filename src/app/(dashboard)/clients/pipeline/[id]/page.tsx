@@ -28,6 +28,7 @@ export default async function DealPage({ params, searchParams }: { params: Promi
       owner: { select: { name: true } }, createdBy: { select: { name: true } }, serviceType: { select: { id: true, name: true } },
       quote: { select: { id: true, number: true, status: true, total: true } }, transaction: { select: { id: true, number: true, title: true } },
       history: { include: { by: { select: { name: true } } }, orderBy: { at: "desc" } },
+      campaign: { select: { id: true, name: true } }, event: { select: { id: true, title: true } },
     },
   });
   if (!deal) notFound();
@@ -57,7 +58,10 @@ export default async function DealPage({ params, searchParams }: { params: Promi
             ["الإغلاق المتوقع", deal.expectedClose && <span className={open && deal.expectedClose < today ? "text-rose-600" : ""}>{formatDate(deal.expectedClose)}</span>],
             ["المسؤول", deal.owner?.name],
             ["الخدمة", deal.serviceType?.name],
-            ["المصدر", deal.source],
+            ["المصدر", ((xs: React.ReactNode[]) => (xs.length ? xs : null))([deal.source,
+              deal.campaign && <Link key="cm" href={`/pr/campaigns/${deal.campaign.id}`} className="link">حملة: {deal.campaign.name}</Link>,
+              deal.event && <Link key="ev" href={`/pr/events/${deal.event.id}`} className="link">فعالية: {deal.event.title}</Link>,
+            ].filter(Boolean).flatMap((x, i) => (i ? [" · ", x] : [x])))],
             ["الخطوة التالية", deal.nextStep && <span className={open && deal.nextStepAt && deal.nextStepAt < today ? "text-rose-600 font-semibold" : ""}>{deal.nextStep}{deal.nextStepAt && ` · ${formatDate(deal.nextStepAt)}`}</span>],
             ["أُنشئت", `${formatDate(deal.createdAt)} · ${deal.createdBy.name}`],
           ] as [string, React.ReactNode][]).map(([l, v]) => <div key={l}><dt className="text-xs text-neutral-500">{l}</dt><dd className="font-medium">{v || "—"}</dd></div>)}

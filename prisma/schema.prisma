@@ -222,6 +222,7 @@ model Client {
   alertLevel       ClientAlertLevel?
   alertUpdatedAt   DateTime?
   deals            Deal[]
+  prMentions       PrMention[]
   tags             String[]               @default([]) // تصنيفات حرة (قطاع مقاولات، عميل حكومي…)
   representatives  ClientRepresentative[]
   referredBy       Client?                @relation("ClientReferral", fields: [referredById], references: [id], onDelete: SetNull)
@@ -2335,6 +2336,7 @@ model PrEvent {
   tasks        PrEventTask[]
   guests       PrEventGuest[]
   files        PrFile[]
+  deals        Deal[]
 
   @@index([startAt])
 }
@@ -2435,6 +2437,7 @@ model PrCampaign {
   updatedAt   DateTime         @updatedAt
   contents    PrContent[]
   files       PrFile[]
+  deals       Deal[]
 }
 
 enum PrContentType {
@@ -2523,6 +2526,8 @@ model PrMention {
   sentiment   PrSentiment   @default(NEUTRAL)
   reach       Int? // عدد المشاهدات/الوصول التقريبي
   notes       String?
+  client      Client?       @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  clientId    String? // العميل المذكور في التغطية (تظهر في سجله الزمني)
   createdBy   User          @relation("PrMentionCreator", fields: [createdById], references: [id])
   createdById String
   createdAt   DateTime      @default(now())
@@ -2697,6 +2702,10 @@ model Deal {
   stageChangedAt DateTime       @default(now())
   closedAt       DateTime?
   opportunityKey String? // إن نشأت من فرصة بيع تلقائية
+  campaign       PrCampaign?    @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  campaignId     String? // الحملة التي جاءت منها الصفقة (لقياس عائد الحملة)
+  event          PrEvent?       @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  eventId        String? // الفعالية التي جاءت منها الصفقة
   createdBy      User           @relation("DealCreator", fields: [createdById], references: [id])
   createdById    String
   createdAt      DateTime       @default(now())
@@ -2705,6 +2714,8 @@ model Deal {
 
   @@index([stage])
   @@index([clientId])
+  @@index([campaignId])
+  @@index([eventId])
 }
 
 model DealStageLog {

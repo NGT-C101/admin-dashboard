@@ -15,6 +15,7 @@ const schema = z.object({
   date: date("يرجى إدخال تاريخ النشر"),
   outlet: reqText(2, 150, "يرجى كتابة اسم الوسيلة الإعلامية"),
   orgId: optId,
+  clientId: optId,
   title: reqText(3, 300, "يرجى كتابة عنوان الخبر أو المادة"),
   url,
   kind: z.enum(["NEWS", "INTERVIEW", "ARTICLE", "SOCIAL", "TV", "RADIO", "OTHER"]),
@@ -38,6 +39,7 @@ export async function saveMention(_prev: FormState, fd: FormData): Promise<FormS
   }
   revalidatePath("/pr/media");
   revalidatePath("/pr/overview");
+  if (m.clientId) revalidatePath(`/clients/directory/${m.clientId}`);
   if (err) return { error: `حُفظت التغطية، لكن: ${err}` };
   return { success: id ? "تم حفظ التعديلات" : "تمت إضافة التغطية إلى السجل" };
 }
