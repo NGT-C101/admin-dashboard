@@ -1,8 +1,8 @@
 "use server";
 
-// رابط «حساب العميل» وإثباتات التحويل المرفوعة منه
+// رابط «بوابة العميل» وإثباتات التحويل المرفوعة منه
 import { revalidatePath } from "next/cache";
-import { requireSection } from "@/lib/auth";
+import { can, requireSection, requireUser } from "@/lib/auth";
 import { type AllocMode, afterAllocation, applyAllocation, planAllocation, planError } from "@/lib/allocate";
 import { db } from "@/lib/db";
 import type { FormState } from "@/lib/forms";
@@ -10,12 +10,13 @@ import { newPortalToken, proofNumber, twinBankLine } from "@/lib/portal";
 
 function refresh(clientId?: string) {
   for (const p of ["/accounts/proofs", "/accounts/invoices", "/accounts/payments", "/accounts/collections", "/accounts/gov-fees", "/accounts/bank", "/accounts/cashflow"]) revalidatePath(p);
-  if (clientId) revalidatePath(`/accounts/statements/${clientId}`);
+  if (clientId) { revalidatePath(`/accounts/statements/${clientId}`); revalidatePath(`/clients/directory/${clientId}`); }
 }
 
 /** إنشاء الرابط أو تجديده (يُبطل الرابط السابق) أو إيقافه */
 export async function setPortalLink(fd: FormData) {
-  await requireSection("accounts", "EDIT");
+  const user = await requireUser();
+  if (!can(user, "accounts", "EDIT") && !can(user, "clients", "EDIT")) return;
   const clientId = String(fd.get("clientId") ?? ""), op = String(fd.get("op") ?? "");
   const client = await db.client.findUnique({ where: { id: clientId }, select: { id: true } });
   if (!client) return;

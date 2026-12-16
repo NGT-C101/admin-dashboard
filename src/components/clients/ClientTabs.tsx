@@ -3,13 +3,13 @@ import Link from "next/link";
 import TabScroll from "./v2/TabScroll";
 import {
   Archive, ArrowLeftRight, BadgeCheck, Building2, ChevronDown, FileText, FolderOpen, HeartPulse, Home, IdCard, Layers,
-  Lightbulb, MessageSquareText, MoreHorizontal, Route, BriefcaseBusiness, Wallet, ShieldCheck, Users, GitBranch, FileSignature,
+  Lightbulb, MessageSquareText, MoreHorizontal, Route, BriefcaseBusiness, Wallet, ShieldCheck, Users, GitBranch, FileSignature, Globe,
 } from "lucide-react";
 
 const ICONS = {
   home: Home, basic: FileText, identity: IdCard, health: HeartPulse, licenses: BadgeCheck, journey: Route, archive: Archive, finance: Wallet,
   advisor: Lightbulb, vault: Layers, documents: FolderOpen, transactions: ArrowLeftRight, projects: BriefcaseBusiness, notes: MessageSquareText, companies: Building2,
-  compliance: ShieldCheck, workers: Users, branches: GitBranch, contracts: FileSignature,
+  compliance: ShieldCheck, workers: Users, branches: GitBranch, contracts: FileSignature, portal: Globe,
 } as const;
 export type ClientTab = { key: string; label: string; count?: number; icon?: keyof typeof ICONS };
 

@@ -1,4 +1,4 @@
-// رابط «حساب العميل» العام: مستحقات العميل وفواتيره وأقساطه وإرسال إثبات التحويل (بلا تسجيل دخول، برمز سري)
+// رابط «بوابة العميل» العام (بلا تسجيل دخول، برمز سري): المعاملات والموافقات والفواتير والتراخيص والطلبات والمراسلة
 import "server-only";
 import { randomBytes } from "crypto";
 import { whatsappLink } from "./clients";
@@ -13,7 +13,7 @@ export async function portalUrl(token: string) {
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost";
   const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
-  return `${proto}://${host}/account/${token}`;
+  return `${proto}://${host}/portal/${token}`;
 }
 
 export function portalWhatsapp(phone: string | null | undefined, clientName: string, url: string, legalName?: string) {
@@ -21,7 +21,7 @@ export function portalWhatsapp(phone: string | null | undefined, clientName: str
   if (!base) return null;
   const text = [
     `السلام عليكم ${clientName}،`,
-    "يسعدنا أن نتيح لكم رابطاً خاصاً بحسابكم لدينا: الفواتير والمستحقات وجدول الأقساط، مع إمكانية تنزيل الفواتير وإرسال صورة التحويل مباشرة:",
+    "يسعدنا أن نتيح لكم بوابتكم الخاصة لدينا: متابعة معاملاتكم والموافقة عليها ورفع المستندات، والفواتير والمستحقات وإرسال صورة التحويل، ومحفظة تراخيصكم، وطلب خدمة جديدة، ومراسلة فريقنا مباشرة:",
     url,
     "يُرجى عدم مشاركة الرابط مع غير المختصين لديكم.",
     legalName ? `مع تحيات ${legalName}` : "",

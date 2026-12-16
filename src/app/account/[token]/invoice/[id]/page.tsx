@@ -1,4 +1,4 @@
-// فاتورة العميل من رابط «حساب العميل» (للعرض والطباعة/التنزيل PDF)
+// فاتورة العميل من بوابة العميل (للعرض والطباعة/التنزيل PDF) — صفحة مستقلة بلا إطار البوابة لتُطبع نظيفة
 import { notFound } from "next/navigation";
 import InvoiceDocument from "@/components/InvoiceDocument";
 import { db } from "@/lib/db";
@@ -11,7 +11,7 @@ export default async function ClientInvoicePage({ params }: { params: Promise<{ 
   const { token, id } = await params;
   const client = validPortalToken(token) ? await db.client.findUnique({ where: { portalToken: token }, select: { id: true } }) : null;
   if (!client) notFound();
-  const doc = await InvoiceDocument({ id, backHref: `/account/${token}`, clientId: client.id });
+  const doc = await InvoiceDocument({ id, backHref: `/portal/${token}/invoices`, clientId: client.id });
   if (!doc) notFound();
   return <main className="min-h-screen bg-[#e8ecf4] px-3 py-6 print:bg-white print:p-0">{doc}</main>;
 }

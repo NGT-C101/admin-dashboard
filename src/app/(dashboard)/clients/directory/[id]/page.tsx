@@ -56,6 +56,7 @@ import AdvisorTab from "@/components/clients/AdvisorTab";
 import ArchiveTab from "@/components/clients/ArchiveTab";
 import FinanceTab from "@/components/clients/FinanceTab";
 import VaultTab from "@/components/clients/VaultTab";
+import PortalTab from "@/components/clients/PortalTab";
 import HealthTab from "@/components/clients/HealthTab";
 import JourneyTab from "@/components/clients/JourneyTab";
 import IdentityTab from "@/components/clients/IdentityTab";
@@ -68,7 +69,7 @@ import CompaniesV2 from "@/components/clients/v2/CompaniesV2";
 import { Glass, SectionHead } from "@/components/clients/v2/ui";
 import { ArrowLeftRight, ChevronLeft, FileText, MessageSquareText } from "lucide-react";
 
-const TABS = ["overview", "basic", "identity", "health", "licenses", "journey", "archive", "finance", "advisor", "vault", "timeline", "representatives", "companies", "documents", "contracts", "communications", "complaints", "renewals", "transactions", "projects", "notes"] as const;
+const TABS = ["overview", "basic", "identity", "health", "licenses", "journey", "archive", "finance", "advisor", "vault", "timeline", "representatives", "companies", "documents", "contracts", "communications", "complaints", "renewals", "transactions", "projects", "notes", "portal"] as const;
 
 export default async function ClientPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
@@ -93,9 +94,10 @@ export default async function ClientPage({ params, searchParams }: {
   if (!client) notFound();
 
   const txWhere = { company: { clientId: id } };
-  const [txCount, users] = await Promise.all([
+  const [txCount, users, portalUnread] = await Promise.all([
     db.transaction.count({ where: txWhere }),
     db.user.findMany({ where: { active: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    db.clientMessage.count({ where: { clientId: id, byClient: true, readAt: null } }),
   ]);
   const health = (await clientStats([client])).get(client.id)!.health;
   const aiOn = await fawziOn();
@@ -127,6 +129,7 @@ export default async function ClientPage({ params, searchParams }: {
           { key: "projects", label: "المشاريع", icon: "projects" },
           { key: "notes", label: "الملاحظات", icon: "notes", count: client._count.interactions || undefined },
           { key: "companies", label: "شركات العميل", icon: "companies", count: client.companies.length },
+          { key: "portal", label: "البوابة والرسائل", icon: "portal", count: portalUnread || undefined },
         ]}
         more={[
           { key: "health", label: "صحة المنشأة", icon: "health" },
@@ -148,6 +151,7 @@ export default async function ClientPage({ params, searchParams }: {
       {tab === "finance" && can(user, "accounts") && <FinanceTab clientId={id} />}
       {tab === "advisor" && <AdvisorTab clientId={id} user={user} />}
       {tab === "vault" && can(user, "clients", "MANAGE") && <VaultTab clientId={id} base={base} q={(sp.vq ?? "").slice(0, 80)} co={sp.vc ?? ""} />}
+      {tab === "portal" && <PortalTab clientId={id} user={user} />}
       {tab === "archive" && <ArchiveTab clientId={id} base={base} q={(sp.aq ?? "").slice(0, 80)} cat={sp.ac ?? ""} user={user} />}
       {tab === "timeline" && <Timeline />}
       {tab === "representatives" && <Representatives />}

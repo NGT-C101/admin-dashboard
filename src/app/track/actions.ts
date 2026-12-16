@@ -1,7 +1,8 @@
 "use server";
 
-// رفع العميل للمستندات من صفحة «تابع معاملتك» العامة (بدون تسجيل دخول، بالرمز السري للرابط)
-import type { DocType } from "@prisma/client";
+// رفع العميل للمستندات وقراره على طلبات الموافقة: من «تابع معاملتك» أو من بوابة العميل (بدون تسجيل دخول، بالرمز السري)
+import type { DocType, Prisma } from "@prisma/client";
+import { portalClient, portalHref, portalTxWhere } from "@/lib/client-portal";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { DOC_TYPE_LABELS, docTypesFor } from "@/lib/documents";
@@ -15,10 +16,19 @@ import { runRules } from "@/lib/tx-rules";
 
 const DAILY_LIMIT = 10;
 
-export async function clientUpload(_prev: FormState, fd: FormData): Promise<FormState> {
+// المعاملة المقصودة: برمز «تابع معاملتك»، أو برمز بوابة العميل + رقم المعاملة (غير السرية ومن شركاته)
+async function txWhere(fd: FormData): Promise<{ where: Prisma.TransactionWhereInput; path: string } | null> {
   const token = String(fd.get("token") ?? "");
-  const tx = validTrackToken(token) ? await db.transaction.findUnique({
-    where: { trackToken: token },
+  if (validTrackToken(token)) return { where: { trackToken: token }, path: `/track/${token}` };
+  const portal = String(fd.get("portal") ?? ""), txId = String(fd.get("txId") ?? "");
+  const client = portal && txId ? await portalClient(portal) : null;
+  return client ? { where: { id: txId, ...portalTxWhere(client.id) }, path: portalHref(portal, `/tx/${txId}`) } : null;
+}
+
+export async function clientUpload(_prev: FormState, fd: FormData): Promise<FormState> {
+  const k = await txWhere(fd);
+  const tx = k ? await db.transaction.findFirst({
+    where: k.where,
     select: { id: true, number: true, title: true, companyId: true, assigneeId: true, createdById: true, stage: { select: { kind: true } }, participants: { select: { userId: true } } },
   }) : null;
   if (!tx) return { error: "الرابط غير صالح أو أُوقف" };
@@ -43,7 +53,7 @@ export async function clientUpload(_prev: FormState, fd: FormData): Promise<Form
     await db.transactionEvent.create({
       data: {
         transactionId: tx.id, userId: owner, byClient: true, external: true,
-        note: `رفع العميل مستند «${DOC_TYPE_LABELS[type]}» عبر رابط المتابعة${note ? `\n${note}` : ""}`,
+        note: `رفع العميل مستند «${DOC_TYPE_LABELS[type]}» عبر ${k!.path.startsWith("/portal") ? "بوابة العميل" : "رابط المتابعة"}${note ? `\n${note}` : ""}`,
         attachments: {
           create: {
             type, fileName: name, mimeType: kind.mime, size: buf.length, storageKey: key, uploadedById: owner,
@@ -63,15 +73,15 @@ export async function clientUpload(_prev: FormState, fd: FormData): Promise<Form
     title: `رفع العميل مستنداً على المعاملة ${txNumber(tx.number)}`, body: `${DOC_TYPE_LABELS[type]} — ${tx.title}`,
   });
   await runRules(db, "CLIENT_UPLOAD", tx.id);
-  revalidatePath(`/track/${token}`);
+  revalidatePath(k!.path);
   return { success: "تم استلام المستند، شكراً لكم. سيراجعه فريقنا ويواصل العمل على معاملتكم." };
 }
 
 // قرار العميل على طلب موافقة إلكترونية (بالاسم وإقرار الموافقة، مع حفظ الوقت وعنوان IP)
 export async function clientDecideApproval(_prev: FormState, fd: FormData): Promise<FormState> {
-  const token = String(fd.get("token") ?? "");
-  const a = validTrackToken(token) ? await db.txApproval.findFirst({
-    where: { id: String(fd.get("approvalId") ?? ""), transaction: { trackToken: token } },
+  const k = await txWhere(fd);
+  const a = k ? await db.txApproval.findFirst({
+    where: { id: String(fd.get("approvalId") ?? ""), transaction: k.where },
     include: { transaction: { select: { id: true, number: true, assigneeId: true, participants: { select: { userId: true } } } } },
   }) : null;
   if (!a) return { error: "الطلب غير موجود أو الرابط غير صالح" };
@@ -103,7 +113,7 @@ export async function clientDecideApproval(_prev: FormState, fd: FormData): Prom
     title: `${approve ? "وافق" : "لم يوافق"} العميل على «${a.title}» — ${txNumber(a.transaction.number)}`, body: note ?? `بواسطة ${name}`,
   });
   await runRules(db, "CLIENT_DECISION", a.transactionId);
-  revalidatePath(`/track/${token}`);
+  revalidatePath(k!.path);
   revalidatePath(`/requests/all/${a.transactionId}`);
   return { success: approve ? "شكراً لكم، تم تسجيل موافقتكم وسيواصل فريقنا العمل." : "تم تسجيل ردكم، وسيتواصل معكم فريقنا قريباً." };
 }

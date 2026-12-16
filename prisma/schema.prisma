@@ -116,6 +116,7 @@ model User {
   totpLastStep         Int? // آخر خطوة زمنية استُخدمت (منع إعادة استخدام الرمز نفسه)
   recoveryCodes        String[]               @default([]) // بصمات الرموز الاحتياطية غير المستخدمة
   sessions             UserSession[]
+  clientMessages       ClientMessage[]        @relation("ClientMessageUser")
   auditLogs            AuditLog[]
   advancesRequested    SalaryAdvance[]        @relation("AdvanceRequester")
   advancesManaged      SalaryAdvance[]        @relation("AdvanceManager")
@@ -247,12 +248,31 @@ model Client {
   requestToken     String?                @unique // رابط «اطلب خدمة» العام للعميل
   portalToken      String?                @unique // رابط «حساب العميل» العام: المستحقات والفواتير وإثبات التحويل
   portalSince      DateTime?
+  portalSeenAt     DateTime? // آخر زيارة للبوابة (تُحدَّث كل ساعة على الأكثر)
+  messages         ClientMessage[]
   paymentProofs    PaymentProof[]
   intakes          TxIntake[]
   invoices         Invoice[]
   collectionNotes  CollectionNote[]
   bankLines        BankLine[]
   credentials      ClientCredential[]
+}
+
+// رسائل بوابة العميل: من العميل لفريقنا والرد عليه (تظهر في البوابة وملف العميل)
+model ClientMessage {
+  id          String    @id @default(cuid())
+  client      Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  clientId    String
+  byClient    Boolean // true = من العميل عبر البوابة
+  body        String
+  contactName String? // اسم المرسل من جهة العميل
+  user        User?     @relation("ClientMessageUser", fields: [userId], references: [id], onDelete: SetNull)
+  userId      String? // الموظف الذي ردّ
+  readAt      DateTime? // قرأه فريقنا (لرسائل العميل) أو العميل (لردودنا)
+  createdAt   DateTime  @default(now())
+
+  @@index([clientId, createdAt])
+  @@index([byClient, readAt])
 }
 
 // شركة يملكها العميل

@@ -168,7 +168,7 @@ export default async function StatementPage({ params, searchParams }: { params: 
       </article>
 
       <section className="card mx-auto max-w-4xl space-y-3 p-5 print:hidden">
-        <h2 className="font-semibold">رابط حساب العميل</h2>
+        <h2 className="font-semibold">رابط بوابة العميل</h2>
         <p className="text-sm text-neutral-600">صفحة خاصة بالعميل بلا تسجيل دخول: مستحقاته وفواتيره وأقساطه ورسومه الحكومية، وتنزيل الفواتير، وإرسال صورة التحويل للمراجعة (<Link href="/accounts/proofs" className="link">إثباتات التحويل</Link>).</p>
         {portal ? (
           <div className="space-y-2">
@@ -177,11 +177,11 @@ export default async function StatementPage({ params, searchParams }: { params: 
               {portalWa && <a href={portalWa} target="_blank" rel="noopener noreferrer" className="btn-secondary"><MessageCircle size={16} /> إرسال الرابط واتساب</a>}
               <a href={portal} target="_blank" rel="noopener noreferrer" className="link">معاينة</a>
               {edit && <ConfirmForm action={setPortalLink} fields={{ clientId: client.id, op: "renew" }} confirm="تجديد الرابط؟ يتوقف الرابط الحالي." label="تجديد الرابط" className="text-xs text-sky-700 hover:underline" />}
-              {edit && <ConfirmForm action={setPortalLink} fields={{ clientId: client.id, op: "stop" }} confirm="إيقاف رابط حساب العميل؟" label="إيقاف الرابط" className="text-xs text-rose-700 hover:underline" />}
+              {edit && <ConfirmForm action={setPortalLink} fields={{ clientId: client.id, op: "stop" }} confirm="إيقاف رابط بوابة العميل؟" label="إيقاف الرابط" className="text-xs text-rose-700 hover:underline" />}
               {client.portalSince && <span className="text-xs text-neutral-500">منذ {formatDate(client.portalSince)}</span>}
             </div>
           </div>
-        ) : edit ? <ConfirmForm action={setPortalLink} fields={{ clientId: client.id, op: "new" }} confirm="إنشاء رابط حساب لهذا العميل؟" label="إنشاء الرابط" className="btn-primary" /> : <p className="text-sm text-neutral-500">لا يوجد رابط.</p>}
+        ) : edit ? <ConfirmForm action={setPortalLink} fields={{ clientId: client.id, op: "new" }} confirm="إنشاء رابط بوابة لهذا العميل؟" label="إنشاء الرابط" className="btn-primary" /> : <p className="text-sm text-neutral-500">لا يوجد رابط.</p>}
       </section>
 
       <section id="collection" className="card mx-auto max-w-4xl space-y-4 p-5 print:hidden">

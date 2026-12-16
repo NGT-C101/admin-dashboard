@@ -1,6 +1,6 @@
 "use server";
 
-// إرسال العميل لإثبات تحويل من رابط «حساب العميل» (بلا تسجيل دخول، بالرمز السري للرابط)
+// إرسال العميل لإثبات تحويل من بوابة العميل (بلا تسجيل دخول، بالرمز السري للبوابة)
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { formatSAR } from "@/lib/format";
@@ -58,7 +58,8 @@ export async function submitProof(_prev: FormState, fd: FormData): Promise<FormS
     title: `إثبات تحويل من العميل — ${client.name}`,
     body: `${proofNumber(proof.number)}: ${formatSAR(Number(amountRaw))} بتاريخ ${dateRaw} — راجعه وسجّله`,
   });
-  revalidatePath(`/account/${token}`);
+  revalidatePath(`/portal/${token}/invoices`);
+  revalidatePath(`/portal/${token}`);
   revalidatePath("/accounts/proofs");
   return { success: "تم استلام إثبات التحويل، وسيظهر في حسابكم بعد مراجعته من فريق الحسابات. شكراً لكم." };
 }

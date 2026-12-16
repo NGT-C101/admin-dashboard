@@ -1,19 +1,21 @@
 "use server";
 
-// تقديم طلب خدمة إلكتروني من رابط العميل العام (بدون تسجيل دخول، بالرمز السري للرابط)
+// تقديم طلب خدمة إلكتروني من رابط «اطلب خدمة» أو من بوابة العميل (بدون تسجيل دخول، بالرمز السري)
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import type { FormState } from "@/lib/forms";
 import { INTAKE_DAILY_LIMIT, INTAKE_MAX_FILES, intakeNumber, validRequestToken } from "@/lib/intake";
 import { notify, sectionUsers } from "@/lib/notifications";
+import { validPortalToken } from "@/lib/portal";
 import { MAX_FILE_BYTES, deleteStoredFile, detectType, saveFile } from "@/lib/storage";
 import { DAY_MS } from "@/lib/time";
 
 export async function submitIntake(_prev: FormState, fd: FormData): Promise<FormState> {
-  const token = String(fd.get("token") ?? "");
-  const client = validRequestToken(token) ? await db.client.findUnique({
-    where: { requestToken: token }, select: { id: true, name: true, archivedAt: true, accountManagerId: true },
-  }) : null;
+  // من رابط «اطلب خدمة» (token) أو من بوابة العميل (portal)
+  const token = String(fd.get("token") ?? ""), portal = String(fd.get("portal") ?? "");
+  const sel = { id: true, name: true, archivedAt: true, accountManagerId: true } as const;
+  const client = validRequestToken(token) ? await db.client.findUnique({ where: { requestToken: token }, select: sel })
+    : validPortalToken(portal) ? await db.client.findUnique({ where: { portalToken: portal }, select: sel }) : null;
   if (!client || client.archivedAt) return { error: "الرابط غير صالح أو أُوقف. يسعدنا تواصلكم معنا مباشرة." };
   const recent = await db.txIntake.count({ where: { clientId: client.id, createdAt: { gte: new Date(Date.now() - DAY_MS) } } });
   if (recent >= INTAKE_DAILY_LIMIT) return { error: "تم بلوغ الحد اليومي للطلبات. يرجى المحاولة غداً أو التواصل معنا." };
@@ -73,6 +75,6 @@ export async function submitIntake(_prev: FormState, fd: FormData): Promise<Form
     to: [client.accountManagerId, ...managers], kind: "TRANSACTION", href: "/requests/intake",
     title: `طلب خدمة إلكتروني جديد ${intakeNumber(intake.number)} من ${client.name}`, body: `${intake.serviceName}\n${details}`,
   });
-  revalidatePath(`/request/${token}`);
+  revalidatePath(portal ? `/portal/${portal}/request` : `/request/${token}`);
   return { success: `تم استلام طلبكم برقم ${intakeNumber(intake.number)}، وسيتواصل معكم فريقنا قريباً. يمكنكم متابعة حالته من هذه الصفحة.` };
 }

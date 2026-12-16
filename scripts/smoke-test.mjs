@@ -36,7 +36,7 @@ const ONLY = process.env.SMOKE_ONLY ?? "";
 const APP_DIR = join(process.cwd(), "src", "app");
 
 // الصفحات العامة ذات الرموز (روابط العملاء) لا تُفتح هنا: تحتاج رمزاً حقيقياً
-const SKIP_PREFIXES = ["/request/", "/account/", "/survey/", "/track/", "/verify/", "/board/"];
+const SKIP_PREFIXES = ["/request/", "/account/", "/portal/", "/survey/", "/track/", "/verify/", "/board/"];
 // أنماط نص صفحة الخطأ في Next.js
 const ERROR_TEXT = /Application error|Internal Server Error|Unhandled Runtime Error|This page could not be found/i;
 // شاشة المكتب: ممنوع ظهور مبالغ
