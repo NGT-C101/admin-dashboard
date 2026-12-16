@@ -369,7 +369,8 @@ model Stage {
 
 model Transaction {
   id                String             @id @default(cuid())
-  number            Int                @unique @default(autoincrement()) // رقم المعاملة
+  number            Int                @unique // رقم المعاملة: السنة × 100000 + التسلسل (يُعرض NGT2026-00001)
+  legacyNumber      Int? // الرقم القديم قبل نمط NGT (للبحث فقط)
   title             String
   description       String?
   company           Company            @relation(fields: [companyId], references: [id])
@@ -3656,4 +3657,10 @@ model TxEscalation {
   createdAt     DateTime       @default(now())
 
   @@index([transactionId, createdAt])
+}
+
+/// عدّاد أرقام المعاملات لكل سنة ميلادية (توقيت الرياض)
+model TxCounter {
+  year Int @id
+  last Int @default(0)
 }

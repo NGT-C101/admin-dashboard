@@ -15,6 +15,7 @@ import { resumeData, serviceDefaults, stageBlock } from "@/lib/tx-workflow";
 import { logTxChanges } from "@/lib/tx-changes";
 import { runRules } from "@/lib/tx-rules";
 import { newTrackToken } from "@/lib/track";
+import { nextTxNumber } from "@/lib/tx-number";
 
 const MAX_COMMENT_FILES = 3;
 
@@ -66,6 +67,7 @@ export async function createTransaction(_prev: FormState, formData: FormData): P
   if (tpl?.steps.length) defaults.steps = { create: tpl.steps.map((title, order) => ({ title, order, description: null, days: null })) };
   const tx = await db.transaction.create({
     data: {
+      number: await nextTxNumber(),
       ...parsed.data,
       ...defaults,
       ...(await link()),

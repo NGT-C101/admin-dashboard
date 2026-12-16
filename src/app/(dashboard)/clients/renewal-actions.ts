@@ -11,6 +11,7 @@ import { notify } from "@/lib/notifications";
 import { contractRenewalQuote, createDraftQuote } from "@/lib/renewal-quotes";
 import { renewalPlan, serviceIdsFor } from "@/lib/renewals";
 import { pickAssignee } from "@/lib/transactions";
+import { nextTxNumber } from "@/lib/tx-number";
 
 async function selected(fd: FormData) {
   const clientId = String(fd.get("clientId") ?? "");
@@ -62,6 +63,7 @@ export async function renewalTransactions(fd: FormData) {
     const due = i.due > new Date() ? i.due : null;
     const tx = await db.transaction.create({
       data: {
+        number: await nextTxNumber(),
         ...(await serviceDefaults(db, sid, due)),
         title: i.title, companyId: i.companyId!, serviceTypeId: sid, govEntityId: services.find((s) => s.id === sid)?.govEntityId ?? null,
         workerId: i.workerId ?? null, complianceId: i.complianceId ?? null, ...(due ? { dueDate: due } : {}),

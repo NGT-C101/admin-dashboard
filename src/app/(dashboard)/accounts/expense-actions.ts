@@ -10,6 +10,7 @@ import { type FormState, firstError, optionalText } from "@/lib/forms";
 import { validVat } from "@/lib/invoices";
 import { MAX_FILE_BYTES, deleteStoredFile, detectType, saveFile } from "@/lib/storage";
 import { parseDateKey, riyadhToday } from "@/lib/time";
+import { txRefWhere } from "@/lib/tx-number";
 
 const money = (label: string) => z.string().trim().regex(/^\d+(\.\d{1,2})?$/, `${label} يجب أن يكون رقماً (مثال: 1500 أو 1500.50)`);
 const schema = z.object({
@@ -49,8 +50,8 @@ async function validate(fd: FormData) {
   if (date > riyadhToday()) return { error: "تاريخ المصروف لا يكون في المستقبل" };
   let transactionId: string | null = null;
   if (d.transactionNo) {
-    const n = Number(d.transactionNo.replace(/\D/g, ""));
-    const tx = n ? await db.transaction.findUnique({ where: { number: n }, select: { id: true } }) : null;
+    const w = txRefWhere(d.transactionNo);
+    const tx = w ? await db.transaction.findFirst({ where: w, select: { id: true } }) : null;
     if (!tx) return { error: `المعاملة ${d.transactionNo} غير موجودة` };
     transactionId = tx.id;
   }

@@ -1,6 +1,7 @@
 // مالية المعاملة (الرسوم الحكومية والربحية) والمعاملات الدورية والمعاملات الفرعية
 import type { GovPayer, Prisma, PrismaClient } from "@prisma/client";
 import { DAY_MS } from "./time";
+import { nextTxNumber } from "@/lib/tx-number";
 
 // قوالب «الردود الجاهزة» للتعليقات تُحفظ مع قوالب رسائل العملاء بهذا التصنيف
 export const REPLY_CATEGORY = "ردود المعاملات";
@@ -64,6 +65,7 @@ export async function runRecurring(db: PrismaClient, today: Date) {
       : await pickAssignee(db, r.serviceTypeId);
     const tx = await db.transaction.create({
       data: {
+        number: await nextTxNumber(),
         title: `${r.title} — ${periodLabel(r.nextRunAt)}`, description: r.description, companyId: r.companyId,
         serviceTypeId: r.serviceTypeId, govEntityId: r.serviceType?.govEntityId ?? null, fee: r.fee, priority: r.priority,
         stageId: firstStage.id, createdById: r.createdById, assigneeId: assignee?.id ?? null, recurringId: r.id,

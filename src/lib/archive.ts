@@ -7,6 +7,7 @@ import { txNumber } from "@/lib/format";
 import { letterNumber } from "@/lib/letters";
 import { DAY_MS, riyadhToday } from "@/lib/time";
 import { visibleTxWhere } from "@/lib/transactions";
+import { txRefWhere } from "@/lib/tx-number";
 
 export const OWNER_LABELS = {
   client: "عميل", company: "شركة", contract: "عقد", employee: "موظف", transaction: "معاملة", letter: "خطاب", asset: "أصل", purchase: "مشتريات",
@@ -75,7 +76,7 @@ export function archiveWhere(user: CurrentUser, f: ArchiveFilters, ar: ArHits = 
       { asset: { serialNumber: { contains: q, mode: "insensitive" } } },
       ...arIn(ar, "Document"), ...arIn(ar, "Client", "clientId"), ...arIn(ar, "Company", "companyId"), ...arIn(ar, "Contract", "contractId"),
       ...arIn(ar, "Employee", "employeeId"), ...arIn(ar, "Transaction", "transactionId"), ...arIn(ar, "Letter", "letterId"), ...arIn(ar, "Asset", "assetId"),
-      ...(n ? [{ transaction: { number: n } }, { contract: { number: n } }] : []),
+      ...(txRefWhere(q) ? [{ transaction: txRefWhere(q)! }] : []), ...(n ? [{ contract: { number: n } }] : []),
     ] });
   }
   if (f.type && f.type in DOC_TYPE_LABELS) and.push({ type: f.type as DocType });

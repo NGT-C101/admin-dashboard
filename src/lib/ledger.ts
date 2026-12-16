@@ -7,6 +7,7 @@ import type { AccountType, JournalSource, PaymentMethod, Prisma } from "@prisma/
 import { baseDb } from "@/lib/db";
 import { expenseNumber } from "@/lib/expenses";
 import { invoiceNumber } from "@/lib/invoices";
+import { txNumber } from "./format";
 
 export const TYPE_LABELS: Record<AccountType, string> = { ASSET: "أصول", LIABILITY: "خصوم", EQUITY: "حقوق الملكية", REVENUE: "إيرادات", EXPENSE: "مصروفات" };
 /** الحسابات ذات الطبيعة المدينة (رصيدها = مدين − دائن) */
@@ -115,7 +116,7 @@ export async function plannedEntries(): Promise<PlannedEntry[]> {
     });
   }
   for (const f of fees) {
-    const a = cents(f.amount), tx = `TR-${String(f.transaction.number).padStart(4, "0")}`;
+    const a = cents(f.amount), tx = txNumber(f.transaction.number);
     out.push({
       source: "GOV_FEE", sourceId: f.id, date: f.paidAt, memo: `رسوم حكومية ${tx} — ${f.transaction.company.client.name}${f.sadadNo ? ` (سداد ${f.sadadNo})` : ""}`,
       lines: [{ key: "govrec", c: a, clientId: f.transaction.company.clientId }, { key: "bank", c: -a }],

@@ -5,6 +5,7 @@ import type { CurrentUser } from "./auth";
 import { DAY_MS, parseDateKey } from "./time";
 import { overdueWhere, stalledWhere } from "./tx-workflow";
 import { awaitingAcceptanceWhere, decidableExtensionsWhere, visibleTxWhere } from "./transactions";
+import { txRefWhere } from "@/lib/tx-number";
 
 export type TxListParams = {
   q?: string; stage?: string; entity?: string; service?: string; assignee?: string; status?: string; priority?: string;
@@ -52,7 +53,7 @@ export function txListWhere(user: CurrentUser, sp: TxListParams, ar: ArHits = {}
       { company: { crNumber: { contains: sp.q } } },
       { company: { client: { name: { contains: sp.q, mode: "insensitive" } } } },
       ...arIn(ar, "Transaction"), ...arIn(ar, "Company", "companyId"), ...arIn(ar, "Client", "clientId").map((company) => ({ company })),
-      ...(n ? [{ number: n }] : []),
+      ...(txRefWhere(sp.q) ? [txRefWhere(sp.q)!] : n ? [{ number: n }] : []),
     ] });
   }
   if (sp.stage) and.push({ stageId: sp.stage });

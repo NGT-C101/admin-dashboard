@@ -14,6 +14,7 @@ import { type FormState, firstError, optionalMoney, optionalText } from "@/lib/f
 import { isEditable, lineTotal, quoteNumber, quoteTotals } from "@/lib/quotes";
 import { DAY_MS, riyadhToday } from "@/lib/time";
 import { parseItems } from "@/lib/line-items";
+import { nextTxNumber } from "@/lib/tx-number";
 
 const headSchema = z.object({
   clientId: z.string().min(1, "يرجى اختيار العميل"),
@@ -135,6 +136,7 @@ export async function convertQuoteToTransaction(_prev: FormState, fd: FormData):
   const assignee = await pickAssignee(db, service?.id ?? null); // التوزيع التلقائي
   const tx = await db.transaction.create({
     data: {
+      number: await nextTxNumber(),
       title: q.title,
       description: q.items.map((i) => `• ${i.description}`).join("\n"),
       companyId,

@@ -17,7 +17,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     <div className="space-y-6">
       <PageHeader title="البحث في المنصة" crumbs={[{ label: "الرئيسية", href: "/" }, { label: "البحث" }]} />
       <div className="card p-4">
-        <SearchBox placeholder="ابحث بالاسم، أو رقم المعاملة (TR-0042)، أو رقم الهوية، أو الجوال، أو رقم الخطاب…" defaultValue={q} />
+        <SearchBox placeholder="ابحث بالاسم، أو رقم المعاملة (NGT2026-00042)، أو رقم الهوية، أو الجوال، أو رقم الخطاب…" defaultValue={q} />
         <p className="mt-2 text-xs text-neutral-500">
           يشمل البحث الأقسام التي لديك صلاحية عليها فقط. يمكنك فتح البحث من أي صفحة بالاختصار Ctrl+K (أو ⌘K على أجهزة Mac).
         </p>

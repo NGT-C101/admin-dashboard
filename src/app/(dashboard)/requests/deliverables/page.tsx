@@ -15,6 +15,7 @@ import {
 import { formatDate, formatDateTime, txNumber } from "@/lib/format";
 import { currentMonthKey, monthBounds } from "@/lib/time";
 import { visibleTxWhere } from "@/lib/transactions";
+import { txRefWhere } from "@/lib/tx-number";
 
 type SP = { tab?: string; q?: string; mine?: string };
 const LATE_DAYS = 3; // بعد هذه المدة من جاهزية المخرجات يُعدّ التسليم متأخراً
@@ -37,7 +38,7 @@ export default async function DeliverablesPage({ searchParams }: { searchParams:
       { company: { name: { contains: q, mode: "insensitive" } } },
       { company: { client: { name: { contains: q, mode: "insensitive" } } } },
       ...arIn(ar, "Transaction"), ...arIn(ar, "Company", "companyId"), ...arIn(ar, "Client", "clientId").map((company) => ({ company })),
-      ...(n ? [{ number: n }] : []),
+      ...(q && txRefWhere(q) ? [txRefWhere(q)!] : n ? [{ number: n }] : []),
     ] }),
   };
   const dlWhere: Prisma.DeliveryWhereInput = {
@@ -49,7 +50,7 @@ export default async function DeliverablesPage({ searchParams }: { searchParams:
       { transaction: { company: { name: { contains: q, mode: "insensitive" } } } },
       { transaction: { company: { client: { name: { contains: q, mode: "insensitive" } } } } },
       ...arIn(ar, "Transaction", "transactionId"), ...arIn(ar, "Company", "companyId").map((transaction) => ({ transaction })),
-      ...(n ? [{ number: n }, { transaction: { number: n } }] : []),
+      ...(n ? [{ number: n }] : []), ...(q && txRefWhere(q) ? [{ transaction: txRefWhere(q)! }] : []),
     ] }),
   };
 

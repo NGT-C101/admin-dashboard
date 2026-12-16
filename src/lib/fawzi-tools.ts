@@ -15,6 +15,7 @@ import { DAY_MS, parseDateKey, riyadhToday } from "@/lib/time";
 import { PRIORITY_LABELS, awaitingAcceptanceWhere, canSeeTx, visibleTxWhere } from "@/lib/transactions";
 import { TX_AR_TABLES, txListWhere } from "@/lib/tx-list";
 import { overdueWhere } from "@/lib/tx-workflow";
+import { txRefWhere } from "@/lib/tx-number";
 
 type Tool = Anthropic.Beta.Messages.BetaTool;
 const MAX_OUT = 8000;
@@ -67,10 +68,10 @@ const DEFS: Record<string, { section?: string; label: string; def: Tool }> = {
     label: "يقرأ المعاملة",
     def: {
       name: "get_transaction",
-      description: "تفاصيل معاملة واحدة برقمها (مثل TR-0012 أو 12): الحالة والمرحلة والخطوات وملاحظات الجهة وآخر 30 حدثاً في سجل المتابعة.",
+      description: "تفاصيل معاملة واحدة برقمها (مثل NGT2026-00012 أو 12): الحالة والمرحلة والخطوات وملاحظات الجهة وآخر 30 حدثاً في سجل المتابعة.",
       input_schema: {
         type: "object",
-        properties: { number: { type: "string", description: "رقم المعاملة، مثل TR-0012 أو 12" } },
+        properties: { number: { type: "string", description: "رقم المعاملة، مثل NGT2026-00012 أو 12" } },
         required: ["number"], additionalProperties: false,
       },
     },
@@ -214,9 +215,10 @@ async function searchTx(user: CurrentUser, i: { query?: string; status?: (typeof
 }
 
 async function getTx(user: CurrentUser, i: { number: string }) {
-  const n = Number(String(i.number).replace(/\D/g, ""));
-  if (!n) return "رقم معاملة غير صحيح.";
-  const t = await db.transaction.findUnique({ where: { number: n }, select: { id: true } });
+  const w = txRefWhere(String(i.number));
+  if (!w) return "رقم معاملة غير صحيح.";
+  const t = await db.transaction.findFirst({ where: w, select: { id: true, number: true } });
+  const n = t?.number ?? 0;
   const tx = t ? await loadFawziTx(t.id) : null;
   if (!tx || !canSeeTx(user, tx)) return `المعاملة ${txNumber(n)} غير موجودة أو ليست ضمن صلاحيات المستخدم.`;
   if (tx.confidential) return `المعاملة ${txNumber(n)} سرية ولا يطّلع عليها المساعد. الرابط: ${path(tx.id)}`;

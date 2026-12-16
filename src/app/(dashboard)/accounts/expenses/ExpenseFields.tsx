@@ -36,7 +36,7 @@ export default function ExpenseFields({ draft, suppliers }: { draft: ExpenseDraf
           {Object.entries(METHOD_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
         </select>
       </Field>
-      <Field label="على معاملة (رقمها، اختياري)"><input name="transactionNo" dir="ltr" defaultValue={draft.transactionNo ?? ""} className="input" placeholder="TR-0012" /></Field>
+      <Field label="على معاملة (رقمها، اختياري)"><input name="transactionNo" dir="ltr" defaultValue={draft.transactionNo ?? ""} className="input" placeholder="NGT2026-00012" /></Field>
       <Field label="ملاحظات" wide><input name="notes" defaultValue={draft.notes ?? ""} className="input" /></Field>
       <Field label="الإيصال أو فاتورة المورد (PDF أو صورة)"><FilePicker name="receipt" accept="application/pdf,image/*" label="إرفاق الإيصال" /></Field>
     </FieldGrid>

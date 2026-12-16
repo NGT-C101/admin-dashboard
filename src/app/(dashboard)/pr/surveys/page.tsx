@@ -16,6 +16,7 @@ import { canSendSurvey, scoreColor, surveyNumber, surveyStats } from "@/lib/surv
 import { DAY_MS } from "@/lib/time";
 import { visibleTxWhere } from "@/lib/transactions";
 import { createSurvey } from "../survey-actions";
+import { txRefWhere } from "@/lib/tx-number";
 
 export const metadata = { title: "استبيانات رضا العملاء" };
 type SP = { f?: string; q?: string };
@@ -43,7 +44,7 @@ export default async function SurveysPage({ searchParams }: { searchParams: Prom
     { company: { name: { contains: q, mode: "insensitive" } } }, ...arIn(ar, "Company", "companyId"),
     { transaction: { title: { contains: q, mode: "insensitive" } } }, ...arIn(ar, "Transaction", "transactionId"),
     { comment: { contains: q, mode: "insensitive" } },
-    ...(num ? [{ number: num }, { transaction: { number: num } }] : []),
+    ...(num ? [{ number: num }] : []), ...(txRefWhere(q) ? [{ transaction: txRefWhere(q)! }] : []),
   ] } : {};
   const where = ({
     low: lowOpenWhere,

@@ -34,8 +34,22 @@ export function formatDateFull(d: Date) {
 export function formatDateTime(d: Date) {
   return dateTime.format(d);
 }
+// رقم المعاملة: يُخزَّن «السنة × 100000 + التسلسل» ويُعرض NGT2026-00001 — ويبدأ التسلسل من 1 كل سنة ميلادية
+export const TX_YEAR_BASE = 100000;
 export function txNumber(n: number) {
-  return `TR-${String(n).padStart(4, "0")}`;
+  if (n < TX_YEAR_BASE) return `TR-${String(n).padStart(4, "0")}`; // رقم قديم قبل النمط
+  return `NGT${Math.floor(n / TX_YEAR_BASE)}-${String(n % TX_YEAR_BASE).padStart(5, "0")}`;
+}
+/** قراءة رقم معاملة مكتوب: «NGT2026-00001» أو «2026-1» → الرقم المخزن؛ «TR-0042» → رقم قديم؛ «42» → التسلسل في السنة الحالية أو رقم قديم */
+export function parseTxRef(raw: string): { number?: number; legacy?: number; seq?: number } | null {
+  const q = raw.trim().replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660));
+  let m = q.match(/^(?:ngt)?[\s-]*(20\d{2})[\s/-]+0*(\d{1,5})$/i);
+  if (m && Number(m[2]) > 0) return { number: Number(m[1]) * TX_YEAR_BASE + Number(m[2]) };
+  m = q.match(/^tr[\s-]*0*(\d{1,6})$/i);
+  if (m) return { legacy: Number(m[1]) };
+  m = q.match(/^0*(\d{1,5})$/);
+  if (m && Number(m[1]) > 0) return { seq: Number(m[1]) };
+  return null;
 }
 // قيمة تاريخ لحقل <input type="date">
 export function dateInputValue(d?: Date | null) {

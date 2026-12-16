@@ -11,6 +11,7 @@ import { SECTION as AA, letterNumber } from "./letters";
 import { purchaseNumber } from "./purchases";
 import { quoteNumber } from "./quotes";
 import { visibleTxWhere } from "./transactions";
+import { txRefWhere } from "@/lib/tx-number";
 
 export type SearchHit = { id: string; title: string; sub?: string | null; href: string; tag?: string | null };
 export type SearchGroup = { key: string; label: string; hits: SearchHit[]; more: string };
@@ -96,7 +97,8 @@ export async function globalSearch(user: CurrentUser, raw: string, take = 5): Pr
       { title: i(q) }, { platformRef: { contains: q } }, { company: { name: i(q) } }, { company: { client: { name: i(q) } } },
       ...ids("Transaction"), ...fk("companyId", "Company"), ...fk("clientId", "Client").map((company) => ({ company })),
     ];
-    if (n) or.push({ number: n });
+    const tw = txRefWhere(q);
+    if (tw) or.push(tw); else if (n) or.push({ number: n });
     jobs.push(db.transaction.findMany({
       where: { AND: [visibleTxWhere(user), { OR: or }] }, orderBy: { createdAt: "desc" }, take,
       select: { id: true, number: true, title: true, company: { select: { name: true } }, stage: { select: { name: true } } },

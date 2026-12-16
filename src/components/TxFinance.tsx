@@ -153,7 +153,7 @@ export function ChildrenCard({ txId, parent, subs: children, services, canEdit }
           <summary className="cursor-pointer select-none text-sm font-medium">{parent ? "تغيير أو فك الارتباط" : "ربطها بمعاملة أم"}</summary>
           <ActionForm action={linkParent} submitLabel="حفظ" tone="success" resetOnSuccess={false} className="mt-2 space-y-2">
             <input type="hidden" name="id" value={txId} />
-            <input name="parent" dir="ltr" defaultValue={parent ? txNumber(parent.number) : ""} placeholder="TR-0012" className="input" aria-label="رقم المعاملة الأم" />
+            <input name="parent" dir="ltr" defaultValue={parent ? txNumber(parent.number) : ""} placeholder="NGT2026-00012" className="input" aria-label="رقم المعاملة الأم" />
             <p className="text-xs text-neutral-500">اترك الحقل فارغاً لفك الارتباط.</p>
           </ActionForm>
         </details>

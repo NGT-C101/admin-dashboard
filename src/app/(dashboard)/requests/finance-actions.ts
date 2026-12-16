@@ -14,6 +14,8 @@ import { REPLY_CATEGORY, firstRun } from "@/lib/tx-finance";
 import { serviceDefaults } from "@/lib/tx-workflow";
 import { logTxChanges } from "@/lib/tx-changes";
 import { riyadhToday } from "@/lib/time";
+import { nextTxNumber } from "@/lib/tx-number";
+import { txRefWhere } from "@/lib/tx-number";
 
 const href = (id: string) => `/requests/all/${id}`;
 const refresh = (id: string) => {
@@ -108,6 +110,7 @@ export async function createChildren(_prev: FormState, fd: FormData): Promise<Fo
     const assignee = await pickAssignee(db, s.id);
     const child = await db.transaction.create({
       data: {
+        number: await nextTxNumber(),
         title: s.name, companyId: tx.companyId, serviceTypeId: s.id, govEntityId: s.govEntityId, parentId: tx.id,
         priority: tx.priority, confidential: tx.confidential, stageId: firstStage.id, createdById: user.id, assigneeId: assignee?.id ?? null,
         ...(await serviceDefaults(db, s.id)),
@@ -134,8 +137,8 @@ export async function linkParent(_prev: FormState, fd: FormData): Promise<FormSt
     refresh(tx.id);
     return { success: "تم فك الارتباط بالمعاملة الأم" };
   }
-  const no = Number(raw.replace(/\D/g, ""));
-  const parent = no ? await db.transaction.findUnique({ where: { number: no }, include: { company: { select: { clientId: true } }, participants: { select: { userId: true } }, _count: { select: { children: true } } } }) : null;
+  const w = txRefWhere(raw);
+  const parent = w ? await db.transaction.findFirst({ where: w, include: { company: { select: { clientId: true } }, participants: { select: { userId: true } }, _count: { select: { children: true } } } }) : null;
   if (!parent || !canSeeTx(user, parent)) return { error: "لم نجد معاملة بهذا الرقم" };
   if (parent.id === tx.id || parent.parentId) return { error: "المعاملة الأم يجب أن تكون معاملة رئيسية أخرى" };
   const [mine, childCount] = await Promise.all([

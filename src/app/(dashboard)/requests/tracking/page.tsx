@@ -21,6 +21,7 @@ import { DAY_MS, riyadhToday } from "@/lib/time";
 import { PRIORITY_LABELS, visibleTxWhere } from "@/lib/transactions";
 import { txProgress } from "@/lib/tx-tower";
 import { daysSince, stuckLevel } from "@/lib/tx-workflow";
+import { txRefWhere } from "@/lib/tx-number";
 
 export const metadata = { title: "لوحة المتابعة" };
 
@@ -53,7 +54,7 @@ export default async function TrackingPage({ searchParams }: { searchParams: Pro
   const edit = can(user, "requests", "EDIT");
   const view = sp.view === "list" ? "list" : "board";
   const q = sp.q?.trim().slice(0, 80) ?? "";
-  const num = Number(q.replace(/^TR-?/i, ""));
+  const tw = q ? txRefWhere(q) : null;
   const priority = ["URGENT", "HIGH", "NORMAL"].includes(sp.priority ?? "") ? (sp.priority as TxPriority) : undefined;
 
   const filters: Prisma.TransactionWhereInput[] = [
@@ -62,7 +63,7 @@ export default async function TrackingPage({ searchParams }: { searchParams: Pro
     sp.client ? { company: { clientId: sp.client } } : {},
     priority ? { priority } : {},
     sp.entity ? { govEntityId: sp.entity } : {},
-    q ? { OR: [{ title: { contains: q, mode: "insensitive" } }, { company: { name: { contains: q, mode: "insensitive" } } }, ...(Number.isInteger(num) && num > 0 ? [{ number: num }] : [])] } : {},
+    q ? { OR: [{ title: { contains: q, mode: "insensitive" } }, { company: { name: { contains: q, mode: "insensitive" } } }, ...(tw ? [tw] : [])] } : {},
   ];
   const where: Prisma.TransactionWhereInput = { AND: filters };
   const today = riyadhToday();
