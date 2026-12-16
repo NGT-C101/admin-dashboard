@@ -7,7 +7,7 @@ import { requireSection } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { ExcelJS, cellText } from "@/lib/excel";
-import { platformFromText, toStore } from "@/lib/vault";
+import { lookOf, platformFromText, readValue, toStore } from "@/lib/vault";
 
 const MAX_ROWS = 3000;
 type Key = "company" | "platform" | "username" | "secret" | "phone" | "email" | "note";
@@ -129,11 +129,23 @@ export async function importCredentials(_prev: VaultImportState, fd: FormData): 
     else if (m !== g.clientId && byId.has(m)) Object.assign(g, { clientId: m, clientName: byId.get(m)!, companyId: null, how: "manual" });
   }
 
-  // البطاقة المكررة (نفس العميل والمنصة واسم المستخدم) — في الملف أو محفوظة مسبقاً — تُتخطى
+  // البطاقة المكررة (نفس العميل والمنصة واسم المستخدم أو الجوال) — في الملف أو محفوظة مسبقاً — تُتخطى
   const targetIds = [...new Set([...groups.values()].map((g) => g.clientId).filter((x): x is string => !!x))];
-  const existing = await db.clientCredential.findMany({ where: { clientId: { in: targetIds } }, select: { clientId: true, platform: true, label: true, usernameEnc: true } });
-  const sig = (clientId: string, platform: string, label: string | null, username: string | null) => `${clientId}|${platform}|${norm(label ?? "")}|${norm(username ?? "")}`;
-  const seen = new Set(existing.map((e) => sig(e.clientId, e.platform, e.label, e.usernameEnc)));
+  const existing = await db.clientCredential.findMany({ where: { clientId: { in: targetIds } }, select: { clientId: true, platform: true, label: true, usernameEnc: true, secretEnc: true, phoneEnc: true } });
+  // توحيد للمقارنة: الأرقام العربية والمسافات وحالة الأحرف
+  const flat = (v: string | null) => norm(v ?? "").replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/\s+/g, "");
+  // المنصة الفعلية: «أخرى» باسم معروف (مثل «مكتب العمل») = المنصة نفسها
+  const plat = (platform: string, label: string | null) => {
+    const k = lookOf(platform, label).key;
+    return k === "OTHER" ? `OTHER:${flat(label)}` : k;
+  };
+  // هوية البطاقة: اسم المستخدم، وإلا الجوال، وإلا كلمة المرور
+  const sig = (clientId: string, platform: string, label: string | null, username: string | null, phone: string | null, secret: string | null) => {
+    const id = flat(username) ? `u:${flat(username)}` : flat(phone) ? `p:${flat(phone).replace(/^(\+?966|0)/, "")}` : `s:${secret ?? ""}`;
+    return `${clientId}|${plat(platform, label)}|${id}`;
+  };
+  const seen = new Set(existing.map((e) => sig(e.clientId, e.platform, e.label,
+    e.usernameEnc ? readValue(e.usernameEnc) : null, e.phoneEnc ? readValue(e.phoneEnc) : null, e.secretEnc ? readValue(e.secretEnc) : null)));
 
   const toCreate: Parameters<typeof db.clientCredential.create>[0]["data"][] = [];
   for (const r of rows) {
@@ -144,7 +156,7 @@ export async function importCredentials(_prev: VaultImportState, fd: FormData): 
     const username = r.username || r.email || null;
     const hint = [r.note, r.username && r.email ? `البريد: ${r.email}` : ""].filter(Boolean).join(" · ").slice(0, 200) || null;
     const phone = r.phone.replace(/[^\d+]/g, "") || null;
-    const s = sig(g.clientId, platform, label, username);
+    const s = sig(g.clientId, platform, label, username, phone, r.secret || null);
     if (seen.has(s)) { g.dup++; continue; }
     seen.add(s);
     g.cards++;
