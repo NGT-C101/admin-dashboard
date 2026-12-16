@@ -16,10 +16,18 @@ import { SECTIONS } from "@/lib/nav";
 import { inboxWhere, orgScope } from "@/lib/handoffs";
 import { initials } from "@/lib/hr";
 import { logout } from "../login/actions";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { getTwoFactorPolicy, twoFactorRequired } from "@/lib/security";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   // صفحة "حسابي" لازم تفضل متاحة لو المستخدم مطلوب منه يغيّر كلمة المرور
   const user = await requireUser({ allowPasswordChange: true });
+  // التحقق بخطوتين إلزامي ولم يُفعَّل: كل الصفحات تحوّل إلى «حسابي» لتفعيله
+  if (!user.twoFactor && !user.mustChangePassword && twoFactorRequired(await getTwoFactorPolicy(), user.isAdmin)) {
+    const path = (await headers()).get("x-pathname") ?? "";
+    if (path !== "/account") redirect("/account?setup2fa=1");
+  }
   const sections = SECTIONS.filter((s) => canAccess(user, s));
   const dept = await userDepartment(user);
   const hScope = await orgScope(user.employeeId);

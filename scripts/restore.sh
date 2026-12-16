@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # استرجاع نسخة احتياطية:   bash scripts/restore.sh /root/backups/db-XXXX.sql.gz
 # لو فيه ملف مستندات بنفس التاريخ (files-XXXX.tar.gz) بيترجع هو كمان
+# نسخة من خارج السيرفر: نزّلها الأول بـ  bash scripts/backup-offsite.sh get db-XXXX.sql.gz
 # ⚠️ بيمسح البيانات الحالية ويحط مكانها النسخة
 set -euo pipefail
 cd "$(dirname "$0")/.."

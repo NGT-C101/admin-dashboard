@@ -19,7 +19,7 @@ const day = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? parseDateKey(v
 // تاريخ اليوم في الرياض يبدأ 21:00 UTC من اليوم السابق
 const RIYADH_OFFSET = 3 * 60 * 60 * 1000;
 
-const SECURITY = ["LOGIN", "LOGIN_FAILED", "LOCKED", "LOGOUT", "UNLOCK", "REVOKE"];
+const SECURITY = ["LOGIN", "LOGIN_FAILED", "LOCKED", "LOGOUT", "UNLOCK", "REVOKE", "NEW_DEVICE", "2FA_ON", "2FA_OFF", "2FA_CODES", "2FA_RESET"];
 
 export default async function AuditPage({ searchParams }: { searchParams: Promise<SP> }) {
   await requireAdmin();

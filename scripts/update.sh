@@ -2,8 +2,9 @@
 # تحديث المنصة لآخر نسخة على GitHub:   bash scripts/update.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
-bash scripts/backup.sh          # نسخة احتياطية قبل أي تحديث
+bash scripts/backup.sh || echo "⚠️ النسخة المحلية اتعملت لكن الرفع خارج السيرفر فشل — راجع صفحة النسخ الاحتياطي"   # نسخة احتياطية قبل أي تحديث
 git pull
+bash scripts/cron-setup.sh      # المهام المجدولة (النسخ اليومي + اختبار الاسترجاع الأسبوعي)
 docker compose up -d --build
 docker image prune -f >/dev/null
 # بقايا البناء تتراكم مع كل تحديث (وصلت 55 ثم 38 جيجا): نمسحها كلها بعد كل تحديث — لا تلمس البيانات ولا قاعدة البيانات

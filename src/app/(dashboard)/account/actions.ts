@@ -1,14 +1,14 @@
 "use server";
 
 import bcrypt from "bcryptjs";
-import { cookies } from "next/headers";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { type FormState, firstError } from "@/lib/forms";
-import { SESSION_COOKIE, encryptSession, sessionCookieOptions } from "@/lib/session";
+import { revokeSessions, setSessionCookie } from "@/lib/user-sessions";
 
 const schema = z
   .object({
@@ -34,21 +34,19 @@ export async function changePassword(_prev: FormState, formData: FormData): Prom
     data: { passwordHash: await bcrypt.hash(parsed.data.next, 10), mustChangePassword: false, sessionVersion: { increment: 1 } },
     select: { sessionVersion: true },
   });
-  await renewCookie(me.id, u.sessionVersion);
+  await setSessionCookie(me.id, u.sessionVersion, me.sid);
+  await revokeSessions(me.id, "تغيير كلمة المرور", me.sid);
   if (me.mustChangePassword) redirect("/");
   return { success: "تم تغيير كلمة المرور ✅ — وتم تسجيل الخروج من أي جهاز آخر" };
-}
-
-async function renewCookie(userId: string, v: number) {
-  const store = await cookies();
-  store.set(SESSION_COOKIE, await encryptSession({ userId, v }), sessionCookieOptions);
 }
 
 // تسجيل الخروج من كل الأجهزة الأخرى (يبقى هذا الجهاز)
 export async function logoutOtherDevices(): Promise<FormState> {
   const me = await requireUser({ allowPasswordChange: true });
   const u = await db.user.update({ where: { id: me.id }, data: { sessionVersion: { increment: 1 } }, select: { sessionVersion: true } });
-  await renewCookie(me.id, u.sessionVersion);
+  await setSessionCookie(me.id, u.sessionVersion, me.sid);
+  await revokeSessions(me.id, "تسجيل الخروج من الأجهزة الأخرى", me.sid);
+  revalidatePath("/account");
   await audit({ action: "REVOKE", model: "User", recordId: me.id, note: "تسجيل الخروج من الأجهزة الأخرى" });
   return { success: "تم تسجيل الخروج من كل الأجهزة الأخرى ✅" };
 }

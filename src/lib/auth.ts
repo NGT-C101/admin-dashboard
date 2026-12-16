@@ -6,8 +6,11 @@ import type { Department, PermLevel, User } from "@prisma/client";
 import { db } from "./db";
 import { SESSION_COOKIE, decryptSession } from "./session";
 import { findSection, type Section } from "./nav";
+import { getTwoFactorPolicy, twoFactorRequired } from "./security";
 
 export type CurrentUser = Pick<User, "id" | "name" | "email" | "role" | "mustChangePassword"> & {
+  sid: string | null; // جلسة هذا الجهاز
+  twoFactor: boolean; // التحقق بخطوتين مفعّل
   isAdmin: boolean;
   perms: Partial<Record<Department, PermLevel>>;
   employeeId: string | null;
@@ -26,15 +29,26 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
       id: true, name: true, email: true, role: true, active: true, mustChangePassword: true, sessionVersion: true,
       permissions: { select: { section: true, level: true } },
       employee: { select: { id: true } },
+      totpEnabledAt: true,
+      ...(session.sid && { sessions: { where: { id: session.sid }, select: { revokedAt: true, lastSeenAt: true } } }),
     },
   });
   // الحساب موقوف، أو الجلسة أُبطلت (تغيير كلمة المرور / إنهاء الجلسات)
   if (!user || !user.active || (session.v ?? 0) !== user.sessionVersion) return null;
+  // جلسة الجهاز أُنهيت من «أجهزتي» أو من مدير النظام
+  const dev = session.sid ? (user as { sessions?: { revokedAt: Date | null; lastSeenAt: Date }[] }).sessions?.[0] : undefined;
+  if (session.sid && (!dev || dev.revokedAt)) return null;
+  // آخر نشاط: يُحدَّث كل 5 دقائق على الأكثر
+  if (dev && Date.now() - dev.lastSeenAt.getTime() > 5 * 60_000) {
+    db.userSession.update({ where: { id: session.sid! }, data: { lastSeenAt: new Date() } }).catch(() => {});
+  }
   return {
     id: user.id, name: user.name, email: user.email, role: user.role, mustChangePassword: user.mustChangePassword,
     isAdmin: user.role === "ADMIN",
     perms: Object.fromEntries(user.permissions.map((p) => [p.section, p.level])),
     employeeId: user.employee?.id ?? null,
+    sid: session.sid ?? null,
+    twoFactor: !!user.totpEnabledAt,
   };
 });
 
@@ -44,6 +58,8 @@ export async function requireUser(opts: { allowPasswordChange?: boolean } = {}) 
   // الكوكي سليم لكن الجلسة لم تعد صالحة → صفحة الدخول تحذفه (middleware)
   if (!user) redirect("/login?expired=1");
   if (user.mustChangePassword && !opts.allowPasswordChange) redirect("/account?first=1");
+  // التحقق بخطوتين إلزامي حسب سياسة المنشأة ولم يُفعَّل بعد → صفحة حسابي لتفعيله
+  if (!user.twoFactor && !opts.allowPasswordChange && twoFactorRequired(await getTwoFactorPolicy(), user.isAdmin)) redirect("/account?setup2fa=1");
   return user;
 }
 

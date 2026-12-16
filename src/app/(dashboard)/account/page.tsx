@@ -1,18 +1,33 @@
 import Link from "next/link";
-import { ShieldAlert } from "lucide-react";
+import QRCode from "qrcode";
+import { MonitorSmartphone, ShieldAlert, ShieldCheck } from "lucide-react";
 import ActionForm from "@/components/ui/ActionForm";
 import { Field } from "@/components/ui/Field";
 import PageHeader from "@/components/ui/PageHeader";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatDateTime } from "@/lib/format";
+import { deviceLabel, getTwoFactorPolicy, groupSecret, openSecret, otpauthUrl, twoFactorRequired } from "@/lib/security";
+import { activeSessions } from "@/lib/user-sessions";
+import CodesForm from "@/components/security/CodesForm";
+import { cancelTwoFactorSetup, confirmTwoFactor, disableTwoFactor, endDeviceSession, regenerateRecovery, startTwoFactor } from "./security-actions";
 import { PERM_LEVEL_LABELS, serviceText } from "@/lib/hr";
 import { DEPARTMENT_LABELS } from "@/lib/nav";
 import { changePassword, logoutOtherDevices } from "./actions";
 import MySignatureCard from "@/components/signature/MySignatureCard";
 
-export default async function AccountPage() {
+export default async function AccountPage({ searchParams }: { searchParams: Promise<{ setup2fa?: string }> }) {
   const user = await requireUser({ allowPasswordChange: true });
+  const { setup2fa } = await searchParams;
+  const [sec, policy, sessions] = await Promise.all([
+    db.user.findUnique({ where: { id: user.id }, select: { totpSecret: true, totpEnabledAt: true, recoveryCodes: true } }),
+    getTwoFactorPolicy(),
+    activeSessions(user.id),
+  ]);
+  const required = twoFactorRequired(policy, user.isAdmin);
+  // سر أُنشئ ولم يُؤكَّد: نعرض رمز QR والمفتاح اليدوي
+  const pendingSecret = sec?.totpSecret && !sec.totpEnabledAt ? openSecret(sec.totpSecret) : null;
+  const qr = pendingSecret ? await QRCode.toDataURL(otpauthUrl(pendingSecret, user.email), { margin: 1, width: 220 }) : null;
   const employee = user.employeeId
     ? await db.employee.findUnique({ where: { id: user.employeeId }, include: { manager: { select: { fullName: true } } } })
     : null;
@@ -66,11 +81,106 @@ export default async function AccountPage() {
         </ActionForm>
       </div>
       {!user.mustChangePassword && (
-        <div className="card p-5 space-y-3">
-          <h2 className="font-semibold">الأجهزة الأخرى</h2>
-          <p className="text-sm text-neutral-600">إذا دخلت من جهاز لا تملكه أو فقدت جهازك، سجّل الخروج من كل الأجهزة الأخرى. يبقى هذا الجهاز مسجّلاً.</p>
-          <ActionForm action={logoutOtherDevices} submitLabel="تسجيل الخروج من الأجهزة الأخرى" confirm="سيتم تسجيل الخروج من كل الأجهزة الأخرى. متابعة؟">{null}</ActionForm>
-        </div>
+        <section id="two-factor" className="card p-5 space-y-4" aria-labelledby="tf-h">
+          {setup2fa && !user.twoFactor && required && (
+            <div role="alert" className="flex gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-900">
+              <ShieldAlert className="shrink-0" aria-hidden="true" />
+              <div className="text-sm"><b>التحقق بخطوتين إلزامي لحسابك.</b> فعّله للمتابعة إلى المنصة.</div>
+            </div>
+          )}
+          <div className="flex items-center justify-between gap-3">
+            <h2 id="tf-h" className="font-semibold">التحقق بخطوتين</h2>
+            {user.twoFactor
+              ? <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 ring-1 ring-emerald-200"><ShieldCheck size={14} aria-hidden="true" /> مفعّل</span>
+              : <span className="rounded-full bg-neutral-100 px-2.5 py-1 text-xs font-medium text-neutral-700 ring-1 ring-neutral-200">غير مفعّل</span>}
+          </div>
+          <p className="text-sm text-neutral-600">
+            بعد كلمة المرور يُطلب رمز من 6 أرقام يتغير كل 30 ثانية في تطبيق مصادقة على جوالك (Google Authenticator أو Microsoft Authenticator أو غيرهما). حتى لو عرف أحد كلمة مرورك لن يدخل بدون جوالك.
+          </p>
+
+          {user.twoFactor && sec ? (
+            <>
+              <div className="grid gap-2 text-sm sm:grid-cols-2">
+                <div className="rounded-lg bg-neutral-50 p-3"><span className="text-neutral-500">مفعّل منذ: </span>{formatDate(sec.totpEnabledAt!)}</div>
+                <div className={`rounded-lg p-3 ${sec.recoveryCodes.length <= 2 ? "bg-amber-50 text-amber-900" : "bg-neutral-50"}`}>
+                  <span className="text-neutral-500">الرموز الاحتياطية المتبقية: </span><b>{sec.recoveryCodes.length}</b> من 8
+                </div>
+              </div>
+              <details className="rounded-lg border border-neutral-200 p-3">
+                <summary className="cursor-pointer text-sm font-medium">إنشاء رموز احتياطية جديدة</summary>
+                <div className="mt-3">
+                  <CodesForm action={regenerateRecovery} submitLabel="إنشاء رموز جديدة">
+                    <Field label="رمز التطبيق الحالي"><input name="code" required inputMode="numeric" autoComplete="one-time-code" maxLength={6} dir="ltr" className="input font-mono tracking-widest" /></Field>
+                    <p className="text-xs text-neutral-500">ستُبطَل الرموز القديمة كلها.</p>
+                  </CodesForm>
+                </div>
+              </details>
+              {required ? (
+                <p className="text-xs text-neutral-500">التحقق بخطوتين إلزامي لحسابك حسب سياسة المنشأة. إذا فقدت جوالك ورموزك الاحتياطية تواصل مع مدير النظام.</p>
+              ) : (
+                <details className="rounded-lg border border-rose-200 p-3">
+                  <summary className="cursor-pointer text-sm font-medium text-rose-700">إيقاف التحقق بخطوتين</summary>
+                  <ActionForm action={disableTwoFactor} submitLabel="إيقاف التحقق بخطوتين" tone="danger" className="mt-3 space-y-3">
+                    <Field label="كلمة المرور"><input name="password" type="password" required dir="ltr" autoComplete="current-password" className="input" /></Field>
+                    <Field label="رمز التطبيق"><input name="code" required inputMode="numeric" maxLength={6} dir="ltr" className="input font-mono tracking-widest" /></Field>
+                  </ActionForm>
+                </details>
+              )}
+            </>
+          ) : pendingSecret && qr ? (
+            <div className="space-y-4">
+              <ol className="list-decimal space-y-1 ps-5 text-sm">
+                <li>ثبّت تطبيق مصادقة على جوالك إن لم يكن لديك.</li>
+                <li>من التطبيق اختر «إضافة حساب» وامسح الرمز التالي.</li>
+                <li>أدخل الرمز المكوّن من 6 أرقام الظاهر في التطبيق.</li>
+              </ol>
+              <div className="flex flex-wrap items-center gap-5">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={qr} alt="رمز QR لإضافة الحساب إلى تطبيق المصادقة" width={180} height={180} className="rounded-xl bg-white p-2 ring-1 ring-neutral-200" />
+                <div className="text-sm">
+                  <div className="text-neutral-500">لا تستطيع المسح؟ أدخل هذا المفتاح يدوياً:</div>
+                  <code dir="ltr" className="mt-1 block select-all rounded-lg bg-neutral-100 px-3 py-2 font-mono text-sm tracking-wider">{groupSecret(pendingSecret)}</code>
+                </div>
+              </div>
+              <CodesForm action={confirmTwoFactor} submitLabel="تأكيد وتفعيل">
+                <Field label="الرمز من التطبيق"><input name="code" required autoFocus inputMode="numeric" autoComplete="one-time-code" maxLength={6} dir="ltr" className="input max-w-48 font-mono text-lg tracking-[0.3em]" /></Field>
+              </CodesForm>
+              <ActionForm action={cancelTwoFactorSetup} submitLabel="إلغاء الإعداد" tone="danger" className="space-y-2">{null}</ActionForm>
+            </div>
+          ) : (
+            <ActionForm action={startTwoFactor} submitLabel="تفعيل التحقق بخطوتين" resetOnSuccess={false}>{null}</ActionForm>
+          )}
+        </section>
+      )}
+
+      {!user.mustChangePassword && (
+        <section id="devices" className="card p-5 space-y-4" aria-labelledby="dev-h">
+          <h2 id="dev-h" className="font-semibold">أجهزتي</h2>
+          <p className="text-sm text-neutral-600">الأجهزة المسجّل دخولها إلى حسابك الآن. إذا رأيت جهازاً لا تعرفه فأنهِ جلسته وغيّر كلمة المرور فوراً.</p>
+          {sessions.length === 0 ? <p className="text-sm text-neutral-500">لا توجد جلسات مسجّلة بعد — ستظهر من الدخول القادم.</p> : (
+            <ul className="divide-y divide-neutral-100">
+              {sessions.map((d) => (
+                <li key={d.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                  <div className="flex items-center gap-3">
+                    <MonitorSmartphone size={20} className="shrink-0 text-navy-700" aria-hidden="true" />
+                    <div className="text-sm">
+                      <div className="font-medium">{deviceLabel(d.userAgent)}{d.id === user.sid && <span className="ms-2 rounded-full bg-emerald-50 px-2 py-0.5 text-xs text-emerald-700 ring-1 ring-emerald-200">هذا الجهاز</span>}</div>
+                      <div className="text-xs text-neutral-500">دخول {formatDateTime(d.createdAt)} — آخر نشاط {formatDateTime(d.lastSeenAt)}{d.ip && <> — <span dir="ltr">{d.ip}</span></>}</div>
+                    </div>
+                  </div>
+                  {d.id !== user.sid && (
+                    <ActionForm action={endDeviceSession} submitLabel="إنهاء الجلسة" tone="danger" className="flex items-center gap-2">
+                      <input type="hidden" name="sid" value={d.id} />
+                    </ActionForm>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {!(sessions.length === 1 && sessions[0].id === user.sid) && (
+            <ActionForm action={logoutOtherDevices} submitLabel="تسجيل الخروج من كل الأجهزة الأخرى" confirm="سيتم تسجيل الخروج من كل الأجهزة الأخرى. متابعة؟">{null}</ActionForm>
+          )}
+        </section>
       )}
       {!user.mustChangePassword && <Link href="/" className="text-sm link">← العودة إلى الرئيسية</Link>}
       {!user.mustChangePassword && <MySignatureCard userId={user.id} />}

@@ -4,10 +4,10 @@ import { headers } from "next/headers";
 import { baseDb } from "./db";
 
 // جداول لا تُسجَّل: السجل نفسه، الإشعارات، سجل التذكيرات
-const SKIP = new Set(["AuditLog", "Notification", "ReminderLog", "AnnouncementRead", "TxAiLog"]); // TxAiLog: سجل استخدام فوزي نفسه سجل
+const SKIP = new Set(["AuditLog", "Notification", "ReminderLog", "AnnouncementRead", "TxAiLog", "UserSession"]); // UserSession: يُسجَّل الدخول والإنهاء صراحةً // TxAiLog: سجل استخدام فوزي نفسه سجل
 // تحديثات تقنية لا معنى لتسجيلها (تُسجَّل محاولات الدخول من صفحة الدخول مباشرة)
-const NOISE = new Set(["updatedAt", "failedLogins", "lockedUntil", "lastLoginAt", "sessionVersion"]);
-const SENSITIVE = new Set(["passwordHash"]);
+const NOISE = new Set(["updatedAt", "failedLogins", "lockedUntil", "lastLoginAt", "sessionVersion", "totpLastStep"]);
+const SENSITIVE = new Set(["passwordHash", "totpSecret", "recoveryCodes"]);
 
 export const ACTION_LABELS: Record<string, string> = {
   CREATE: "إضافة",
@@ -20,6 +20,11 @@ export const ACTION_LABELS: Record<string, string> = {
   LOGOUT: "تسجيل خروج",
   UNLOCK: "فك قفل الحساب",
   REVOKE: "إنهاء الجلسات",
+  NEW_DEVICE: "دخول من جهاز جديد",
+  "2FA_ON": "تفعيل التحقق بخطوتين",
+  "2FA_OFF": "إيقاف التحقق بخطوتين",
+  "2FA_CODES": "رموز احتياطية جديدة",
+  "2FA_RESET": "إعادة ضبط التحقق بخطوتين",
 };
 export const ACTION_STYLES: Record<string, string> = {
   CREATE: "bg-emerald-50 text-emerald-700 ring-emerald-200",
@@ -32,10 +37,15 @@ export const ACTION_STYLES: Record<string, string> = {
   LOCKED: "bg-red-50 text-red-700 ring-red-200",
   UNLOCK: "bg-violet-50 text-violet-700 ring-violet-200",
   REVOKE: "bg-violet-50 text-violet-700 ring-violet-200",
+  NEW_DEVICE: "bg-amber-50 text-amber-800 ring-amber-200",
+  "2FA_ON": "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  "2FA_OFF": "bg-red-50 text-red-700 ring-red-200",
+  "2FA_CODES": "bg-violet-50 text-violet-700 ring-violet-200",
+  "2FA_RESET": "bg-red-50 text-red-700 ring-red-200",
 };
 
 export const MODEL_LABELS: Record<string, string> = {
-  User: "حساب مستخدم", Permission: "صلاحية", AppMeta: "إعدادات",
+  User: "حساب مستخدم", UserSession: "جلسة جهاز", Permission: "صلاحية", AppMeta: "إعدادات",
   Client: "عميل", Company: "شركة", Contract: "عقد", Interaction: "تواصل مع عميل", Document: "مستند",
   ServiceType: "خدمة", GovEntity: "جهة حكومية", Stage: "مرحلة",
   Transaction: "معاملة", TransactionEvent: "تحديث معاملة", TxAcceptance: "استلام معاملة", ExtensionRequest: "طلب تأجيل",
@@ -99,7 +109,7 @@ type Args = { data?: unknown; where?: Record<string, unknown>; create?: unknown;
 function fieldNames(data: unknown): string[] {
   const one = Array.isArray(data) ? data[0] : data;
   if (!one || typeof one !== "object") return [];
-  return Object.keys(one).filter((k) => !NOISE.has(k)).map((k) => (SENSITIVE.has(k) ? "كلمة المرور" : k)).slice(0, 40);
+  return Object.keys(one).filter((k) => !NOISE.has(k)).map((k) => (k === "passwordHash" ? "كلمة المرور" : SENSITIVE.has(k) ? "التحقق بخطوتين" : k)).slice(0, 40);
 }
 
 // يُستدعى من امتداد Prisma في db.ts بعد نجاح كل عملية كتابة

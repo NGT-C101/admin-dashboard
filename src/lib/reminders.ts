@@ -657,6 +657,13 @@ export async function runDailyReminders(opts: { force?: boolean; now?: Date } = 
     } catch (e) {
       console.error("handoff alerts failed", e);
     }
+    // النسخ الاحتياطي: توقف النسخ اليومي أو فشل الرفع خارج السيرفر أو فشل اختبار الاسترجاع
+    try {
+      const n = await (await import("./backup-status")).backupAlerts(today, once);
+      if (n) console.log("💾 تنبيه النسخ الاحتياطي");
+    } catch (e) {
+      console.error("backup alerts failed", e);
+    }
     // «فاتورة»: إعادة إرسال المستندات المعلّقة وتنبيه الحسابات
     try {
       const { zatcaDaily } = await import("./zatca");

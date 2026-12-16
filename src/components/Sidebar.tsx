@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
-  Bot, BookUser, Building2, ChevronDown, ClipboardList, Clock, Fingerprint, FolderOpen, Handshake, Award, Inbox, LayoutDashboard, ListChecks, History, UserCircle,
+  Bot, BookUser, Building2, DatabaseBackup, ChevronDown, ClipboardList, Clock, Fingerprint, FolderOpen, Handshake, Award, Inbox, LayoutDashboard, ListChecks, History, UserCircle,
   Layers, Megaphone, Menu, Network, Gavel, Target, Settings, Trophy, Tv, Users, Wallet, X, CalendarClock, HandCoins,
   type LucideIcon,
 } from "lucide-react";
@@ -213,6 +213,7 @@ export default function Sidebar({ sections, isAdmin, hasEmployee, pendingApprova
               <Item cls={linkCls} tip={tipProps} href="/settings/lists" label="القوائم والمراحل" Icon={ListChecks} active={pathname === "/settings/lists"} />
               <Item cls={linkCls} tip={tipProps} href="/settings/fawzi" label="اسأل فوزي" Icon={Bot} active={pathname === "/settings/fawzi"} />
               <Item cls={linkCls} tip={tipProps} href="/settings/audit" label="سجل التدقيق" Icon={History} active={pathname === "/settings/audit"} />
+              <Item cls={linkCls} tip={tipProps} href="/settings/backups" label="النسخ الاحتياطي" Icon={DatabaseBackup} active={pathname === "/settings/backups"} />
             </div>
           )}
         </nav>

@@ -18,7 +18,10 @@ export async function middleware(req: NextRequest) {
     }
     return NextResponse.redirect(new URL("/", req.url));
   }
-  return NextResponse.next();
+  // مسار الصفحة للتخطيط (لإلزام التحقق بخطوتين مع إبقاء «حسابي» متاحة)
+  const h = new Headers(req.headers);
+  h.set("x-pathname", req.nextUrl.pathname);
+  return NextResponse.next({ request: { headers: h } });
 }
 
 export const config = {

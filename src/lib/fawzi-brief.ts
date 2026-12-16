@@ -19,6 +19,7 @@ async function users(): Promise<CurrentUser[]> {
   return rows.map((u) => ({
     id: u.id, name: u.name, email: u.email, role: u.role, mustChangePassword: u.mustChangePassword, isAdmin: u.role === "ADMIN",
     perms: Object.fromEntries(u.permissions.map((p) => [p.section, p.level])), employeeId: u.employee?.id ?? null,
+    sid: null, twoFactor: false,
   }));
 }
 

@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { startTransition, useActionState, useEffect, useState } from "react";
-import { Eye, EyeOff, Handshake, Lock, LogIn, Rocket, ShieldCheck, TrendingUp, User } from "lucide-react";
+import { Eye, EyeOff, Handshake, KeyRound, Lock, LogIn, Rocket, ShieldCheck, TrendingUp, User } from "lucide-react";
 import { BRAND } from "@/lib/brand";
 import ShineLogo from "@/components/ui/ShineLogo";
 import { login } from "./actions";
@@ -18,6 +18,7 @@ export default function LoginPage() {
   const [state, action, pending] = useActionState(login, undefined);
   const [show, setShow] = useState(false);
   const [expired, setExpired] = useState(false);
+  const step2 = !!state?.need2fa; // كلمة المرور صحيحة — يبقى البريد وكلمة المرور في النموذج مخفيين ويُطلب الرمز
   // ‎?expired=1: انتهت الجلسة لأن كلمة المرور تغيّرت أو أُنهيت الجلسات من جهاز آخر
   useEffect(() => { setExpired(new URLSearchParams(window.location.search).has("expired")); }, []);
 
@@ -43,12 +44,28 @@ export default function LoginPage() {
           </div>
 
           <div className="mt-6 text-center">
-            <h1 className="text-3xl font-extrabold">تسجيل الدخول</h1>
+            <h1 className="text-3xl font-extrabold">{step2 ? "التحقق بخطوتين" : "تسجيل الدخول"}</h1>
             <div className="mx-auto mt-3 h-0.5 w-40 bg-gradient-to-l from-transparent via-gold-500 to-transparent" />
-            <p className="mt-3 text-sm text-neutral-600">أهلاً بك مجدداً، يرجى إدخال بيانات حسابك.</p>
+            <p className="mt-3 text-sm text-neutral-600">
+              {step2 ? "أدخل الرمز المكوّن من 6 أرقام الظاهر في تطبيق المصادقة على جوالك." : "أهلاً بك مجدداً، يرجى إدخال بيانات حسابك."}
+            </p>
           </div>
 
-          <div className="mt-7 space-y-4">
+          {step2 && (
+            <div className="mt-7 space-y-2">
+              <label className="block">
+                <span className="sr-only">رمز التحقق</span>
+                <span className="flex items-center gap-3 rounded-2xl border border-neutral-200 bg-white px-4 shadow-sm focus-within:border-gold-500 focus-within:ring-3 focus-within:ring-gold-500/25">
+                  <KeyRound size={18} className="shrink-0 text-navy-700" aria-hidden="true" />
+                  <input key="code" name="code" required autoFocus dir="ltr" inputMode="text" autoComplete="one-time-code" maxLength={20} placeholder="000000"
+                    className="min-h-13 w-full bg-transparent text-center font-mono text-2xl tracking-[0.4em] outline-none placeholder:text-neutral-300" />
+                </span>
+              </label>
+              <p className="text-xs leading-relaxed text-neutral-600">فقدت جوالك؟ أدخل أحد الرموز الاحتياطية التي حفظتها عند التفعيل (مثل ABCD-EFGH)، أو تواصل مع مدير النظام.</p>
+            </div>
+          )}
+
+          <div className={step2 ? "hidden" : "mt-7 space-y-4"}>
             <label className="block">
               <span className="sr-only">البريد الإلكتروني</span>
               <span className="flex items-center gap-3 rounded-2xl border border-neutral-200 bg-white px-4 shadow-sm focus-within:border-gold-500 focus-within:ring-3 focus-within:ring-gold-500/25">
@@ -75,7 +92,7 @@ export default function LoginPage() {
             : expired && <p role="status" className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">انتهت جلستك. يرجى تسجيل الدخول مرة أخرى.</p>}
 
           <button disabled={pending} className="ng-btn-gold mt-6 min-h-13 w-full rounded-2xl text-base">
-            <LogIn size={18} /> {pending ? "جارٍ الدخول..." : "دخول"}
+            <LogIn size={18} /> {pending ? "جارٍ التحقق..." : step2 ? "تحقق ودخول" : "دخول"}
           </button>
 
           <p className="mt-5 text-center text-xs leading-relaxed text-neutral-600">

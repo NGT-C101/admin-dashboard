@@ -110,6 +110,12 @@ model User {
   lockedUntil          DateTime? // مقفل مؤقتاً حتى
   lastLoginAt          DateTime?
   sessionVersion       Int                    @default(0) // يزيد عند تغيير كلمة المرور → تنتهي الجلسات الأخرى
+  // التحقق بخطوتين (تطبيق مصادقة): السر مشفّر بمفتاح الخادم، ويُعدّ مفعّلاً بعد تأكيد أول رمز
+  totpSecret           String?
+  totpEnabledAt        DateTime?
+  totpLastStep         Int? // آخر خطوة زمنية استُخدمت (منع إعادة استخدام الرمز نفسه)
+  recoveryCodes        String[]               @default([]) // بصمات الرموز الاحتياطية غير المستخدمة
+  sessions             UserSession[]
   auditLogs            AuditLog[]
   advancesRequested    SalaryAdvance[]        @relation("AdvanceRequester")
   advancesManaged      SalaryAdvance[]        @relation("AdvanceManager")
@@ -1431,6 +1437,7 @@ enum NotificationKind {
   ANNOUNCEMENT // الإعلانات الداخلية
   PR // العلاقات العامة
   ACCOUNTS // الحسابات (الفواتير والتحصيل)
+  SECURITY // أمان الحساب (دخول من جهاز جديد، النسخ الاحتياطي)
 }
 
 model Notification {
@@ -1745,6 +1752,21 @@ model AuditLog {
   @@index([createdAt])
   @@index([model, recordId])
   @@index([userId, createdAt])
+}
+
+// جلسة دخول على جهاز: تظهر في «أجهزتي» ويمكن إنهاؤها منفردة
+model UserSession {
+  id          String    @id @default(cuid())
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId      String
+  ip          String?
+  userAgent   String?
+  createdAt   DateTime  @default(now())
+  lastSeenAt  DateTime  @default(now())
+  revokedAt   DateTime?
+  revokedNote String?
+
+  @@index([userId, revokedAt])
 }
 
 // تذكير أُرسل مرة واحدة لعنصر معيّن (حتى لا يتكرر كل يوم)

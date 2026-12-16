@@ -9,6 +9,9 @@ import { audit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { type FormState, firstError } from "@/lib/forms";
 import { parsePermissions, savePermissions } from "@/lib/permissions";
+import { notify } from "@/lib/notifications";
+import { POLICY_LABELS, setTwoFactorPolicy, type TwoFactorPolicy } from "@/lib/security";
+import { revokeSessions } from "@/lib/user-sessions";
 
 export type { FormState } from "@/lib/forms";
 
@@ -73,6 +76,7 @@ export async function resetUserPassword(_prev: FormState, formData: FormData): P
       ...(id !== admin.id && { sessionVersion: { increment: 1 } }), failedLogins: 0, lockedUntil: null,
     },
   });
+  if (id !== admin.id) await revokeSessions(id, "كلمة مرور مؤقتة من مدير النظام");
   return { success: "تم تعيين كلمة المرور المؤقتة ✅ — سيُطلب من المستخدم تغييرها عند الدخول" };
 }
 
@@ -92,8 +96,47 @@ export async function revokeUserSessions(formData: FormData) {
   const id = String(formData.get("id"));
   if (id === admin.id) return;
   const u = await db.user.update({ where: { id }, data: { sessionVersion: { increment: 1 } }, select: { name: true } });
+  await revokeSessions(id, "أنهاها مدير النظام");
   await audit({ action: "REVOKE", model: "User", recordId: id, note: u.name });
   revalidatePath(`/settings/users/${id}`);
+}
+
+// إنهاء جلسة جهاز واحد لمستخدم
+export async function endUserSession(formData: FormData) {
+  await requireAdmin();
+  const id = String(formData.get("id"));
+  const sid = String(formData.get("sid"));
+  await db.userSession.updateMany({ where: { id: sid, userId: id, revokedAt: null }, data: { revokedAt: new Date(), revokedNote: "أنهاها مدير النظام" } });
+  await audit({ action: "REVOKE", model: "UserSession", recordId: sid, note: "إنهاء جلسة جهاز" });
+  revalidatePath(`/settings/users/${id}`);
+}
+
+// إعادة ضبط التحقق بخطوتين (فقد الجوال والرموز الاحتياطية) — يعيد إعداده عند الدخول التالي إن كان إلزامياً
+export async function resetTwoFactor(formData: FormData) {
+  const admin = await requireAdmin();
+  const id = String(formData.get("id"));
+  if (id === admin.id) return;
+  const u = await db.user.update({
+    where: { id },
+    data: { totpSecret: null, totpEnabledAt: null, totpLastStep: null, recoveryCodes: [], sessionVersion: { increment: 1 } },
+    select: { name: true },
+  });
+  await revokeSessions(id, "إعادة ضبط التحقق بخطوتين");
+  await audit({ action: "2FA_RESET", model: "User", recordId: id, note: u.name });
+  await notify({ to: [id], actorId: admin.id, kind: "SECURITY", href: "/account#two-factor", title: "أعاد مدير النظام ضبط التحقق بخطوتين لحسابك", body: "فعّله من جديد من «حسابي»." });
+  revalidatePath(`/settings/users/${id}`);
+}
+
+// سياسة التحقق بخطوتين للمنشأة
+export async function saveTwoFactorPolicy(_prev: FormState, formData: FormData): Promise<FormState> {
+  const admin = await requireAdmin();
+  const v = String(formData.get("policy")) as TwoFactorPolicy;
+  if (!(v in POLICY_LABELS)) return { error: "اختيار غير صحيح" };
+  if (v !== "none" && !admin.twoFactor) return { error: "فعّل التحقق بخطوتين لحسابك أولاً من «حسابي» قبل إلزامه على الآخرين" };
+  await setTwoFactorPolicy(v);
+  await audit({ action: "SAVE", model: "AppMeta", recordId: "security-2fa-policy", note: POLICY_LABELS[v] });
+  revalidatePath("/settings/users");
+  return { success: `تم الحفظ: ${POLICY_LABELS[v]}` };
 }
 
 // إعدادات التوزيع التلقائي للمعاملات: الإدراج + الخدمات التي يتولاها (فارغة = كل الخدمات)

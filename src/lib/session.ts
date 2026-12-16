@@ -5,7 +5,8 @@ export const SESSION_COOKIE = "session";
 const MAX_AGE_SECONDS = 60 * 60 * 8; // 8 ساعات
 
 // v = إصدار الجلسة: يزيد عند تغيير كلمة المرور أو إنهاء الجلسات فتبطل الجلسات القديمة
-export type SessionPayload = { userId: string; v?: number };
+// sid = جلسة الجهاز (UserSession) لإنهائها منفردة من «أجهزتي»
+export type SessionPayload = { userId: string; v?: number; sid?: string };
 
 function key() {
   const secret = process.env.SESSION_SECRET;
@@ -27,7 +28,9 @@ export async function decryptSession(token?: string): Promise<SessionPayload | n
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, key(), { algorithms: ["HS256"] });
-    return typeof payload.userId === "string" ? { userId: payload.userId, v: typeof payload.v === "number" ? payload.v : 0 } : null;
+    return typeof payload.userId === "string"
+      ? { userId: payload.userId, v: typeof payload.v === "number" ? payload.v : 0, sid: typeof payload.sid === "string" ? payload.sid : undefined }
+      : null;
   } catch {
     return null;
   }
