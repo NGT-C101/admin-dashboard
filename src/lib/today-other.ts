@@ -1,0 +1,70 @@
+// «يومي» — ما ينتظر الموظف من الأقسام الأخرى، بنفس شروط كل قسم وصلاحياته:
+// طلبات الإجازة والاستئذان وطلبات الحضور بانتظار قراره، طلبات الشراء، الخطابات (مراجعة/اعتماد أو وارد محال إليه)،
+// إقامات عمالة عملائه القريبة من الانتهاء، والفواتير المتأخرة السداد (لمن له صلاحية الحسابات) — بلا مبالغ
+import "server-only";
+import { can, type CurrentUser } from "@/lib/auth";
+import { pendingAttCount } from "@/lib/attendance-requests";
+import { db } from "@/lib/db";
+import { formatDate } from "@/lib/format";
+import { balanceOf, invoiceNumber } from "@/lib/invoices";
+import { LEAVE_TYPE_LABELS, pendingForWhere } from "@/lib/leave";
+import { letterNumber, myQueueWhere } from "@/lib/letters";
+import { purchaseNumber, purchaseQueueWhere } from "@/lib/purchases";
+import { TRACKED_STATUSES } from "@/lib/workers";
+
+export type OtherRow = { id: string; num?: string | null; title: string; sub?: string; tone?: string; href: string };
+export type OtherSec = { key: string; title: string; tone: string; hint?: string; more: string; all: number; rows: OtherRow[] };
+
+const IQAMA_DAYS = 30;
+const DAY = 86_400_000;
+const daysAr = (d: number) => (d === 1 ? "يوم واحد" : d === 2 ? "يومان" : d <= 10 ? `${d} أيام` : `${d} يوماً`);
+
+export async function otherToday(user: CurrentUser, today: Date): Promise<OtherSec[]> {
+  const soon = new Date(today.getTime() + IQAMA_DAYS * DAY);
+  const leaveW = pendingForWhere(user);
+  const purW = purchaseQueueWhere(user);
+  const letterW = { OR: [myQueueWhere(user), { direction: "INCOMING" as const, status: "RECEIVED" as const, assigneeId: user.id, actionDone: false }] };
+  const iqamaW = { status: { in: TRACKED_STATUSES }, iqamaExpiry: { lte: soon }, company: { client: { accountManagerId: user.id, archivedAt: null } } };
+  const seeAcc = can(user, "accounts");
+  const invW = { kind: "INVOICE" as const, status: "ISSUED" as const, dueDate: { lt: today } };
+
+  const [leaves, leaveN, attN, purs, purN, letters, letterN, workers, workerN, invs] = await Promise.all([
+    db.leaveRequest.findMany({ where: leaveW, orderBy: { startDate: "asc" }, take: 15, select: { id: true, kind: true, type: true, days: true, startDate: true, employee: { select: { fullName: true } } } }),
+    db.leaveRequest.count({ where: leaveW }),
+    pendingAttCount(user),
+    db.purchaseRequest.findMany({ where: purW, orderBy: { createdAt: "asc" }, take: 15, select: { id: true, number: true, title: true, status: true, requestedBy: { select: { name: true } } } }),
+    db.purchaseRequest.count({ where: purW }),
+    db.letter.findMany({ where: letterW, orderBy: { createdAt: "asc" }, take: 15, select: { id: true, direction: true, year: true, seq: true, subject: true, party: true, status: true, createdBy: { select: { name: true } } } }),
+    db.letter.count({ where: letterW }),
+    db.companyWorker.findMany({ where: iqamaW, orderBy: { iqamaExpiry: "asc" }, take: 15, select: { id: true, name: true, iqamaExpiry: true, company: { select: { id: true, name: true } } } }),
+    db.companyWorker.count({ where: iqamaW }),
+    seeAcc ? db.invoice.findMany({ where: invW, orderBy: { dueDate: "asc" }, take: 200, select: { id: true, kind: true, number: true, dueDate: true, total: true, paid: true, credited: true, debited: true, client: { select: { name: true } } } }) : [],
+  ]);
+
+  const late = invs.filter((i) => balanceOf(i) > 0.005);
+  const secs: OtherSec[] = [
+    { key: "leaves", title: "إجازات واستئذانات بانتظار قراري", tone: "is-warn", more: "/employees/leaves", all: leaveN,
+      rows: leaves.map((l) => ({ id: l.id, title: l.employee.fullName, href: "/employees/leaves",
+        sub: `${l.kind === "PERMISSION" ? "استئذان" : l.type ? LEAVE_TYPE_LABELS[l.type] : "إجازة"} — ${formatDate(l.startDate)}${l.kind === "LEAVE" && l.days ? ` (${daysAr(l.days)})` : ""}` })) },
+    { key: "att", title: "طلبات الحضور بانتظار قراري", tone: "is-warn", hint: "تصحيح بصمة، مهمة عمل، أو عمل إضافي", more: "/attendance/requests", all: attN,
+      rows: attN ? [{ id: "att", title: attN === 1 ? "طلب واحد" : attN === 2 ? "طلبان" : `${attN} طلبات`, sub: "افتح الطلبات للبت فيها", href: "/attendance/requests" }] : [] },
+    { key: "purchases", title: "طلبات شراء بانتظار قراري", tone: "is-info", more: "/admin-affairs/procurement", all: purN,
+      rows: purs.map((p) => ({ id: p.id, num: purchaseNumber(p.number), title: p.title, href: `/admin-affairs/procurement/${p.id}`,
+        sub: `${p.status === "PENDING_MANAGER" ? "موافقة المدير المباشر" : "اعتماد الشؤون الإدارية"} — طلبها ${p.requestedBy.name}` })) },
+    { key: "letters", title: "خطابات بانتظار إجرائي", tone: "is-info", more: "/admin-affairs/correspondence", all: letterN,
+      rows: letters.map((l) => ({ id: l.id, num: letterNumber(l), title: l.subject, href: `/admin-affairs/correspondence/${l.id}`,
+        sub: l.direction === "INCOMING" ? `وارد من ${l.party} — محال إليّ` : `${l.status === "IN_REVIEW" ? "مراجعة" : "اعتماد"} — أعدّه ${l.createdBy.name}` })) },
+    { key: "iqama", title: "إقامات عمالة عملائي قريبة من الانتهاء", tone: "is-bad", hint: `خلال ${IQAMA_DAYS} يوماً أو منتهية — افتح معاملة تجديد من صفحة الشركة`, more: "/clients/alerts", all: workerN,
+      rows: workers.map((w) => {
+        const left = Math.round((w.iqamaExpiry!.getTime() - today.getTime()) / DAY);
+        return { id: w.id, title: w.name, href: `/clients/companies/${w.company.id}?tab=workers`, tone: left < 0 ? "is-bad" : "is-warn",
+          sub: `${w.company.name} — ${left < 0 ? `انتهت منذ ${daysAr(-left)}` : left === 0 ? "تنتهي اليوم" : `تنتهي بعد ${daysAr(left)}`}` };
+      }) },
+    { key: "invoices", title: "فواتير متأخرة السداد", tone: "is-bad", hint: "تابع التحصيل من صفحة متابعة التحصيل", more: "/accounts/collections", all: late.length,
+      rows: late.slice(0, 15).map((i) => {
+        const d = Math.max(1, Math.round((today.getTime() - i.dueDate!.getTime()) / DAY));
+        return { id: i.id, num: invoiceNumber(i.kind, i.number), title: i.client.name, href: `/accounts/invoices/${i.id}`, sub: `متأخرة ${daysAr(d)}`, tone: "is-bad" };
+      }) },
+  ];
+  return secs.filter((s) => s.rows.length);
+}

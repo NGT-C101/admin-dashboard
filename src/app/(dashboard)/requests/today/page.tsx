@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Inbox, ShieldAlert, AlarmClock, Clock, FileSignature, ClipboardCheck, FileUp, Hourglass, ListChecks, Timer, TriangleAlert, Undo2, UserCheck, Building2, CalendarClock, ArrowLeft, CalendarDays, CheckCircle2, Flag, ChevronDown } from "lucide-react";
+import { Inbox, ShieldAlert, AlarmClock, Clock, FileSignature, ClipboardCheck, FileUp, Hourglass, ListChecks, Timer, TriangleAlert, Undo2, UserCheck, Building2, CalendarClock, ArrowLeft, CalendarDays, CheckCircle2, Flag, ChevronDown, LayoutGrid, CalendarOff, Fingerprint, ShoppingCart, Mail, IdCard, Receipt } from "lucide-react";
 import { can, requireSection } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { formatDate, formatDateLong, formatDateTime, txNumber } from "@/lib/format";
@@ -7,6 +7,7 @@ import { DAY_MS, riyadhToday } from "@/lib/time";
 import { awaitingAcceptanceWhere, decidableExtensionsWhere, isManagerOf, visibleTxWhere } from "@/lib/transactions";
 import { daysAr, daysSince, overdueWhere, stuckLevel } from "@/lib/tx-workflow";
 import { RISK_SELECT, durationStats, riskInput, statsFor, txRisk } from "@/lib/tx-insights";
+import { otherToday, type OtherSec } from "@/lib/today-other";
 
 export const metadata = { title: "يومي" };
 
@@ -35,6 +36,29 @@ function Section({ title, icon: Icon, rows, tone, hint, more, all = rows.length 
         ))}
       </ul>
       {all > 15 && more && <Link href={more} className="td-link td-all">عرض الكل ({all})</Link>}
+    </section>
+  );
+}
+
+// قسم من الأقسام الأخرى: كل بند يفتح صفحته في قسمه
+const OTHER_ICONS: Record<string, Icon> = { leaves: CalendarOff, att: Fingerprint, purchases: ShoppingCart, letters: Mail, iqama: IdCard, invoices: Receipt };
+function OtherSection({ sec }: { sec: OtherSec }) {
+  const I = OTHER_ICONS[sec.key] ?? LayoutGrid;
+  return (
+    <section className="td-sec" aria-label={sec.title}>
+      <h3 className="td-sec-h"><I size={17} aria-hidden="true" className={`td-ic ${sec.tone}`} /> <span>{sec.title}</span> <span className="td-count">{sec.all}</span></h3>
+      {sec.hint && <p className="td-muted td-hint">{sec.hint}</p>}
+      <ul className="td-rows">
+        {sec.rows.map((r) => (
+          <li key={r.id}>
+            <Link href={r.href} className="td-row">
+              <span className="td-row-main">{r.num && <span className="td-num" dir="auto">{r.num}</span>} <span className="td-row-title">{r.title}</span></span>
+              {r.sub && <span className={`td-row-detail ${r.tone ? "td-row-detail-tone " + r.tone : "td-muted"}`}>{r.sub}</span>}
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {sec.all > sec.rows.length && <Link href={sec.more} className="td-link td-all">عرض الكل ({sec.all})</Link>}
     </section>
   );
 }
@@ -97,7 +121,9 @@ export default async function TodayPage() {
     waiting: { key: "waiting", title: "بانتظار العميل منذ أكثر من 3 أيام", icon: Hourglass, tone: "is-info", hint: "تابع العميل أو ذكّره من صفحة المعاملة", rows: waiting.map((t) => tx(t, `${daysAr(daysSince(t.waitingSince!))}${t.waitingReason ? ` — ${t.waitingReason}` : ""}`)), more: "/requests/all?status=waiting&assignee=me" },
     steps: { key: "steps", title: "الخطوة التالية في معاملاتي", icon: ListChecks, tone: "is-info", rows: steps.map((t) => tx(t, `التالي: ${t.steps[0]?.title}`)) },
   };
-  const total = Object.values(S).reduce((s, x) => s + x.rows.length, 0);
+  const others = await otherToday(user, today);
+  const othersCount = others.reduce((n, x) => n + x.all, 0);
+  const total = Object.values(S).reduce((s, x) => s + x.rows.length, 0) + othersCount;
 
   // «ابدأ هنا»: أول بند في أقسام العاجل بترتيبها في الصفحة (نفس ما كانت الصفحة تعدّه «يحتاج تصرفاً عاجلاً»)
   const URGENT = ["accept", "returned", "overdue", "soon"] as const;
@@ -193,6 +219,19 @@ export default async function TodayPage() {
           </div>
         </details>
       ))}
+
+      {others.length > 0 && (
+        <details className="td-group" open={!GROUPS.length}>
+          <summary className="td-group-h">
+            <LayoutGrid size={18} aria-hidden="true" /> <span>من الأقسام الأخرى</span>
+            <span className="td-count" aria-label={`${othersCount} بند`}>{othersCount}</span>
+            <ChevronDown size={18} aria-hidden="true" className="td-chev" />
+          </summary>
+          <div className="td-secs">
+            {others.map((sec) => <OtherSection key={sec.key} sec={sec} />)}
+          </div>
+        </details>
+      )}
 
       {total === 0 && (
         <section className="td-empty">
