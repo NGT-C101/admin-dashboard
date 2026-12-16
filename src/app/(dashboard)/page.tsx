@@ -136,13 +136,13 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       <section className="shell-dark relative overflow-hidden rounded-3xl border border-white/10 shadow-2xl shadow-black/40">
         {/* خلفية كحلية متدرجة بإضاءة ذهبية، ومعالم المملكة بين النص وبطاقة الترحيب */}
         <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(520px_300px_at_42%_75%,rgba(212,165,72,0.22),transparent_70%),linear-gradient(to_left,var(--color-navy-800),var(--color-navy-900)_55%,var(--color-navy-950))]" />
-        <div aria-hidden="true" className="pointer-events-none relative mx-auto -mb-6 h-44 w-full max-w-sm sm:h-52 xl:absolute xl:inset-y-3 xl:left-[16%] xl:mb-0 xl:h-auto xl:w-[38%] xl:max-w-none">
+        <div aria-hidden="true" className="pointer-events-none relative mx-auto -mb-6 hidden h-44 w-full max-w-sm sm:block sm:h-52 xl:absolute xl:inset-y-3 xl:left-[16%] xl:mb-0 xl:h-auto xl:w-[38%] xl:max-w-none">
           <Image src={BRAND.landmarks} alt="" fill priority sizes="(min-width: 1280px) 40vw, 384px" className="object-contain object-bottom drop-shadow-[0_16px_30px_rgba(0,0,0,0.5)]" />
         </div>
-        <div className="relative flex min-h-60 flex-wrap items-end justify-between gap-6 p-6 sm:p-8">
+        <div className="relative flex flex-wrap items-end justify-between gap-4 p-5 sm:min-h-60 sm:gap-6 sm:p-8">
           <div className="space-y-2">
             <p className="text-sm font-semibold text-gold-300">{formatDateLong(new Date())}</p>
-            <h1 className="text-4xl font-extrabold leading-snug sm:text-5xl"><span className="slogan-live">{BRAND.slogan}</span></h1>
+            <h1 className="text-3xl font-extrabold leading-snug sm:text-5xl"><span className="slogan-live">{BRAND.slogan}</span></h1>
             <p className="text-navy-100">{BRAND.company} {BRAND.tagline}</p>
             {quick.length > 0 && (
               <div className="flex flex-wrap gap-2 pt-3">
@@ -154,7 +154,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               </div>
             )}
           </div>
-          <div className="flex items-center gap-3 rounded-2xl border border-white/15 bg-navy-900/60 p-4 backdrop-blur-md">
+          <div className="flex w-full items-center gap-3 rounded-2xl border border-white/15 bg-navy-900/60 p-3 backdrop-blur-md sm:w-auto sm:p-4">
             <span className="flex size-12 items-center justify-center rounded-xl bg-gradient-to-br from-gold-300 to-gold-600 text-navy-950" aria-hidden="true"><Handshake size={24} /></span>
             <div>
               <p className="text-sm text-navy-100">مرحباً بعودتك،</p>

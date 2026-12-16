@@ -46,11 +46,11 @@ export default async function CollectionsPage({ searchParams }: { searchParams: 
       <PageHeader title="متابعة التحصيل" crumbs={[{ label: "الحسابات" }, { label: "متابعة التحصيل" }]}
         actions={<Link href="/accounts/payments" className="btn-secondary">أعمار الديون</Link>} />
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="card p-4"><div className="text-xs text-neutral-500">المتأخر سداده</div><div className="mt-1 text-2xl font-bold text-rose-700">{formatSAR(sum(all, "overdue"))}</div><div className="text-xs text-neutral-500">{count("overdue")} عميل</div></div>
-        <div className="card p-4"><div className="text-xs text-neutral-500">إجمالي المستحقات</div><div className="mt-1 text-2xl font-bold">{formatSAR(sum(all, "due"))}</div><div className="text-xs text-neutral-500">{all.length} عميل</div></div>
-        <div className="card p-4"><div className="text-xs text-neutral-500">وعود سداد اليوم</div><div className="mt-1 text-2xl font-bold text-amber-700">{count("today")}</div></div>
-        <div className="card p-4"><div className="text-xs text-neutral-500">وعود لم تُوفَ</div><div className="mt-1 text-2xl font-bold text-rose-700">{count("broken")}</div></div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="card p-4"><div className="text-xs text-neutral-500">المتأخر سداده</div><div className="mt-1 text-lg font-bold sm:text-2xl text-rose-700">{formatSAR(sum(all, "overdue"))}</div><div className="text-xs text-neutral-500">{count("overdue")} عميل</div></div>
+        <div className="card p-4"><div className="text-xs text-neutral-500">إجمالي المستحقات</div><div className="mt-1 text-lg font-bold sm:text-2xl">{formatSAR(sum(all, "due"))}</div><div className="text-xs text-neutral-500">{all.length} عميل</div></div>
+        <div className="card p-4"><div className="text-xs text-neutral-500">وعود سداد اليوم</div><div className="mt-1 text-lg font-bold sm:text-2xl text-amber-700">{count("today")}</div></div>
+        <div className="card p-4"><div className="text-xs text-neutral-500">وعود لم تُوفَ</div><div className="mt-1 text-lg font-bold sm:text-2xl text-rose-700">{count("broken")}</div></div>
       </div>
 
       <nav className="flex flex-wrap items-center gap-2" aria-label="التصفية">

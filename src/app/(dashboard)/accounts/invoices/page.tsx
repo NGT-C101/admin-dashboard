@@ -85,7 +85,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
       />
       <p className="text-xs text-neutral-500">فواتير الشهر الحالي: {issuedMonth._count._all} صادرة بقيمة {formatSAR(issuedMonth._sum.total ?? 0)}</p>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {kpis.map((k) => (
           <div key={k.label} className="card-dark p-4">
             <div className="text-sm text-navy-100">{k.label}</div>

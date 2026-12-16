@@ -5,6 +5,9 @@ import NotificationBell from "@/components/NotificationBell";
 import ThemeToggle from "@/components/nx/ThemeToggle";
 import Sidebar from "@/components/Sidebar";
 import FawziChat from "@/components/FawziChat";
+import MobileTabBar, { type TabItem } from "@/components/MobileTabBar";
+import NavProgress from "@/components/NavProgress";
+import { Suspense } from "react";
 import { fawziOn } from "@/lib/fawzi-settings";
 import { canAccess, requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -41,6 +44,14 @@ export default async function DashboardLayout({ children }: { children: React.Re
     db.txHandoff.count({ where: { AND: [inboxWhere(user, hScope), { status: "OPEN" }] } }),
   ]);
   const fawzi = (await fawziOn()) && !user.mustChangePassword;
+  const tabs: TabItem[] = [
+    { href: "/", label: "الرئيسية", icon: "home" },
+    ...(canAccess(user, SECTIONS.find((s) => s.slug === "requests")!) ? [
+      { href: "/requests/today", label: "يومي", icon: "today" as const },
+      { href: "/requests", label: "المعاملات", icon: "tx" as const },
+    ] : []),
+    ...(canAccess(user, SECTIONS.find((s) => s.slug === "clients")!) ? [{ href: "/clients/directory", label: "العملاء", icon: "clients" as const }] : []),
+  ];
   const teamLead = reports > 0 && !canAccess(user, SECTIONS.find((s) => s.slug === "employees")!);
 
   return (
@@ -72,8 +83,10 @@ export default async function DashboardLayout({ children }: { children: React.Re
             </div>
           </details>
         </header>
-        <main className={`p-4 lg:p-8 print:p-0 ${fawzi ? "pb-24 lg:pb-24" : ""}`}>{children}</main>
+        <main className={`p-4 pb-28 lg:p-8 print:p-0 ${fawzi ? "lg:pb-24" : ""}`}>{children}</main>
       </div>
+      <Suspense fallback={null}><NavProgress /></Suspense>
+      <MobileTabBar items={tabs} />
       {fawzi && (
         <FawziChat userId={user.id} firstName={user.name.split(" ")[0]} slugs={[...sections.map((s) => s.slug), "account"]} />
       )}

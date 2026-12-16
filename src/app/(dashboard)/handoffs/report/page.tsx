@@ -71,7 +71,7 @@ export default async function HandoffReportPage({ searchParams }: { searchParams
           </Link>
         ))}
       </nav>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="card-dark p-4"><div className="text-sm text-navy-100">إسنادات الفترة</div><div className="stat-value text-white">{tot.total}</div></div>
         <div className="card-dark p-4"><div className="text-sm text-navy-100">أُنجز</div><div className="stat-value text-white">{tot.done}</div></div>
         <div className="card-dark p-4"><div className="text-sm text-navy-100">مفتوح الآن</div><div className="stat-value text-white">{tot.open}</div></div>

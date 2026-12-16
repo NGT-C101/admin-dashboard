@@ -1,0 +1,27 @@
+"use client";
+
+// خطأ غير متوقع داخل صفحة: رسالة عربية واضحة وإعادة محاولة، مع رمز يساعد الدعم الفني في تتبع الخطأ
+import Link from "next/link";
+import { useEffect } from "react";
+import { AlertTriangle, Home, RotateCcw } from "lucide-react";
+
+export default function DashboardError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  useEffect(() => { console.error(error); }, [error]);
+  return (
+    <div className="flex min-h-[60vh] items-center justify-center">
+      <section role="alert" className="shell-dark relative w-full max-w-lg overflow-hidden rounded-3xl border border-white/10 p-8 text-center shadow-2xl shadow-black/40">
+        <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(420px_220px_at_50%_0%,rgba(224,102,75,0.22),transparent_70%),linear-gradient(to_bottom,var(--color-navy-800),var(--color-navy-950))]" />
+        <div className="relative space-y-4">
+          <span className="mx-auto flex size-16 items-center justify-center rounded-2xl bg-rose-500/15 text-rose-300 ring-1 ring-rose-400/40" aria-hidden="true"><AlertTriangle size={30} /></span>
+          <h1 className="text-2xl font-bold text-white">تعذّر عرض هذه الصفحة</h1>
+          <p className="text-navy-100">حدث خطأ غير متوقع. يمكنك إعادة المحاولة، وإن تكرر الخطأ فأبلغ الدعم الفني بالرمز أدناه.</p>
+          {error.digest && <p className="text-xs text-navy-300">رمز الخطأ: <bdi dir="ltr" className="font-mono">{error.digest}</bdi></p>}
+          <div className="flex flex-wrap justify-center gap-2 pt-2">
+            <button type="button" onClick={reset} className="btn-primary"><RotateCcw size={16} aria-hidden="true" /> إعادة المحاولة</button>
+            <Link href="/" className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white hover:bg-white/20"><Home size={16} aria-hidden="true" /> الصفحة الرئيسية</Link>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}

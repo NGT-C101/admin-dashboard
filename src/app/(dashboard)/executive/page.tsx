@@ -111,7 +111,7 @@ function Section({ title, href, children }: { title: string; href: string; child
   return (
     <section className="space-y-3">
       <div className="flex items-center justify-between"><h2 className="font-semibold">{title}</h2><Link href={href} className="text-xs link">التفاصيل</Link></div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{children}</div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{children}</div>
     </section>
   );
 }
@@ -121,7 +121,7 @@ function Kpi({ label, value, sub, d, invert, tone, href }: { label: string; valu
   const body = (
     <>
       <div className="text-xs text-neutral-500">{label}</div>
-      <div className={`mt-1 text-2xl font-bold ${tone === "bad" ? "text-rose-700" : tone === "good" ? "text-emerald-700" : ""}`}>{value}</div>
+      <div className={`mt-1 text-lg font-bold sm:text-2xl ${tone === "bad" ? "text-rose-700" : tone === "good" ? "text-emerald-700" : ""}`}>{value}</div>
       <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
         {d !== undefined && (d === null ? <span className="text-neutral-500">جديد</span> : d !== 0 && (
           <span className={`inline-flex items-center ${good ? "text-emerald-700" : "text-rose-700"}`}>{d > 0 ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}{Math.abs(d)}%</span>

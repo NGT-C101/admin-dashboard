@@ -195,7 +195,7 @@ export default async function HomeNx({ user, sp, actions }: { user: CurrentUser;
               <div className="flex items-center justify-between"><h3 className="nx-h">نبض الإنجاز <span className="nx-label">(آخر 7 أيام)</span></h3><Link href="/requests/all" className="nx-chip">عرض الكل</Link></div>
               <div className="nx-card-2 mt-2.5">
                 <div className="flex flex-wrap items-center gap-2.5"><span className="nx-big text-[22px]">{tx.weekTotal}</span><span className="nx-label">معاملة منجزة</span></div>
-                <div className="mt-2"><Bars items={tx.days} height={104} /></div>
+                {tx.weekTotal > 0 ? <div className="mt-2"><Bars items={tx.days} height={104} /></div> : <p className="nx-label mt-2 flex h-[104px] items-center justify-center rounded-xl border border-dashed border-[var(--nx-line)] text-center">لم تُنجز معاملات في آخر 7 أيام</p>}
               </div>
             </div>
 

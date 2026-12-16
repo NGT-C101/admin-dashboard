@@ -70,6 +70,13 @@ export default function Sidebar({ sections, isAdmin, hasEmployee, pendingApprova
   const [fly, setFly] = useState<string | null>(null); // القسم المفتوح في اللوحة المنبثقة (الشاشات الكبيرة)
   const [tip, setTip] = useState<Tip>(null);
 
+  // زر «القائمة» في شريط الجوال السفلي يفتح الدرج
+  useEffect(() => {
+    const open = () => setMobileOpen(true);
+    window.addEventListener("ngt:open-menu", open);
+    return () => window.removeEventListener("ngt:open-menu", open);
+  }, []);
+
   useEffect(() => {
     if (!fly) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setFly(null);

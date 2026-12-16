@@ -36,7 +36,7 @@ export default async function ClientProfitabilityPage({ searchParams }: { search
         <span className="text-sm text-navy-100">{p.label}</span>
       </form>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="card-dark p-4"><div className="text-sm text-navy-100">الإيراد (قبل الضريبة)</div><div className="stat-value text-white">{formatSAR(tot.revenue)}</div></div>
         <div className="card-dark p-4"><div className="text-sm text-navy-100">تكلفة خدمة العملاء</div><div className="stat-value text-white">{formatSAR(tot.costs)}</div></div>
         <div className="card-dark p-4"><div className="text-sm text-navy-100">صافي ربح العملاء</div><div className={`stat-value ${tot.profit < 0 ? "text-rose-300" : "text-white"}`}>{formatSAR(tot.profit)}</div><div className="text-xs font-semibold text-gold-300">{tot.revenue > 0 ? `هامش ${Math.round((tot.profit / tot.revenue) * 100)}%` : "—"}</div></div>

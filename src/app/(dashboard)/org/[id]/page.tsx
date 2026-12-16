@@ -179,7 +179,7 @@ export default async function OrgSectionPage({ params }: { params: Promise<{ id:
           <p className="text-sm text-neutral-600">تُمنح تلقائياً لحساب الموظف عند تعيينه في إحدى إدارات هذا القسم. ترفع الصلاحية ولا تخفّضها، ولا تمس حسابات مديري النظام.</p>
           <ActionForm action={saveSectionPerms} submitLabel="حفظ صلاحيات القسم" resetOnSuccess={false}>
             <input type="hidden" name="id" value={section.id} />
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               {PERMISSION_SECTIONS.map((d) => (
                 <label key={d.department} className="block text-sm">
                   <span className="mb-1 block text-neutral-600">{d.title}</span>

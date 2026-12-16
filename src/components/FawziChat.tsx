@@ -299,7 +299,7 @@ export default function FawziChat({ userId, firstName, slugs }: { userId: string
       )}
 
       <button type="button" onClick={() => setOpen((o) => !o)} aria-label={open ? "إغلاق اسأل فوزي" : FAWZI_NAME} aria-expanded={open} title="Ctrl + Shift + F"
-        className="fixed bottom-5 left-5 z-50 flex items-center gap-2 rounded-full bg-navy-700 py-3 pl-4 pr-3 text-sm font-semibold text-gold-200 shadow-2xl ring-2 ring-gold-500 transition hover:scale-105">
+        className="fixed bottom-[86px] left-4 z-50 flex items-center lg:bottom-5 lg:left-5 gap-2 rounded-full bg-navy-700 py-3 pl-4 pr-3 text-sm font-semibold text-gold-200 shadow-2xl ring-2 ring-gold-500 transition hover:scale-105">
         {open ? <X size={20} /> : <Bot size={20} />}
         <span className="hidden sm:inline">{FAWZI_NAME}</span>
       </button>

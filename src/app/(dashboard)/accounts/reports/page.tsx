@@ -33,7 +33,7 @@ export default async function FinanceReportsPage({ searchParams }: { searchParam
         <span className="text-sm text-neutral-500">{p.label}</span>
       </form>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="card-dark p-4"><div className="text-sm text-navy-100">الإيرادات (قبل الضريبة)</div><div className="stat-value text-white">{formatSAR(r.revenue)}</div><div className="text-xs font-semibold text-gold-300">{r.creditNotes ? `بعد خصم إشعارات دائنة ${formatSAR(r.creditNotes)}` : "فواتير صادرة"}</div></div>
         <div className="card-dark p-4"><div className="text-sm text-navy-100">المصروفات</div><div className="stat-value text-white">{formatSAR(r.totalExpenses)}</div><div className="text-xs font-semibold text-gold-300">تشغيلية + رواتب + مشتريات</div></div>
         <div className="card-dark p-4"><div className="text-sm text-navy-100">صافي الربح</div><div className={`stat-value ${r.profit < 0 ? "text-rose-300" : "text-white"}`}>{formatSAR(r.profit)}</div><div className="text-xs font-semibold text-gold-300">{margin != null ? `هامش ${margin}%` : "—"}</div></div>

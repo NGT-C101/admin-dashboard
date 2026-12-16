@@ -39,17 +39,17 @@ export default async function CashflowPage({ searchParams }: { searchParams: Pro
       <PageHeader title="التدفق النقدي المتوقع" crumbs={[{ label: "الحسابات" }, { label: "التدفق النقدي" }]}
         actions={<Link href={`/accounts/cashflow?late=${includeLate ? "0" : "1"}`} className="btn-secondary">{includeLate ? "استبعاد المتأخرات" : "احتساب المتأخرات"}</Link>} />
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="card p-4">
           <div className="text-xs text-neutral-500">الرصيد النقدي الحالي</div>
-          <div className="mt-1 text-2xl font-bold">{bal ? formatSAR(bal.amount) : "غير مُدخل"}</div>
+          <div className="mt-1 text-lg font-bold sm:text-2xl">{bal ? formatSAR(bal.amount) : "غير مُدخل"}</div>
           {bal && <div className={`text-xs ${staleDays > 7 ? "text-amber-700" : "text-neutral-500"}`}>بتاريخ {formatDate(parseDateKey(bal.asOf))} — {bal.by}{staleDays > 7 ? " (حدّثه)" : ""}</div>}
         </div>
-        <div className="card p-4"><div className="text-xs text-neutral-500">متوقع تحصيله (6 أشهر)</div><div className="mt-1 text-2xl font-bold text-emerald-700">{formatSAR(cf.ins.reduce((s, v) => s + v, 0))}</div></div>
-        <div className="card p-4"><div className="text-xs text-neutral-500">متوقع صرفه (6 أشهر)</div><div className="mt-1 text-2xl font-bold text-rose-700">{formatSAR(cf.outs.reduce((s, v) => s + v, 0))}</div></div>
+        <div className="card p-4"><div className="text-xs text-neutral-500">متوقع تحصيله (6 أشهر)</div><div className="mt-1 text-lg font-bold sm:text-2xl text-emerald-700">{formatSAR(cf.ins.reduce((s, v) => s + v, 0))}</div></div>
+        <div className="card p-4"><div className="text-xs text-neutral-500">متوقع صرفه (6 أشهر)</div><div className="mt-1 text-lg font-bold sm:text-2xl text-rose-700">{formatSAR(cf.outs.reduce((s, v) => s + v, 0))}</div></div>
         <div className="card p-4">
           <div className="text-xs text-neutral-500">أدنى رصيد متوقع</div>
-          <div className={`mt-1 text-2xl font-bold ${lowest !== null && lowest < 0 ? "text-rose-700" : ""}`}>{lowest === null ? "—" : formatSAR(lowest)}</div>
+          <div className={`mt-1 text-lg font-bold sm:text-2xl ${lowest !== null && lowest < 0 ? "text-rose-700" : ""}`}>{lowest === null ? "—" : formatSAR(lowest)}</div>
           {firstNeg >= 0 && <div className="text-xs text-rose-700">عجز متوقع في {GREGORIAN_MONTHS[cf.months[firstNeg].getUTCMonth()]}</div>}
         </div>
       </div>

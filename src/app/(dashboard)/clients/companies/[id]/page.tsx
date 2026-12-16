@@ -206,7 +206,7 @@ export default async function CompanyPage({ params, searchParams }: {
         {groups.map(([title, items]) => (
           <Glass key={title} className="p-5">
             <h3 className="cl-card-title mb-3 text-base">{title}</h3>
-            <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               {items.map(([l, v]) => <div key={l} className="cl-tile min-w-0 p-3"><dt className="cl-muted text-xs">{l}</dt><dd className="mt-0.5 break-words font-bold">{v ?? "—"}</dd></div>)}
             </dl>
           </Glass>
