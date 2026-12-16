@@ -15,9 +15,10 @@ export type QuoteDraft = {
   items: { description: string; quantity: string; unitPrice: string; serviceTypeId: string | null }[];
 };
 
-export default function QuoteFields({ clients, services, draft, special = {} }: {
+export default function QuoteFields({ clients, services, draft, special = {}, costs }: {
   clients: Client[]; services: Service[]; draft: QuoteDraft;
   special?: Record<string, Record<string, number>>; // الأسعار الخاصة: عميل ← خدمة ← سعر
+  costs?: Record<string, { avg: number; n: number }>; // متوسط تكلفة تنفيذ الخدمة
 }) {
   const box = useRef<HTMLDivElement>(null);
   const clientNow = () => box.current?.querySelector<HTMLSelectElement>('select[name="clientId"]')?.value ?? "";
@@ -43,7 +44,7 @@ export default function QuoteFields({ clients, services, draft, special = {} }: 
         </Field>
       </FieldGrid>
 
-      <LineItemsEditor services={services} items={draft.items} special={special} clientId={clientNow} />
+      <LineItemsEditor services={services} items={draft.items} special={special} clientId={clientNow} costs={costs} />
 
       <Field label="ملاحظات وشروط تظهر للعميل" wide>
         <textarea name="notes" rows={3} defaultValue={draft.notes ?? ""} className="input" />

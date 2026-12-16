@@ -8,9 +8,12 @@ import { METHOD_LABELS } from "@/lib/invoices";
 export type ExpenseDraft = {
   id?: string; date: string; category?: string; description?: string; payee?: string | null; supplierId?: string | null;
   amount?: string; vatAmount?: string; supplierVat?: string | null; invoiceRef?: string | null; method?: string; transactionNo?: string; notes?: string | null;
+  assetId?: string | null;
 };
 
-export default function ExpenseFields({ draft, suppliers }: { draft: ExpenseDraft; suppliers: { id: string; name: string }[] }) {
+export type AssetOption = { id: string; label: string };
+
+export default function ExpenseFields({ draft, suppliers, assets = [] }: { draft: ExpenseDraft; suppliers: { id: string; name: string }[]; assets?: AssetOption[] }) {
   return (
     <FieldGrid>
       {draft.id && <input type="hidden" name="id" value={draft.id} />}
@@ -37,6 +40,14 @@ export default function ExpenseFields({ draft, suppliers }: { draft: ExpenseDraf
         </select>
       </Field>
       <Field label="على معاملة (رقمها، اختياري)"><input name="transactionNo" dir="ltr" defaultValue={draft.transactionNo ?? ""} className="input" placeholder="NGT2026-00012" /></Field>
+      {assets.length > 0 && (
+        <Field label="صيانة أو إصلاح أصل (اختياري)">
+          <select name="assetId" defaultValue={draft.assetId ?? ""} className="input">
+            <option value="">— لا يخص أصلاً —</option>
+            {assets.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
+          </select>
+        </Field>
+      )}
       <Field label="ملاحظات" wide><input name="notes" defaultValue={draft.notes ?? ""} className="input" /></Field>
       <Field label="الإيصال أو فاتورة المورد (PDF أو صورة)"><FilePicker name="receipt" accept="application/pdf,image/*" label="إرفاق الإيصال" /></Field>
     </FieldGrid>

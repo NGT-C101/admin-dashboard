@@ -12,6 +12,7 @@ import {
 } from "@/lib/assets";
 import { can, requireSection } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { expenseNumber } from "@/lib/expenses";
 import { formatDate, formatDateTime, formatSAR } from "@/lib/format";
 import { acknowledgeCustody, assignCustody, returnCustody, saveAsset, setAssetStatus } from "../actions";
 import AssetFields from "../fields";
@@ -25,6 +26,7 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
       category: { select: { name: true } },
       createdBy: { select: { name: true } },
       documents: { orderBy: { createdAt: "asc" }, include: { uploadedBy: { select: { name: true } } } },
+      expenses: { orderBy: { date: "desc" }, select: { id: true, number: true, date: true, description: true, amount: true, vatAmount: true } },
       custodies: {
         orderBy: { assignedAt: "desc" },
         include: { employee: { select: { id: true, fullName: true } }, assignedBy: { select: { name: true } }, receivedBy: { select: { name: true } } },
@@ -39,6 +41,13 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
     edit ? db.assetCategory.findMany({ where: { OR: [{ active: true }, { id: a.categoryId }] }, orderBy: [{ order: "asc" }, { name: "asc" }], select: { id: true, name: true } }) : [],
     edit && a.status === "AVAILABLE" ? db.employee.findMany({ where: { status: { not: "TERMINATED" } }, select: { id: true, fullName: true, jobTitle: true }, orderBy: { fullName: "asc" } }) : [],
   ]);
+
+  // تكلفة الملكية: سعر الشراء + الصيانة والإصلاح (دون ضريبة المدخلات)
+  const maint = a.expenses.reduce((s, e) => s + Number(e.amount) - Number(e.vatAmount), 0);
+  const price = Number(a.purchasePrice ?? 0);
+  const heavy = price > 0 && maint >= price / 2;
+  const recordHref = can(user, "accounts", "EDIT") ? `/accounts/expenses?assetId=${a.id}` : null;
+  const accountsView = can(user, "accounts");
 
   const info: [string, React.ReactNode][] = [
     ["التصنيف", a.category.name],
@@ -71,6 +80,33 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
             </dl>
             {a.notes && <p className="mt-4 whitespace-pre-line border-t border-neutral-100 pt-4 text-sm text-neutral-600">{a.notes}</p>}
           </div>
+
+          <section className="card space-y-3 p-5" aria-labelledby="maint-h">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 id="maint-h" className="font-semibold">الصيانة والإصلاح</h2>
+              {recordHref && <Link href={recordHref} className="btn-secondary ms-auto text-sm">تسجيل مصروف صيانة</Link>}
+            </div>
+            <div className="grid gap-2 text-sm sm:grid-cols-3">
+              <div className="rounded-lg bg-neutral-50 p-3">تكلفة الصيانة: <b className="tabular-nums">{formatSAR(maint)}</b></div>
+              <div className="rounded-lg bg-neutral-50 p-3">سعر الشراء: <b className="tabular-nums">{formatSAR(price)}</b></div>
+              <div className="rounded-lg bg-neutral-50 p-3">إجمالي تكلفة الملكية: <b className="tabular-nums">{formatSAR(price + maint)}</b></div>
+            </div>
+            {heavy && <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">تكلفة الصيانة بلغت {Math.round((maint / price) * 100)}% من سعر الشراء — يُنصح بدراسة الاستبدال.</div>}
+            {a.expenses.length === 0 ? (
+              <div className="text-sm text-neutral-500">لم تُسجَّل مصروفات صيانة على هذا الأصل.{!recordHref && " يسجّلها قسم الحسابات من «المصروفات» باختيار الأصل."}</div>
+            ) : (
+              <ul className="divide-y divide-neutral-100 text-sm">
+                {a.expenses.map((e) => (
+                  <li key={e.id} className="flex flex-wrap items-center gap-3 py-2">
+                    {accountsView ? <Link href={`/accounts/expenses/${e.id}`} className="link font-semibold" dir="ltr">{expenseNumber(e.number)}</Link> : <span className="font-semibold" dir="ltr">{expenseNumber(e.number)}</span>}
+                    <span className="text-neutral-500">{formatDate(e.date)}</span>
+                    <span className="min-w-0 flex-1 truncate">{e.description}</span>
+                    <b className="tabular-nums">{formatSAR(e.amount)}</b>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
 
           {edit && (
             <Collapsible label="تعديل بيانات الأصل">

@@ -25,6 +25,7 @@ const schema = z.object({
   invoiceRef: optionalText,
   method: z.enum(["BANK_TRANSFER", "CASH", "CARD", "CHEQUE", "OTHER"]),
   transactionNo: optionalText,
+  assetId: optionalText,
   notes: optionalText,
 });
 
@@ -55,11 +56,12 @@ async function validate(fd: FormData) {
     if (!tx) return { error: `المعاملة ${d.transactionNo} غير موجودة` };
     transactionId = tx.id;
   }
+  if (d.assetId && !(await db.asset.findUnique({ where: { id: d.assetId }, select: { id: true } }))) return { error: "الأصل غير موجود" };
   if (d.supplierId && !(await db.supplier.findUnique({ where: { id: d.supplierId }, select: { id: true } }))) return { error: "المورد غير موجود" };
   return {
     data: {
       date, category: d.category, description: d.description, payee: d.payee, supplierId: d.supplierId, amount, vatAmount: vat,
-      supplierVat: d.supplierVat, invoiceRef: d.invoiceRef, method: d.method, transactionId, notes: d.notes,
+      supplierVat: d.supplierVat, invoiceRef: d.invoiceRef, method: d.method, transactionId, assetId: d.assetId, notes: d.notes,
     },
   };
 }
@@ -68,6 +70,7 @@ function refresh(id?: string) {
   revalidatePath("/accounts/expenses");
   revalidatePath("/accounts/reports");
   if (id) revalidatePath(`/accounts/expenses/${id}`);
+  revalidatePath("/admin-affairs/assets/[id]", "page");
 }
 
 export async function createExpense(_prev: FormState, fd: FormData): Promise<FormState> {

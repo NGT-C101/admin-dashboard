@@ -7,13 +7,14 @@ import PageHeader from "@/components/ui/PageHeader";
 import SearchBox from "@/components/ui/SearchBox";
 import { can, requireSection } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { assetNumber } from "@/lib/assets";
 import { AUTO_EXPENSES_NOTE, EXPENSE_CATEGORIES, expenseNumber } from "@/lib/expenses";
 import { formatDate, formatSAR, txNumber } from "@/lib/format";
 import { currentMonthKey, dateKey, monthBounds, riyadhToday } from "@/lib/time";
 import { createExpense } from "../expense-actions";
 import ExpenseFields from "./ExpenseFields";
 
-type SP = { month?: string; category?: string; q?: string };
+type SP = { month?: string; category?: string; q?: string; assetId?: string };
 
 export default async function ExpensesPage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requireSection("accounts");
@@ -26,14 +27,19 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
     { description: { contains: sp.q, mode: "insensitive" } }, { payee: { contains: sp.q, mode: "insensitive" } },
     { supplier: { name: { contains: sp.q, mode: "insensitive" } } }, { invoiceRef: { contains: sp.q, mode: "insensitive" } },
   ] });
-  const [rows, suppliers, cats] = await Promise.all([
+  const [rows, suppliers, cats, assets] = await Promise.all([
     db.expense.findMany({
       where: { AND: and }, orderBy: [{ date: "desc" }, { number: "desc" }], take: 500,
-      include: { supplier: { select: { name: true } }, transaction: { select: { id: true, number: true } }, _count: { select: { receipts: true } } },
+      include: { supplier: { select: { name: true } }, transaction: { select: { id: true, number: true } }, asset: { select: { id: true, number: true, name: true } }, _count: { select: { receipts: true } } },
     }),
     db.supplier.findMany({ where: { active: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
     db.expense.findMany({ distinct: ["category"], select: { category: true } }),
+    db.asset.findMany({ where: { status: { notIn: ["RETIRED", "LOST"] } }, select: { id: true, number: true, name: true, warrantyEnd: true, supplier: true }, orderBy: { number: "asc" } }),
   ]);
+  // «تسجيل مصروف صيانة» من صفحة الأصل: النموذج مفتوح ومعبّأ
+  const forAsset = sp.assetId ? assets.find((a) => a.id === sp.assetId) : undefined;
+  const underWarranty = forAsset?.warrantyEnd && forAsset.warrantyEnd >= riyadhToday();
+  const assetOptions = assets.map((a) => ({ id: a.id, label: `${assetNumber(a.number)} — ${a.name}` }));
   const total = rows.reduce((s, e) => s + Number(e.amount), 0);
   const vat = rows.reduce((s, e) => s + Number(e.vatAmount), 0);
   const byCat = Object.entries(Object.groupBy(rows, (e) => e.category)).map(([c, l]) => [c, l!.reduce((s, e) => s + Number(e.amount), 0)] as const).sort((a, b) => b[1] - a[1]);
@@ -47,9 +53,16 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
       <p className="rounded-xl bg-sky-50 p-3 text-sm text-sky-800">{AUTO_EXPENSES_NOTE}</p>
       {can(user, "accounts", "EDIT") && (
         <div className="card p-5">
-          <Collapsible label="تسجيل مصروف جديد">
+          <Collapsible key={forAsset?.id ?? "new"} label="تسجيل مصروف جديد" defaultOpen={!!forAsset}>
+            {underWarranty && (
+              <div className="mb-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                الأصل «{forAsset!.name}» ما زال تحت الضمان حتى {formatDate(forAsset!.warrantyEnd!)}{forAsset!.supplier ? ` لدى ${forAsset!.supplier}` : ""} — تحقّق من تغطية الضمان قبل الدفع.
+              </div>
+            )}
             <ActionForm action={createExpense} submitLabel="حفظ المصروف">
-              <ExpenseFields suppliers={suppliers} draft={{ date: dateKey(riyadhToday()) }} />
+              <ExpenseFields suppliers={suppliers} assets={assetOptions} draft={forAsset
+                ? { date: dateKey(riyadhToday()), category: "صيانة", description: `صيانة ${forAsset.name}`, assetId: forAsset.id }
+                : { date: dateKey(riyadhToday()) }} />
             </ActionForm>
           </Collapsible>
         </div>
@@ -83,7 +96,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
                 <td dir="ltr" className="text-right font-semibold whitespace-nowrap"><Link href={`/accounts/expenses/${e.id}`} className="link">{expenseNumber(e.number)}</Link></td>
                 <td className="whitespace-nowrap">{formatDate(e.date)}</td>
                 <td>{e.category}</td>
-                <td>{e.description}{e.transaction && <div className="text-xs"><Link href={`/requests/all/${e.transaction.id}`} className="link" dir="ltr">{txNumber(e.transaction.number)}</Link></div>}</td>
+                <td>{e.description}{e.transaction && <div className="text-xs"><Link href={`/requests/all/${e.transaction.id}`} className="link" dir="ltr">{txNumber(e.transaction.number)}</Link></div>}{e.asset && <div className="text-xs"><Link href={`/admin-affairs/assets/${e.asset.id}`} className="link">{assetNumber(e.asset.number)} — {e.asset.name}</Link></div>}</td>
                 <td>{e.supplier?.name ?? e.payee ?? "—"}</td>
                 <td className="whitespace-nowrap font-semibold">{formatSAR(e.amount)}</td>
                 <td className="whitespace-nowrap">{Number(e.vatAmount) ? formatSAR(e.vatAmount) : "—"}</td>

@@ -13,10 +13,14 @@ const money = (v: number) => v.toLocaleString("en-US", { minimumFractionDigits: 
 const num = (v: string) => (/^\d+(\.\d+)?$/.test(v.trim()) ? Number(v) : 0);
 const emptyRow = () => ({ key: Math.random(), description: "", quantity: "1", unitPrice: "", serviceTypeId: "" });
 
-export default function LineItemsEditor({ services, items, special = {}, clientId = () => "" }: {
+// هامش أقل من هذا (بعد متوسط تكلفة التنفيذ) يظهر تنبيهاً
+const LOW_MARGIN = 20;
+
+export default function LineItemsEditor({ services, items, special = {}, clientId = () => "", costs }: {
   services: Service[]; items: LineDraft[];
   special?: Record<string, Record<string, number>>; // الأسعار الخاصة: عميل ← خدمة ← سعر
   clientId?: () => string; // العميل المختار حالياً في الفورم
+  costs?: Record<string, { avg: number; n: number }>; // متوسط تكلفة تنفيذ الخدمة (عروض الأسعار فقط)
 }) {
   const [rows, setRows] = useState(() =>
     items.length ? items.map((i) => ({ key: Math.random(), ...i, serviceTypeId: i.serviceTypeId ?? "" })) : [emptyRow()],
@@ -63,6 +67,17 @@ export default function LineItemsEditor({ services, items, special = {}, clientI
                   {r.serviceTypeId && special[clientId()]?.[r.serviceTypeId] != null && (
                     <span className="mt-0.5 block text-[11px] text-emerald-700">سعر خاص للعميل: {special[clientId()][r.serviceTypeId]}</span>
                   )}
+                  {(() => {
+                    const c = r.serviceTypeId ? costs?.[r.serviceTypeId] : undefined;
+                    const price = lines[i].unitPrice;
+                    if (!c) return null;
+                    const margin = price > 0 ? Math.round(((price - c.avg) / price) * 100) : null;
+                    const tip = `متوسط تكلفة التنفيذ ${money(c.avg)} من ${c.n} معاملة منجزة`;
+                    if (margin === null) return <span className="mt-0.5 block text-[11px] text-neutral-500">{tip}</span>;
+                    if (margin < 0) return <span role="status" className="mt-0.5 block text-[11px] font-semibold text-rose-700">أقل من التكلفة — {tip}</span>;
+                    if (margin < LOW_MARGIN) return <span role="status" className="mt-0.5 block text-[11px] font-semibold text-amber-700">هامش منخفض {margin}% — {tip}</span>;
+                    return <span className="mt-0.5 block text-[11px] text-neutral-500">الهامش المتوقع {margin}%</span>;
+                  })()}
                 </td>
                 <td dir="ltr" className="text-right font-semibold tabular-nums">{money(lineTotal(lines[i]))}</td>
                 <td>

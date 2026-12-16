@@ -9,7 +9,10 @@ import GoldSkyline from "@/components/sections/GoldSkyline";
 import { orgIcon } from "@/components/sections/OrgIcon";
 import { can, requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { formatSAR } from "@/lib/format";
 import { initials } from "@/lib/hr";
+import { riyadhToday } from "@/lib/time";
+import { unitProfits } from "@/lib/unit-profit";
 import { canManageOrg } from "@/lib/org";
 
 export const dynamic = "force-dynamic";
@@ -48,6 +51,15 @@ export default async function OrgSectionPage({ params }: { params: Promise<{ id:
   const profiles = can(user, "employees");
   const perms = readSectionPerms(section.defaultPerms);
   const Icon = orgIcon(section.icon);
+  // ربحية القسم منذ بداية السنة — لقسم الحسابات فقط
+  const finance = can(user, "accounts") && section.units.length
+    ? await (async () => {
+        const t = riyadhToday();
+        const rows = (await unitProfits(new Date(Date.UTC(t.getUTCFullYear(), 0, 1)), new Date(t.getTime() + 86400000))).filter((r) => r.sectionId === section.id);
+        const sum = rows.reduce((a, r) => ({ revenue: a.revenue + r.revenue, costs: a.costs + r.costs, profit: a.profit + r.profit }), { revenue: 0, costs: 0, profit: 0 });
+        return { ...sum, year: t.getUTCFullYear() };
+      })()
+    : null;
 
   const PersonRow = ({ p }: { p: Person }) => {
     const body = (
@@ -115,6 +127,19 @@ export default async function OrgSectionPage({ params }: { params: Promise<{ id:
             </section>
           )}
         </div>
+      )}
+      {finance && (
+        <section className="card space-y-3 p-5" aria-labelledby="sec-fin-h">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 id="sec-fin-h" className="font-semibold">ربحية القسم منذ بداية {finance.year}</h2>
+            <Link href={`/accounts/unit-profitability?year=${finance.year}`} className="ms-auto text-sm link">التفاصيل حسب الإدارة</Link>
+          </div>
+          <div className="grid gap-2 text-sm sm:grid-cols-3">
+            <div className="rounded-lg bg-neutral-50 p-3">إيراد خدمات القسم: <b>{formatSAR(finance.revenue)}</b></div>
+            <div className="rounded-lg bg-neutral-50 p-3">الرواتب والتكاليف: <b>{formatSAR(finance.costs)}</b></div>
+            <div className="rounded-lg bg-neutral-50 p-3">صافي المساهمة: <b className={finance.profit < 0 ? "text-rose-700" : "text-emerald-700"}>{formatSAR(finance.profit)}</b>{finance.revenue > 0 && <span className="text-neutral-500"> ({Math.round((finance.profit / finance.revenue) * 100)}%)</span>}</div>
+          </div>
+        </section>
       )}
       {user.isAdmin && (
         <section className="card space-y-3 p-5" aria-labelledby="sec-perms-h">

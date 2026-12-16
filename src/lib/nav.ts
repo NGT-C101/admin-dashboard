@@ -109,6 +109,7 @@ export const SECTIONS: Section[] = [
       { slug: "expenses", title: "المصروفات" },
       { slug: "reports", title: "التقارير المالية" },
       { slug: "client-profitability", title: "ربحية العملاء" },
+      { slug: "unit-profitability", title: "ربحية الإدارات" },
       { slug: "ledger", title: "القيود والقوائم المالية" },
     ],
   },

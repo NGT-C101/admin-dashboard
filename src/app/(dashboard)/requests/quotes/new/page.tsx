@@ -12,7 +12,7 @@ import { loadQuoteOptions } from "../options";
 export default async function NewQuotePage({ searchParams }: { searchParams: Promise<{ clientId?: string; companyId?: string; dealId?: string }> }) {
   const user = await requireSection("requests", "EDIT");
   const { clientId, companyId, dealId } = await searchParams;
-  const [{ clients, services, special }, profile] = await Promise.all([loadQuoteOptions(clientId), getCompanyProfile()]);
+  const [{ clients, services, special, costs }, profile] = await Promise.all([loadQuoteOptions(clientId), getCompanyProfile()]);
   const validUntil = dateKey(new Date(riyadhToday().getTime() + profile.quoteValidityDays * DAY_MS));
 
   return (
@@ -27,7 +27,7 @@ export default async function NewQuotePage({ searchParams }: { searchParams: Pro
         ) : (
           <ActionForm action={createQuote} submitLabel="حفظ عرض السعر" resetOnSuccess={false}>
             {dealId && <input type="hidden" name="dealId" value={dealId} />}
-            <QuoteFields clients={clients} services={services} special={special}
+            <QuoteFields clients={clients} services={services} special={special} costs={costs}
               draft={{ clientId, companyId, validUntil, notes: profile.quoteTerms, items: [] }} />
           </ActionForm>
         )}

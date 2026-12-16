@@ -151,7 +151,7 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
       {editable && options && (
         <Collapsible label="تعديل عرض السعر">
           <ActionForm action={updateQuote} submitLabel="حفظ التعديلات" resetOnSuccess={false}>
-            <QuoteFields clients={options.clients} services={options.services} special={options.special} draft={{
+            <QuoteFields clients={options.clients} services={options.services} special={options.special} costs={options.costs} draft={{
               id: q.id, clientId: q.clientId, companyId: q.companyId, title: q.title, validUntil: dateInputValue(q.validUntil),
               paymentTerms: q.paymentTerms, notes: q.notes, govFees: q.govFees?.toString() ?? null,
               items: q.items.map((i) => ({ description: i.description, quantity: i.quantity.toString(), unitPrice: i.unitPrice.toString(), serviceTypeId: i.serviceTypeId })),

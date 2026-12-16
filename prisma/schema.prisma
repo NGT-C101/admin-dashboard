@@ -1264,6 +1264,7 @@ model Asset {
   createdById   String
   custodies     Custody[]
   documents     Document[]
+  expenses      Expense[] // مصروفات الصيانة والإصلاح
   purchase      PurchaseRequest? @relation(fields: [purchaseId], references: [id])
   purchaseId    String? // طلب الشراء الذي أُنشئ منه الأصل
   createdAt     DateTime         @default(now())
@@ -3330,6 +3331,8 @@ model Expense {
   transactionId String? // مصروف على معاملة (توصيل، ترجمة…)
   recurring     RecurringExpense? @relation(fields: [recurringId], references: [id], onDelete: SetNull)
   recurringId   String? // سُجّل من مصروف متكرر
+  asset         Asset?            @relation(fields: [assetId], references: [id], onDelete: SetNull)
+  assetId       String? // صيانة أو إصلاح أصل من أصول المنشأة
   notes         String?
   receipts      Document[]
   createdBy     User              @relation(fields: [createdById], references: [id])
@@ -3339,6 +3342,7 @@ model Expense {
 
   @@index([date])
   @@index([category])
+  @@index([assetId])
 }
 
 enum ZatcaStatus {
