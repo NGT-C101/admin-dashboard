@@ -1,5 +1,6 @@
 // تبويب «المحفظة المالية» (لمن له صلاحية الحسابات فقط): العقود، المفوتر، المحصّل، المتبقي، التكلفة، الصافي، الدفعات
 import Link from "next/link";
+import { clientProfits } from "@/lib/client-profit";
 import { CalendarClock, FileSpreadsheet, HandCoins, Landmark, PiggyBank, Receipt, TrendingUp, Wallet } from "lucide-react";
 import { ScoreRing } from "@/components/clients/ComplianceSection";
 import { clientFinance } from "@/lib/client-finance";
@@ -54,6 +55,9 @@ function CumulativeChart({ data }: { data: { start: Date; amount: number; total:
 export default async function FinanceTab({ clientId }: { clientId: string }) {
   const today = riyadhToday();
   const f = await clientFinance(clientId, today);
+  // ربحية آخر 12 شهراً: الإيراد قبل الضريبة مقابل كل تكاليف الخدمة (بما فيها وقت الفريق)
+  const yearAgo = new Date(Date.UTC(today.getUTCFullYear() - 1, today.getUTCMonth(), today.getUTCDate() + 1));
+  const pr = (await clientProfits(yearAgo, new Date(today.getTime() + 86_400_000), [clientId]))[0];
   const tiles = [
     { label: "قيمة العقود", hint: `${f.contracts} ${f.contracts === 1 ? "عقد" : "عقود"} قائمة`, value: f.contractValue, icon: FileSpreadsheet, tone: "text-white" },
     { label: "المفوتر", hint: `${f.invoiceCount} فاتورة صادرة (بعد الإشعارات)`, value: f.invoiced, icon: Receipt, tone: "text-white" },
@@ -88,6 +92,34 @@ export default async function FinanceTab({ clientId }: { clientId: string }) {
           ))}
         </div>
       </section>
+
+      {pr && (
+        <section className="nx-card space-y-3 border-[#c9a45c]/25 bg-[#0f1c2b]" aria-labelledby="cl-profit-h">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 id="cl-profit-h" className="nx-h flex items-center gap-2 text-base"><PiggyBank size={18} className="text-[#e7cf95]" aria-hidden="true" /> ربحية العميل — آخر 12 شهراً</h3>
+            <Link href="/accounts/client-profitability" className="ms-auto text-xs text-[#e7cf95] hover:underline">مقارنة بكل العملاء</Link>
+          </div>
+          <dl className="grid grid-cols-2 gap-3 text-sm md:grid-cols-3 xl:grid-cols-6">
+            {([
+              ["الإيراد قبل الضريبة", pr.revenue, "text-white"],
+              ["الإسناد والرسوم غير المستردة", -(pr.external + pr.unreimbursed), "text-[#dbe4ea]"],
+              ["مصروفات المعاملات", -pr.expenses, "text-[#dbe4ea]"],
+              [`وقت الفريق (${pr.hours} ساعة)`, -pr.staff, "text-[#dbe4ea]"],
+              ["صافي الربح", pr.profit, pr.profit >= 0 ? "text-emerald-300" : "text-rose-300"],
+            ] as const).map(([l, v, tone]) => (
+              <div key={l} className="rounded-2xl border border-white/10 bg-gradient-to-b from-[#16273a] to-[#101e2d] p-3">
+                <dt className="text-[11px] text-[#9fb0bd]">{l}</dt>
+                <dd className={`nx-num mt-1 text-lg font-bold ${tone}`}>{SAR(v)}</dd>
+              </div>
+            ))}
+            <div className="rounded-2xl border border-[#c9a45c]/30 bg-gradient-to-b from-[#16273a] to-[#101e2d] p-3">
+              <dt className="text-[11px] text-[#9fb0bd]">الهامش</dt>
+              <dd className={`nx-num mt-1 text-lg font-bold ${pr.margin !== null && pr.margin < 0 ? "text-rose-300" : "text-[#f6e2b0]"}`}>{pr.margin === null ? "—" : `${pr.margin}%`}</dd>
+            </div>
+          </dl>
+          <p className="text-[11px] text-[#9fb0bd]">{pr.txCount} معاملة بدأت في الفترة. الإيراد من الفواتير الصادرة بعد الإشعارات، ووقت الفريق بسعر الساعة الموحد في تقرير ربحية المعاملات.</p>
+        </section>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
         <section className="nx-card border-[#c9a45c]/25 bg-[#0f1c2b]">

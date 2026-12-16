@@ -13,8 +13,9 @@ export const metadata = { title: "مسارات الخدمات ومددها" };
 export default async function ServicesWorkflowPage() {
   const user = await requireSection("requests");
   const manage = can(user, "requests", "MANAGE");
+  const units = await db.orgUnit.findMany({ orderBy: [{ section: { order: "asc" } }, { order: "asc" }], select: { id: true, name: true, section: { select: { name: true } } } });
   const [services, entities, stats] = await Promise.all([
-    db.serviceType.findMany({ where: { active: true }, orderBy: { order: "asc" }, select: { id: true, name: true, govEntityId: true, slaDays: true, steps: true, stepDetails: true, sequentialSteps: true, department: true } }),
+    db.serviceType.findMany({ where: { active: true }, orderBy: { order: "asc" }, select: { id: true, name: true, govEntityId: true, slaDays: true, steps: true, stepDetails: true, sequentialSteps: true, department: true, orgUnitId: true } }),
     db.govEntity.findMany({ where: { active: true }, orderBy: { order: "asc" }, select: { id: true, name: true } }),
     // متوسط مدة الإنجاز الفعلية لكل خدمة (آخر 180 يوماً) للمساعدة في ضبط المدة المعيارية
     db.$queryRaw<{ id: string; avg: number; n: bigint }[]>`
@@ -48,7 +49,7 @@ export default async function ServicesWorkflowPage() {
                 <li key={s.id} className="p-4">
                   <form action={saveServiceWorkflow} className="space-y-3">
                     <input type="hidden" name="id" value={s.id} />
-                    <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_8rem_11rem] sm:items-start">
+                    <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_8rem_11rem_13rem] sm:items-start">
                       <div>
                         <p className="font-medium">{s.name}</p>
                         {a && <p className="text-xs text-neutral-500">المتوسط الفعلي: {daysAr(a.days)} ({a.n} معاملة)</p>}
@@ -58,6 +59,12 @@ export default async function ServicesWorkflowPage() {
                       </label>
                       <label className="text-xs text-neutral-500">القسم
                         <input name="department" list="dept-list" maxLength={60} defaultValue={s.department ?? ""} disabled={!manage} className="input mt-1" aria-label={`القسم لخدمة ${s.name}`} />
+                      </label>
+                      <label className="text-xs text-neutral-500">الإدارة المنفّذة (للتوزيع)
+                        <select name="orgUnitId" defaultValue={s.orgUnitId ?? ""} disabled={!manage} className="input mt-1" aria-label={`الإدارة المنفّذة لخدمة ${s.name}`}>
+                          <option value="">كل الموظفين</option>
+                          {units.map((u) => <option key={u.id} value={u.id}>{u.section.name} › {u.name}</option>)}
+                        </select>
                       </label>
                     </div>
                     <details className="rounded-xl border border-neutral-100 p-3">

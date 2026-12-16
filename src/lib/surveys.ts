@@ -106,6 +106,7 @@ export async function saveAnswer(surveyId: string, a: Answer, by: { channel: "LI
   const about = s.transaction ? `معاملة «${s.transaction.title}» ${txNumber(s.transaction.number)}` : "الخدمة بشكل عام";
   const href = `/pr/surveys/${s.id}`;
   const manager = s.client.accountManagerId;
+  let lowComplaint: { id: string; number: number } | null = null;
   if (low) {
     // المتابعة تُسند لمدير حساب العميل، وإلا لمن أنشأ الاستبيان — موعدها صباح اليوم التالي
     const assigneeId = manager ?? s.createdById;
@@ -118,11 +119,21 @@ export async function saveAnswer(surveyId: string, a: Answer, by: { channel: "LI
       },
     });
     await db.survey.update({ where: { id: s.id }, data: { followUpId: f.id } });
+    // التقييم المنخفض يفتح شكوى مرتبطة بالمعاملة، فتدخل في مؤشر صحة العلاقة (معرّض للفقد) حتى تُحل
+    const complaint = await db.clientComplaint.create({
+      data: {
+        clientId: s.clientId, companyId: s.companyId, transactionId: s.transactionId, channel: "استبيان الرضا",
+        subject: `تقييم منخفض (${a.overall} من 5) عن ${about}`, details: a.comment ?? null,
+        severity: a.overall <= 1 ? "HIGH" : "MEDIUM", assigneeId, dueAt: new Date(riyadhToday().getTime() + 2 * DAY_MS), createdById: by.userId ?? s.createdById,
+      },
+      select: { id: true, number: true },
+    });
+    lowComplaint = complaint;
     const prManagers = await sectionUsers("pr", "MANAGE");
     await notify({
       to: [assigneeId, ...prManagers], actorId: by.userId, kind: "PR", href,
       title: `تقييم منخفض من العميل ${s.client.name}: ${a.overall} من 5 (${no})`,
-      body: `عن ${about}. فُتحت متابعة إجبارية في سجل التواصل.${a.comment ? `\n«${a.comment}»` : ""}`,
+      body: `عن ${about}. فُتحت متابعة إجبارية في سجل التواصل والشكوى CP-${String(lowComplaint?.number ?? 0).padStart(4, "0")}، ويُحتسب ذلك في مؤشر «معرّض للفقد» حتى المعالجة.${a.comment ? `\n«${a.comment}»` : ""}`,
     });
   } else {
     // يصل إشعار للموظف المقيَّم ولمدير الحساب، ويُنبَّه المدير إن طلب العميل التواصل
@@ -157,4 +168,20 @@ export function canViewSurvey(
     return can(user, "requests") && sees;
   }
   return can(user, "clients");
+}
+
+/** استبيان المعاملة بعد التسليم: يُنشأ إن لم يوجد (لا يُكرَّر)، والموظف المقيَّم هو المسؤول عن المعاملة */
+export async function ensureTxSurvey(transactionId: string, createdById: string) {
+  const tx = await db.transaction.findUnique({ where: { id: transactionId }, select: { id: true, assigneeId: true, companyId: true, company: { select: { clientId: true } }, survey: { select: { number: true } } } });
+  if (!tx) return null;
+  if (tx.survey) return { created: false, number: tx.survey.number };
+  try {
+    const s = await db.survey.create({
+      data: { clientId: tx.company.clientId, companyId: tx.companyId, transactionId: tx.id, employeeId: tx.assigneeId, token: newSurveyToken(), expiresAt: new Date(Date.now() + SURVEY_DAYS * DAY_MS), createdById },
+      select: { number: true },
+    });
+    return { created: true, number: s.number };
+  } catch {
+    return null; // أُنشئ بالتوازي
+  }
 }

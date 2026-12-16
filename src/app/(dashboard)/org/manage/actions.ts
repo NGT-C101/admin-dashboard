@@ -2,7 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireUser } from "@/lib/auth";
+import { Prisma } from "@prisma/client";
+import { requireAdmin, requireUser } from "@/lib/auth";
+import { parseSectionPerms, raiseToSectionPerms } from "@/lib/section-perms";
 import { audit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { type FormState, firstError, optionalText, uniqueError } from "@/lib/forms";
@@ -99,4 +101,25 @@ export async function deleteOrgUnit(_prev: FormState, formData: FormData): Promi
   await audit({ action: "حذف إدارة", userId: user.id, userName: user.name, model: "OrgUnit", note: u.name });
   refresh();
   return { success: "تم حذف الإدارة" };
+}
+
+// صلاحيات القسم الافتراضية (لمدير النظام فقط) — وتطبيقها على الأعضاء الحاليين عند الطلب
+export async function saveSectionPerms(_prev: FormState, formData: FormData): Promise<FormState> {
+  const user = await requireAdmin();
+  const id = String(formData.get("id") ?? "");
+  const sec = await db.orgSection.findUnique({ where: { id }, select: { id: true, name: true } });
+  if (!sec) return { error: "القسم غير موجود" };
+  const perms = parseSectionPerms(formData);
+  await db.orgSection.update({ where: { id }, data: { defaultPerms: Object.keys(perms).length ? perms : Prisma.DbNull } });
+  let changed = 0, people = 0;
+  if (formData.get("applyNow") === "on") {
+    const members = await db.employee.findMany({ where: { status: { not: "TERMINATED" }, userId: { not: null }, orgUnit: { sectionId: id } }, select: { userId: true } });
+    for (const m of members) {
+      const c = await raiseToSectionPerms(m.userId!, perms);
+      if (c) { changed += c; people++; }
+    }
+  }
+  await audit({ action: "UPDATE", userId: user.id, userName: user.name, model: "OrgSection", recordId: id, note: `صلاحيات القسم الافتراضية${people ? ` — رُفعت صلاحيات ${people} موظف` : ""}` });
+  revalidatePath(`/org/${id}`);
+  return { success: formData.get("applyNow") === "on" ? `حُفظت صلاحيات القسم، ورُفعت صلاحيات ${people} موظف (${changed} صلاحية)` : "حُفظت صلاحيات القسم — تُطبَّق على من يُضاف إليه من الآن" };
 }

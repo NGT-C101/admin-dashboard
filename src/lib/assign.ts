@@ -25,15 +25,20 @@ export async function rankCandidates(db: PrismaClient, serviceTypeId: string | n
   const set = s ?? (await getAssignSettings(db));
   const today = riyadhToday();
   const since = new Date(today.getTime() - 180 * DAY_MS);
-  const users = await db.user.findMany({
+  // توجيه المعاملة لإدارتها: إن ارتبطت الخدمة بإدارة وفي المجموعة أعضاء منها، يُختار من بينهم فقط
+  const svc = serviceTypeId ? await db.serviceType.findUnique({ where: { id: serviceTypeId }, select: { orgUnit: { select: { id: true, name: true } } } }) : null;
+  const pool = await db.user.findMany({
     where: { active: true, autoAssign: true, OR: [{ assignableServices: { none: {} } }, ...(serviceTypeId ? [{ assignableServices: { some: { id: serviceTypeId } } }] : [])] },
     select: {
       id: true, name: true,
       assignableServices: serviceTypeId ? { where: { id: serviceTypeId }, select: { id: true } } : { select: { id: true }, take: 0 },
-      employee: { select: { id: true, hireDate: true, leaveRequests: { where: { status: "APPROVED", kind: "LEAVE", startDate: { lte: today }, endDate: { gte: today } }, select: { id: true }, take: 1 } } },
+      employee: { select: { id: true, hireDate: true, orgUnitId: true, leaveRequests: { where: { status: "APPROVED", kind: "LEAVE", startDate: { lte: today }, endDate: { gte: today } }, select: { id: true }, take: 1 } } },
       _count: { select: { assignedTransactions: { where: { stage: { kind: "OPEN" } } } } },
     },
   });
+  const unit = svc?.orgUnit ?? null;
+  const unitIds = new Set(unit ? pool.filter((u) => u.employee?.orgUnitId === unit.id).map((u) => u.id) : []);
+  const users = pool;
   if (users.length === 0) return [];
   const absentIds = set.skipAbsent ? await absentEmployeeIds(users.flatMap((u) => (u.employee ? [u.employee] : []))) : new Set<string>();
   const ids = users.map((u) => u.id);
@@ -55,7 +60,9 @@ export async function rankCandidates(db: PrismaClient, serviceTypeId: string | n
     const score = set.mode === "load" ? -open
       : (specialist ? WEIGHTS.specialist : 0) + Math.min(dn, WEIGHTS.maxDone) * WEIGHTS.perDone
         + (rating !== null && nRatings >= 3 ? (rating - 3) * WEIGHTS.perRatingPoint : 0) - open * WEIGHTS.perOpen - od * WEIGHTS.perOverdue;
-    const parts = set.mode === "load" ? [`${open} جارية`] : [
+    const fromUnit = unitIds.has(u.id) ? `من ${unit!.name}` : "";
+    const parts = set.mode === "load" ? [fromUnit, `${open} جارية`].filter(Boolean) : [
+      fromUnit,
       specialist ? "متخصص في الخدمة" : "يتولى كل الخدمات",
       dn ? `أنجز ${dn} منها خلال 6 أشهر` : "",
       rating !== null && nRatings >= 3 ? `تقييمه فيها ${Math.round(rating * 10) / 10}` : "",
@@ -63,8 +70,11 @@ export async function rankCandidates(db: PrismaClient, serviceTypeId: string | n
     ].filter(Boolean);
     return { id: u.id, name: u.name, specialist, open, overdue: od, done: dn, rating: rating === null ? null : Math.round(rating * 10) / 10, ratings: nRatings, onLeave, absent, full, score: Math.round(score * 10) / 10, reason: parts.join("، ") };
   });
+  // أعضاء إدارة الخدمة فقط ما دام فيهم حاضر؛ وإن غابوا جميعاً يُختار من الكل حتى لا تبقى المعاملة بلا مسؤول
+  const unitList = list.filter((c) => unitIds.has(c.id));
+  const use = unitList.some((c) => !c.onLeave) ? unitList : list;
   // المتاحون أولاً (ليسوا في إجازة ولم يبلغوا الحد)، ثم بالنقاط، ثم الأقل انشغالاً، ثم الاسم
-  return list.sort((a, b) => Number(a.onLeave || a.full) - Number(b.onLeave || b.full) || b.score - a.score || a.open - b.open || a.name.localeCompare(b.name, "ar"));
+  return use.sort((a, b) => Number(a.onLeave || a.full) - Number(b.onLeave || b.full) || b.score - a.score || a.open - b.open || a.name.localeCompare(b.name, "ar"));
 }
 
 /** المرشح المختار: المتاح الأعلى نقاطاً؛ إن لم يتح أحد فالأقل انشغالاً ممن ليسوا في إجازة أو غائبين */

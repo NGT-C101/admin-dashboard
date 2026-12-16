@@ -276,10 +276,12 @@ export async function saveServiceWorkflow(fd: FormData) {
   const slaDays = raw && Number.isInteger(n) && n >= 1 && n <= 365 ? n : null;
   const path = parsePath(String(fd.get("path") ?? "[]"));
   const department = String(fd.get("department") ?? "").trim().slice(0, 60) || null;
+  const unitRaw = String(fd.get("orgUnitId") ?? "");
+  const orgUnitId = unitRaw && (await db.orgUnit.findUnique({ where: { id: unitRaw }, select: { id: true } })) ? unitRaw : null;
   await db.serviceType.updateMany({
     where: { id },
     data: {
-      slaDays, department, steps: path.map((x) => x.t), sequentialSteps: fd.get("sequential") === "on",
+      slaDays, department, orgUnitId, steps: path.map((x) => x.t), sequentialSteps: fd.get("sequential") === "on",
       stepDetails: path.map((x) => ({ ...(x.d ? { d: x.d } : {}), ...(x.days ? { days: x.days } : {}) })),
     },
   });

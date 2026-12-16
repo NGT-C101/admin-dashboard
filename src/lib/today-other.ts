@@ -43,10 +43,19 @@ export async function otherToday(user: CurrentUser, today: Date): Promise<OtherS
   ]);
 
   const late = invs.filter((i) => balanceOf(i) > 0.005);
+  // استبيانات بعد التسليم لم تُرسل للعميل بعد: لمن أنشأها أو المسؤول عن المعاملة
+  const surW = { status: "PENDING" as const, sentAt: null, expiresAt: { gt: new Date() }, OR: [{ createdById: user.id }, { employeeId: user.id }] };
+  const [surs, surN] = await Promise.all([
+    db.survey.findMany({ where: surW, orderBy: { createdAt: "asc" }, take: 15, select: { id: true, number: true, transactionId: true, client: { select: { name: true } }, transaction: { select: { number: true, title: true } } } }),
+    db.survey.count({ where: surW }),
+  ]);
   const absent = can(user, "requests") ? absentFor(user, await absentTransactions()) : [];
   const secs: OtherSec[] = [
     { key: "absent", title: "معاملات زملاء غائبين اليوم", tone: "is-bad", hint: "موعدها اليوم أو غداً أو تأخرت — حوّلها للبديل من صفحة المعاملة", more: "/attendance/today", all: absent.length,
       rows: absent.slice(0, 15).map((t) => ({ id: t.id, num: txNumber(t.number), title: t.title, href: `/requests/all/${t.id}`, sub: absentLine(t), tone: "is-bad" })) },
+    { key: "surveys", title: "استبيانات رضا لم تُرسل للعميل", tone: "is-info", hint: "أُنشئت بعد التسليم — أرسلها على واتساب من بطاقة الاستبيان في المعاملة", more: "/pr/surveys", all: surN,
+      rows: surs.map((v) => ({ id: v.id, num: `SRV-${String(v.number).padStart(4, "0")}`, title: v.client.name, href: v.transactionId ? `/requests/all/${v.transactionId}` : `/pr/surveys/${v.id}`,
+        sub: v.transaction ? `${txNumber(v.transaction.number)} — ${v.transaction.title}` : "استبيان عام" })) },
     { key: "leaves", title: "إجازات واستئذانات بانتظار قراري", tone: "is-warn", more: "/employees/leaves", all: leaveN,
       rows: leaves.map((l) => ({ id: l.id, title: l.employee.fullName, href: "/employees/leaves",
         sub: `${l.kind === "PERMISSION" ? "استئذان" : l.type ? LEAVE_TYPE_LABELS[l.type] : "إجازة"} — ${formatDate(l.startDate)}${l.kind === "LEAVE" && l.days ? ` (${daysAr(l.days)})` : ""}` })) },

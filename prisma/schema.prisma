@@ -318,6 +318,8 @@ model ServiceType {
 
   slaDays         Int? // المدة المعيارية للإنجاز بالأيام (تحدد الموعد المستهدف تلقائياً)
   department      String? // القسم الداخلي (التأسيس والاستثمار، الموارد البشرية…) لتجميع مؤشرات برج المراقبة
+  orgUnit         OrgUnit?      @relation("ServiceOrgUnit", fields: [orgUnitId], references: [id], onDelete: SetNull)
+  orgUnitId       String? // الإدارة المنفّذة: التوزيع التلقائي يختار من أعضائها أولاً
   steps           String[]      @default([]) // خطوات العمل الثابتة للخدمة  txRecurring TxRecurring[]
   stepDetails     Json          @default("[]") // تفاصيل المسار بنفس ترتيب steps: [{ d: وصف, days: مدة الخطوة }]
   sequentialSteps Boolean       @default(true) // مسار متسلسل: لا تُنجز خطوة قبل ما قبلها
@@ -844,28 +846,30 @@ enum PositionLevel {
 // ======================= الأقسام الإدارية (الهيكل الإداري للشركة) =======================
 // قسم إداري (مثل الدعم الفني) وتحته إداراته. اسم القسم هو نفسه خانة «الإدارة» في ملف الموظف
 model OrgSection {
-  id          String    @id @default(cuid())
-  name        String    @unique
-  description String?
-  icon        String    @default("building") // مفتاح الأيقونة (lib/org)
-  art         String    @default("admin-affairs") // مفتاح الرسم الذهبي (lib/org)
-  order       Int       @default(0)
-  manager     Employee? @relation("OrgSectionManager", fields: [managerId], references: [id], onDelete: SetNull)
-  managerId   String?
-  units       OrgUnit[]
-  createdAt   DateTime  @default(now())
+  id           String    @id @default(cuid())
+  name         String    @unique
+  description  String?
+  icon         String    @default("building") // مفتاح الأيقونة (lib/org)
+  art          String    @default("admin-affairs") // مفتاح الرسم الذهبي (lib/org)
+  order        Int       @default(0)
+  defaultPerms Json? // صلاحيات أعضاء القسم الافتراضية { CLIENTS: "EDIT", … } — تُرفع ولا تُخفَّض
+  manager      Employee? @relation("OrgSectionManager", fields: [managerId], references: [id], onDelete: SetNull)
+  managerId    String?
+  units        OrgUnit[]
+  createdAt    DateTime  @default(now())
 }
 
 model OrgUnit {
-  id        String     @id @default(cuid())
+  id        String        @id @default(cuid())
   name      String
-  section   OrgSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  section   OrgSection    @relation(fields: [sectionId], references: [id], onDelete: Cascade)
   sectionId String
-  manager   Employee?  @relation("OrgUnitManager", fields: [managerId], references: [id], onDelete: SetNull)
+  manager   Employee?     @relation("OrgUnitManager", fields: [managerId], references: [id], onDelete: SetNull)
   managerId String?
-  order     Int        @default(0)
-  members   Employee[] @relation("OrgUnitMembers")
-  createdAt DateTime   @default(now())
+  order     Int           @default(0)
+  members   Employee[]    @relation("OrgUnitMembers")
+  services  ServiceType[] @relation("ServiceOrgUnit")
+  createdAt DateTime      @default(now())
 
   @@unique([sectionId, name])
 }

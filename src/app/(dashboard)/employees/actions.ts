@@ -15,6 +15,7 @@ import { parsePermissions, savePermissions } from "@/lib/permissions";
 import { audit } from "@/lib/audit";
 import { notify } from "@/lib/notifications";
 import { OPEN_TX } from "@/lib/client-ops";
+import { applyEmployeeSectionPerms } from "@/lib/section-perms";
 import { offboardingBlockers, offboardingStatus, tickOffboardingSteps } from "@/lib/offboarding";
 
 const emailOk = (v: string | null) => v === null || z.string().email().safeParse(v).success;
@@ -121,6 +122,7 @@ export async function createEmployee(_prev: FormState, formData: FormData): Prom
   } catch (e) {
     return { error: uniqueError(e, UNIQUE) ?? "حدث خطأ، يرجى المحاولة مرة أخرى" };
   }
+  await applyEmployeeSectionPerms(id); // صلاحيات قسمه الافتراضية
   redirect(`/employees/profiles/${id}`);
 }
 
@@ -132,8 +134,10 @@ export async function updateEmployee(_prev: FormState, formData: FormData): Prom
   if (!base.success) return { error: firstError(base.error) };
   if (await managerCreatesCycle(id, base.data.managerId)) return { error: "لا يمكن أن يكون المدير المباشر هو الموظف نفسه أو أحد مرؤوسيه" };
   try {
+    const before = await db.employee.findUnique({ where: { id }, select: { orgUnitId: true } });
     const emp = await db.employee.update({ where: { id }, data: await syncOrg(base.data) });
     if (emp.userId) await db.user.update({ where: { id: emp.userId }, data: { name: emp.fullName } });
+    if (emp.orgUnitId && emp.orgUnitId !== before?.orgUnitId) await applyEmployeeSectionPerms(id); // انتقل إلى إدارة جديدة
   } catch (e) {
     return { error: uniqueError(e, UNIQUE) ?? "حدث خطأ، يرجى المحاولة مرة أخرى" };
   }
@@ -249,6 +253,7 @@ export async function grantLogin(_prev: FormState, formData: FormData): Promise<
     await savePermissions(tx, u.id, parsePermissions(formData));
     await tx.employee.update({ where: { id }, data: { userId: u.id } });
   });
+  await applyEmployeeSectionPerms(id);
   revalidatePath(`/employees/profiles/${id}`);
   return { success: "تم إنشاء حساب الدخول ✅" };
 }

@@ -1,6 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight, Network, Settings2, UserRound, Users } from "lucide-react";
+import { ArrowRight, Network, Settings2, ShieldCheck, UserRound, Users } from "lucide-react";
+import ActionForm from "@/components/ui/ActionForm";
+import { PERMISSION_SECTIONS } from "@/lib/permissions";
+import { readSectionPerms } from "@/lib/section-perms";
+import { saveSectionPerms } from "../manage/actions";
 import GoldSkyline from "@/components/sections/GoldSkyline";
 import { orgIcon } from "@/components/sections/OrgIcon";
 import { can, requireUser } from "@/lib/auth";
@@ -19,11 +23,11 @@ export default async function OrgSectionPage({ params }: { params: Promise<{ id:
   const section = await db.orgSection.findUnique({
     where: { id },
     select: {
-      id: true, name: true, description: true, icon: true,
+      id: true, name: true, description: true, icon: true, defaultPerms: true,
       manager: { select: { id: true, fullName: true, jobTitle: true } },
       units: {
         orderBy: [{ order: "asc" }, { name: "asc" }],
-        select: { id: true, name: true, manager: { select: { id: true, fullName: true, jobTitle: true } } },
+        select: { id: true, name: true, manager: { select: { id: true, fullName: true, jobTitle: true } }, services: { where: { active: true }, select: { id: true, name: true }, orderBy: { name: "asc" } } },
       },
     },
   });
@@ -42,6 +46,7 @@ export default async function OrgSectionPage({ params }: { params: Promise<{ id:
     else loose.push(e);
   }
   const profiles = can(user, "employees");
+  const perms = readSectionPerms(section.defaultPerms);
   const Icon = orgIcon(section.icon);
 
   const PersonRow = ({ p }: { p: Person }) => {
@@ -96,6 +101,9 @@ export default async function OrgSectionPage({ params }: { params: Promise<{ id:
                 <div className="ngs-people">
                   {people.length ? people.map((p) => <PersonRow key={p.id} p={p} />) : <p className="ngs-none">لا يوجد موظفون في هذه الإدارة بعد.</p>}
                 </div>
+                {u.services.length > 0 && (
+                  <p className="ngs-unit-meta !mt-3"><span>تُوجَّه إليها معاملات: <strong>{u.services.map((x) => x.name).join("، ")}</strong></span></p>
+                )}
               </section>
             );
           })}
@@ -107,6 +115,26 @@ export default async function OrgSectionPage({ params }: { params: Promise<{ id:
             </section>
           )}
         </div>
+      )}
+      {user.isAdmin && (
+        <section className="card space-y-3 p-5" aria-labelledby="sec-perms-h">
+          <h2 id="sec-perms-h" className="flex items-center gap-2 font-semibold"><ShieldCheck size={18} aria-hidden="true" /> صلاحيات أعضاء القسم الافتراضية</h2>
+          <p className="text-sm text-neutral-600">تُمنح تلقائياً لحساب الموظف عند تعيينه في إحدى إدارات هذا القسم. ترفع الصلاحية ولا تخفّضها، ولا تمس حسابات مديري النظام.</p>
+          <ActionForm action={saveSectionPerms} submitLabel="حفظ صلاحيات القسم" resetOnSuccess={false}>
+            <input type="hidden" name="id" value={section.id} />
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {PERMISSION_SECTIONS.map((d) => (
+                <label key={d.department} className="block text-sm">
+                  <span className="mb-1 block text-neutral-600">{d.title}</span>
+                  <select name={`perm_${d.department}`} defaultValue={perms[d.department] ?? ""} className="input">
+                    <option value="">بدون</option><option value="VIEW">عرض</option><option value="EDIT">تعديل</option><option value="MANAGE">إدارة كاملة</option>
+                  </select>
+                </label>
+              ))}
+            </div>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="applyNow" className="size-4 accent-brand-600" /> تطبيقها الآن على موظفي القسم الحاليين</label>
+          </ActionForm>
+        </section>
       )}
     </div>
   );

@@ -9,6 +9,7 @@ import { CHANNEL_LABELS, deliveryNumber } from "@/lib/deliveries";
 import { type FormState, firstError, optionalText } from "@/lib/forms";
 import { parseDateKey, riyadhDateTime } from "@/lib/time";
 import { canSeeTx } from "@/lib/transactions";
+import { ensureTxSurvey, surveyNumber } from "@/lib/surveys";
 
 const schema = z.object({
   transactionId: z.string().min(1),
@@ -74,8 +75,11 @@ export async function recordDelivery(_prev: FormState, formData: FormData): Prom
       },
     });
   });
+  // استبيان الرضا بعد التسليم: يُنشأ رابطه تلقائياً (مرة لكل معاملة) ليرسله الموظف للعميل
+  const survey = await ensureTxSurvey(transactionId, user.id);
   paths(transactionId);
-  return { success: doneStage ? `تم تسجيل التسليم ونقل المعاملة إلى «${doneStage.name}»` : "تم تسجيل التسليم" };
+  const surveyNote = survey?.created ? ` — وأُنشئ رابط استبيان الرضا ${surveyNumber(survey.number)}، أرسله للعميل من بطاقة الاستبيان` : "";
+  return { success: (doneStage ? `تم تسجيل التسليم ونقل المعاملة إلى «${doneStage.name}»` : "تم تسجيل التسليم") + surveyNote };
 }
 
 // حذف سجل تسليم أُدخل بالخطأ (إدارة كاملة) مع إثبات ذلك في سجل المتابعة
