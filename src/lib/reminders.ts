@@ -642,6 +642,13 @@ export async function runDailyReminders(opts: { force?: boolean; now?: Date } = 
     } catch (e) {
       console.error("invoice alerts failed", e);
     }
+    // عروض التجديد الآلية قبل انتهاء الوثائق بـ 30 يوماً (مسودات لصاحب الملف)
+    try {
+      const n = await (await import("./auto-renewal")).autoRenewalQuotes(today, once);
+      if (n) console.log(`🔁 مسودات عروض التجديد: ${n}`);
+    } catch (e) {
+      console.error("auto renewal quotes failed", e);
+    }
     // «فاتورة»: إعادة إرسال المستندات المعلّقة وتنبيه الحسابات
     try {
       const { zatcaDaily } = await import("./zatca");

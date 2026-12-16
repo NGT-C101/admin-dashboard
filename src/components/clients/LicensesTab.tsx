@@ -1,11 +1,11 @@
 // تبويب «محفظة التراخيص»: بطاقة لكل ترخيص/شهادة بشعار الجهة، الأرقام، التواريخ، المتبقي على التجديد، والوثيقة
 import Link from "next/link";
-import { CalendarClock, CalendarDays, CheckCircle2, Clock, Download, Eye, FileText, Hash, Layers, Plus, RefreshCw } from "lucide-react";
+import { CalendarClock, CalendarDays, CheckCircle2, Clock, Download, Eye, FileText, Hash, Layers, Plus, RefreshCw, Workflow } from "lucide-react";
 import GovLogo from "@/components/clients/GovLogo";
 import { type CurrentUser, can } from "@/lib/auth";
 import { ITEM_STATE_LABELS } from "@/lib/compliance";
 import { db } from "@/lib/db";
-import { formatDate } from "@/lib/format";
+import { formatDate, txNumber } from "@/lib/format";
 import { GOV } from "@/lib/gov-logos";
 import { licenseWallet } from "@/lib/license-wallet";
 import { riyadhToday } from "@/lib/time";
@@ -33,6 +33,18 @@ export default async function LicensesTab({ companyId, base, filter, user }: { c
   const edit = can(user, "clients", "EDIT");
   const editHref = (key: string) => `/clients/companies/${co.id}?tab=compliance&edit=${key}`;
   const count: Record<string, number> = { all: w.cards.length, ok: w.valid, soon: w.soon, expired: w.expired };
+  // معاملات التجديد الجارية لكل ترخيص (بالالتزام المرتبط، أو بالعنوان للسجل التجاري)
+  const canTx = can(user, "requests", "EDIT");
+  const openTx = await db.transaction.findMany({
+    where: { companyId: co.id, stage: { kind: "OPEN" }, OR: [{ complianceId: { in: w.cards.map((c) => c.recordId).filter((x): x is string => !!x) } }, { title: { contains: "السجل التجاري" } }] },
+    select: { id: true, number: true, complianceId: true, title: true },
+  });
+  const txOf = (c: (typeof w.cards)[number]) => openTx.find((t) => (c.recordId ? t.complianceId === c.recordId : c.key === "CR" && t.title.includes("السجل التجاري")));
+  const renewHref = (c: (typeof w.cards)[number]) => `/requests/all/new?${new URLSearchParams({
+    companyId: co.id, clientId: co.clientId, title: `تجديد ${c.title}`,
+    description: `${c.title}${c.number ? ` رقم ${c.number}` : ""}${c.expiryDate ? `: ينتهي ${formatDate(c.expiryDate)}` : ""}`,
+    ...(c.recordId ? { complianceId: c.recordId } : {}),
+  })}`;
 
   return (
     <div className="nx space-y-4">
@@ -102,6 +114,11 @@ export default async function LicensesTab({ companyId, base, filter, user }: { c
                     ) : edit && <Link href={`/clients/companies/${co.id}?tab=documents`} className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-dashed border-white/20 px-3 py-1.5 text-xs text-[#c8d3dc] hover:bg-white/5"><Plus size={14} /> رفع الوثيقة</Link>}
                     {edit && <Link href={editHref(c.key)} className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/15 px-3 py-1.5 text-xs text-[#dbe4ea] hover:bg-white/5" title="تحديث البيانات أو التجديد"><RefreshCw size={14} /> تحديث</Link>}
                   </div>
+                  {(c.state === "soon" || c.state === "expired") && (() => {
+                    const t = txOf(c);
+                    if (t) return <Link href={`/requests/all/${t.id}`} className="mt-2 flex items-center justify-center gap-1.5 rounded-xl border border-emerald-400/40 bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-300 hover:bg-emerald-500/15"><Workflow size={14} /> معاملة التجديد جارية: <span className="nx-num">{txNumber(t.number)}</span></Link>;
+                    return canTx ? <Link href={renewHref(c)} className="mt-2 flex items-center justify-center gap-1.5 rounded-xl border border-[#c9a45c]/60 bg-[#c9a45c]/10 px-3 py-1.5 text-xs font-semibold text-[#f3dfa6] hover:bg-[#c9a45c]/20"><Workflow size={14} /> فتح معاملة تجديد</Link> : null;
+                  })()}
                 </li>
               );
             })}

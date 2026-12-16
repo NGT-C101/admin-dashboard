@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Inbox, ShieldAlert, AlarmClock, Clock, FileSignature, ClipboardCheck, FileUp, Hourglass, ListChecks, Timer, TriangleAlert, Undo2, UserCheck, Building2, CalendarClock, ArrowLeft, CalendarDays, CheckCircle2, Flag, ChevronDown, LayoutGrid, UserX, CalendarOff, Fingerprint, ShoppingCart, Mail, IdCard, Receipt, Star } from "lucide-react";
+import { Inbox, ShieldAlert, AlarmClock, Clock, FileSignature, ClipboardCheck, FileUp, Hourglass, ListChecks, Timer, TriangleAlert, Undo2, UserCheck, Building2, CalendarClock, ArrowLeft, CalendarDays, CheckCircle2, Flag, ChevronDown, LayoutGrid, UserX, CalendarOff, Fingerprint, ShoppingCart, Mail, IdCard, Receipt, Star, RefreshCw } from "lucide-react";
 import { can, requireSection } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { formatDate, formatDateLong, formatDateTime, txNumber } from "@/lib/format";
@@ -41,7 +41,7 @@ function Section({ title, icon: Icon, rows, tone, hint, more, all = rows.length 
 }
 
 // قسم من الأقسام الأخرى: كل بند يفتح صفحته في قسمه
-const OTHER_ICONS: Record<string, Icon> = { absent: UserX, surveys: Star, leaves: CalendarOff, att: Fingerprint, purchases: ShoppingCart, letters: Mail, iqama: IdCard, invoices: Receipt };
+const OTHER_ICONS: Record<string, Icon> = { absent: UserX, renewals: RefreshCw, surveys: Star, leaves: CalendarOff, att: Fingerprint, purchases: ShoppingCart, letters: Mail, iqama: IdCard, invoices: Receipt };
 function OtherSection({ sec }: { sec: OtherSec }) {
   const I = OTHER_ICONS[sec.key] ?? LayoutGrid;
   return (

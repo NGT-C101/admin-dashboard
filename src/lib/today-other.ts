@@ -12,6 +12,8 @@ import { letterNumber, myQueueWhere } from "@/lib/letters";
 import { purchaseNumber, purchaseQueueWhere } from "@/lib/purchases";
 import { TRACKED_STATUSES } from "@/lib/workers";
 import { absentFor, absentLine, absentTransactions } from "@/lib/absence-alerts";
+import { AUTO_RENEWAL_NOTE } from "@/lib/auto-renewal";
+import { quoteNumber } from "@/lib/quotes";
 
 export type OtherRow = { id: string; num?: string | null; title: string; sub?: string; tone?: string; href: string };
 export type OtherSec = { key: string; title: string; tone: string; hint?: string; more: string; all: number; rows: OtherRow[] };
@@ -49,10 +51,18 @@ export async function otherToday(user: CurrentUser, today: Date): Promise<OtherS
     db.survey.findMany({ where: surW, orderBy: { createdAt: "asc" }, take: 15, select: { id: true, number: true, transactionId: true, client: { select: { name: true } }, transaction: { select: { number: true, title: true } } } }),
     db.survey.count({ where: surW }),
   ]);
+  // مسودات عروض التجديد الآلية بانتظار مراجعة صاحب الملف
+  const rnW = { status: "DRAFT" as const, createdById: user.id, notes: { startsWith: AUTO_RENEWAL_NOTE } };
+  const [rns, rnN] = await Promise.all([
+    db.quote.findMany({ where: rnW, orderBy: { createdAt: "asc" }, take: 15, select: { id: true, number: true, client: { select: { name: true } }, _count: { select: { items: true } } } }),
+    db.quote.count({ where: rnW }),
+  ]);
   const absent = can(user, "requests") ? absentFor(user, await absentTransactions()) : [];
   const secs: OtherSec[] = [
     { key: "absent", title: "معاملات زملاء غائبين اليوم", tone: "is-bad", hint: "موعدها اليوم أو غداً أو تأخرت — حوّلها للبديل من صفحة المعاملة", more: "/attendance/today", all: absent.length,
       rows: absent.slice(0, 15).map((t) => ({ id: t.id, num: txNumber(t.number), title: t.title, href: `/requests/all/${t.id}`, sub: absentLine(t), tone: "is-bad" })) },
+    { key: "renewals", title: "عروض تجديد جاهزة للمراجعة", tone: "is-warn", hint: "جُهّزت آلياً قبل انتهاء وثائق العميل — راجع الأسعار وأرسلها", more: "/requests/quotes", all: rnN,
+      rows: rns.map((q) => ({ id: q.id, num: quoteNumber(q.number), title: q.client.name, href: `/requests/quotes/${q.id}`, sub: `${q._count.items} ${q._count.items === 1 ? "بند" : q._count.items === 2 ? "بندان" : "بنود"} تجديد` })) },
     { key: "surveys", title: "استبيانات رضا لم تُرسل للعميل", tone: "is-info", hint: "أُنشئت بعد التسليم — أرسلها على واتساب من بطاقة الاستبيان في المعاملة", more: "/pr/surveys", all: surN,
       rows: surs.map((v) => ({ id: v.id, num: `SRV-${String(v.number).padStart(4, "0")}`, title: v.client.name, href: v.transactionId ? `/requests/all/${v.transactionId}` : `/pr/surveys/${v.id}`,
         sub: v.transaction ? `${txNumber(v.transaction.number)} — ${v.transaction.title}` : "استبيان عام" })) },
