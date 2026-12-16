@@ -57,6 +57,9 @@ import { ChangesCard, ReviewCard } from "@/components/TxQuality";
 import { ApprovalsCard, TimeCard } from "@/components/TxTools";
 import { REPLY_CATEGORY } from "@/lib/tx-finance";
 import TransactionFields, { loadTxOptions } from "../../fields";
+import HandoffCard from "@/components/handoffs/HandoffCard";
+import { sectionDirectory } from "@/lib/handoffs";
+import { riyadhToday } from "@/lib/time";
 
 // شكل كل نوع حدث في سجل المتابعة
 // «بطاقات الهوية»: كل نوع تعليق ببطاقة بتدرّج من ألوان هوية NGT (اختيار المالك)
@@ -75,6 +78,7 @@ const EVENT_STYLE: Record<TxEventType, { label?: string; tone: Tone }> = {
   RATING: { label: "تقييم", tone: tone("#8A6416", "#C0912F", "#FFFFFF", "#F8EBC8", true) },
   WAITING: { label: "بانتظار العميل", tone: tone("#E6EEF5", "#C7D8E8", "#0B2440", "#4A6178", false) },
   GOV_NOTE: { label: "ملاحظة الجهة", tone: tone("#4A1D5E", "#6E3388", "#FFFFFF", "#E5D2EE", true) },
+  HANDOFF: { label: "إسناد بين الإدارات", tone: tone("#0E3B5C", "#1D5F8C", "#FFFFFF", "#CFE3F2", true) },
 };
 // التعليق الخارجي للعميل ذهبي، وتغيير المرحلة عنابي
 const STAGE_TONE = tone("#5E1414", "#8E2424", "#FFFFFF", "#F1CFCF", true);
@@ -118,11 +122,21 @@ export default async function TransactionPage({ params, searchParams }: { params
       approvals: { orderBy: { createdAt: "desc" }, include: { requestedBy: { select: { name: true } } } },
       timeLogs: { orderBy: [{ date: "desc" }, { createdAt: "desc" }], take: 200, include: { user: { select: { name: true } } } },
       escalations: { orderBy: { createdAt: "desc" }, take: 50 },
+      handoffs: {
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true, number: true, kind: true, status: true, task: true, result: true, dueDate: true, createdAt: true,
+          section: { select: { name: true } }, unit: { select: { name: true } }, assignee: { select: { name: true } }, createdBy: { select: { name: true } },
+        },
+      },
     },
   });
   if (!tx || !canSeeTx(user, tx)) notFound();
 
   const pendingExt = tx.extensionRequests[0];
+  // دليل الأقسام لنموذج الإسناد (للمعاملة الجارية ولمن يعدّل)، والإدارات التي تنتظرها المعاملة الآن
+  const directory = tx.stage.kind === "OPEN" && can(user, "requests", "EDIT") ? await sectionDirectory() : null;
+  const waitingOn = [...new Set(tx.handoffs.filter((h) => h.status === "OPEN" && h.kind === "REQUEST").map((h) => h.unit?.name ?? h.section.name))];
   // فتح المعاملة يُعلِّم إشعاراتها كمقروءة لهذا المستخدم
   await db.notification.updateMany({ where: { userId: user.id, href: `/requests/all/${tx.id}`, readAt: null }, data: { readAt: new Date() } });
   const [stages, options, doneStage, canDecideExt, canWarn, managesAssignee, pastReasons, replies, childServices] = await Promise.all([
@@ -220,8 +234,9 @@ export default async function TransactionPage({ params, searchParams }: { params
         dept={tx.serviceType?.department ?? null} service={tx.serviceType?.name ?? null} assignee={tx.assignee?.name ?? null} awaitingAccept={waiting}
         createdAt={tx.createdAt} dueDate={tx.dueDate} slaDays={tx.serviceType?.slaDays ?? null} fee={tx.fee != null ? Number(tx.fee) : null}
         progress={progress} countdown={countdown} currentStep={open ? tx.steps.find((x) => !x.doneAt)?.title ?? null : null}
-        flags={(tx.confidential || (open && tx.waitingSince) || stuck > 0) ? <>
+        flags={(tx.confidential || (open && tx.waitingSince) || stuck > 0 || (open && waitingOn.length > 0)) ? <>
           {tx.confidential && <ConfidentialBadge />}
+          {open && waitingOn.length > 0 && <span className="inline-flex items-center rounded-full bg-sky-100 px-2.5 py-0.5 text-xs font-semibold text-sky-900">بانتظار {waitingOn.join("، ")}</span>}
           {open && tx.waitingSince && <WaitingBadge since={tx.waitingSince} />}
           {stuck > 0 && <StuckBadge days={inStage} />}
         </> : null}
@@ -366,9 +381,11 @@ export default async function TransactionPage({ params, searchParams }: { params
         </section>
 
         <aside className="space-y-6 lg:col-span-2 xl:col-span-1 lg:grid lg:grid-cols-2 lg:gap-6 lg:space-y-0 xl:block xl:space-y-6 [&>*]:min-w-0">
+          <HandoffCard txId={tx.id} handoffs={tx.handoffs} sections={directory} today={riyadhToday()}
+            canCreate={!!directory && directory.length > 0} canTransfer={canAssign(user, tx)} assigneeId={tx.assigneeId} />
           <ActionsCard
             txId={tx.id} users={options.users} assigneeId={tx.assigneeId} dueDate={tx.dueDate}
-            canAssign={tx.stage.kind === "OPEN" && canAssign(user, tx)}
+            canAssign={tx.stage.kind === "OPEN" && canAssign(user, tx) && !directory?.length}
             canRequestExtension={isAssignee && !waiting && tx.stage.kind === "OPEN" && !pendingExt && edit}
             canWarn={canWarn}
           />

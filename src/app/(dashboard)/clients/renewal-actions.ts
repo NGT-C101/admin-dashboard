@@ -12,6 +12,7 @@ import { contractRenewalQuote, createDraftQuote } from "@/lib/renewal-quotes";
 import { renewalPlan, serviceIdsFor } from "@/lib/renewals";
 import { pickAssignee } from "@/lib/transactions";
 import { nextTxNumber } from "@/lib/tx-number";
+import { applyServiceHandoffs } from "@/lib/handoffs";
 
 async function selected(fd: FormData) {
   const clientId = String(fd.get("clientId") ?? "");
@@ -75,6 +76,7 @@ export async function renewalTransactions(fd: FormData) {
       },
     });
     if (assignee) await notify({ to: [assignee.id], actorId: user.id, kind: "TRANSACTION", href: `/requests/all/${tx.id}`, title: `أُسندت إليك المعاملة ${txNumber(tx.number)} — بانتظار استلامك`, body: tx.title });
+    await applyServiceHandoffs(tx, user);
   }
   revalidatePath(`/clients/directory/${clientId}`);
   back(clientId, `done=${todo.length}`);

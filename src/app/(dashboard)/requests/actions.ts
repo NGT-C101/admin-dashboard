@@ -17,6 +17,7 @@ import { runRules } from "@/lib/tx-rules";
 import { newTrackToken } from "@/lib/track";
 import { nextTxNumber } from "@/lib/tx-number";
 import { overdueNewWorkAlert } from "@/lib/client-overdue";
+import { applyServiceHandoffs } from "@/lib/handoffs";
 
 const MAX_COMMENT_FILES = 3;
 
@@ -93,6 +94,7 @@ export async function createTransaction(_prev: FormState, formData: FormData): P
     });
   }
   if (tpl) await db.txTemplate.update({ where: { id: tpl.id }, data: { useCount: { increment: 1 } } });
+  await applyServiceHandoffs(tx, user); // طلبات داخلية تلقائية لإدارات أخرى من قالب الخدمة
   await checkPackageAfterTx(tx.companyId, user.id);
   const dealId = String(formData.get("dealId") ?? "");
   if (dealId) {

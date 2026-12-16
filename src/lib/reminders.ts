@@ -126,7 +126,8 @@ async function transactions(today: Date) {
   // التعثر في مرحلة: يتجاوز الحد الأقصى لأيامها → المسؤول، ضعفه → المدير المباشر، ثلاثة أضعافه → الإدارة الكاملة
   const stuckBox = new Inbox(), waitBox = new Inbox();
   const stuckRows = await db.transaction.findMany({
-    where: { stage: { kind: "OPEN", maxDays: { not: null } }, waitingSince: null },
+    // لا تصعيد على المرحلة طالما المعاملة بانتظار طلب داخلي لدى إدارة أخرى
+    where: { stage: { kind: "OPEN", maxDays: { not: null } }, waitingSince: null, handoffs: { none: { status: "OPEN", kind: "REQUEST" } } },
     select: { ...select, stageId: true, stageChangedAt: true, waitingSince: true, stage: { select: { name: true, kind: true, maxDays: true } } },
   });
   const managers = stuckRows.length ? await sectionUsers("requests", "MANAGE") : [];
@@ -648,6 +649,13 @@ export async function runDailyReminders(opts: { force?: boolean; now?: Date } = 
       if (n) console.log(`🔁 مسودات عروض التجديد: ${n}`);
     } catch (e) {
       console.error("auto renewal quotes failed", e);
+    }
+    // الإسناد بين الإدارات: المتأخر عن موعده والمعلّق في الوارد دون استلام
+    try {
+      const n = await (await import("./handoffs")).handoffAlerts(today, once);
+      if (n) console.log(`🔀 تنبيهات الإسناد بين الإدارات: ${n}`);
+    } catch (e) {
+      console.error("handoff alerts failed", e);
     }
     // «فاتورة»: إعادة إرسال المستندات المعلّقة وتنبيه الحسابات
     try {

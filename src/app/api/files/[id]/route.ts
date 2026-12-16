@@ -2,6 +2,7 @@
 import { can, getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { canSeeTx } from "@/lib/transactions";
+import { orgScope, seesHandoff } from "@/lib/handoffs";
 import { readStoredFile } from "@/lib/storage";
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -12,12 +13,16 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     transaction: { select: { confidential: true, assigneeId: true, participants: { select: { userId: true } } } },
     event: { select: { transaction: { select: { confidential: true, assigneeId: true, participants: { select: { userId: true } } } } } },
     purchase: { select: { requestedById: true } },
+    handoff: { select: { sectionId: true, unitId: true, assigneeId: true, createdById: true, transaction: { select: { confidential: true, assigneeId: true, participants: { select: { userId: true } } } } } },
     payment: { select: { transaction: { select: { confidential: true, assigneeId: true, participants: { select: { userId: true } } } } } },
   } });
   if (!doc) return new Response("غير موجود", { status: 404 });
 
   // مستند الموظف: لصاحب الإدارة الكاملة على الموظفين أو للموظف نفسه
-  const allowed = doc.expenseId || doc.paymentProofId
+  // مرفق إسناد بين الإدارات: لمن يرى الإسناد (أعضاء الإدارة المستهدفة والطالب ومن يرى المعاملة)
+  const allowed = doc.handoff
+    ? seesHandoff(user, await orgScope(user.employeeId), doc.handoff, doc.handoff.transaction)
+    : doc.expenseId || doc.paymentProofId
     ? can(user, "accounts", "VIEW")
     : doc.employeeId
     ? can(user, "employees", "MANAGE") || user.employeeId === doc.employeeId

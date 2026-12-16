@@ -14,6 +14,8 @@ import { TRACKED_STATUSES } from "@/lib/workers";
 import { absentFor, absentLine, absentTransactions } from "@/lib/absence-alerts";
 import { AUTO_RENEWAL_NOTE } from "@/lib/auto-renewal";
 import { quoteNumber } from "@/lib/quotes";
+import { HANDOFF_KIND_LABELS, handoffNumber } from "@/lib/handoff-labels";
+import { inboxWhere, orgScope } from "@/lib/handoffs";
 
 export type OtherRow = { id: string; num?: string | null; title: string; sub?: string; tone?: string; href: string };
 export type OtherSec = { key: string; title: string; tone: string; hint?: string; more: string; all: number; rows: OtherRow[] };
@@ -58,7 +60,20 @@ export async function otherToday(user: CurrentUser, today: Date): Promise<OtherS
     db.quote.count({ where: rnW }),
   ]);
   const absent = can(user, "requests") ? absentFor(user, await absentTransactions()) : [];
+  // الإسناد بين الإدارات: المسند إليّ وغير المستلم في إدارتي
+  const hoW = { AND: [inboxWhere(user, await orgScope(user.employeeId)), { status: "OPEN" as const }] };
+  const [hos, hoN] = await Promise.all([
+    db.txHandoff.findMany({ where: hoW, orderBy: [{ dueDate: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }], take: 15,
+      select: { id: true, number: true, kind: true, task: true, dueDate: true, assigneeId: true, section: { select: { name: true } }, unit: { select: { name: true } }, createdBy: { select: { name: true } }, transaction: { select: { number: true, title: true } } } }),
+    db.txHandoff.count({ where: hoW }),
+  ]);
   const secs: OtherSec[] = [
+    { key: "handoffs", title: "طلبات وتحويلات من إدارات أخرى", tone: "is-info", hint: "استلم ما في وارد إدارتك أو رد على المسند إليك", more: "/handoffs", all: hoN,
+      rows: hos.map((h) => {
+        const late = !!h.dueDate && h.dueDate < today;
+        return { id: h.id, num: handoffNumber(h.number), title: h.task ?? h.transaction.title, href: `/handoffs/${h.id}`, tone: late ? "is-bad" : undefined,
+          sub: `${HANDOFF_KIND_LABELS[h.kind]} من ${h.createdBy.name} — ${txNumber(h.transaction.number)}${h.assigneeId ? "" : ` — في وارد ${h.unit?.name ?? h.section.name}`}${h.dueDate ? ` — ${late ? "متأخر، " : ""}الموعد ${formatDate(h.dueDate)}` : ""}` };
+      }) },
     { key: "absent", title: "معاملات زملاء غائبين اليوم", tone: "is-bad", hint: "موعدها اليوم أو غداً أو تأخرت — حوّلها للبديل من صفحة المعاملة", more: "/attendance/today", all: absent.length,
       rows: absent.slice(0, 15).map((t) => ({ id: t.id, num: txNumber(t.number), title: t.title, href: `/requests/all/${t.id}`, sub: absentLine(t), tone: "is-bad" })) },
     { key: "renewals", title: "عروض تجديد جاهزة للمراجعة", tone: "is-warn", hint: "جُهّزت آلياً قبل انتهاء وثائق العميل — راجع الأسعار وأرسلها", more: "/requests/quotes", all: rnN,

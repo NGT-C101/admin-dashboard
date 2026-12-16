@@ -178,6 +178,9 @@ model User {
   incentivesApproved   IncentiveAward[]       @relation("IncentiveApprover")
   credentialsAdded     ClientCredential[]     @relation("CredentialCreator")
   credentialReveals    CredentialReveal[]
+  handoffsAssigned     TxHandoff[]            @relation("HandoffAssignee")
+  handoffsCreated      TxHandoff[]            @relation("HandoffCreator")
+  handoffsClosed       TxHandoff[]            @relation("HandoffCloser")
 }
 
 // ======================= العملاء والشركات =======================
@@ -317,16 +320,17 @@ model ServiceType {
   requiredDocs DocType[]     @default([]) // مستندات العميل المطلوبة قبل بدء المعاملة
   clientPrices ClientPrice[]
 
-  slaDays         Int? // المدة المعيارية للإنجاز بالأيام (تحدد الموعد المستهدف تلقائياً)
-  department      String? // القسم الداخلي (التأسيس والاستثمار، الموارد البشرية…) لتجميع مؤشرات برج المراقبة
-  orgUnit         OrgUnit?      @relation("ServiceOrgUnit", fields: [orgUnitId], references: [id], onDelete: SetNull)
-  orgUnitId       String? // الإدارة المنفّذة: التوزيع التلقائي يختار من أعضائها أولاً
-  steps           String[]      @default([]) // خطوات العمل الثابتة للخدمة  txRecurring TxRecurring[]
-  stepDetails     Json          @default("[]") // تفاصيل المسار بنفس ترتيب steps: [{ d: وصف, days: مدة الخطوة }]
-  sequentialSteps Boolean       @default(true) // مسار متسلسل: لا تُنجز خطوة قبل ما قبلها
-  txRecurrings    TxRecurring[]
-  txTemplates     TxTemplate[]
-  invoiceItems    InvoiceItem[]
+  slaDays          Int? // المدة المعيارية للإنجاز بالأيام (تحدد الموعد المستهدف تلقائياً)
+  department       String? // القسم الداخلي (التأسيس والاستثمار، الموارد البشرية…) لتجميع مؤشرات برج المراقبة
+  orgUnit          OrgUnit?      @relation("ServiceOrgUnit", fields: [orgUnitId], references: [id], onDelete: SetNull)
+  orgUnitId        String? // الإدارة المنفّذة: التوزيع التلقائي يختار من أعضائها أولاً
+  steps            String[]      @default([]) // خطوات العمل الثابتة للخدمة  txRecurring TxRecurring[]
+  stepDetails      Json          @default("[]") // تفاصيل المسار بنفس ترتيب steps: [{ d: وصف, days: مدة الخطوة }]
+  sequentialSteps  Boolean       @default(true) // مسار متسلسل: لا تُنجز خطوة قبل ما قبلها
+  handoffTemplates Json          @default("[]") // طلبات داخلية تُنشأ تلقائياً مع المعاملة: [{ sectionId, unitId?, task, days? }]
+  txRecurrings     TxRecurring[]
+  txTemplates      TxTemplate[]
+  invoiceItems     InvoiceItem[]
 
   @@unique([name, govEntityId])
   @@index([govEntityId])
@@ -404,6 +408,7 @@ model Transaction {
   participants      TxParticipant[]
   ratings           TxRating[]
   externals         TxExternal[]
+  handoffs          TxHandoff[]
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt
   survey            Survey?
@@ -534,6 +539,8 @@ model Document {
   expenseId      String? // إيصال أو فاتورة مصروف (الحسابات)
   paymentProof   PaymentProof?     @relation(fields: [paymentProofId], references: [id], onDelete: Cascade)
   paymentProofId String? // صورة الحوالة المرفوعة من العميل
+  handoff        TxHandoff?        @relation(fields: [handoffId], references: [id], onDelete: Cascade)
+  handoffId      String? // مرفق طلب داخلي بين الإدارات أو نتيجته
 
   @@index([clientId])
   @@index([companyId])
@@ -847,17 +854,19 @@ enum PositionLevel {
 // ======================= الأقسام الإدارية (الهيكل الإداري للشركة) =======================
 // قسم إداري (مثل الدعم الفني) وتحته إداراته. اسم القسم هو نفسه خانة «الإدارة» في ملف الموظف
 model OrgSection {
-  id           String    @id @default(cuid())
-  name         String    @unique
+  id           String      @id @default(cuid())
+  name         String      @unique
   description  String?
-  icon         String    @default("building") // مفتاح الأيقونة (lib/org)
-  art          String    @default("admin-affairs") // مفتاح الرسم الذهبي (lib/org)
-  order        Int       @default(0)
+  icon         String      @default("building") // مفتاح الأيقونة (lib/org)
+  art          String      @default("admin-affairs") // مفتاح الرسم الذهبي (lib/org)
+  order        Int         @default(0)
   defaultPerms Json? // صلاحيات أعضاء القسم الافتراضية { CLIENTS: "EDIT", … } — تُرفع ولا تُخفَّض
-  manager      Employee? @relation("OrgSectionManager", fields: [managerId], references: [id], onDelete: SetNull)
+  manager      Employee?   @relation("OrgSectionManager", fields: [managerId], references: [id], onDelete: SetNull)
   managerId    String?
   units        OrgUnit[]
-  createdAt    DateTime  @default(now())
+  handoffDays  Int? // مهلة الرد على الإسناد الداخلي لهذا القسم (أيام عمل) — فارغ = بلا مهلة
+  handoffs     TxHandoff[]
+  createdAt    DateTime    @default(now())
 }
 
 model OrgUnit {
@@ -870,6 +879,7 @@ model OrgUnit {
   order     Int           @default(0)
   members   Employee[]    @relation("OrgUnitMembers")
   services  ServiceType[] @relation("ServiceOrgUnit")
+  handoffs  TxHandoff[]
   createdAt DateTime      @default(now())
 
   @@unique([sectionId, name])
@@ -1096,6 +1106,7 @@ enum TxEventType {
   RATING // تقييم الموظف
   WAITING // بانتظار العميل أو استئناف العمل
   GOV_NOTE // ملاحظة أو رفض من الجهة الحكومية
+  HANDOFF // إسناد بين الإدارات (تحويل أو طلب داخلي) أو نتيجته
 }
 
 // إقرار الموظف باستلام المعاملة ومستنداتها وتعهده بموعد الإنجاز
@@ -1441,6 +1452,53 @@ model Notification {
 
 // ===== المعاملات: المشاركة، التقييم، والإسناد الخارجي =====
 // زملاء مشاركون في المعاملة (يرونها ولو كانت سرية، وتصلهم إشعاراتها) مع بقاء مسؤول واحد
+// ======================= الإسناد بين الإدارات =======================
+
+enum HandoffKind {
+  TRANSFER // تحويل المعاملة نفسها لإدارة أخرى
+  REQUEST // طلب داخلي (مهمة فرعية) والمعاملة تبقى مع مسؤولها
+}
+
+enum HandoffStatus {
+  OPEN // بانتظار الإدارة
+  DONE // أُنجز / استُلمت المعاملة
+  REJECTED // اعتذرت الإدارة مع السبب
+  CANCELLED // ألغاه الطالب
+}
+
+// HO-0001
+model TxHandoff {
+  id            String        @id @default(cuid())
+  number        Int           @unique @default(autoincrement())
+  transaction   Transaction   @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  transactionId String
+  kind          HandoffKind
+  section       OrgSection    @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  sectionId     String
+  unit          OrgUnit?      @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  unitId        String? // فارغ = القسم كله
+  assignee      User?         @relation("HandoffAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  assigneeId    String? // فارغ = في وارد الإدارة حتى يستلمه أحد أعضائها
+  task          String? // المطلوب (للطلب الداخلي) أو ملاحظة التحويل
+  dueDate       DateTime?     @db.Date
+  status        HandoffStatus @default(OPEN)
+  result        String? // النتيجة أو سبب الاعتذار/الإلغاء
+  auto          Boolean       @default(false) // أُنشئ تلقائياً من قالب الخدمة
+  createdBy     User          @relation("HandoffCreator", fields: [createdById], references: [id])
+  createdById   String
+  claimedAt     DateTime?
+  closedBy      User?         @relation("HandoffCloser", fields: [closedById], references: [id], onDelete: SetNull)
+  closedById    String?
+  closedAt      DateTime?
+  documents     Document[]
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  @@index([transactionId])
+  @@index([sectionId, status])
+  @@index([assigneeId, status])
+}
+
 model TxParticipant {
   id            String      @id @default(cuid())
   transaction   Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)

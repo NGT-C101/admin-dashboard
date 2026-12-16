@@ -5,6 +5,8 @@ import { daysAr } from "@/lib/tx-workflow";
 import { saveServiceWorkflow } from "../workflow-actions";
 import PathEditor from "@/components/tx/PathEditor";
 import { servicePath } from "@/lib/tx-path";
+import TemplatesEditor from "@/components/handoffs/TemplatesEditor";
+import { readTemplates } from "@/lib/handoff-labels";
 
 const DEPARTMENTS = ["التأسيس والاستثمار", "الخدمات الحكومية", "الموارد البشرية", "التراخيص الصناعية", "الخدمات المالية"];
 
@@ -13,9 +15,10 @@ export const metadata = { title: "مسارات الخدمات ومددها" };
 export default async function ServicesWorkflowPage() {
   const user = await requireSection("requests");
   const manage = can(user, "requests", "MANAGE");
+  const orgSections = await db.orgSection.findMany({ orderBy: [{ order: "asc" }, { name: "asc" }], select: { id: true, name: true, units: { orderBy: [{ order: "asc" }, { name: "asc" }], select: { id: true, name: true } } } });
   const units = await db.orgUnit.findMany({ orderBy: [{ section: { order: "asc" } }, { order: "asc" }], select: { id: true, name: true, section: { select: { name: true } } } });
   const [services, entities, stats] = await Promise.all([
-    db.serviceType.findMany({ where: { active: true }, orderBy: { order: "asc" }, select: { id: true, name: true, govEntityId: true, slaDays: true, steps: true, stepDetails: true, sequentialSteps: true, department: true, orgUnitId: true } }),
+    db.serviceType.findMany({ where: { active: true }, orderBy: { order: "asc" }, select: { id: true, name: true, govEntityId: true, slaDays: true, steps: true, stepDetails: true, sequentialSteps: true, department: true, orgUnitId: true, handoffTemplates: true } }),
     db.govEntity.findMany({ where: { active: true }, orderBy: { order: "asc" }, select: { id: true, name: true } }),
     // متوسط مدة الإنجاز الفعلية لكل خدمة (آخر 180 يوماً) للمساعدة في ضبط المدة المعيارية
     db.$queryRaw<{ id: string; avg: number; n: bigint }[]>`
@@ -79,6 +82,17 @@ export default async function ServicesWorkflowPage() {
                         </label>
                       </div>
                     </details>
+                    {orgSections.length > 0 && (() => {
+                      const tpl = readTemplates(s.handoffTemplates);
+                      return (
+                        <details className="rounded-xl border border-neutral-100 p-3">
+                          <summary className="cursor-pointer select-none text-sm font-semibold">
+                            طلبات تلقائية لإدارات أخرى <span className="text-xs font-normal text-neutral-500">({tpl.length ? `${tpl.length} مع كل معاملة` : "لا يوجد"})</span>
+                          </summary>
+                          <div className="mt-3"><TemplatesEditor initial={tpl} sections={orgSections} disabled={!manage} service={s.name} /></div>
+                        </details>
+                      );
+                    })()}
                     {manage && <button className="btn-secondary !px-3 !py-1.5 !text-xs">حفظ</button>}
                   </form>
                 </li>

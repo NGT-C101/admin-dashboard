@@ -123,3 +123,18 @@ export async function saveSectionPerms(_prev: FormState, formData: FormData): Pr
   revalidatePath(`/org/${id}`);
   return { success: formData.get("applyNow") === "on" ? `حُفظت صلاحيات القسم، ورُفعت صلاحيات ${people} موظف (${changed} صلاحية)` : "حُفظت صلاحيات القسم — تُطبَّق على من يُضاف إليه من الآن" };
 }
+
+// مهلة رد القسم على الطلبات الداخلية (أيام عمل) — فارغ = بلا مهلة
+export async function saveHandoffDays(_prev: FormState, formData: FormData): Promise<FormState> {
+  const user = await requireUser();
+  if (!canManageOrg(user)) return { error: "غير مسموح" };
+  const id = String(formData.get("id") ?? "");
+  const raw = String(formData.get("handoffDays") ?? "").trim();
+  const n = Number(raw);
+  if (raw && (!Number.isInteger(n) || n < 1 || n > 30)) return { error: "المهلة من 1 إلى 30 يوم عمل" };
+  const sec = await db.orgSection.findUnique({ where: { id }, select: { id: true } });
+  if (!sec) return { error: "القسم غير موجود" };
+  await db.orgSection.update({ where: { id }, data: { handoffDays: raw ? n : null } });
+  revalidatePath(`/org/${id}`);
+  return { success: raw ? `مهلة الرد: ${n} ${n <= 10 ? "أيام" : "يوماً"} عمل` : "أُلغيت المهلة" };
+}

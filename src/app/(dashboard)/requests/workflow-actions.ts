@@ -14,6 +14,7 @@ import { daysAr, resumeData, serviceDefaults, stageBlock } from "@/lib/tx-workfl
 import { parsePath, stepToggleBlock } from "@/lib/tx-path";
 import { runRules } from "@/lib/tx-rules";
 import { logTxChanges } from "@/lib/tx-changes";
+import { readTemplates } from "@/lib/handoff-labels";
 
 const href = (id: string) => `/requests/all/${id}`;
 const refresh = (id: string) => {
@@ -267,6 +268,8 @@ export async function bulkTransactions(fd: FormData) {
   go(done, skip, why);
 }
 
+const safeJson = (v: string): unknown => { try { return JSON.parse(v); } catch { return []; } };
+
 // ===== المدة المعيارية وخطوات العمل لكل خدمة (الإدارة الكاملة) =====
 export async function saveServiceWorkflow(fd: FormData) {
   await requireSection("requests", "MANAGE");
@@ -282,6 +285,7 @@ export async function saveServiceWorkflow(fd: FormData) {
     where: { id },
     data: {
       slaDays, department, orgUnitId, steps: path.map((x) => x.t), sequentialSteps: fd.get("sequential") === "on",
+      ...(fd.has("handoffTemplates") ? { handoffTemplates: readTemplates(safeJson(String(fd.get("handoffTemplates")))).slice(0, 10) } : {}),
       stepDetails: path.map((x) => ({ ...(x.d ? { d: x.d } : {}), ...(x.days ? { days: x.days } : {}) })),
     },
   });

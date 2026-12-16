@@ -4,7 +4,8 @@ import { ArrowRight, Network, Settings2, ShieldCheck, UserRound, Users } from "l
 import ActionForm from "@/components/ui/ActionForm";
 import { PERMISSION_SECTIONS } from "@/lib/permissions";
 import { readSectionPerms } from "@/lib/section-perms";
-import { saveSectionPerms } from "../manage/actions";
+import { saveHandoffDays, saveSectionPerms } from "../manage/actions";
+import { managesHandoff, orgScope } from "@/lib/handoffs";
 import GoldSkyline from "@/components/sections/GoldSkyline";
 import { orgIcon } from "@/components/sections/OrgIcon";
 import { can, requireUser } from "@/lib/auth";
@@ -26,7 +27,7 @@ export default async function OrgSectionPage({ params }: { params: Promise<{ id:
   const section = await db.orgSection.findUnique({
     where: { id },
     select: {
-      id: true, name: true, description: true, icon: true, defaultPerms: true,
+      id: true, name: true, description: true, icon: true, defaultPerms: true, handoffDays: true,
       manager: { select: { id: true, fullName: true, jobTitle: true } },
       units: {
         orderBy: [{ order: "asc" }, { name: "asc" }],
@@ -51,6 +52,16 @@ export default async function OrgSectionPage({ params }: { params: Promise<{ id:
   const profiles = can(user, "employees");
   const perms = readSectionPerms(section.defaultPerms);
   const Icon = orgIcon(section.icon);
+  // وارد القسم من الإسناد بين الإدارات: لأعضائه ومديريه ولمن يدير المعاملات
+  const hScope = await orgScope(user.employeeId);
+  const inSection = user.isAdmin || hScope.sectionIds.has(section.id) || managesHandoff(user, hScope, { sectionId: section.id, unitId: null, assigneeId: null, createdById: "" })
+    || section.units.some((u) => hScope.managedUnits.has(u.id)) || can(user, "requests", "MANAGE");
+  const today = riyadhToday();
+  const hStats = inSection ? await Promise.all([
+    db.txHandoff.count({ where: { sectionId: section.id, status: "OPEN" } }),
+    db.txHandoff.count({ where: { sectionId: section.id, status: "OPEN", assigneeId: null } }),
+    db.txHandoff.count({ where: { sectionId: section.id, status: "OPEN", dueDate: { lt: today } } }),
+  ]) : null;
   // ربحية القسم منذ بداية السنة — لقسم الحسابات فقط
   const finance = can(user, "accounts") && section.units.length
     ? await (async () => {
@@ -127,6 +138,27 @@ export default async function OrgSectionPage({ params }: { params: Promise<{ id:
             </section>
           )}
         </div>
+      )}
+      {hStats && (
+        <section className="card space-y-3 p-5" aria-labelledby="sec-ho-h">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 id="sec-ho-h" className="font-semibold">وارد القسم من الإدارات الأخرى</h2>
+            <Link href={`/handoffs?section=${section.id}`} className="ms-auto text-sm link">فتح الوارد</Link>
+          </div>
+          <div className="grid gap-2 text-sm sm:grid-cols-3">
+            <div className="rounded-lg bg-neutral-50 p-3">مفتوح: <b>{hStats[0]}</b></div>
+            <div className="rounded-lg bg-neutral-50 p-3">لم يُستلم بعد: <b className={hStats[1] ? "text-amber-700" : ""}>{hStats[1]}</b></div>
+            <div className="rounded-lg bg-neutral-50 p-3">متأخر: <b className={hStats[2] ? "text-rose-700" : ""}>{hStats[2]}</b></div>
+          </div>
+          {canManageOrg(user) ? (
+            <ActionForm action={saveHandoffDays} submitLabel="حفظ المهلة" resetOnSuccess={false} className="flex flex-wrap items-end gap-2">
+              <input type="hidden" name="id" value={section.id} />
+              <label className="text-sm">مهلة الرد على الطلبات الداخلية (أيام عمل)
+                <input name="handoffDays" type="number" min={1} max={30} defaultValue={section.handoffDays ?? ""} placeholder="بلا مهلة" className="input mt-1 w-40" />
+              </label>
+            </ActionForm>
+          ) : section.handoffDays ? <div className="text-xs text-neutral-500">مهلة الرد: {section.handoffDays} أيام عمل</div> : null}
+        </section>
       )}
       {finance && (
         <section className="card space-y-3 p-5" aria-labelledby="sec-fin-h">

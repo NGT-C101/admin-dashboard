@@ -79,6 +79,8 @@ export async function runRecurring(db: PrismaClient, today: Date) {
     if (assignee) {
       await notify({ to: [assignee.id], kind: "TRANSACTION", href: `/requests/all/${tx.id}`, title: `معاملة دورية جديدة ${txNumber(tx.number)} — بانتظار استلامك`, body: tx.title });
     }
+    const creator = await db.user.findUnique({ where: { id: r.createdById }, select: { id: true, name: true } });
+    if (creator) await (await import("./handoffs")).applyServiceHandoffs(tx, creator);
     created++;
   }
   return created;

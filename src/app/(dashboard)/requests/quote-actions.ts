@@ -16,6 +16,7 @@ import { DAY_MS, riyadhToday } from "@/lib/time";
 import { parseItems } from "@/lib/line-items";
 import { nextTxNumber } from "@/lib/tx-number";
 import { overdueNewWorkAlert } from "@/lib/client-overdue";
+import { applyServiceHandoffs } from "@/lib/handoffs";
 
 const headSchema = z.object({
   clientId: z.string().min(1, "يرجى اختيار العميل"),
@@ -166,6 +167,7 @@ export async function convertQuoteToTransaction(_prev: FormState, fd: FormData):
       title: `أُسندت إليك المعاملة ${txNumber(tx.number)} — بانتظار استلامك`, body: tx.title,
     });
   }
+  await applyServiceHandoffs(tx, user);
   redirect(`/requests/all/${tx.id}`);
 }
 
