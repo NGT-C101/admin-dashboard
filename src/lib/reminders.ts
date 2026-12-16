@@ -671,3 +671,11 @@ export async function runDailyReminders(opts: { force?: boolean; now?: Date } = 
     running = false;
   }
 }
+
+// تنبيه معاملات الغائبين: يُفحص في كل نبضة خلال الدوام الصباحي (من 8 إلى 2 ظهراً)، ويُرسل مرة يومياً لكل مدير
+export async function runAbsenceAlerts(now = new Date()) {
+  const hour = new Date(now.getTime() + 3 * 3600_000).getUTCHours();
+  if (hour < 8 || hour >= 14) return 0;
+  const { absenceAlerts } = await import("./absence-alerts");
+  return absenceAlerts(once);
+}

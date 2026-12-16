@@ -5,12 +5,13 @@ import "server-only";
 import { can, type CurrentUser } from "@/lib/auth";
 import { pendingAttCount } from "@/lib/attendance-requests";
 import { db } from "@/lib/db";
-import { formatDate } from "@/lib/format";
+import { formatDate, txNumber } from "@/lib/format";
 import { balanceOf, invoiceNumber } from "@/lib/invoices";
 import { LEAVE_TYPE_LABELS, pendingForWhere } from "@/lib/leave";
 import { letterNumber, myQueueWhere } from "@/lib/letters";
 import { purchaseNumber, purchaseQueueWhere } from "@/lib/purchases";
 import { TRACKED_STATUSES } from "@/lib/workers";
+import { absentFor, absentLine, absentTransactions } from "@/lib/absence-alerts";
 
 export type OtherRow = { id: string; num?: string | null; title: string; sub?: string; tone?: string; href: string };
 export type OtherSec = { key: string; title: string; tone: string; hint?: string; more: string; all: number; rows: OtherRow[] };
@@ -42,7 +43,10 @@ export async function otherToday(user: CurrentUser, today: Date): Promise<OtherS
   ]);
 
   const late = invs.filter((i) => balanceOf(i) > 0.005);
+  const absent = can(user, "requests") ? absentFor(user, await absentTransactions()) : [];
   const secs: OtherSec[] = [
+    { key: "absent", title: "معاملات زملاء غائبين اليوم", tone: "is-bad", hint: "موعدها اليوم أو غداً أو تأخرت — حوّلها للبديل من صفحة المعاملة", more: "/attendance/today", all: absent.length,
+      rows: absent.slice(0, 15).map((t) => ({ id: t.id, num: txNumber(t.number), title: t.title, href: `/requests/all/${t.id}`, sub: absentLine(t), tone: "is-bad" })) },
     { key: "leaves", title: "إجازات واستئذانات بانتظار قراري", tone: "is-warn", more: "/employees/leaves", all: leaveN,
       rows: leaves.map((l) => ({ id: l.id, title: l.employee.fullName, href: "/employees/leaves",
         sub: `${l.kind === "PERMISSION" ? "استئذان" : l.type ? LEAVE_TYPE_LABELS[l.type] : "إجازة"} — ${formatDate(l.startDate)}${l.kind === "LEAVE" && l.days ? ` (${daysAr(l.days)})` : ""}` })) },

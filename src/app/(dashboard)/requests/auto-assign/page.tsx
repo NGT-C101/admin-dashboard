@@ -37,6 +37,7 @@ export default async function AutoAssignPage({ searchParams }: { searchParams: P
               </label>
               <label className="block text-sm"><span className="mb-1 block text-neutral-600">الحد الأعلى للمعاملات الجارية للموظف (0 = بلا حد)</span><input name="maxOpen" defaultValue={s.maxOpen} inputMode="numeric" dir="ltr" className="input" /></label>
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="skipOnLeave" defaultChecked={s.skipOnLeave} /> استبعاد من في إجازة اليوم</label>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="skipAbsent" defaultChecked={s.skipAbsent} /> استبعاد من لم يسجّل حضوره بعد ساعة من بداية الدوام</label>
             </div>
           </ActionForm>
           <p className="mt-3 text-xs text-neutral-500">نقاط المهارة: متخصص في الخدمة +{WEIGHTS.specialist}، كل معاملة منجزة منها خلال 6 أشهر +{WEIGHTS.perDone} (حتى {WEIGHTS.maxDone})، تقييم العملاء عليها (من 3 تقييمات): +{WEIGHTS.perRatingPoint} لكل نقطة فوق 3، كل معاملة جارية −{WEIGHTS.perOpen}، كل معاملة متأخرة −{WEIGHTS.perOverdue}.</p>
@@ -61,7 +62,7 @@ export default async function AutoAssignPage({ searchParams }: { searchParams: P
                 <td>{c.specialist ? "متخصص" : "كل الخدمات"}</td><td>{c.done}</td>
                 <td>{c.rating === null ? "—" : `${c.rating} (${c.ratings})`}</td><td>{c.open}</td><td className={c.overdue ? "text-rose-700" : ""}>{c.overdue}</td>
                 <td className="font-mono">{c.score}</td>
-                <td className="text-xs">{pick?.id === c.id ? <span className="text-emerald-700">سيُختار الآن</span> : c.onLeave ? "في إجازة" : c.full ? "بلغ الحد" : ""}</td>
+                <td className="text-xs">{pick?.id === c.id ? <span className="text-emerald-700">سيُختار الآن</span> : c.absent ? "غائب اليوم" : c.onLeave ? "في إجازة" : c.full ? "بلغ الحد" : ""}</td>
               </tr>
             ))}
           </tbody>

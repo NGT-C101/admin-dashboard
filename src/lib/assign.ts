@@ -3,9 +3,10 @@
 // ومن بلغ الحد الأعلى للمعاملات الجارية. وضع «الأقل انشغالاً» يبقى متاحاً.
 import type { PrismaClient } from "@prisma/client";
 import { DAY_MS, riyadhToday } from "./time";
+import { absentEmployeeIds } from "./presence";
 
-export type AssignSettings = { mode: "skill" | "load"; skipOnLeave: boolean; maxOpen: number };
-export const DEFAULT_ASSIGN: AssignSettings = { mode: "skill", skipOnLeave: true, maxOpen: 0 };
+export type AssignSettings = { mode: "skill" | "load"; skipOnLeave: boolean; skipAbsent: boolean; maxOpen: number };
+export const DEFAULT_ASSIGN: AssignSettings = { mode: "skill", skipOnLeave: true, skipAbsent: true, maxOpen: 0 };
 export const ASSIGN_KEY = "auto-assign";
 export const WEIGHTS = { specialist: 20, perDone: 1, maxDone: 20, perRatingPoint: 5, perOpen: 4, perOverdue: 6 };
 
@@ -16,7 +17,7 @@ export async function getAssignSettings(db: PrismaClient): Promise<AssignSetting
 
 export type Candidate = {
   id: string; name: string; specialist: boolean; open: number; overdue: number; done: number; rating: number | null; ratings: number;
-  onLeave: boolean; full: boolean; score: number; reason: string;
+  onLeave: boolean; absent: boolean; full: boolean; score: number; reason: string; // onLeave = غير متاح اليوم (إجازة أو غياب)
 };
 
 /** ترتيب المرشحين لخدمة (الأول هو المختار) */
@@ -29,11 +30,12 @@ export async function rankCandidates(db: PrismaClient, serviceTypeId: string | n
     select: {
       id: true, name: true,
       assignableServices: serviceTypeId ? { where: { id: serviceTypeId }, select: { id: true } } : { select: { id: true }, take: 0 },
-      employee: { select: { leaveRequests: { where: { status: "APPROVED", kind: "LEAVE", startDate: { lte: today }, endDate: { gte: today } }, select: { id: true }, take: 1 } } },
+      employee: { select: { id: true, hireDate: true, leaveRequests: { where: { status: "APPROVED", kind: "LEAVE", startDate: { lte: today }, endDate: { gte: today } }, select: { id: true }, take: 1 } } },
       _count: { select: { assignedTransactions: { where: { stage: { kind: "OPEN" } } } } },
     },
   });
   if (users.length === 0) return [];
+  const absentIds = set.skipAbsent ? await absentEmployeeIds(users.flatMap((u) => (u.employee ? [u.employee] : []))) : new Set<string>();
   const ids = users.map((u) => u.id);
   const [overdue, done, ratings] = await Promise.all([
     db.transaction.groupBy({ by: ["assigneeId"], where: { assigneeId: { in: ids }, stage: { kind: "OPEN" }, waitingSince: null, dueDate: { lt: today } }, _count: true }),
@@ -47,7 +49,8 @@ export async function rankCandidates(db: PrismaClient, serviceTypeId: string | n
     const dn = done.find((x) => x.assigneeId === u.id)?._count ?? 0;
     const rt = ratings.find((x) => x.userId === u.id);
     const rating = rt?._avg.score ?? null, nRatings = rt?._count ?? 0;
-    const onLeave = set.skipOnLeave && (u.employee?.leaveRequests.length ?? 0) > 0;
+    const absent = !!u.employee && absentIds.has(u.employee.id);
+    const onLeave = (set.skipOnLeave && (u.employee?.leaveRequests.length ?? 0) > 0) || absent;
     const full = set.maxOpen > 0 && open >= set.maxOpen;
     const score = set.mode === "load" ? -open
       : (specialist ? WEIGHTS.specialist : 0) + Math.min(dn, WEIGHTS.maxDone) * WEIGHTS.perDone
@@ -58,13 +61,13 @@ export async function rankCandidates(db: PrismaClient, serviceTypeId: string | n
       rating !== null && nRatings >= 3 ? `تقييمه فيها ${Math.round(rating * 10) / 10}` : "",
       `${open} جارية`, od ? `${od} متأخرة` : "",
     ].filter(Boolean);
-    return { id: u.id, name: u.name, specialist, open, overdue: od, done: dn, rating: rating === null ? null : Math.round(rating * 10) / 10, ratings: nRatings, onLeave, full, score: Math.round(score * 10) / 10, reason: parts.join("، ") };
+    return { id: u.id, name: u.name, specialist, open, overdue: od, done: dn, rating: rating === null ? null : Math.round(rating * 10) / 10, ratings: nRatings, onLeave, absent, full, score: Math.round(score * 10) / 10, reason: parts.join("، ") };
   });
   // المتاحون أولاً (ليسوا في إجازة ولم يبلغوا الحد)، ثم بالنقاط، ثم الأقل انشغالاً، ثم الاسم
   return list.sort((a, b) => Number(a.onLeave || a.full) - Number(b.onLeave || b.full) || b.score - a.score || a.open - b.open || a.name.localeCompare(b.name, "ar"));
 }
 
-/** المرشح المختار: المتاح الأعلى نقاطاً؛ إن لم يتح أحد فالأقل انشغالاً ممن ليسوا في إجازة */
+/** المرشح المختار: المتاح الأعلى نقاطاً؛ إن لم يتح أحد فالأقل انشغالاً ممن ليسوا في إجازة أو غائبين */
 export async function pickBest(db: PrismaClient, serviceTypeId: string | null) {
   const s = await getAssignSettings(db);
   const ranked = await rankCandidates(db, serviceTypeId, s);

@@ -12,6 +12,10 @@ import { db } from "@/lib/db";
 import { type FormState, firstError, optionalDate, optionalMoney, optionalText, uniqueError } from "@/lib/forms";
 import { isValidSaudiIban, normalizeIban } from "@/lib/hr";
 import { parsePermissions, savePermissions } from "@/lib/permissions";
+import { audit } from "@/lib/audit";
+import { notify } from "@/lib/notifications";
+import { OPEN_TX } from "@/lib/client-ops";
+import { offboardingBlockers, offboardingStatus, tickOffboardingSteps } from "@/lib/offboarding";
 
 const emailOk = (v: string | null) => v === null || z.string().email().safeParse(v).success;
 
@@ -166,22 +170,57 @@ const terminateSchema = z.object({
 
 // إنهاء الخدمة: حساب الدخول بيتوقف تلقائياً
 export async function terminateEmployee(_prev: FormState, formData: FormData): Promise<FormState> {
-  await requireSection("employees", "MANAGE");
+  const me = await requireSection("employees", "MANAGE");
   const id = String(formData.get("id"));
   const parsed = terminateSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: firstError(parsed.error) };
-  // إخلاء الطرف: لا تُنهى الخدمة والموظف ما زال يحمل عُهداً
+  // إخلاء الطرف: لا تُنهى الخدمة والموظف ما زال يحمل عُهداً أو معاملات أو عملاء أو مرؤوسين
   const open = await db.custody.findMany({ where: { employeeId: id, ...OPEN_CUSTODY }, include: { asset: { select: { name: true, number: true } } } });
   if (open.length) {
     return { error: `لا يمكن إنهاء الخدمة قبل استلام العُهد التي لدى الموظف: ${open.map((c) => `${c.asset.name} (${assetNumber(c.asset.number)})`).join("، ")}. سجّل إعادتها من الشؤون الإدارية ← الأصول والعُهد.` };
   }
+  const blockers = offboardingBlockers(await offboardingStatus(id));
+  if (blockers.length) return { error: `لا يمكن إنهاء الخدمة قبل تسليم العمل: ${blockers.join("، ")}. استخدم زر «تسليم العمل» في قائمة إخلاء الطرف أعلاه.` };
   const emp = await db.employee.update({ where: { id }, data: { ...parsed.data, status: "TERMINATED" } });
   if (emp.userId) await db.user.update({ where: { id: emp.userId }, data: { active: false } });
+  await tickOffboardingSteps(id, ["custody", "handover", ...(emp.userId ? (["login"] as const) : [])], me.id);
   revalidatePath(`/employees/profiles/${id}`);
   revalidatePath("/employees/profiles");
   const { total } = await outstandingFor(id);
   if (total > 0) return { success: `تم تسجيل انتهاء الخدمة وإيقاف حساب الدخول. ⚠️ على الموظف سلفة متبقية ${formatSAR(total)} تُخصم من مستحقاته — سجّل التسوية من صفحة السلفة بعد الصرف.` };
   return { success: "تم تسجيل انتهاء الخدمة وإيقاف حساب الدخول" };
+}
+
+// تسليم عمل الموظف المغادر: المعاملات المفتوحة والعملاء إلى زميل، والمرؤوسون إلى مديره المباشر
+export async function handoverEmployeeWork(_prev: FormState, formData: FormData): Promise<FormState> {
+  const me = await requireSection("employees", "MANAGE");
+  const id = String(formData.get("id"));
+  const toId = String(formData.get("toUserId") ?? "");
+  const emp = await db.employee.findUnique({ where: { id }, select: { fullName: true, userId: true, managerId: true, status: true } });
+  if (!emp || emp.status === "TERMINATED") return { error: "الموظف غير موجود أو انتهت خدمته" };
+  const s = await offboardingStatus(id);
+  if (!s.openTx && !s.clients && !s.reports) return { success: "لا يوجد عمل لتسليمه" };
+  if ((s.openTx || s.clients) && (!toId || toId === emp.userId)) return { error: "يرجى اختيار الزميل الذي يتسلّم العمل" };
+  const to = toId ? await db.user.findFirst({ where: { id: toId, active: true }, select: { id: true, name: true } }) : null;
+  if ((s.openTx || s.clients) && !to) return { error: "الزميل المختار غير متاح" };
+  if (s.reports && !emp.managerId) return { error: "لا يوجد مدير مباشر لهذا الموظف لنقل مرؤوسيه إليه. حدّد مديراً مباشراً له أولاً أو انقل المرؤوسين يدوياً." };
+  const [tx, clients, reports] = await db.$transaction([
+    db.transaction.updateMany({ where: { assigneeId: emp.userId ?? "-", ...OPEN_TX }, data: { assigneeId: to?.id ?? undefined } }),
+    db.client.updateMany({ where: { accountManagerId: emp.userId ?? "-" }, data: { accountManagerId: to?.id ?? undefined } }),
+    db.employee.updateMany({ where: { managerId: id, status: { not: "TERMINATED" } }, data: { managerId: emp.managerId ?? undefined } }),
+  ]);
+  await tickOffboardingSteps(id, ["handover"], me.id);
+  await audit({ action: "UPDATE", userId: me.id, userName: me.name, model: "Employee", recordId: id, note: `تسليم العمل قبل إنهاء الخدمة: ${tx.count} معاملة، ${clients.count} عميل، ${reports.count} مرؤوس` });
+  if (to && (tx.count || clients.count)) {
+    await notify({
+      to: [to.id], actorId: me.id, kind: "TRANSACTION", href: "/requests/today",
+      title: `تسلّمت عمل ${emp.fullName}`,
+      body: [tx.count ? `${tx.count} معاملة مفتوحة` : "", clients.count ? `${clients.count} عميل أصبحت مسؤولاً عنه` : ""].filter(Boolean).join("، "),
+    });
+  }
+  revalidatePath(`/employees/profiles/${id}`);
+  revalidatePath("/requests/today");
+  return { success: `تم التسليم: ${tx.count} معاملة، ${clients.count} عميل، ${reports.count} مرؤوس${to ? ` إلى ${to.name}` : ""}` };
 }
 
 export async function reinstateEmployee(formData: FormData) {

@@ -31,6 +31,7 @@ import {
 import { getHrAlerts } from "@/lib/hr-alerts";
 import { loadLeaders } from "@/lib/leaders";
 import { loadOrg } from "@/lib/org";
+import { offboardingStatus } from "@/lib/offboarding";
 import { PERMISSION_SECTIONS } from "@/lib/permissions";
 import LeaveBalanceCard from "@/components/LeaveBalanceCard";
 import MonthAttendance from "@/components/MonthAttendance";
@@ -38,7 +39,7 @@ import RequestsTable, { REQUEST_INCLUDE } from "@/components/RequestsTable";
 import { currentMonthKey } from "@/lib/time";
 import { REVIEW_STATUS_LABELS, currentPeriod, periodLabel, rating } from "@/lib/performance";
 import { updateAccess } from "@/app/(dashboard)/settings/users/actions";
-import { grantLogin, reinstateEmployee, setEmployeeStatus, terminateEmployee, updateEmployee, updateSalary } from "../../actions";
+import { grantLogin, handoverEmployeeWork, reinstateEmployee, setEmployeeStatus, terminateEmployee, updateEmployee, updateSalary } from "../../actions";
 import { ContactFields, IdentityFields, JobFields, PersonalFields, SalaryFields } from "../../fields";
 
 
@@ -180,6 +181,7 @@ export default async function EmployeePage({ params, searchParams }: {
     const tasks = await db.employeeTask.findMany({ where: { employeeId: id }, orderBy: [{ kind: "asc" }, { order: "asc" }], include: { doneBy: { select: { name: true } } } });
     return (
       <div className="grid gap-5 lg:grid-cols-2 [&>*]:min-w-0">
+        {canManage && e!.status !== "TERMINATED" && <section className="card p-5 lg:col-span-2"><OffboardingChecklist /></section>}
         <LifecycleCard employeeId={id} kind="ONBOARDING" tasks={tasks.filter((t) => t.kind === "ONBOARDING")} canEdit={canEdit} />
         <LifecycleCard employeeId={id} kind="OFFBOARDING" tasks={tasks.filter((t) => t.kind === "OFFBOARDING")} canEdit={canEdit} />
       </div>
@@ -301,6 +303,7 @@ export default async function EmployeePage({ params, searchParams }: {
           </div>
         ) : (
           <Collapsible label="تسجيل انتهاء الخدمة">
+            <OffboardingChecklist />
             <ActionForm action={terminateEmployee} submitLabel="تأكيد انتهاء الخدمة" resetOnSuccess={false}>
               <input type="hidden" name="id" value={id} />
               <p className="text-sm text-amber-800 bg-amber-50 rounded-lg p-3">سيُوقف حساب دخول الموظف تلقائياً، ويبقى ملفه محفوظاً في السجل.</p>
@@ -321,6 +324,56 @@ export default async function EmployeePage({ params, searchParams }: {
             </ActionForm>
           </Collapsible>
         ))}
+      </div>
+    );
+  }
+
+  // إخلاء الطرف: كل ما يجب إنهاؤه قبل تسجيل انتهاء الخدمة، مع تسليم العمل لزميل بضغطة
+  async function OffboardingChecklist() {
+    const st = await offboardingStatus(e!.id);
+    const colleagues = st.openTx || st.clients
+      ? await db.user.findMany({ where: { active: true, id: { not: st.userId ?? "-" } }, select: { id: true, name: true }, orderBy: { name: "asc" } })
+      : [];
+    const wage = totalWage(e!);
+    const { totalYears } = serviceParts(e!.hireDate, new Date());
+    const eosb = endOfServiceBenefit(wage, totalYears, "TERMINATION");
+    const items: { ok: boolean; label: string; hint: string; href?: string }[] = [
+      { ok: !st.custody, label: "استلام العُهد", hint: st.custody ? `${st.custody} عهدة لم تُستلم بعد` : "لا توجد عُهد لدى الموظف", href: "/admin-affairs/assets" },
+      { ok: !st.openTx, label: "المعاملات المفتوحة", hint: st.openTx ? `${st.openTx} معاملة مسندة إليه` : st.userId ? "لا توجد معاملات مفتوحة" : "لا يملك حساب دخول" },
+      { ok: !st.clients, label: "العملاء", hint: st.clients ? `مسؤول عن ${st.clients} عميل` : "ليس مسؤولاً عن عملاء" },
+      { ok: !st.reports, label: "المرؤوسون المباشرون", hint: st.reports ? `${st.reports} موظف يتبعه — يُنقلون إلى مديره المباشر` : "لا يوجد مرؤوسون" },
+      { ok: !st.advance, label: "السلف", hint: st.advance ? `متبقٍ ${formatSAR(st.advance)} — تُخصم من المستحقات (لا تمنع الإنهاء)` : "لا توجد سلفة متبقية" },
+      { ok: true, label: "التسوية النهائية", hint: `يُحتسب راتب الشهر الأخير في المسير حتى تاريخ انتهاء الخدمة، ${wage > 0 ? `ومكافأة نهاية الخدمة التقديرية ${formatSAR(eosb.full)} (عند الاستقالة تختلف حسب المدة).` : "ولم يُسجَّل راتب الموظف بعد لاحتساب مكافأة نهاية الخدمة."}`, href: "/employees/payroll" },
+    ];
+    const pending = st.openTx || st.clients || st.reports;
+    return (
+      <div className="mb-4 space-y-3">
+        <h4 className="text-sm font-semibold">إخلاء الطرف</h4>
+        <ul className="divide-y divide-neutral-100 rounded-lg border border-neutral-100">
+          {items.map((it) => (
+            <li key={it.label} className="flex items-start gap-2.5 p-2.5 text-sm">
+              <span aria-hidden className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full text-xs font-bold ${it.ok ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700"}`}>{it.ok ? "✓" : "!"}</span>
+              <div className="min-w-0 flex-1">
+                <div className="font-medium">{it.label}<span className="sr-only">{it.ok ? " (مكتمل)" : " (غير مكتمل)"}</span></div>
+                <div className="text-xs text-neutral-500">{it.hint}</div>
+              </div>
+              {it.href && <Link href={it.href} className="shrink-0 text-xs text-sky-700 hover:underline">فتح</Link>}
+            </li>
+          ))}
+        </ul>
+        {pending > 0 && (
+          <ActionForm action={handoverEmployeeWork} submitLabel="تسليم العمل" resetOnSuccess={false}>
+            <input type="hidden" name="id" value={e!.id} />
+            {(st.openTx > 0 || st.clients > 0) ? (
+              <Field label="تسليم المعاملات المفتوحة والعملاء إلى *">
+                <select name="toUserId" required defaultValue="" className="input">
+                  <option value="" disabled>اختر الزميل</option>
+                  {colleagues.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+                </select>
+              </Field>
+            ) : <p className="text-xs text-neutral-500">سيُنقل المرؤوسون إلى المدير المباشر لهذا الموظف.</p>}
+          </ActionForm>
+        )}
       </div>
     );
   }

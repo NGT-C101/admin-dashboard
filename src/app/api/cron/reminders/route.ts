@@ -1,7 +1,7 @@
 // يستدعيه المؤقت الداخلي (src/instrumentation.ts) كل 10 دقائق — التذكيرات نفسها تعمل مرة واحدة يومياً
 import { validCronKey } from "@/lib/cron-key";
 import { publishDue } from "@/lib/announcements";
-import { runDailyReminders } from "@/lib/reminders";
+import { runAbsenceAlerts, runDailyReminders } from "@/lib/reminders";
 
 export const dynamic = "force-dynamic";
 
@@ -10,5 +10,6 @@ export async function POST(req: Request) {
   const force = new URL(req.url).searchParams.get("force") === "1";
   // الإعلانات المجدولة تُنشر في كل نبضة (كل 10 دقائق)، والتذكيرات مرة يومياً
   const published = await publishDue().catch((e) => { console.error("publishDue failed", e); return 0; });
-  return Response.json({ ...(await runDailyReminders({ force })), published });
+  const absent = await runAbsenceAlerts().catch((e) => { console.error("absence alerts failed", e); return 0; });
+  return Response.json({ ...(await runDailyReminders({ force })), published, absent });
 }
