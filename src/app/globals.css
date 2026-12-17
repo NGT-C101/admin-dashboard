@@ -228,6 +228,15 @@ body {
   .table td {
     @apply border-t border-neutral-100 p-3;
   }
+  /* جداول المنصة الموحّدة (داخل البطاقات البيضاء في الوضعين): رأس بلمسة ذهبية وخط سفلي، صفوف متناوبة خفيفة */
+  .app-shell main :is(.card, .nx-card, .nx-frame, article.bg-white, .cl-glass) table.table:not(:is(.tx-zone, .keep-dark, .cl-dark) *) {
+    & thead th { background: #f6f1e4; color: #34405a; font-size: 12.5px; font-weight: 700; border-bottom: 1.5px solid rgba(184, 134, 47, 0.35); }
+    & tbody tr:nth-child(even) { background: rgba(14, 26, 51, 0.022); }
+    & tbody tr { transition: background 0.12s; }
+    & tbody tr:hover { background: rgba(212, 165, 72, 0.09); }
+    & td { border-color: rgba(14, 26, 51, 0.07); }
+    & tfoot td { background: #f6f1e4; font-weight: 700; border-top: 1.5px solid rgba(184, 134, 47, 0.35); }
+  }
   .link {
     @apply font-semibold hover:underline;
     color: var(--link, var(--color-brand-800));
@@ -827,9 +836,9 @@ a.nx-chip:hover, button.nx-chip:hover { border-color: var(--nx-gold); color: var
     & :is(.bg-gold-50, .bg-gold-100, [class*="bg-gold-50/"], [class*="bg-gold-100/"]):not(:is(.keep-dark, .nx-hero, .cl-dark, header[class*="bg-"]) *) { background-color: #fbf1d9; }
     & :is(.text-gold-500, .text-gold-400):not(:is(.keep-dark, .nx-hero, .cl-dark, header[class*="bg-"]) *) { color: #8a5a07; }
     /* الجداول: رأس بنص داكن عادي من غير تلوين */
-    & table.table th:not(:is(.keep-dark, .nx-hero, .cl-dark, header[class*="bg-"]) *) { background: rgba(255, 255, 255, 0.55); color: #34405a; border-color: rgba(14, 26, 51, 0.08); }
+    & table.table th:not(:is(.keep-dark, .nx-hero, .cl-dark, header[class*="bg-"], thead) *):not(thead th) { background: rgba(255, 255, 255, 0.55); color: #34405a; border-color: rgba(14, 26, 51, 0.08); }
     & table.table td:not(:is(.keep-dark, .nx-hero, .cl-dark, header[class*="bg-"]) *) { border-color: rgba(14, 26, 51, 0.08); }
-    & table.table tbody tr:hover:not(:is(.keep-dark, .nx-hero, .cl-dark, header[class*="bg-"]) *) { background: rgba(255, 255, 255, 0.55); }
+
   }
   /* عنوان قسم داخل لوح فضي (المشاريع) */
   .cl-glass .cl-head h2 { color: var(--cl-ink); }

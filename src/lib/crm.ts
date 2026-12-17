@@ -8,16 +8,16 @@ export function logoUrl(kind: "client" | "company", e: { id: string; logoKey?: s
   return e.logoKey ? `/api/logos/${kind}/${e.id}?v=${e.logoUpdatedAt?.getTime() ?? 0}` : null;
 }
 
-// تدرجات إبداعية مستوحاة من هوية NGT (كحلي، ذهبي، عنابي) وألوان سعودية (أخضر، فيروزي، نحاسي)
+// تدرجات عميقة متناسقة مع هوية NGT (كحلي وذهبي أساساً، مع درجات داكنة هادئة من الأخضر والعنابي والنحاسي)
 export const TILES = [
   "from-[#0B1733] to-[#2A4A8F]", // كحلي ملكي
-  "from-[#B88A2E] to-[#F1D58A]", // ذهبي
-  "from-[#5E1414] to-[#B10302]", // عنابي NGT
-  "from-[#0F3D3A] to-[#1F8A70]", // أخضر سعودي
-  "from-[#0E4D64] to-[#1FA2B8]", // فيروزي
-  "from-[#7A4A12] to-[#C98A3D]", // نحاسي
-  "from-[#3B1E54] to-[#7B4BA3]", // بنفسجي ملكي
-  "from-[#1B3268] to-[#D4A548]", // كحلي إلى ذهبي
+  "from-[#1B3268] to-[#B88A2E]", // كحلي إلى ذهبي
+  "from-[#8F6A26] to-[#D9B867]", // ذهبي
+  "from-[#3A1015] to-[#7E2A2C]", // عنابي داكن
+  "from-[#0B2E36] to-[#1F6470]", // فيروزي داكن
+  "from-[#0D2E26] to-[#22705A]", // أخضر داكن
+  "from-[#4A2A10] to-[#9A6430]", // نحاسي
+  "from-[#141E3A] to-[#45557E]", // كحلي رمادي
 ] as const;
 export function tileFor(name: string) {
   const h = [...name].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
