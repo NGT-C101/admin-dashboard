@@ -12,14 +12,22 @@ function split(v?: string) {
 }
 const daysIn = (y: number, m: number) => new Date(Date.UTC(y || 2000, m, 0)).getUTCDate();
 
-export default function DateField({ name, defaultValue, required, withTime, defaultTime, ariaLabel }: {
+const EN_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const L = {
+  ar: { req: "يرجى إدخال التاريخ", incomplete: "يرجى إكمال التاريخ (اليوم والشهر والسنة)", bad: "التاريخ غير صحيح", day: "اليوم", dayPh: "يوم", month: "الشهر", year: "السنة", time: "الوقت", clear: "مسح", months: GREGORIAN_MONTHS as readonly string[] },
+  en: { req: "Please enter the date", incomplete: "Please complete the date (day, month and year)", bad: "Invalid date", day: "Day", dayPh: "Day", month: "Month", year: "Year", time: "Time", clear: "Clear", months: EN_MONTHS },
+};
+
+export default function DateField({ name, defaultValue, required, withTime, defaultTime, ariaLabel, lang = "ar" }: {
   name: string;
   defaultValue?: string; // YYYY-MM-DD أو YYYY-MM-DDTHH:MM
   required?: boolean;
   withTime?: boolean; // يرسل YYYY-MM-DDTHH:MM
   defaultTime?: string;
   ariaLabel?: string;
+  lang?: "ar" | "en"; // بوابة العميل بالإنجليزية
 }) {
+  const tx = L[lang];
   const init = split(defaultValue);
   const initTime = withTime ? defaultValue?.slice(11, 16) || defaultTime || "" : "";
   const [d, setD] = useState(init.d), [m, setM] = useState(init.m), [y, setY] = useState(init.y), [t, setT] = useState(initTime);
@@ -34,11 +42,11 @@ export default function DateField({ name, defaultValue, required, withTime, defa
 
   // رسالة واضحة لو التاريخ ناقص أو غلط (المتصفح بيمنع الإرسال)
   useEffect(() => {
-    const msg = !anyFilled ? (required ? "يرجى إدخال التاريخ" : "")
-      : !complete ? "يرجى إكمال التاريخ (اليوم والشهر والسنة)"
-      : !dayOk ? "التاريخ غير صحيح" : "";
+    const msg = !anyFilled ? (required ? tx.req : "")
+      : !complete ? tx.incomplete
+      : !dayOk ? tx.bad : "";
     yearRef.current?.setCustomValidity(msg);
-  }, [anyFilled, complete, dayOk, required]);
+  }, [anyFilled, complete, dayOk, required, tx]);
 
   // لما الفورم يتفضّى بعد الحفظ نرجّع القيمة الافتراضية
   useEffect(() => {
@@ -52,19 +60,19 @@ export default function DateField({ name, defaultValue, required, withTime, defa
   return (
     <div ref={wrapRef} className="flex flex-wrap items-center gap-1.5" aria-label={ariaLabel}>
       <input type="hidden" name={name} value={value} />
-      <select value={d} onChange={(e) => setD(e.target.value)} className="input !w-[4.5rem] !px-2" aria-label="اليوم">
-        <option value="">يوم</option>
+      <select value={d} onChange={(e) => setD(e.target.value)} className="input !w-[4.5rem] !px-2" aria-label={tx.day}>
+        <option value="">{tx.dayPh}</option>
         {Array.from({ length: 31 }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}
       </select>
-      <select value={m} onChange={(e) => setM(e.target.value)} className="input !w-[6.5rem] !px-2" aria-label="الشهر">
-        <option value="">الشهر</option>
-        {GREGORIAN_MONTHS.map((n, i) => <option key={n} value={i + 1}>{n}</option>)}
+      <select value={m} onChange={(e) => setM(e.target.value)} className="input !w-[6.5rem] !px-2" aria-label={tx.month}>
+        <option value="">{tx.month}</option>
+        {tx.months.map((n, i) => <option key={n} value={i + 1}>{n}</option>)}
       </select>
       <input ref={yearRef} value={y} onChange={(e) => setY(e.target.value.replace(/[^\d٠-٩]/g, "").replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0) - 1632)).slice(0, 4))}
-        inputMode="numeric" placeholder="السنة" dir="ltr" className="input !w-[5rem] !px-2 text-center" aria-label="السنة" />
-      {withTime && <input type="time" value={t} onChange={(e) => setT(e.target.value)} className="input !w-[7rem] !px-2" aria-label="الوقت" />}
+        inputMode="numeric" placeholder={tx.year} dir="ltr" className="input !w-[5rem] !px-2 text-center" aria-label={tx.year} />
+      {withTime && <input type="time" value={t} onChange={(e) => setT(e.target.value)} className="input !w-[7rem] !px-2" aria-label={tx.time} />}
       {anyFilled && !required && (
-        <button type="button" onClick={() => { setD(""); setM(""); setY(""); setT(""); }} className="text-xs text-neutral-500 hover:text-rose-600 px-1" title="مسح">✕</button>
+        <button type="button" onClick={() => { setD(""); setM(""); setY(""); setT(""); }} className="text-xs text-neutral-500 hover:text-rose-600 px-1" title={tx.clear}>✕</button>
       )}
     </div>
   );

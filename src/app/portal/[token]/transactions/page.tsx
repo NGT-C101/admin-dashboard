@@ -3,18 +3,21 @@ import Link from "next/link";
 import { CheckCircle2, Clock, FileSignature, Hourglass, XCircle } from "lucide-react";
 import { portalClient, portalHref, portalTxWhere } from "@/lib/client-portal";
 import { db } from "@/lib/db";
-import { formatDate, txNumber } from "@/lib/format";
+import { txNumber } from "@/lib/format";
+import { portalT } from "@/lib/portal-i18n";
 import { DAY_MS, riyadhToday } from "@/lib/time";
 
-export const metadata = { title: "المعاملات" };
+export async function generateMetadata() { return { title: (await portalT()).t.titles.transactions }; }
 
-const TABS = [["open", "الجارية"], ["done", "المكتملة"], ["cancelled", "الملغاة"]] as const;
+const TABS = [["open"], ["done"], ["cancelled"]] as const;
 
 export default async function PortalTransactions({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ tab?: string; company?: string }> }) {
   const { token } = await params;
   const sp = await searchParams;
   const client = await portalClient(token);
   if (!client) return null;
+  const { t: T, f } = await portalT();
+  const t = T.tx;
   const tab = TABS.some(([k]) => k === sp.tab) ? sp.tab! : "open";
   const company = client.companies.some((c) => c.id === sp.company) ? sp.company! : null;
   const yearAgo = new Date(riyadhToday().getTime() - 365 * DAY_MS);
@@ -37,46 +40,46 @@ export default async function PortalTransactions({ params, searchParams }: { par
 
   return (
     <div className="space-y-5 p-5 sm:p-6">
-      <h1 className="text-xl font-bold">المعاملات</h1>
+      <h1 className="text-xl font-bold">{T.titles.transactions}</h1>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div role="tablist" className="flex gap-1 rounded-xl bg-neutral-100 p-1">
-          {TABS.map(([k, label], i) => (
+          {TABS.map(([k], i) => (
             <Link key={k} role="tab" aria-selected={tab === k} href={q(k, company)} className={`rounded-lg px-3 py-1.5 text-sm ${tab === k ? "bg-white font-semibold shadow-sm" : "text-neutral-600"}`}>
-              {label} <span className="text-xs text-neutral-500">({counts[i]})</span>
+              {t.tabs[k]} <span className="text-xs text-neutral-500">({counts[i]})</span>
             </Link>
           ))}
         </div>
         {client.companies.length > 1 && (
           <div className="flex flex-wrap gap-1 text-xs">
-            <Link href={q(tab, null)} className={`rounded-full px-3 py-1 ring-1 ${!company ? "bg-[#0d1a3d] text-white ring-[#0d1a3d]" : "ring-neutral-300"}`}>كل المنشآت</Link>
+            <Link href={q(tab, null)} className={`rounded-full px-3 py-1 ring-1 ${!company ? "bg-[#0d1a3d] text-white ring-[#0d1a3d]" : "ring-neutral-300"}`}>{t.allCompanies}</Link>
             {client.companies.map((c) => <Link key={c.id} href={q(tab, c.id)} className={`rounded-full px-3 py-1 ring-1 ${company === c.id ? "bg-[#0d1a3d] text-white ring-[#0d1a3d]" : "ring-neutral-300"}`}>{c.name}</Link>)}
           </div>
         )}
       </div>
-      {tab !== "open" && <p className="text-xs text-neutral-500">تظهر معاملات آخر 12 شهراً.</p>}
+      {tab !== "open" && <p className="text-xs text-neutral-500">{t.last12}</p>}
 
-      {txs.length === 0 ? <p className="rounded-xl bg-neutral-50 p-6 text-center text-sm text-neutral-500">لا توجد معاملات هنا.</p> : (
+      {txs.length === 0 ? <p className="rounded-xl bg-neutral-50 p-6 text-center text-sm text-neutral-500">{t.empty}</p> : (
         <ul className="space-y-2">
-          {txs.map((t) => {
-            const late = tab === "open" && t.dueDate && t.dueDate < today && !t.waitingSince;
+          {txs.map((x) => {
+            const late = tab === "open" && x.dueDate && x.dueDate < today && !x.waitingSince;
             return (
-              <li key={t.id}>
-                <Link href={portalHref(token, `/tx/${t.id}`)} className="block rounded-2xl border border-neutral-200 p-4 transition hover:border-[#d4a548] hover:shadow-sm">
+              <li key={x.id}>
+                <Link href={portalHref(token, `/tx/${x.id}`)} className="block rounded-2xl border border-neutral-200 p-4 transition hover:border-[#d4a548] hover:shadow-sm">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
-                      <p className="text-xs text-neutral-500"><bdi dir="ltr">{txNumber(t.number)}</bdi> · {t.company.name}</p>
-                      <p className="font-semibold">{t.title}</p>
+                      <p className="text-xs text-neutral-500"><bdi dir="ltr">{txNumber(x.number)}</bdi> · {x.company.name}</p>
+                      <p className="font-semibold">{x.title}</p>
                     </div>
                     <span className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-xs ${tab === "done" ? "bg-emerald-50 text-emerald-700" : tab === "cancelled" ? "bg-neutral-100 text-neutral-600" : "bg-amber-50 text-amber-900"}`}>
                       {tab === "done" ? <CheckCircle2 size={13} aria-hidden="true" /> : tab === "cancelled" ? <XCircle size={13} aria-hidden="true" /> : <Clock size={13} aria-hidden="true" />}
-                      {tab === "done" ? "مكتملة" : tab === "cancelled" ? "ملغاة" : t.stage.readyForDelivery ? "جاهزة للتسليم" : t.stage.name}
+                      {tab === "done" ? t.done : tab === "cancelled" ? t.cancelled : x.stage.readyForDelivery ? t.ready : x.stage.name}
                     </span>
                   </div>
                   <div className="mt-2 flex flex-wrap gap-2 text-xs">
-                    {t._count.approvals > 0 && tab === "open" && <span className="flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 font-semibold text-amber-900"><FileSignature size={12} aria-hidden="true" /> بانتظار موافقتكم</span>}
-                    {t.waitingSince && tab === "open" && <span className="flex items-center gap-1 rounded-full bg-sky-100 px-2 py-0.5 font-semibold text-sky-900"><Hourglass size={12} aria-hidden="true" /> متوقفة بانتظاركم</span>}
+                    {x._count.approvals > 0 && tab === "open" && <span className="flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 font-semibold text-amber-900"><FileSignature size={12} aria-hidden="true" /> {t.needApproval}</span>}
+                    {x.waitingSince && tab === "open" && <span className="flex items-center gap-1 rounded-full bg-sky-100 px-2 py-0.5 font-semibold text-sky-900"><Hourglass size={12} aria-hidden="true" /> {t.waiting}</span>}
                     <span className="text-neutral-500">
-                      {tab === "open" ? <>بدأت {formatDate(t.createdAt)}{t.dueDate && <> · الموعد المتوقع {formatDate(t.dueDate)}</>}{late && " · نعمل على إنجازها في أقرب وقت"}</> : <>آخر تحديث {formatDate(t.updatedAt)}</>}
+                      {tab === "open" ? <>{t.started} {f.date(x.createdAt)}{x.dueDate && <> · {t.expected} {f.date(x.dueDate)}</>}{late && ` · ${t.soon}`}</> : <>{t.updated} {f.date(x.updatedAt)}</>}
                     </span>
                   </div>
                 </Link>

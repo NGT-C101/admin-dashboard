@@ -6,7 +6,8 @@ import ActionForm from "@/components/ui/ActionForm";
 import DateField from "@/components/ui/DateField";
 import { getCompanyProfile } from "@/lib/company";
 import { db } from "@/lib/db";
-import { formatDate, formatSAR, txNumber } from "@/lib/format";
+import { txNumber } from "@/lib/format";
+import { portalT } from "@/lib/portal-i18n";
 import { formatIban } from "@/lib/hr";
 import { allocate, planStatus } from "@/lib/installments";
 import { KIND_LABELS, balanceOf, invoiceNumber, num } from "@/lib/invoices";
@@ -14,18 +15,21 @@ import { proofNumber } from "@/lib/portal";
 import { DAY_MS, dateKey, riyadhToday } from "@/lib/time";
 import { submitProof } from "@/app/account/actions";
 
-export const metadata = { title: "الفواتير والمستحقات" };
+export async function generateMetadata() { return { title: (await portalT()).t.titles.invoices }; }
 
 const PROOF_STATE = {
-  PENDING: { label: "قيد المراجعة", cls: "bg-amber-50 text-amber-800", Icon: Clock },
-  ACCEPTED: { label: "تم التسجيل", cls: "bg-emerald-50 text-emerald-700", Icon: CheckCircle2 },
-  REJECTED: { label: "لم يُعتمد", cls: "bg-rose-50 text-rose-700", Icon: XCircle },
+  PENDING: { cls: "bg-amber-50 text-amber-800", Icon: Clock },
+  ACCEPTED: { cls: "bg-emerald-50 text-emerald-700", Icon: CheckCircle2 },
+  REJECTED: { cls: "bg-rose-50 text-rose-700", Icon: XCircle },
 } as const;
 
 export default async function PortalInvoices({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const client = await portalClient(token);
   if (!client) return null;
+  const { t: T, f } = await portalT();
+  const t = T.inv;
+  const formatDate = f.date, formatSAR = f.sar;
 
   const today = riyadhToday();
   const yearAgo = new Date(today.getTime() - 365 * DAY_MS);
@@ -59,20 +63,20 @@ export default async function PortalInvoices({ params }: { params: Promise<{ tok
   return (
     <div className="space-y-6 p-5 sm:p-6">
       <div>
-        <h1 className="text-xl font-bold">الفواتير والمستحقات</h1>
-        <p className="text-xs text-neutral-500">كشف مختصر بتاريخ {formatDate(today)}</p>
+        <h1 className="text-xl font-bold">{t.title}</h1>
+        <p className="text-xs text-neutral-500">{t.asOf} {formatDate(today)}</p>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <div className="rounded-2xl bg-[#0d1a3d] p-4 text-white"><div className="text-xs text-white/80">إجمالي المستحق عليكم</div><div className="mt-1 text-2xl font-bold">{formatSAR(due)}</div></div>
+        <div className="rounded-2xl bg-[#0d1a3d] p-4 text-white"><div className="text-xs text-white/80">{t.totalDue}</div><div className="mt-1 text-2xl font-bold">{formatSAR(due)}</div></div>
         <div className={`rounded-2xl p-4 ${overdue > 0 ? "bg-rose-50 text-rose-800" : "bg-emerald-50 text-emerald-800"}`}>
-          <div className="text-xs">المتأخر عن موعده</div><div className="mt-1 text-2xl font-bold">{overdue > 0 ? formatSAR(overdue) : "لا يوجد"}</div>
+          <div className="text-xs">{t.overdue}</div><div className="mt-1 text-2xl font-bold">{overdue > 0 ? formatSAR(overdue) : t.none}</div>
         </div>
       </div>
 
       {open.length > 0 && (
         <section className="space-y-2">
-          <h2 className="font-bold">الفواتير المستحقة</h2>
+          <h2 className="font-bold">{t.open}</h2>
           {open.map((i) => (
             <div key={i.id} className="rounded-xl border border-neutral-200 p-3 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -81,12 +85,12 @@ export default async function PortalInvoices({ params }: { params: Promise<{ tok
               </div>
               <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-600">
                 <span>
-                  الإجمالي {formatSAR(i.total)}
+                  {t.total} {formatSAR(i.total)}
                   {i.plan
-                    ? <>{i.plan.overdue > 0 && <b className="text-rose-700"> · أقساط متأخرة {formatSAR(i.plan.overdue)}</b>}{i.plan.next && <> · القسط القادم {formatSAR(i.plan.next.remaining)} في {formatDate(i.plan.next.dueOn)}</>}</>
-                    : i.dueDate && <> · {i.dueDate < today ? <b className="text-rose-700">استحقت {formatDate(i.dueDate)}</b> : <>تستحق {formatDate(i.dueDate)}</>}</>}
+                    ? <>{i.plan.overdue > 0 && <b className="text-rose-700"> · {t.lateInst} {formatSAR(i.plan.overdue)}</b>}{i.plan.next && <> · {t.nextInst(formatSAR(i.plan.next.remaining), formatDate(i.plan.next.dueOn))}</>}</>
+                    : i.dueDate && <> · {i.dueDate < today ? <b className="text-rose-700">{t.wasDue} {formatDate(i.dueDate)}</b> : <>{t.dueOn} {formatDate(i.dueDate)}</>}</>}
                 </span>
-                {downloadable(i) && <Link href={`/account/${token}/invoice/${i.id}`} className="flex items-center gap-1 font-semibold text-[#0d1a3d] hover:underline"><FileText size={14} /> عرض / تنزيل</Link>}
+                {downloadable(i) && <Link href={`/account/${token}/invoice/${i.id}`} className="flex items-center gap-1 font-semibold text-[#0d1a3d] hover:underline"><FileText size={14} /> {t.view}</Link>}
               </div>
             </div>
           ))}
@@ -95,59 +99,59 @@ export default async function PortalInvoices({ params }: { params: Promise<{ tok
 
       {fees.length > 0 && (
         <section className="space-y-2">
-          <h2 className="font-bold">رسوم حكومية سددناها عنكم <span className="text-xs font-normal text-neutral-500">(خارج الفواتير، بلا ضريبة)</span></h2>
+          <h2 className="font-bold">{t.fees} <span className="text-xs font-normal text-neutral-500">{t.feesNote}</span></h2>
           <div className="divide-y divide-neutral-100 rounded-xl border border-neutral-200 text-sm">
-            {fees.map((f) => (
-              <div key={f.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
-                <span><bdi dir="ltr">{txNumber(f.transaction.number)}</bdi> {f.transaction.title}<span className="text-xs text-neutral-500"> — {formatDate(f.paidAt)}{f.sadadNo ? ` — سداد ${f.sadadNo}` : ""}</span></span>
-                <b>{formatSAR(f.amount)}</b>
+            {fees.map((fe) => (
+              <div key={fe.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
+                <span><bdi dir="ltr">{txNumber(fe.transaction.number)}</bdi> {fe.transaction.title}<span className="text-xs text-neutral-500"> — {formatDate(fe.paidAt)}{fe.sadadNo ? ` — ${t.sadad} ${fe.sadadNo}` : ""}</span></span>
+                <b>{formatSAR(fe.amount)}</b>
               </div>
             ))}
           </div>
         </section>
       )}
 
-      {due <= 0 && <p className="rounded-xl bg-emerald-50 p-3 text-sm font-semibold text-emerald-800">لا توجد مستحقات قائمة — شكراً لكم.</p>}
+      {due <= 0 && <p className="rounded-xl bg-emerald-50 p-3 text-sm font-semibold text-emerald-800">{t.allPaid}</p>}
 
       {profile.iban && due > 0 && (
         <section className="rounded-2xl bg-neutral-50 p-4 text-sm leading-relaxed">
-          <b>للسداد بالتحويل البنكي</b>
+          <b>{t.bank}</b>
           <p>{profile.legalName}{profile.bankName ? ` — ${profile.bankName}` : ""}</p>
-          <p dir="ltr" className="text-right font-mono text-base">{formatIban(profile.iban)}</p>
-          <p className="text-xs text-neutral-500">يُرجى ذكر رقم الفاتورة في وصف التحويل، ثم إرسال صورة الحوالة من النموذج أدناه.</p>
+          <p dir="ltr" className="text-start font-mono text-base">{formatIban(profile.iban)}</p>
+          <p className="text-xs text-neutral-500">{t.bankNote}</p>
         </section>
       )}
 
       <section className="space-y-3 rounded-2xl border border-[#0d1a3d]/20 p-4">
-        <h2 className="font-bold">إرسال إثبات تحويل</h2>
-        <ActionForm action={submitProof} submitLabel="إرسال الإثبات">
+        <h2 className="font-bold">{t.proof}</h2>
+        <ActionForm action={submitProof} pendingLabel={T.sending} submitLabel={t.proofBtn}>
           <input type="hidden" name="token" value={token} />
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block text-sm"><span className="mb-1 block">المبلغ المحوَّل (ر.س) *</span><input name="amount" required inputMode="decimal" dir="ltr" defaultValue={due > 0 ? due.toFixed(2) : ""} className="input" /></label>
-            <label className="block text-sm"><span className="mb-1 block">تاريخ التحويل *</span><DateField name="paidOn" defaultValue={dateKey(today)} required /></label>
+            <label className="block text-sm"><span className="mb-1 block">{t.amount}</span><input name="amount" required inputMode="decimal" dir="ltr" defaultValue={due > 0 ? due.toFixed(2) : ""} className="input" /></label>
+            <label className="block text-sm"><span className="mb-1 block">{t.paidOn}</span><DateField lang={T.lang} name="paidOn" defaultValue={dateKey(today)} required /></label>
             {open.length > 0 && (
-              <label className="block text-sm sm:col-span-2"><span className="mb-1 block">عن الفاتورة (اختياري)</span>
+              <label className="block text-sm sm:col-span-2"><span className="mb-1 block">{t.forInv}</span>
                 <select name="invoiceId" className="input" defaultValue="">
-                  <option value="">المستحقات عموماً (الأقدم أولاً)</option>
+                  <option value="">{t.general}</option>
                   {open.map((i) => <option key={i.id} value={i.id}>{invoiceNumber(i.kind, i.number)} — {formatSAR(i.bal)}</option>)}
                 </select>
               </label>
             )}
-            <label className="block text-sm"><span className="mb-1 block">اسم المحوِّل</span><input name="payerName" className="input" placeholder="كما يظهر في البنك" /></label>
-            <label className="block text-sm"><span className="mb-1 block">رقم العملية / المرجع</span><input name="reference" dir="auto" className="input" /></label>
-            <label className="block text-sm sm:col-span-2"><span className="mb-1 block">صورة الحوالة أو الإيصال (PDF أو صورة) *</span><input type="file" name="file" required accept="application/pdf,image/*" className="input" /></label>
-            <label className="block text-sm sm:col-span-2"><span className="mb-1 block">ملاحظة</span><input name="note" className="input" /></label>
+            <label className="block text-sm"><span className="mb-1 block">{t.payer}</span><input name="payerName" className="input" placeholder={t.payerPh} /></label>
+            <label className="block text-sm"><span className="mb-1 block">{t.ref}</span><input name="reference" dir="auto" className="input" /></label>
+            <label className="block text-sm sm:col-span-2"><span className="mb-1 block">{t.proofFile}</span><input type="file" name="file" required accept="application/pdf,image/*" className="input" /></label>
+            <label className="block text-sm sm:col-span-2"><span className="mb-1 block">{t.note}</span><input name="note" className="input" /></label>
           </div>
         </ActionForm>
         {proofs.length > 0 && (
           <div className="space-y-1 text-sm">
-            <div className="text-xs font-semibold text-neutral-500">إثباتاتكم السابقة</div>
+            <div className="text-xs font-semibold text-neutral-500">{t.prevProofs}</div>
             {proofs.map((p) => {
               const st = PROOF_STATE[p.status];
               return (
                 <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-neutral-50 px-3 py-2">
                   <span><bdi dir="ltr">{proofNumber(p.number)}</bdi> — {formatSAR(p.amount)} — {formatDate(p.paidOn)}{p.status === "REJECTED" && p.rejectReason && <span className="block text-xs text-rose-700">{p.rejectReason}</span>}</span>
-                  <span className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-xs ${st.cls}`}><st.Icon size={12} /> {st.label}</span>
+                  <span className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-xs ${st.cls}`}><st.Icon size={12} /> {t.proofState[p.status]}</span>
                 </div>
               );
             })}
@@ -157,12 +161,12 @@ export default async function PortalInvoices({ params }: { params: Promise<{ tok
 
       {history.length > 0 && (
         <section className="space-y-2">
-          <h2 className="font-bold">فواتير وإشعارات آخر 12 شهراً</h2>
+          <h2 className="font-bold">{t.history}</h2>
           <div className="divide-y divide-neutral-100 rounded-xl border border-neutral-200 text-sm">
             {history.map((i) => (
               <div key={i.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
-                <span>{KIND_LABELS[i.kind]} <b dir="ltr">{invoiceNumber(i.kind, i.number)}</b> <span className="text-xs text-neutral-500">— {formatDate(i.issueDate)} — {formatSAR(i.total)}{i.kind === "INVOICE" && " — مسددة"}</span></span>
-                {downloadable(i) && <Link href={`/account/${token}/invoice/${i.id}`} className="text-xs font-semibold text-[#0d1a3d] hover:underline">عرض / تنزيل</Link>}
+                <span>{(T.invKind ?? KIND_LABELS)[i.kind]} <b dir="ltr">{invoiceNumber(i.kind, i.number)}</b> <span className="text-xs text-neutral-500">— {formatDate(i.issueDate)} — {formatSAR(i.total)}{i.kind === "INVOICE" && ` — ${t.paid}`}</span></span>
+                {downloadable(i) && <Link href={`/account/${token}/invoice/${i.id}`} className="text-xs font-semibold text-[#0d1a3d] hover:underline">{t.view}</Link>}
               </div>
             ))}
           </div>

@@ -1,6 +1,7 @@
 "use server";
 
 // تقديم طلب خدمة إلكتروني من رابط «اطلب خدمة» أو من بوابة العميل (بدون تسجيل دخول، بالرمز السري)
+import { localizeResult } from "@/lib/portal-i18n";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import type { FormState } from "@/lib/forms";
@@ -10,7 +11,7 @@ import { validPortalToken } from "@/lib/portal";
 import { MAX_FILE_BYTES, deleteStoredFile, detectType, saveFile } from "@/lib/storage";
 import { DAY_MS } from "@/lib/time";
 
-export async function submitIntake(_prev: FormState, fd: FormData): Promise<FormState> {
+async function submitIntakeImpl(_prev: FormState, fd: FormData): Promise<FormState> {
   // من رابط «اطلب خدمة» (token) أو من بوابة العميل (portal)
   const token = String(fd.get("token") ?? ""), portal = String(fd.get("portal") ?? "");
   const sel = { id: true, name: true, archivedAt: true, accountManagerId: true } as const;
@@ -77,4 +78,8 @@ export async function submitIntake(_prev: FormState, fd: FormData): Promise<Form
   });
   revalidatePath(portal ? `/portal/${portal}/request` : `/request/${token}`);
   return { success: `تم استلام طلبكم برقم ${intakeNumber(intake.number)}، وسيتواصل معكم فريقنا قريباً. يمكنكم متابعة حالته من هذه الصفحة.` };
+}
+
+export async function submitIntake(p: FormState, fd: FormData): Promise<FormState> {
+  return localizeResult(await submitIntakeImpl(p, fd)); // ترجمة الرسالة إن اختار العميل الإنجليزية في البوابة
 }

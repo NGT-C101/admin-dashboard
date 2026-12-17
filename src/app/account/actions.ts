@@ -1,6 +1,7 @@
 "use server";
 
 // إرسال العميل لإثبات تحويل من بوابة العميل (بلا تسجيل دخول، بالرمز السري للبوابة)
+import { localizeResult } from "@/lib/portal-i18n";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { formatSAR } from "@/lib/format";
@@ -10,7 +11,7 @@ import { PROOF_DAILY_LIMIT, clientByPortalToken, proofNumber } from "@/lib/porta
 import { MAX_FILE_BYTES, deleteStoredFile, detectType, saveFile } from "@/lib/storage";
 import { DAY_MS, parseDateKey, riyadhToday } from "@/lib/time";
 
-export async function submitProof(_prev: FormState, fd: FormData): Promise<FormState> {
+async function submitProofImpl(_prev: FormState, fd: FormData): Promise<FormState> {
   const token = String(fd.get("token") ?? "");
   const client = await clientByPortalToken(token);
   if (!client) return { error: "الرابط غير صالح أو أُوقف. يسعدنا تواصلكم معنا مباشرة." };
@@ -62,4 +63,8 @@ export async function submitProof(_prev: FormState, fd: FormData): Promise<FormS
   revalidatePath(`/portal/${token}`);
   revalidatePath("/accounts/proofs");
   return { success: "تم استلام إثبات التحويل، وسيظهر في حسابكم بعد مراجعته من فريق الحسابات. شكراً لكم." };
+}
+
+export async function submitProof(p: FormState, fd: FormData): Promise<FormState> {
+  return localizeResult(await submitProofImpl(p, fd)); // ترجمة الرسالة إن اختار العميل الإنجليزية في البوابة
 }

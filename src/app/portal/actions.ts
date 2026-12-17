@@ -1,6 +1,7 @@
 "use server";
 
 // إجراءات بوابة العميل (بلا تسجيل دخول، بالرمز السري للبوابة): رفع وثيقة مجدّدة، ورسالة لفريقنا
+import { localizeResult } from "@/lib/portal-i18n";
 import type { DocType } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { portalClient, portalHref } from "@/lib/client-portal";
@@ -20,7 +21,7 @@ async function recipients(accountManagerId: string | null) {
 }
 
 // وثيقة نظامية محدّثة من العميل (سجل تجاري مجدد، رخصة بلدية…) تُضاف لملف المنشأة بعلامة «يُرجى التحقق»
-export async function portalUploadDoc(_p: FormState, fd: FormData): Promise<FormState> {
+async function portalUploadDocImpl(_p: FormState, fd: FormData): Promise<FormState> {
   const token = String(fd.get("portal") ?? "");
   const client = await portalClient(token);
   if (!client) return { error: BAD };
@@ -65,7 +66,7 @@ export async function portalUploadDoc(_p: FormState, fd: FormData): Promise<Form
 }
 
 // رسالة من العميل لفريقنا (تظهر في ملف العميل ويُشعَر مسؤوله)
-export async function portalSendMessage(_p: FormState, fd: FormData): Promise<FormState> {
+async function portalSendMessageImpl(_p: FormState, fd: FormData): Promise<FormState> {
   const token = String(fd.get("portal") ?? "");
   const client = await portalClient(token);
   if (!client) return { error: BAD };
@@ -82,4 +83,12 @@ export async function portalSendMessage(_p: FormState, fd: FormData): Promise<Fo
   });
   revalidatePath(portalHref(token, "/messages"));
   return { success: "تم إرسال رسالتكم، وسيرد عليكم فريقنا هنا في أقرب وقت." };
+}
+
+export async function portalUploadDoc(p: FormState, fd: FormData): Promise<FormState> {
+  return localizeResult(await portalUploadDocImpl(p, fd)); // ترجمة الرسالة إن اختار العميل الإنجليزية في البوابة
+}
+
+export async function portalSendMessage(p: FormState, fd: FormData): Promise<FormState> {
+  return localizeResult(await portalSendMessageImpl(p, fd)); // ترجمة الرسالة إن اختار العميل الإنجليزية في البوابة
 }

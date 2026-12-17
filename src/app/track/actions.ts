@@ -1,6 +1,7 @@
 "use server";
 
 // رفع العميل للمستندات وقراره على طلبات الموافقة: من «تابع معاملتك» أو من بوابة العميل (بدون تسجيل دخول، بالرمز السري)
+import { localizeResult } from "@/lib/portal-i18n";
 import type { DocType, Prisma } from "@prisma/client";
 import { portalClient, portalHref, portalTxWhere } from "@/lib/client-portal";
 import { revalidatePath } from "next/cache";
@@ -25,7 +26,7 @@ async function txWhere(fd: FormData): Promise<{ where: Prisma.TransactionWhereIn
   return client ? { where: { id: txId, ...portalTxWhere(client.id) }, path: portalHref(portal, `/tx/${txId}`) } : null;
 }
 
-export async function clientUpload(_prev: FormState, fd: FormData): Promise<FormState> {
+async function clientUploadImpl(_prev: FormState, fd: FormData): Promise<FormState> {
   const k = await txWhere(fd);
   const tx = k ? await db.transaction.findFirst({
     where: k.where,
@@ -78,7 +79,7 @@ export async function clientUpload(_prev: FormState, fd: FormData): Promise<Form
 }
 
 // قرار العميل على طلب موافقة إلكترونية (بالاسم وإقرار الموافقة، مع حفظ الوقت وعنوان IP)
-export async function clientDecideApproval(_prev: FormState, fd: FormData): Promise<FormState> {
+async function clientDecideApprovalImpl(_prev: FormState, fd: FormData): Promise<FormState> {
   const k = await txWhere(fd);
   const a = k ? await db.txApproval.findFirst({
     where: { id: String(fd.get("approvalId") ?? ""), transaction: k.where },
@@ -116,4 +117,12 @@ export async function clientDecideApproval(_prev: FormState, fd: FormData): Prom
   revalidatePath(k!.path);
   revalidatePath(`/requests/all/${a.transactionId}`);
   return { success: approve ? "شكراً لكم، تم تسجيل موافقتكم وسيواصل فريقنا العمل." : "تم تسجيل ردكم، وسيتواصل معكم فريقنا قريباً." };
+}
+
+export async function clientUpload(p: FormState, fd: FormData): Promise<FormState> {
+  return localizeResult(await clientUploadImpl(p, fd)); // ترجمة الرسالة إن اختار العميل الإنجليزية في البوابة
+}
+
+export async function clientDecideApproval(p: FormState, fd: FormData): Promise<FormState> {
+  return localizeResult(await clientDecideApprovalImpl(p, fd)); // ترجمة الرسالة إن اختار العميل الإنجليزية في البوابة
 }

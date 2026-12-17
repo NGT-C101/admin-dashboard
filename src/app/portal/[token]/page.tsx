@@ -5,7 +5,8 @@ import { missingDocs } from "@/components/portal/ClientTxView";
 import { portalClient, portalHref, portalTxWhere } from "@/lib/client-portal";
 import { db } from "@/lib/db";
 import { DOC_TYPE_LABELS } from "@/lib/documents";
-import { formatDate, formatDateTime, formatSAR, txNumber } from "@/lib/format";
+import { txNumber } from "@/lib/format";
+import { portalT } from "@/lib/portal-i18n";
 import { allocate, planStatus } from "@/lib/installments";
 import { balanceOf, num } from "@/lib/invoices";
 import { licenseWallet } from "@/lib/license-wallet";
@@ -17,6 +18,9 @@ export default async function PortalHome({ params }: { params: Promise<{ token: 
   const { token } = await params;
   const client = await portalClient(token);
   if (!client) return null;
+  const { t: T, f } = await portalT();
+  const t = T.home;
+  const docLabel = (d: keyof typeof DOC_TYPE_LABELS) => (T.docs ?? DOC_TYPE_LABELS)[d];
   const today = riyadhToday();
   const txW = portalTxWhere(client.id);
   const [open, approvals, invoices, fees, cos, events, unread] = await Promise.all([
@@ -49,26 +53,26 @@ export default async function PortalHome({ params }: { params: Promise<{ token: 
   const missing = (await Promise.all(open.map(async (t) => ({ t, docs: await missingDocs(t) })))).filter((x) => x.docs.length);
 
   const todos: Todo[] = [
-    ...approvals.map((a) => ({ key: `a${a.id}`, Icon: FileSignature, tone: "bg-amber-50 text-amber-900 ring-amber-200", title: `موافقتكم مطلوبة: ${a.title}${a.amount != null ? ` — ${formatSAR(a.amount)}` : ""}`, sub: txNumber(a.transaction.number), href: portalHref(token, `/tx/${a.transactionId}`) })),
-    ...open.filter((t) => t.waitingSince).map((t) => ({ key: `w${t.id}`, Icon: Hourglass, tone: "bg-sky-50 text-sky-900 ring-sky-200", title: `معاملة متوقفة بانتظاركم: ${t.title}`, sub: t.waitingReason ?? txNumber(t.number), href: portalHref(token, `/tx/${t.id}`) })),
-    ...missing.filter((x) => !x.t.waitingSince).map(({ t, docs }) => ({ key: `m${t.id}`, Icon: FileUp, tone: "bg-sky-50 text-sky-900 ring-sky-200", title: `مستندات مطلوبة لمعاملة ${t.title}`, sub: docs.map((d) => DOC_TYPE_LABELS[d]).join("، "), href: portalHref(token, `/tx/${t.id}`) })),
-    ...(overdue > 0 ? [{ key: "inv", Icon: Wallet, tone: "bg-rose-50 text-rose-800 ring-rose-200", title: `مستحقات متأخرة ${formatSAR(overdue)}`, sub: "يمكنكم إرسال صورة التحويل من صفحة الفواتير", href: portalHref(token, "/invoices") }] : []),
-    ...expiring.slice(0, 5).map((c) => ({ key: `l${c.co}${c.key}`, Icon: ShieldAlert, tone: c.state === "expired" ? "bg-rose-50 text-rose-800 ring-rose-200" : "bg-amber-50 text-amber-900 ring-amber-200", title: `${c.title} — ${c.co}`, sub: c.expiryDate ? `${c.state === "expired" ? "انتهى" : "ينتهي"} ${formatDate(c.expiryDate)}` : undefined, href: portalHref(token, "/licenses") })),
-    ...(unread > 0 ? [{ key: "msg", Icon: MessageSquare, tone: "bg-violet-50 text-violet-900 ring-violet-200", title: `لديكم ${unread === 1 ? "رد جديد" : unread === 2 ? "ردان جديدان" : `${unread} ردود جديدة`} من فريقنا`, href: portalHref(token, "/messages") }] : []),
+    ...approvals.map((a) => ({ key: `a${a.id}`, Icon: FileSignature, tone: "bg-amber-50 text-amber-900 ring-amber-200", title: `${t.approval(a.title)}${a.amount != null ? ` — ${f.sar(a.amount)}` : ""}`, sub: txNumber(a.transaction.number), href: portalHref(token, `/tx/${a.transactionId}`) })),
+    ...open.filter((x) => x.waitingSince).map((x) => ({ key: `w${x.id}`, Icon: Hourglass, tone: "bg-sky-50 text-sky-900 ring-sky-200", title: t.waiting(x.title), sub: x.waitingReason ?? txNumber(x.number), href: portalHref(token, `/tx/${x.id}`) })),
+    ...missing.filter((x) => !x.t.waitingSince).map(({ t: x, docs }) => ({ key: `m${x.id}`, Icon: FileUp, tone: "bg-sky-50 text-sky-900 ring-sky-200", title: t.docs(x.title), sub: docs.map(docLabel).join(T.dir === "rtl" ? "، " : ", "), href: portalHref(token, `/tx/${x.id}`) })),
+    ...(overdue > 0 ? [{ key: "inv", Icon: Wallet, tone: "bg-rose-50 text-rose-800 ring-rose-200", title: t.overdue(f.sar(overdue)), sub: t.overdueSub, href: portalHref(token, "/invoices") }] : []),
+    ...expiring.slice(0, 5).map((c) => ({ key: `l${c.co}${c.key}`, Icon: ShieldAlert, tone: c.state === "expired" ? "bg-rose-50 text-rose-800 ring-rose-200" : "bg-amber-50 text-amber-900 ring-amber-200", title: `${T.licTitle(c.key, c.title)} — ${c.co}`, sub: c.expiryDate ? `${c.state === "expired" ? t.expired : t.expires} ${f.date(c.expiryDate)}` : undefined, href: portalHref(token, "/licenses") })),
+    ...(unread > 0 ? [{ key: "msg", Icon: MessageSquare, tone: "bg-violet-50 text-violet-900 ring-violet-200", title: t.replies(unread), href: portalHref(token, "/messages") }] : []),
   ];
 
   const kpis = [
-    { label: "معاملات جارية", value: String(open.length), Icon: Layers, href: "/transactions" },
-    { label: "المستحق عليكم", value: due > 0 ? formatSAR(due) : "لا يوجد", Icon: FileText, href: "/invoices" },
-    { label: "تراخيص تحتاج تجديداً", value: String(expiring.length), Icon: ShieldAlert, href: "/licenses" },
+    { label: t.kOpen, value: String(open.length), Icon: Layers, href: "/transactions" },
+    { label: t.kDue, value: due > 0 ? f.sar(due) : t.none, Icon: FileText, href: "/invoices" },
+    { label: t.kLic, value: String(expiring.length), Icon: ShieldAlert, href: "/licenses" },
   ];
 
   return (
     <div className="space-y-6 p-5 sm:p-6">
       <div>
-        <p className="text-xs text-neutral-500">مرحباً بكم</p>
+        <p className="text-xs text-neutral-500">{t.welcome}</p>
         <h1 className="text-xl font-bold">{client.name}</h1>
-        {client.accountManager && <p className="mt-1 text-sm text-neutral-600">مسؤول حسابكم: <b>{client.accountManager.name}</b></p>}
+        {client.accountManager && <p className="mt-1 text-sm text-neutral-600">{t.manager} <b>{client.accountManager.name}</b></p>}
       </div>
 
       <div className="grid gap-3 sm:grid-cols-3">
@@ -81,17 +85,17 @@ export default async function PortalHome({ params }: { params: Promise<{ token: 
       </div>
 
       <section aria-labelledby="todo-h" className="space-y-2">
-        <h2 id="todo-h" className="font-bold">يحتاج منكم</h2>
+        <h2 id="todo-h" className="font-bold">{t.todo}</h2>
         {todos.length === 0 ? (
-          <p className="flex items-center gap-2 rounded-xl bg-emerald-50 p-3 text-sm font-medium text-emerald-800"><CheckCircle2 size={18} aria-hidden="true" /> لا يوجد ما يحتاج تصرفاً منكم الآن — شكراً لكم.</p>
+          <p className="flex items-center gap-2 rounded-xl bg-emerald-50 p-3 text-sm font-medium text-emerald-800"><CheckCircle2 size={18} aria-hidden="true" /> {t.allGood}</p>
         ) : (
           <ul className="space-y-2">
-            {todos.map((t) => (
-              <li key={t.key}>
-                <Link href={t.href} className={`flex items-center gap-3 rounded-xl p-3 text-sm ring-1 transition hover:brightness-95 ${t.tone}`}>
-                  <t.Icon size={18} className="shrink-0" aria-hidden="true" />
-                  <span className="min-w-0 flex-1"><b className="block">{t.title}</b>{t.sub && <span className="block truncate text-xs opacity-80">{t.sub}</span>}</span>
-                  <ArrowLeft size={16} className="shrink-0" aria-hidden="true" />
+            {todos.map((x) => (
+              <li key={x.key}>
+                <Link href={x.href} className={`flex items-center gap-3 rounded-xl p-3 text-sm ring-1 transition hover:brightness-95 ${x.tone}`}>
+                  <x.Icon size={18} className="shrink-0" aria-hidden="true" />
+                  <span className="min-w-0 flex-1"><b className="block">{x.title}</b>{x.sub && <span className="block truncate text-xs opacity-80">{x.sub}</span>}</span>
+                  <ArrowLeft size={16} className="shrink-0 ltr:rotate-180" aria-hidden="true" />
                 </Link>
               </li>
             ))}
@@ -100,13 +104,13 @@ export default async function PortalHome({ params }: { params: Promise<{ token: 
       </section>
 
       <section aria-labelledby="ev-h" className="space-y-2">
-        <h2 id="ev-h" className="font-bold">آخر المستجدات</h2>
-        {events.length === 0 ? <p className="text-sm text-neutral-500">لا توجد مستجدات بعد.</p> : (
+        <h2 id="ev-h" className="font-bold">{t.news}</h2>
+        {events.length === 0 ? <p className="text-sm text-neutral-500">{t.noNews}</p> : (
           <ul className="space-y-2">
             {events.map((e) => (
               <li key={e.id}>
                 <Link href={portalHref(token, `/tx/${e.transaction.id}`)} className="block rounded-xl border border-neutral-200 p-3 text-sm hover:border-[#d4a548]">
-                  <div className="text-[11px] text-neutral-500"><bdi dir="ltr">{txNumber(e.transaction.number)}</bdi> · {e.transaction.title} · {formatDateTime(e.createdAt)}</div>
+                  <div className="text-[11px] text-neutral-500"><bdi dir="ltr">{txNumber(e.transaction.number)}</bdi> · {e.transaction.title} · {f.dateTime(e.createdAt)}</div>
                   <p className="line-clamp-3 whitespace-pre-line">{e.note}</p>
                 </Link>
               </li>

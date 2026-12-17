@@ -1,0 +1,260 @@
+// لغة بوابة العميل (عربي / English) للعملاء المستثمرين الأجانب
+// الاختيار يُحفظ في كوكي مسارها /portal فقط، فلا تتأثر بقية صفحات المنصة أو الروابط العامة.
+// البيانات المُدخلة (أسماء المنشآت، عناوين المعاملات، أسماء المراحل والخدمات، الرسائل) تظهر كما كُتبت.
+import "server-only";
+import { cookies } from "next/headers";
+import type { DocType, IntakeStatus, InvoiceKind } from "@prisma/client";
+
+export type Lang = "ar" | "en";
+export const LANG_COOKIE = "ngt_portal_lang";
+
+export async function portalLang(): Promise<Lang> {
+  const v = (await cookies()).get(LANG_COOKIE)?.value;
+  return v === "en" ? "en" : "ar";
+}
+
+const TZ = "Asia/Riyadh";
+const EN = {
+  money: new Intl.NumberFormat("en-US", { style: "currency", currency: "SAR", currencyDisplay: "code", maximumFractionDigits: 2 }),
+  date: new Intl.DateTimeFormat("en-GB", { year: "numeric", month: "short", day: "numeric", timeZone: TZ }),
+  dateTime: new Intl.DateTimeFormat("en-GB", { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", hour12: true, timeZone: TZ }),
+};
+const AR = {
+  money: new Intl.NumberFormat("ar-SA-u-nu-latn-ca-gregory", { style: "currency", currency: "SAR", maximumFractionDigits: 2 }),
+  date: new Intl.DateTimeFormat("ar-SA-u-nu-latn-ca-gregory", { year: "numeric", month: "short", day: "numeric", timeZone: TZ }),
+  dateTime: new Intl.DateTimeFormat("ar-SA-u-nu-latn-ca-gregory", { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: TZ }),
+};
+type Num = number | string | { toString(): string } | null | undefined;
+
+function fmt(lang: Lang) {
+  const F = lang === "en" ? EN : AR;
+  return {
+    sar: (v: Num) => (v === null || v === undefined || v === "" ? "—" : F.money.format(Number(v.toString()))),
+    date: (d?: Date | null) => (d ? F.date.format(d) : "—"),
+    dateTime: (d: Date) => F.dateTime.format(d),
+  };
+}
+
+const DOCS_EN: Record<DocType, string> = {
+  CR: "Commercial Registration", NATIONAL_ID: "ID / Iqama", BALADY_LICENSE: "Balady (Municipal) License", NATIONAL_ADDRESS: "National Address",
+  ZAKAT_CERT: "Zakat Certificate", VAT_CERT: "VAT Certificate", OTHER_LICENSE: "Other License", CONTRACT: "Signed Contract", PASSPORT: "Passport",
+  WORK_CONTRACT: "Employment Contract", QUALIFICATION: "Qualification / Certificate", OTHER: "Other Document", CERTIFICATE: "Certificate",
+  LETTER: "Letter", PAYMENT_RECEIPT: "Payment Receipt",
+};
+// عناوين بنود محفظة التراخيص (حسب المفتاح)
+const LICENSES_EN: Record<string, string> = {
+  CR: "Commercial Registration", MUNICIPAL: "Municipal License", CIVIL_DEFENSE: "Civil Defense License", ZAKAT: "Zakat Certificate",
+  GOSI: "GOSI Certificate", SAUDIZATION: "Saudization Certificate", CHAMBER: "Chamber of Commerce Membership", NATIONAL_ADDRESS: "National Address",
+  VAT: "VAT Certificate", WAGE_PROTECTION: "Wage Protection Compliance",
+};
+const dayWord = (n: number) => `${n.toLocaleString("en-US")} ${n === 1 ? "يوم" : n === 2 ? "يومان" : n <= 10 ? "أيام" : "يوماً"}`;
+
+const ar = {
+  dir: "rtl" as "rtl" | "ltr",
+  lang: "ar" as Lang,
+  sending: "جارٍ الإرسال…",
+  portal: "بوابة العميل",
+  switchTo: "English",
+  footer: "هذه البوابة خاصة بمنشأتكم، يرجى عدم مشاركة رابطها مع غير المختصين",
+  badLink: "الرابط غير صالح أو أُوقف. يسعدنا تواصلكم معنا مباشرة.",
+  nav: { home: "الرئيسية", transactions: "المعاملات", invoices: "الفواتير والمستحقات", licenses: "التراخيص والوثائق", request: "اطلب خدمة", messages: "تواصل معنا", aria: "أقسام البوابة" },
+  titles: { transactions: "المعاملات", invoices: "الفواتير والمستحقات", licenses: "التراخيص والوثائق", request: "اطلب خدمة", messages: "تواصل معنا", tx: "تفاصيل المعاملة" },
+  app: {
+    installTitle: "ثبّتوا البوابة كتطبيق على الجوال", installIos: ["اضغطوا زر المشاركة", "في سفاري، ثم «إضافة إلى الشاشة الرئيسية»."], installAndroid: "فتح أسرع بأيقونة على الشاشة الرئيسية، مع إشعارات بالتحديثات.",
+    install: "تثبيت", close: "إغلاق", share: "مشاركة", enable: "فعّلوا الإشعارات على هذا الجهاز", enabling: "جارٍ التفعيل…", on: "الإشعارات مفعّلة على هذا الجهاز", off: "إيقاف",
+    iosHint: "لتصلكم الإشعارات على آيفون: ثبّتوا البوابة على الشاشة الرئيسية وافتحوها من الأيقونة.", denied: "الإشعارات محظورة لهذا الموقع؛ يمكن السماح بها من إعدادات المتصفح أو الجهاز.",
+    enabled: "فُعّلت الإشعارات. سيصلكم تنبيه عند تحديث معاملاتكم أو صدور فاتورة أو رد فريقنا.", failed: "تعذّر تفعيل الإشعارات على هذا الجهاز. يرجى المحاولة مرة أخرى.", disabled: "أُوقفت الإشعارات على هذا الجهاز.",
+  },
+  home: {
+    welcome: "مرحباً بكم", manager: "مسؤول حسابكم:", kOpen: "معاملات جارية", kDue: "المستحق عليكم", kLic: "تراخيص تحتاج تجديداً", none: "لا يوجد",
+    todo: "يحتاج منكم", allGood: "لا يوجد ما يحتاج تصرفاً منكم الآن — شكراً لكم.", news: "آخر المستجدات", noNews: "لا توجد مستجدات بعد.",
+    approval: (t: string) => `موافقتكم مطلوبة: ${t}`, waiting: (t: string) => `معاملة متوقفة بانتظاركم: ${t}`, docs: (t: string) => `مستندات مطلوبة لمعاملة ${t}`,
+    overdue: (v: string) => `مستحقات متأخرة ${v}`, overdueSub: "يمكنكم إرسال صورة التحويل من صفحة الفواتير",
+    expired: "انتهى", expires: "ينتهي",
+    replies: (n: number) => `لديكم ${n === 1 ? "رد جديد" : n === 2 ? "ردان جديدان" : `${n} ردود جديدة`} من فريقنا`,
+  },
+  tx: {
+    tabs: { open: "الجارية", done: "المكتملة", cancelled: "الملغاة" }, allCompanies: "كل المنشآت", last12: "تظهر معاملات آخر 12 شهراً.", empty: "لا توجد معاملات هنا.",
+    done: "مكتملة", cancelled: "ملغاة", ready: "جاهزة للتسليم", needApproval: "بانتظار موافقتكم", waiting: "متوقفة بانتظاركم",
+    started: "بدأت", startedOn: "بدأت في", expected: "الموعد المتوقع", estimate: "الإنجاز المتوقع تقريباً", soon: "نعمل على إنجازها في أقرب وقت", updated: "آخر تحديث", back: "→ كل المعاملات",
+    current: "الحالة الحالية", lateNote: "نعمل على إنجازها في أقرب وقت، وسنوافيكم بالمستجدات.", doneStep: "مكتملة",
+    approvals: "طلبات الموافقة", decide: "إرسال القرار", agree: "أوافق", disagree: "لا أوافق", deciderName: "الاسم الكامل لمتخذ القرار", decisionNote: "ملاحظات (مطلوبة عند عدم الموافقة)",
+    consent: "أُقر بأنني مخوّل باتخاذ هذا القرار نيابةً عن المنشأة، وأن موافقتي الإلكترونية هذه مُلزِمة وتُسجَّل بتاريخها ووقتها.",
+    approved: "وافق عليها", rejected: "لم يوافق عليها", pending: "بانتظار القرار", on: "في",
+    sendDoc: "إرسال مستند لفريقنا", waitingFor: "المعاملة متوقفة بانتظاركم", missing: "مستندات مطلوبة لم تصلنا بعد:", docType: "نوع المستند", file: "الملف", note: "ملاحظة (اختياري)",
+    fileHint: "PDF أو صورة، حتى 10 ميجابايت.", sendDocBtn: "إرسال المستند", delivery: "التسليم", delivered: (to: string, at: string) => `سُلّمت المخرجات إلى ${to} في ${at}`,
+    noNews: "لا توجد مستجدات بعد، وسنوافيكم بها هنا.",
+  },
+  inv: {
+    title: "الفواتير والمستحقات", asOf: "كشف مختصر بتاريخ", totalDue: "إجمالي المستحق عليكم", overdue: "المتأخر عن موعده", none: "لا يوجد",
+    open: "الفواتير المستحقة", total: "الإجمالي", lateInst: "أقساط متأخرة", nextInst: (v: string, d: string) => `القسط القادم ${v} في ${d}`, wasDue: "استحقت", dueOn: "تستحق", view: "عرض / تنزيل",
+    fees: "رسوم حكومية سددناها عنكم", feesNote: "(خارج الفواتير، بلا ضريبة)", sadad: "سداد", allPaid: "لا توجد مستحقات قائمة — شكراً لكم.",
+    bank: "للسداد بالتحويل البنكي", bankNote: "يُرجى ذكر رقم الفاتورة في وصف التحويل، ثم إرسال صورة الحوالة من النموذج أدناه.",
+    proof: "إرسال إثبات تحويل", proofBtn: "إرسال الإثبات", amount: "المبلغ المحوَّل (ر.س) *", paidOn: "تاريخ التحويل *", forInv: "عن الفاتورة (اختياري)", general: "المستحقات عموماً (الأقدم أولاً)",
+    payer: "اسم المحوِّل", payerPh: "كما يظهر في البنك", ref: "رقم العملية / المرجع", proofFile: "صورة الحوالة أو الإيصال (PDF أو صورة) *", note: "ملاحظة",
+    prevProofs: "إثباتاتكم السابقة", history: "فواتير وإشعارات آخر 12 شهراً", paid: "مسددة",
+    proofState: { PENDING: "قيد المراجعة", ACCEPTED: "تم التسجيل", REJECTED: "لم يُعتمد" },
+  },
+  lic: {
+    title: "التراخيص والوثائق", intro: "حالة السجلات والتراخيص والشهادات النظامية لمنشآتكم كما هي مسجلة لدينا. نتابع مواعيد تجديدها ونتواصل معكم قبل انتهائها.",
+    noCos: "لا توجد منشآت مسجلة بعد.", valid: "سارية", soon: "تنتهي قريباً", expired: "منتهية", noData: "لم تُسجَّل بيانات تراخيص لهذه المنشأة بعد.",
+    state: { ok: "ساري", soon: "ينتهي قريباً", expired: "منتهٍ", missing: "غير مسجّل", na: "لا ينطبق" },
+    expiresOn: "ينتهي", expiredSince: (n: number) => `منتهٍ منذ ${dayWord(n)}`, left: (n: number) => `متبقٍ ${dayWord(n)}`,
+    upload: "إرسال وثيقة مجدّدة", uploadIntro: "جدّدتم ترخيصاً أو سجلاً بأنفسكم؟ أرسلوا الوثيقة الجديدة هنا، وسيراجعها فريقنا ويحدّث بيانات منشأتكم.", uploadBtn: "إرسال الوثيقة",
+    company: "المنشأة *", choose: "اختر", docType: "نوع الوثيقة *", newExpiry: "تاريخ الانتهاء الجديد", note: "ملاحظة", file: "الملف (PDF أو صورة، حتى 10 ميجابايت) *",
+  },
+  req: {
+    title: "اطلب خدمة", intro: "اطلبوا أي خدمة جديدة وأرفقوا ما لديكم من مستندات، وسيراجع فريقنا الطلب ويبدأ العمل عليه، وتظهر المعاملة في تبويب «المعاملات».",
+    send: "إرسال الطلب", company: "المنشأة", noCompany: "— غير محددة —", service: "الخدمة المطلوبة *", other: "أخرى (اكتبها أدناه)", general: "خدمات عامة", otherPh: "الخدمة إن لم تجدوها في القائمة", otherAria: "خدمة أخرى",
+    details: "تفاصيل الطلب *", detailsPh: "ما المطلوب تحديداً؟ وهل هناك موعد يهمكم؟", contact: "اسم مقدّم الطلب *", phone: "رقم الجوال للتواصل", files: (n: number) => `المستندات (حتى ${n} ملفات)`,
+    filesHint: "PDF أو صور، بإجمالي 10 ميجابايت.", prev: "طلباتكم السابقة", follow: "تابع المعاملة ←",
+    status: { NEW: "جديد — قيد المراجعة", CONVERTED: "قُبل وبدأ العمل عليه", REJECTED: "اعتذار" } as Record<IntakeStatus, string>,
+  },
+  msg: {
+    title: "تواصل معنا", intro: (who: string | null) => (who ? `أرسلوا استفساركم أو طلبكم وسيرد عليكم مسؤول حسابكم ${who} هنا.` : "أرسلوا استفساركم أو طلبكم وسيرد عليكم فريقنا هنا."),
+    urgent: "للأمور العاجلة:", list: "الرسائل", you: "أنتم", team: "فريقنا", new: "رسالة جديدة", send: "إرسال", sender: "اسم المرسل *", body: "الرسالة *", noPasswords: "لا ترسلوا كلمات مرور أو بيانات دخول عبر الرسائل.",
+  },
+  docs: null as Record<DocType, string> | null, // null = التسميات العربية الأصلية
+  licTitle: (key: string, title: string) => { void key; return title; },
+  invKind: null as Record<InvoiceKind, string> | null,
+};
+
+type Dict = typeof ar;
+
+const en: Dict = {
+  dir: "ltr",
+  lang: "en",
+  sending: "Sending…",
+  portal: "Client Portal",
+  switchTo: "العربية",
+  footer: "This portal is private to your company. Please do not share its link with unauthorized persons.",
+  badLink: "This link is invalid or has been deactivated. Please contact us directly.",
+  nav: { home: "Home", transactions: "Transactions", invoices: "Invoices & Dues", licenses: "Licenses & Documents", request: "Request a Service", messages: "Contact Us", aria: "Portal sections" },
+  titles: { transactions: "Transactions", invoices: "Invoices & Dues", licenses: "Licenses & Documents", request: "Request a Service", messages: "Contact Us", tx: "Transaction Details" },
+  app: {
+    installTitle: "Install the portal as an app on your phone", installIos: ["Tap the Share button", "in Safari, then “Add to Home Screen”."], installAndroid: "Faster access from your home screen, with update notifications.",
+    install: "Install", close: "Close", share: "Share", enable: "Enable notifications on this device", enabling: "Enabling…", on: "Notifications are on for this device", off: "Turn off",
+    iosHint: "To receive notifications on iPhone, add the portal to your Home Screen and open it from the icon.", denied: "Notifications are blocked for this site; you can allow them from your browser or device settings.",
+    enabled: "Notifications enabled. You will be notified when a transaction is updated, an invoice is issued, or our team replies.", failed: "Could not enable notifications on this device. Please try again.", disabled: "Notifications turned off on this device.",
+  },
+  home: {
+    welcome: "Welcome", manager: "Your account manager:", kOpen: "Open transactions", kDue: "Amount due", kLic: "Licenses needing renewal", none: "None",
+    todo: "Action needed from you", allGood: "Nothing needs your action right now — thank you.", news: "Latest updates", noNews: "No updates yet.",
+    approval: (t: string) => `Your approval is required: ${t}`, waiting: (t: string) => `Transaction on hold awaiting you: ${t}`, docs: (t: string) => `Documents required for: ${t}`,
+    overdue: (v: string) => `Overdue amount ${v}`, overdueSub: "You can send your transfer receipt from the Invoices page",
+    expired: "Expired", expires: "Expires",
+    replies: (n: number) => (n === 1 ? "You have a new reply from our team" : `You have ${n} new replies from our team`),
+  },
+  tx: {
+    tabs: { open: "Open", done: "Completed", cancelled: "Cancelled" }, allCompanies: "All companies", last12: "Showing the last 12 months.", empty: "No transactions here.",
+    done: "Completed", cancelled: "Cancelled", ready: "Ready for delivery", needApproval: "Awaiting your approval", waiting: "On hold awaiting you",
+    started: "Started", startedOn: "Started on", expected: "Expected by", estimate: "Estimated completion", soon: "We are working to complete it as soon as possible", updated: "Last updated", back: "← All transactions",
+    current: "Current status", lateNote: "We are working to complete it as soon as possible and will keep you updated.", doneStep: "Completed",
+    approvals: "Approval requests", decide: "Submit decision", agree: "I approve", disagree: "I do not approve", deciderName: "Full name of the decision maker", decisionNote: "Notes (required if not approving)",
+    consent: "I confirm that I am authorized to make this decision on behalf of the company, and that this electronic approval is binding and recorded with its date and time.",
+    approved: "Approved by", rejected: "Not approved by", pending: "Awaiting decision", on: "on",
+    sendDoc: "Send a document to our team", waitingFor: "This transaction is on hold awaiting you", missing: "Required documents not yet received:", docType: "Document type", file: "File", note: "Note (optional)",
+    fileHint: "PDF or image, up to 10 MB.", sendDocBtn: "Send document", delivery: "Delivery", delivered: (to: string, at: string) => `Deliverables handed to ${to} on ${at}`,
+    noNews: "No updates yet — we will post them here.",
+  },
+  inv: {
+    title: "Invoices & Dues", asOf: "Summary as of", totalDue: "Total amount due", overdue: "Overdue", none: "None",
+    open: "Outstanding invoices", total: "Total", lateInst: "Overdue installments", nextInst: (v: string, d: string) => `Next installment ${v} on ${d}`, wasDue: "Was due", dueOn: "Due", view: "View / Download",
+    fees: "Government fees we paid on your behalf", feesNote: "(outside invoices, no VAT)", sadad: "SADAD", allPaid: "No outstanding dues — thank you.",
+    bank: "Pay by bank transfer", bankNote: "Please mention the invoice number in the transfer description, then send the transfer receipt using the form below.",
+    proof: "Send proof of transfer", proofBtn: "Send proof", amount: "Amount transferred (SAR) *", paidOn: "Transfer date *", forInv: "For invoice (optional)", general: "Outstanding dues in general (oldest first)",
+    payer: "Payer name", payerPh: "As shown by the bank", ref: "Transaction / reference number", proofFile: "Transfer receipt (PDF or image) *", note: "Note",
+    prevProofs: "Your previous submissions", history: "Invoices and notes — last 12 months", paid: "Paid",
+    proofState: { PENDING: "Under review", ACCEPTED: "Recorded", REJECTED: "Not accepted" },
+  },
+  lic: {
+    title: "Licenses & Documents", intro: "The status of your companies' registrations, licenses and certificates as recorded with us. We track their renewal dates and contact you before they expire.",
+    noCos: "No companies registered yet.", valid: "Valid", soon: "Expiring soon", expired: "Expired", noData: "No license data recorded for this company yet.",
+    state: { ok: "Valid", soon: "Expiring soon", expired: "Expired", missing: "Not recorded", na: "Not applicable" },
+    expiresOn: "Expires", expiredSince: (n: number) => `expired ${n.toLocaleString("en-US")} day${n === 1 ? "" : "s"} ago`, left: (n: number) => `${n.toLocaleString("en-US")} day${n === 1 ? "" : "s"} left`,
+    upload: "Send a renewed document", uploadIntro: "Renewed a license or registration yourselves? Send the new document here and our team will review it and update your company records.", uploadBtn: "Send document",
+    company: "Company *", choose: "Select", docType: "Document type *", newExpiry: "New expiry date", note: "Note", file: "File (PDF or image, up to 10 MB) *",
+  },
+  req: {
+    title: "Request a Service", intro: "Request any new service and attach the documents you have. Our team will review the request and start working on it, and the transaction will appear under “Transactions”.",
+    send: "Submit request", company: "Company", noCompany: "— Not specified —", service: "Requested service *", other: "Other (describe below)", general: "General services", otherPh: "The service, if not in the list", otherAria: "Other service",
+    details: "Request details *", detailsPh: "What exactly do you need? Is there a date that matters to you?", contact: "Requester name *", phone: "Mobile number", files: (n: number) => `Documents (up to ${n} files)`,
+    filesHint: "PDF or images, 10 MB in total.", prev: "Your previous requests", follow: "Track the transaction →",
+    status: { NEW: "New — under review", CONVERTED: "Accepted — work started", REJECTED: "Declined" },
+  },
+  msg: {
+    title: "Contact Us", intro: (who: string | null) => (who ? `Send your inquiry or request and your account manager ${who} will reply here.` : "Send your inquiry or request and our team will reply here."),
+    urgent: "For urgent matters:", list: "Messages", you: "You", team: "Our team", new: "New message", send: "Send", sender: "Sender name *", body: "Message *", noPasswords: "Do not send passwords or login details in messages.",
+  },
+  docs: DOCS_EN,
+  licTitle: (key: string, title: string) => LICENSES_EN[key] ?? title,
+  invKind: { INVOICE: "Tax Invoice", CREDIT_NOTE: "Credit Note", DEBIT_NOTE: "Debit Note" },
+};
+
+export function portalDict(lang: Lang) {
+  return { lang, t: lang === "en" ? en : ar, f: fmt(lang) };
+}
+export async function portalT() {
+  return portalDict(await portalLang());
+}
+
+// رسائل الإجراءات (النجاح والخطأ) بالإنجليزية عند اختيارها في البوابة
+const MSG_EN: Record<string, string> = {
+  "الرابط غير صالح أو أُوقف. يسعدنا تواصلكم معنا مباشرة.": en.badLink,
+  "الرابط غير صالح أو أُوقف": "This link is invalid or has been deactivated.",
+  "تاريخ الانتهاء غير صحيح": "Invalid expiry date",
+  "تعذّر الاستلام حالياً — يرجى التواصل معنا مباشرة": "We could not receive this right now — please contact us directly",
+  "تم بلوغ الحد اليومي لرفع الوثائق. يرجى المحاولة غداً أو التواصل معنا.": "Daily document upload limit reached. Please try again tomorrow or contact us.",
+  "تم بلوغ الحد اليومي للرسائل. يرجى التواصل معنا هاتفياً.": "Daily message limit reached. Please contact us by phone.",
+  "حجم الملف يتجاوز 10 ميجابايت": "The file exceeds 10 MB",
+  "يرجى اختيار الملف": "Please choose a file",
+  "يرجى اختيار المنشأة": "Please select the company",
+  "يرجى كتابة اسم المرسل": "Please enter the sender name",
+  "يرجى كتابة الرسالة": "Please write your message",
+  "يُقبل ملف PDF أو صورة (JPG / PNG / WEBP) فقط": "Only PDF or image files (JPG / PNG / WEBP) are accepted",
+  "تم إرسال رسالتكم، وسيرد عليكم فريقنا هنا في أقرب وقت.": "Your message has been sent. Our team will reply here shortly.",
+  "تم استلام الوثيقة، وسيراجعها فريقنا ويحدّث بيانات منشأتكم. شكراً لكم.": "Document received. Our team will review it and update your company records. Thank you.",
+  "الطلب غير موجود أو الرابط غير صالح": "Request not found or the link is invalid",
+  "المعاملة منتهية ولا تقبل مستندات جديدة. يسعدنا تواصلكم معنا مباشرة.": "This transaction is closed and no longer accepts documents. Please contact us directly.",
+  "تم البت في هذا الطلب مسبقاً": "A decision has already been made on this request",
+  "تم بلوغ الحد اليومي لرفع المستندات. يرجى المحاولة غداً أو التواصل معنا.": "Daily document upload limit reached. Please try again tomorrow or contact us.",
+  "يرجى تأكيد الإقرار بالموافقة": "Please confirm the approval declaration",
+  "يرجى توضيح سبب عدم الموافقة ليتواصل معكم فريقنا": "Please explain why you do not approve so our team can follow up",
+  "يرجى كتابة الاسم الكامل لمن يتخذ القرار": "Please enter the full name of the decision maker",
+  "تم استلام المستند، شكراً لكم. سيراجعه فريقنا ويواصل العمل على معاملتكم.": "Document received, thank you. Our team will review it and continue working on your transaction.",
+  "شكراً لكم، تم تسجيل موافقتكم وسيواصل فريقنا العمل.": "Thank you — your approval has been recorded and our team will continue.",
+  "تم تسجيل ردكم، وسيتواصل معكم فريقنا قريباً.": "Your response has been recorded; our team will contact you soon.",
+  "إجمالي حجم المرفقات يتجاوز 10 ميجابايت": "Total attachment size exceeds 10 MB",
+  "المنشأة المختارة غير صحيحة": "Invalid company selected",
+  "تعذّر استلام الطلب حالياً. يرجى التواصل معنا مباشرة.": "We could not receive the request right now. Please contact us directly.",
+  "تم بلوغ الحد اليومي للطلبات. يرجى المحاولة غداً أو التواصل معنا.": "Daily request limit reached. Please try again tomorrow or contact us.",
+  "يرجى اختيار الخدمة المطلوبة أو كتابة وصفها": "Please select the service or describe it",
+  "يرجى توضيح تفاصيل الطلب (10 أحرف على الأقل)": "Please describe the request (at least 10 characters)",
+  "يرجى كتابة اسم مقدّم الطلب": "Please enter the requester name",
+  "الفاتورة غير صحيحة": "Invalid invoice",
+  "المبلغ غير منطقي — يرجى التحقق": "The amount looks incorrect — please check",
+  "تاريخ التحويل أقدم من 6 أشهر — يرجى التواصل معنا مباشرة": "The transfer date is older than 6 months — please contact us directly",
+  "تاريخ التحويل لا يكون في المستقبل": "The transfer date cannot be in the future",
+  "تم بلوغ الحد اليومي لإرسال الإثباتات. يرجى المحاولة غداً أو التواصل معنا.": "Daily limit for transfer proofs reached. Please try again tomorrow or contact us.",
+  "يرجى إرفاق صورة الحوالة أو إيصال التحويل": "Please attach the transfer receipt",
+  "يرجى تحديد تاريخ التحويل": "Please specify the transfer date",
+  "يرجى كتابة المبلغ المحوَّل بالأرقام (مثال: 1500)": "Please enter the transferred amount in numbers (e.g. 1500)",
+  "تم استلام إثبات التحويل، وسيظهر في حسابكم بعد مراجعته من فريق الحسابات. شكراً لكم.": "Transfer proof received. It will appear in your account after review by our accounts team. Thank you.",
+};
+const MSG_EN_RE: [RegExp, (m: RegExpMatchArray) => string][] = [
+  [/^الحد الأقصى (\d+) مرفقات/, (m) => `Maximum ${m[1]} attachments`],
+  [/^الملف «(.+)» غير مدعوم/, (m) => `The file “${m[1]}” is not accepted (PDF or images only)`],
+  [/^تم استلام طلبكم برقم (\S+)/, (m) => `Your request ${m[1]} has been received. Our team will review it and contact you.`],
+];
+function toEn(s: string) {
+  if (MSG_EN[s]) return MSG_EN[s];
+  for (const [re, fn] of MSG_EN_RE) { const m = s.match(re); if (m) return fn(m); }
+  return s;
+}
+
+/** ترجمة نتيجة إجراء من البوابة عند اختيار الإنجليزية (الكوكي لا تصل إلا من صفحات /portal) */
+export async function localizeResult<T extends { error?: string; success?: string } | undefined | void>(r: T): Promise<T> {
+  if (!r || (await portalLang()) !== "en") return r;
+  const o = r as { error?: string; success?: string };
+  return { ...o, ...(o.error && { error: toEn(o.error) }), ...(o.success && { success: toEn(o.success) }) } as T;
+}
