@@ -10,7 +10,9 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "test": "node -r ./tests/setup/server-only.cjs --import tsx --test tests/unit/*.test.ts",
+    "test:security": "node --env-file=.env --test tests/security/*.test.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
