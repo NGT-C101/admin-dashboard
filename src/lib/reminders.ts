@@ -660,6 +660,13 @@ export async function runDailyReminders(opts: { force?: boolean; now?: Date } = 
     } catch (e) {
       console.error("auto renewal quotes failed", e);
     }
+    // برنامج الإحالة: مكافآت مستحقة بعد بلوغ مدفوعات العميل المُحال الحد الأدنى
+    try {
+      const n = await (await import("./referrals-run")).runReferralRewards();
+      if (n) console.log(`🎁 مكافآت إحالة مستحقة: ${n}`);
+    } catch (e) {
+      console.error("referral rewards failed", e);
+    }
     // الإسناد بين الإدارات: المتأخر عن موعده والمعلّق في الوارد دون استلام
     try {
       const n = await (await import("./handoffs")).handoffAlerts(today, once);

@@ -9,6 +9,7 @@ import { monthElapsed, targetState } from "../../src/lib/unit-targets";
 import { newCalendarToken, toIcs, validCalendarToken } from "../../src/lib/staff-calendar";
 import { directKey } from "../../src/lib/chat";
 import { validPortalToken, newPortalToken } from "../../src/lib/portal";
+import { DEFAULT_REFERRAL_POLICY, parseReferralPolicy, rewardFor } from "../../src/lib/referrals";
 
 const D = (s: string) => new Date(`${s}T00:00:00Z`);
 
@@ -223,5 +224,25 @@ describe("portal signatures", () => {
     const c = { number: 1, title: "عقد", value: 1000, startDate: new Date("2026-01-01"), endDate: null, terms: null, content: { clauses: [{ title: "أ", body: "ب" }] }, vars: null };
     assert.notEqual(contractHash(c), contractHash({ ...c, content: { clauses: [{ title: "أ", body: "ج" }] } }));
     assert.equal(shortHash(contractHash(c)).length, 12);
+  });
+});
+
+describe("برنامج الإحالة", () => {
+  test("السياسة: القيم الافتراضية والتقييد", () => {
+    assert.deepEqual(parseReferralPolicy(null), DEFAULT_REFERRAL_POLICY);
+    assert.deepEqual(parseReferralPolicy("not json"), DEFAULT_REFERRAL_POLICY);
+    const p = parseReferralPolicy(JSON.stringify({ kind: "PERCENT", value: 90, minPaid: -5, enabled: false }));
+    assert.equal(p.value, 50);
+    assert.equal(p.minPaid, 0);
+    assert.equal(p.enabled, false);
+  });
+  test("المكافأة: ثابتة، نسبة بسقف، ولا تُستحق دون الحد", () => {
+    const fixed = { ...DEFAULT_REFERRAL_POLICY, kind: "FIXED" as const, value: 500, minPaid: 1000 };
+    assert.equal(rewardFor(fixed, 999), null);
+    assert.equal(rewardFor(fixed, 1000)?.amount, 500);
+    assert.equal(rewardFor({ ...fixed, enabled: false }, 5000), null);
+    const pct = { ...fixed, kind: "PERCENT" as const, value: 10, maxReward: 300 };
+    assert.equal(rewardFor(pct, 2000)?.amount, 200);
+    assert.equal(rewardFor(pct, 9000)?.amount, 300);
   });
 });

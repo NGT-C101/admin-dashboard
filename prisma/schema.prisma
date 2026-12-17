@@ -40,166 +40,168 @@ model User {
   createdAt    DateTime             @default(now())
   updatedAt    DateTime             @updatedAt
 
-  assignedTransactions Transaction[]          @relation("Assignee")
-  createdTransactions  Transaction[]          @relation("Creator")
-  transactionEvents    TransactionEvent[]
-  uploadedDocuments    Document[]
-  permissions          Permission[]
-  employee             Employee?
-  mustChangePassword   Boolean                @default(false) // لازم يغيّر كلمة المرور أول دخول
-  managedClients       Client[]               @relation("ClientManager")
-  submittedRequests    LeaveRequest[]         @relation("RequestCreator")
-  decidedRequests      LeaveRequest[]         @relation("RequestDecider")
-  editedAttendance     Attendance[]
-  payrollRunsCreated   PayrollRun[]           @relation("RunCreator")
-  payrollRunsApproved  PayrollRun[]           @relation("RunApprover")
-  reviewsGiven         PerformanceReview[]
-  createdContracts     Contract[]
-  interactions         Interaction[]          @relation("InteractionCreator")
-  followUps            Interaction[]          @relation("FollowUpAssignee")
-  createdQuotes        Quote[]
-  invoicesCreated      Invoice[]              @relation("InvoiceCreator")
-  invoicesIssued       Invoice[]              @relation("InvoiceIssuer")
-  collectionNotes      CollectionNote[]       @relation("CollectionNoteAuthor")
-  bankLinesImported    BankLine[]             @relation("BankLineImporter")
-  bankLinesMatched     BankLine[]             @relation("BankLineMatcher")
-  recurringExpenses    RecurringExpense[]     @relation("RecurringExpenseCreator")
-  journalEntries       JournalEntry[]         @relation("JournalCreator")
-  proofsReviewed       PaymentProof[]         @relation("ProofReviewer")
-  zatcaDevicesCreated  ZatcaDevice[]          @relation("ZatcaDeviceCreator")
-  invoicePayments      InvoicePayment[]
-  deliveries           Delivery[]             @relation("DeliveredBy")
+  assignedTransactions   Transaction[]          @relation("Assignee")
+  createdTransactions    Transaction[]          @relation("Creator")
+  transactionEvents      TransactionEvent[]
+  uploadedDocuments      Document[]
+  permissions            Permission[]
+  employee               Employee?
+  mustChangePassword     Boolean                @default(false) // لازم يغيّر كلمة المرور أول دخول
+  managedClients         Client[]               @relation("ClientManager")
+  submittedRequests      LeaveRequest[]         @relation("RequestCreator")
+  decidedRequests        LeaveRequest[]         @relation("RequestDecider")
+  editedAttendance       Attendance[]
+  payrollRunsCreated     PayrollRun[]           @relation("RunCreator")
+  payrollRunsApproved    PayrollRun[]           @relation("RunApprover")
+  reviewsGiven           PerformanceReview[]
+  createdContracts       Contract[]
+  interactions           Interaction[]          @relation("InteractionCreator")
+  followUps              Interaction[]          @relation("FollowUpAssignee")
+  createdQuotes          Quote[]
+  invoicesCreated        Invoice[]              @relation("InvoiceCreator")
+  invoicesIssued         Invoice[]              @relation("InvoiceIssuer")
+  collectionNotes        CollectionNote[]       @relation("CollectionNoteAuthor")
+  bankLinesImported      BankLine[]             @relation("BankLineImporter")
+  bankLinesMatched       BankLine[]             @relation("BankLineMatcher")
+  recurringExpenses      RecurringExpense[]     @relation("RecurringExpenseCreator")
+  journalEntries         JournalEntry[]         @relation("JournalCreator")
+  proofsReviewed         PaymentProof[]         @relation("ProofReviewer")
+  zatcaDevicesCreated    ZatcaDevice[]          @relation("ZatcaDeviceCreator")
+  invoicePayments        InvoicePayment[]
+  deliveries             Delivery[]             @relation("DeliveredBy")
   // التوزيع التلقائي للمعاملات
-  autoAssign           Boolean                @default(false) // مدرج في التوزيع التلقائي
-  assignableServices   ServiceType[]          @relation("AssignableServices") // فارغة = كل الخدمات
-  acceptances          TxAcceptance[]
-  eventTargets         TransactionEvent[]     @relation("EventTarget")
-  extensionRequests    ExtensionRequest[]     @relation("ExtensionRequester")
-  extensionDecisions   ExtensionRequest[]     @relation("ExtensionDecider")
-  lettersCreated       Letter[]               @relation("LetterCreator")
-  lettersReviewed      Letter[]               @relation("LetterReviewer")
-  lettersApproved      Letter[]               @relation("LetterApprover")
-  lettersAssigned      Letter[]               @relation("LetterAssignee")
-  letterEvents         LetterEvent[]
-  assetsCreated        Asset[]                @relation("AssetCreator")
-  custodiesAssigned    Custody[]              @relation("CustodyAssigner")
-  custodiesReceived    Custody[]              @relation("CustodyReceiver")
-  purchaseRequests     PurchaseRequest[]      @relation("PurchaseRequester")
-  purchaseManagerOks   PurchaseRequest[]      @relation("PurchaseManager")
-  purchaseApprovals    PurchaseRequest[]      @relation("PurchaseApprover")
-  purchaseReceipts     PurchaseRequest[]      @relation("PurchaseReceiver")
-  purchaseEvents       PurchaseEvent[]
-  notifications        Notification[]         @relation("NotificationRecipient")
-  pushSubs             PushSubscription[]
-  pushMuted            NotificationKind[]     @default([]) // أنواع لا تصل إشعاراتها إلى الجوال
-  pushQuiet            Boolean                @default(true) // لا إشعارات للجوال من 10 مساءً إلى 7 صباحاً (عدا أمان الحساب)
-  notificationsSent    Notification[]         @relation("NotificationActor")
-  txParticipations     TxParticipant[]        @relation("TxParticipant")
-  txSharesAdded        TxParticipant[]        @relation("TxShareAdder")
-  txRatingsReceived    TxRating[]             @relation("TxRated")
-  txRatingsGiven       TxRating[]             @relation("TxRater")
-  txExternalsCreated   TxExternal[]           @relation("TxExternalCreator")
-  txExternalsClosed    TxExternal[]           @relation("TxExternalCloser")
-  attCorrections       AttendanceCorrection[] @relation("AttCorrectionCreator")
-  attCorrectionsDone   AttendanceCorrection[] @relation("AttCorrectionDecider")
-  attMissions          AttendanceMission[]    @relation("AttMissionCreator")
-  attMissionsDone      AttendanceMission[]    @relation("AttMissionDecider")
-  overtimeRequests     OvertimeRequest[]      @relation("OvertimeCreator")
-  overtimeDecisions    OvertimeRequest[]      @relation("OvertimeDecider")
-  attendanceImports    AttendanceImport[]
-  hrRequestsCreated    HrRequest[]            @relation("HrRequestCreator")
-  hrRequestsHandled    HrRequest[]            @relation("HrRequestHandler")
-  employeeTasksDone    EmployeeTask[]
+  autoAssign             Boolean                @default(false) // مدرج في التوزيع التلقائي
+  assignableServices     ServiceType[]          @relation("AssignableServices") // فارغة = كل الخدمات
+  acceptances            TxAcceptance[]
+  eventTargets           TransactionEvent[]     @relation("EventTarget")
+  extensionRequests      ExtensionRequest[]     @relation("ExtensionRequester")
+  extensionDecisions     ExtensionRequest[]     @relation("ExtensionDecider")
+  lettersCreated         Letter[]               @relation("LetterCreator")
+  lettersReviewed        Letter[]               @relation("LetterReviewer")
+  lettersApproved        Letter[]               @relation("LetterApprover")
+  lettersAssigned        Letter[]               @relation("LetterAssignee")
+  letterEvents           LetterEvent[]
+  assetsCreated          Asset[]                @relation("AssetCreator")
+  custodiesAssigned      Custody[]              @relation("CustodyAssigner")
+  custodiesReceived      Custody[]              @relation("CustodyReceiver")
+  purchaseRequests       PurchaseRequest[]      @relation("PurchaseRequester")
+  purchaseManagerOks     PurchaseRequest[]      @relation("PurchaseManager")
+  purchaseApprovals      PurchaseRequest[]      @relation("PurchaseApprover")
+  purchaseReceipts       PurchaseRequest[]      @relation("PurchaseReceiver")
+  purchaseEvents         PurchaseEvent[]
+  notifications          Notification[]         @relation("NotificationRecipient")
+  pushSubs               PushSubscription[]
+  pushMuted              NotificationKind[]     @default([]) // أنواع لا تصل إشعاراتها إلى الجوال
+  pushQuiet              Boolean                @default(true) // لا إشعارات للجوال من 10 مساءً إلى 7 صباحاً (عدا أمان الحساب)
+  notificationsSent      Notification[]         @relation("NotificationActor")
+  txParticipations       TxParticipant[]        @relation("TxParticipant")
+  txSharesAdded          TxParticipant[]        @relation("TxShareAdder")
+  txRatingsReceived      TxRating[]             @relation("TxRated")
+  txRatingsGiven         TxRating[]             @relation("TxRater")
+  txExternalsCreated     TxExternal[]           @relation("TxExternalCreator")
+  txExternalsClosed      TxExternal[]           @relation("TxExternalCloser")
+  attCorrections         AttendanceCorrection[] @relation("AttCorrectionCreator")
+  attCorrectionsDone     AttendanceCorrection[] @relation("AttCorrectionDecider")
+  attMissions            AttendanceMission[]    @relation("AttMissionCreator")
+  attMissionsDone        AttendanceMission[]    @relation("AttMissionDecider")
+  overtimeRequests       OvertimeRequest[]      @relation("OvertimeCreator")
+  overtimeDecisions      OvertimeRequest[]      @relation("OvertimeDecider")
+  attendanceImports      AttendanceImport[]
+  hrRequestsCreated      HrRequest[]            @relation("HrRequestCreator")
+  hrRequestsHandled      HrRequest[]            @relation("HrRequestHandler")
+  employeeTasksDone      EmployeeTask[]
   // حماية الدخول
-  failedLogins         Int                    @default(0) // محاولات خاطئة متتالية
-  lockedUntil          DateTime? // مقفل مؤقتاً حتى
-  lastLoginAt          DateTime?
-  sessionVersion       Int                    @default(0) // يزيد عند تغيير كلمة المرور → تنتهي الجلسات الأخرى
+  failedLogins           Int                    @default(0) // محاولات خاطئة متتالية
+  lockedUntil            DateTime? // مقفل مؤقتاً حتى
+  lastLoginAt            DateTime?
+  sessionVersion         Int                    @default(0) // يزيد عند تغيير كلمة المرور → تنتهي الجلسات الأخرى
   // التحقق بخطوتين (تطبيق مصادقة): السر مشفّر بمفتاح الخادم، ويُعدّ مفعّلاً بعد تأكيد أول رمز
-  totpSecret           String?
-  totpEnabledAt        DateTime?
-  calendarToken        String?                @unique // رابط تقويم الموظف (iCal) للاشتراك من تقويم الجوال
-  totpLastStep         Int? // آخر خطوة زمنية استُخدمت (منع إعادة استخدام الرمز نفسه)
-  recoveryCodes        String[]               @default([]) // بصمات الرموز الاحتياطية غير المستخدمة
-  sessions             UserSession[]
-  clientMessages       ClientMessage[]        @relation("ClientMessageUser")
-  clientBookings       ClientBooking[]        @relation("BookingHandler")
-  chatRoomsCreated     ChatRoom[]             @relation("ChatRoomCreator")
-  chatMemberships      ChatMember[]
-  chatMessages         ChatMessage[]
-  savedReports         SavedReport[]
-  unitTargets          UnitTarget[]
-  auditLogs            AuditLog[]
-  advancesRequested    SalaryAdvance[]        @relation("AdvanceRequester")
-  advancesManaged      SalaryAdvance[]        @relation("AdvanceManager")
-  advancesApproved     SalaryAdvance[]        @relation("AdvanceApprover")
-  advanceRepayments    AdvanceRepayment[]     @relation("AdvanceRepaymentCreator")
-  announcements        Announcement[]
-  announcementReads    AnnouncementRead[]
-  violationsReported   Violation[]            @relation("ViolationReporter")
-  violationsDecided    Violation[]            @relation("ViolationDecider")
-  goalPlansSet         GoalPlan[]             @relation("GoalPlanSetter")
-  signatureKey         String? // صورة التوقيع المرسوم (PNG في uploads)
-  signatureUpdatedAt   DateTime?
-  signatures           Signature[]
-  trainingCourses      TrainingCourse[]       @relation("TrainingCreator")
-  certificatesAdded    EmployeeCertificate[]  @relation("CertificateAdder")
-  surveysRated         Survey[]               @relation("SurveyEmployee")
-  surveysCreated       Survey[]               @relation("SurveyCreator")
-  surveysRecorded      Survey[]               @relation("SurveyRecorder")
-  surveysResolved      Survey[]               @relation("SurveyResolver")
-  prOrgsOwned          PrOrg[]                @relation("PrOrgOwner")
-  prOrgsCreated        PrOrg[]                @relation("PrOrgCreator")
-  prAgreementsCreated  PrAgreement[]          @relation("PrAgreementCreator")
-  prActivities         PrActivity[]           @relation("PrActivityUser")
-  prEventsOwned        PrEvent[]              @relation("PrEventOwner")
-  prEventsCreated      PrEvent[]              @relation("PrEventCreator")
-  prEventMemberships   PrEventMember[]        @relation("PrEventMember")
-  prEventTasks         PrEventTask[]          @relation("PrEventTaskAssignee")
-  prCampaignsOwned     PrCampaign[]           @relation("PrCampaignOwner")
-  prCampaignsCreated   PrCampaign[]           @relation("PrCampaignCreator")
-  prContentAssigned    PrContent[]            @relation("PrContentAssignee")
-  prContentReviewed    PrContent[]            @relation("PrContentReviewer")
-  prContentCreated     PrContent[]            @relation("PrContentCreator")
-  prMentionsCreated    PrMention[]            @relation("PrMentionCreator")
-  prFilesUploaded      PrFile[]               @relation("PrFileUploader")
-  workersCreated       CompanyWorker[]        @relation("WorkerCreator")
-  complianceEdited     CompanyCompliance[]    @relation("ComplianceEditor")
-  dealsOwned           Deal[]                 @relation("DealOwner")
-  dealsCreated         Deal[]                 @relation("DealCreator")
-  dealStageLogs        DealStageLog[]         @relation("DealStageBy")
-  oppDismissals        OpportunityDismissal[] @relation("OpportunityDismisser")
-  messageTemplates     MessageTemplate[]      @relation("MessageTemplateCreator")
-  complaintsAssigned   ClientComplaint[]      @relation("ComplaintAssignee")
-  complaintsCreated    ClientComplaint[]      @relation("ComplaintCreator")
-  meetingActions       MeetingAction[]        @relation("MeetingActionAssignee")
-  txStepsDone          TxStep[]               @relation("TxStepDoneBy")
-  txGovNotes           TxGovNote[]            @relation("TxGovNoteCreator")
-  txPayments           TxPayment[]            @relation("TxPaymentCreator")
-  txRecurringAssigned  TxRecurring[]          @relation("TxRecurringAssignee")
-  txRecurringCreated   TxRecurring[]          @relation("TxRecurringCreator")
-  txReviewsRequested   TxReview[]             @relation("TxReviewRequester")
-  txReviewsDecided     TxReview[]             @relation("TxReviewer")
-  txChanges            TxChange[]             @relation("TxChangeUser")
-  txTemplatesCreated   TxTemplate[]           @relation("TxTemplateCreator")
-  txTemplatesAssigned  TxTemplate[]           @relation("TxTemplateAssignee")
-  txSavedFilters       TxSavedFilter[]
-  txApprovals          TxApproval[]
-  txTimeLogs           TxTimeLog[]
-  txBackup             User?                  @relation("TxBackup", fields: [txBackupId], references: [id], onDelete: SetNull)
-  txBackupId           String? // البديل في المعاملات أثناء الإجازة
-  txBackupFor          User[]                 @relation("TxBackup")
-  txHandoversFrom      TxHandover[]           @relation("TxHandoverFrom")
-  txHandoversTo        TxHandover[]           @relation("TxHandoverTo")
-  txRulesCreated       TxRule[]               @relation("TxRuleCreator")
-  fawziLogs            TxAiLog[]              @relation("TxAiLogUser")
-  expenses             Expense[]
-  incentivesApproved   IncentiveAward[]       @relation("IncentiveApprover")
-  credentialsAdded     ClientCredential[]     @relation("CredentialCreator")
-  credentialReveals    CredentialReveal[]
-  handoffsAssigned     TxHandoff[]            @relation("HandoffAssignee")
-  handoffsCreated      TxHandoff[]            @relation("HandoffCreator")
-  handoffsClosed       TxHandoff[]            @relation("HandoffCloser")
+  totpSecret             String?
+  totpEnabledAt          DateTime?
+  calendarToken          String?                @unique // رابط تقويم الموظف (iCal) للاشتراك من تقويم الجوال
+  totpLastStep           Int? // آخر خطوة زمنية استُخدمت (منع إعادة استخدام الرمز نفسه)
+  recoveryCodes          String[]               @default([]) // بصمات الرموز الاحتياطية غير المستخدمة
+  sessions               UserSession[]
+  clientMessages         ClientMessage[]        @relation("ClientMessageUser")
+  clientBookings         ClientBooking[]        @relation("BookingHandler")
+  chatRoomsCreated       ChatRoom[]             @relation("ChatRoomCreator")
+  chatMemberships        ChatMember[]
+  chatMessages           ChatMessage[]
+  savedReports           SavedReport[]
+  unitTargets            UnitTarget[]
+  auditLogs              AuditLog[]
+  advancesRequested      SalaryAdvance[]        @relation("AdvanceRequester")
+  advancesManaged        SalaryAdvance[]        @relation("AdvanceManager")
+  advancesApproved       SalaryAdvance[]        @relation("AdvanceApprover")
+  advanceRepayments      AdvanceRepayment[]     @relation("AdvanceRepaymentCreator")
+  announcements          Announcement[]
+  announcementReads      AnnouncementRead[]
+  violationsReported     Violation[]            @relation("ViolationReporter")
+  violationsDecided      Violation[]            @relation("ViolationDecider")
+  goalPlansSet           GoalPlan[]             @relation("GoalPlanSetter")
+  signatureKey           String? // صورة التوقيع المرسوم (PNG في uploads)
+  signatureUpdatedAt     DateTime?
+  signatures             Signature[]
+  trainingCourses        TrainingCourse[]       @relation("TrainingCreator")
+  certificatesAdded      EmployeeCertificate[]  @relation("CertificateAdder")
+  surveysRated           Survey[]               @relation("SurveyEmployee")
+  surveysCreated         Survey[]               @relation("SurveyCreator")
+  surveysRecorded        Survey[]               @relation("SurveyRecorder")
+  surveysResolved        Survey[]               @relation("SurveyResolver")
+  prOrgsOwned            PrOrg[]                @relation("PrOrgOwner")
+  prOrgsCreated          PrOrg[]                @relation("PrOrgCreator")
+  prAgreementsCreated    PrAgreement[]          @relation("PrAgreementCreator")
+  prActivities           PrActivity[]           @relation("PrActivityUser")
+  prEventsOwned          PrEvent[]              @relation("PrEventOwner")
+  prEventsCreated        PrEvent[]              @relation("PrEventCreator")
+  prEventMemberships     PrEventMember[]        @relation("PrEventMember")
+  prEventTasks           PrEventTask[]          @relation("PrEventTaskAssignee")
+  prCampaignsOwned       PrCampaign[]           @relation("PrCampaignOwner")
+  prCampaignsCreated     PrCampaign[]           @relation("PrCampaignCreator")
+  prContentAssigned      PrContent[]            @relation("PrContentAssignee")
+  prContentReviewed      PrContent[]            @relation("PrContentReviewer")
+  prContentCreated       PrContent[]            @relation("PrContentCreator")
+  prMentionsCreated      PrMention[]            @relation("PrMentionCreator")
+  prFilesUploaded        PrFile[]               @relation("PrFileUploader")
+  workersCreated         CompanyWorker[]        @relation("WorkerCreator")
+  complianceEdited       CompanyCompliance[]    @relation("ComplianceEditor")
+  dealsOwned             Deal[]                 @relation("DealOwner")
+  dealsCreated           Deal[]                 @relation("DealCreator")
+  dealStageLogs          DealStageLog[]         @relation("DealStageBy")
+  oppDismissals          OpportunityDismissal[] @relation("OpportunityDismisser")
+  messageTemplates       MessageTemplate[]      @relation("MessageTemplateCreator")
+  complaintsAssigned     ClientComplaint[]      @relation("ComplaintAssignee")
+  complaintsCreated      ClientComplaint[]      @relation("ComplaintCreator")
+  meetingActions         MeetingAction[]        @relation("MeetingActionAssignee")
+  txStepsDone            TxStep[]               @relation("TxStepDoneBy")
+  txGovNotes             TxGovNote[]            @relation("TxGovNoteCreator")
+  txPayments             TxPayment[]            @relation("TxPaymentCreator")
+  txRecurringAssigned    TxRecurring[]          @relation("TxRecurringAssignee")
+  txRecurringCreated     TxRecurring[]          @relation("TxRecurringCreator")
+  txReviewsRequested     TxReview[]             @relation("TxReviewRequester")
+  txReviewsDecided       TxReview[]             @relation("TxReviewer")
+  txChanges              TxChange[]             @relation("TxChangeUser")
+  txTemplatesCreated     TxTemplate[]           @relation("TxTemplateCreator")
+  txTemplatesAssigned    TxTemplate[]           @relation("TxTemplateAssignee")
+  txSavedFilters         TxSavedFilter[]
+  txApprovals            TxApproval[]
+  txTimeLogs             TxTimeLog[]
+  txBackup               User?                  @relation("TxBackup", fields: [txBackupId], references: [id], onDelete: SetNull)
+  txBackupId             String? // البديل في المعاملات أثناء الإجازة
+  txBackupFor            User[]                 @relation("TxBackup")
+  txHandoversFrom        TxHandover[]           @relation("TxHandoverFrom")
+  txHandoversTo          TxHandover[]           @relation("TxHandoverTo")
+  txRulesCreated         TxRule[]               @relation("TxRuleCreator")
+  fawziLogs              TxAiLog[]              @relation("TxAiLogUser")
+  expenses               Expense[]
+  incentivesApproved     IncentiveAward[]       @relation("IncentiveApprover")
+  credentialsAdded       ClientCredential[]     @relation("CredentialCreator")
+  credentialReveals      CredentialReveal[]
+  handoffsAssigned       TxHandoff[]            @relation("HandoffAssignee")
+  handoffsCreated        TxHandoff[]            @relation("HandoffCreator")
+  handoffsClosed         TxHandoff[]            @relation("HandoffCloser")
+  referralLeadsHandled   ReferralLead[]         @relation("ReferralLeadHandler")
+  referralRewardsDecided ReferralReward[]       @relation("ReferralRewardDecider")
 }
 
 // ======================= العملاء والشركات =======================
@@ -259,6 +261,10 @@ model Client {
   referredById     String? // العميل الذي أحال هذا العميل
   referrals        Client[]                 @relation("ClientReferral")
   portalSignatures PortalSignature[]
+  referralLeads    ReferralLead[]           @relation("LeadReferrer")
+  referralLeadOf   ReferralLead[]           @relation("LeadConverted")
+  referralRewards  ReferralReward[]         @relation("RewardReferrer")
+  referralRewardOf ReferralReward?          @relation("RewardReferred")
   prices           ClientPrice[]
   complaints       ClientComplaint[]
   lostReason       String? // سبب توقف العميل أو خسارته
@@ -4089,4 +4095,62 @@ model ServiceGuideChange {
   createdAt     DateTime    @default(now())
 
   @@index([serviceTypeId, createdAt])
+}
+
+// ======================= برنامج الإحالة =======================
+enum ReferralLeadStatus {
+  NEW // جديد
+  CONTACTED // تم التواصل
+  CONVERTED // أصبح عميلاً محتملاً
+  DECLINED // لم يتم
+}
+
+// ترشيح من عميل حالي (من بوابته أو يسجّله الموظف)
+model ReferralLead {
+  id                String             @id @default(cuid())
+  referrer          Client             @relation("LeadReferrer", fields: [referrerId], references: [id], onDelete: Cascade)
+  referrerId        String
+  name              String
+  phone             String?
+  company           String?
+  note              String?
+  status            ReferralLeadStatus @default(NEW)
+  convertedClient   Client?            @relation("LeadConverted", fields: [convertedClientId], references: [id], onDelete: SetNull)
+  convertedClientId String?
+  byClient          Boolean            @default(true)
+  handledBy         User?              @relation("ReferralLeadHandler", fields: [handledById], references: [id], onDelete: SetNull)
+  handledById       String?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  @@index([referrerId])
+  @@index([status])
+}
+
+enum ReferralRewardStatus {
+  PENDING // مستحقة بانتظار الاعتماد
+  APPROVED // معتمدة بانتظار الصرف
+  PAID // صُرفت (خصم أو رصيد أو تحويل)
+  CANCELLED // ملغاة
+}
+
+// مكافأة إحالة: تُستحق مرة واحدة لكل عميل مُحال عند بلوغ مدفوعاته الحد الأدنى
+model ReferralReward {
+  id          String               @id @default(cuid())
+  referrer    Client               @relation("RewardReferrer", fields: [referrerId], references: [id], onDelete: Cascade)
+  referrerId  String
+  referred    Client               @relation("RewardReferred", fields: [referredId], references: [id], onDelete: Cascade)
+  referredId  String               @unique
+  amount      Decimal              @db.Decimal(12, 2)
+  basis       String // كيف احتُسبت (مبلغ ثابت / نسبة من المدفوع)
+  status      ReferralRewardStatus @default(PENDING)
+  note        String?
+  decidedBy   User?                @relation("ReferralRewardDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+  decidedById String?
+  decidedAt   DateTime?
+  paidAt      DateTime?
+  createdAt   DateTime             @default(now())
+
+  @@index([referrerId])
+  @@index([status])
 }

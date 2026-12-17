@@ -27,7 +27,7 @@ const SUB_ICONS: Record<string, LucideIcon> = {
   "clients/directory": Contact, "clients/companies": Building2, "clients/pipeline": Funnel,
   "clients/opportunities": Lightbulb, "clients/renewals": RefreshCw, "clients/compliance": ShieldCheck,
   "clients/workers": HardHat, "clients/contracts": FileSignature, "clients/communications": MessagesSquare,
-  "clients/calendar": CalendarClock, "clients/bookings": CalendarCheck2, "clients/messages": Mail, "clients/complaints": MessageSquareWarning,
+  "clients/calendar": CalendarClock, "clients/bookings": CalendarCheck2, "clients/messages": Mail, "clients/complaints": MessageSquareWarning, "clients/referrals": Gift,
   "clients/alerts": BellRing, "clients/analytics": ChartPie, "clients/data-quality": DatabaseZap,
   // المعاملات
   "requests/today": Sun, "requests/tower": RadioTower, "requests/risk": ShieldAlert,
