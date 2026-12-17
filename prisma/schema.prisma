@@ -112,6 +112,12 @@ model User {
   attendanceImports      AttendanceImport[]
   hrRequestsCreated      HrRequest[]            @relation("HrRequestCreator")
   hrRequestsHandled      HrRequest[]            @relation("HrRequestHandler")
+  jobsCreated            JobOpening[]           @relation("JobCreator")
+  jobsManaged            JobOpening[]           @relation("JobHiringManager")
+  candidatesReferred     Candidate[]            @relation("CandidateReferrer")
+  interviewsGiven        Interview[]            @relation("Interviewer")
+  interviewsScheduled    Interview[]            @relation("InterviewScheduler")
+  candidateNotes         CandidateNote[]
   employeeTasksDone      EmployeeTask[]
   // حماية الدخول
   failedLogins           Int                    @default(0) // محاولات خاطئة متتالية
@@ -680,6 +686,8 @@ model Document {
   paymentProofId String? // صورة الحوالة المرفوعة من العميل
   handoff        TxHandoff?        @relation(fields: [handoffId], references: [id], onDelete: Cascade)
   handoffId      String? // مرفق طلب داخلي بين الإدارات أو نتيجته
+  candidate      Candidate?        @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  candidateId    String? // السيرة الذاتية ومرفقات المرشح للوظيفة
 
   @@index([clientId])
   @@index([companyId])
@@ -877,6 +885,7 @@ model Employee {
   payslips           Payslip[]
   reviews            PerformanceReview[]
   selfAssessments    SelfAssessment[]
+  candidate          Candidate? // ملف التوظيف الذي عُيّن منه
   peerFeedback       PeerFeedback[]
   documents          Document[]
   leaveRequests      LeaveRequest[]
@@ -1027,6 +1036,7 @@ model OrgUnit {
   handoffs   TxHandoff[]
   targets    UnitTarget[]
   costCenter CostCenter?
+  jobs       JobOpening[]
   createdAt  DateTime      @default(now())
 
   @@unique([sectionId, name])
@@ -4432,4 +4442,134 @@ model CostCenter {
   createdAt        DateTime           @default(now())
   updatedAt        DateTime           @updatedAt
   purchaseRequests PurchaseRequest[]
+}
+
+// ======================= التوظيف =======================
+
+enum JobStatus {
+  OPEN // يستقبل المرشحين
+  ON_HOLD // متوقفة مؤقتاً
+  CLOSED // أُغلقت (شُغلت أو أُلغيت)
+}
+
+enum CandidateStage {
+  NEW // جديد
+  SCREENING // فرز أولي
+  INTERVIEW // مقابلات
+  OFFER // عرض وظيفي
+  HIRED // عُيّن
+  REJECTED // مستبعد
+  WITHDRAWN // انسحب
+}
+
+enum CandidateSource {
+  WEBSITE // صفحة الوظائف
+  REFERRAL // ترشيح موظف
+  LINKEDIN // لينكدإن
+  AGENCY // مكتب توظيف
+  WALK_IN // حضور مباشر
+  OTHER // أخرى
+}
+
+enum InterviewStatus {
+  SCHEDULED
+  DONE
+  CANCELLED
+}
+
+enum InterviewVerdict {
+  STRONG_YES // أوصي بشدة
+  YES // أوصي
+  MAYBE // متردد
+  NO // لا أوصي
+}
+
+model JobOpening {
+  id              String      @id @default(cuid())
+  number          Int         @unique @default(autoincrement())
+  title           String
+  orgUnit         OrgUnit?    @relation(fields: [orgUnitId], references: [id], onDelete: SetNull)
+  orgUnitId       String?
+  headcount       Int         @default(1)
+  employmentType  String      @default("FULL_TIME")
+  location        String?
+  description     String
+  requirements    String?
+  published       Boolean     @default(false) // تظهر في صفحة الوظائف العامة
+  status          JobStatus   @default(OPEN)
+  hiringManager   User?       @relation("JobHiringManager", fields: [hiringManagerId], references: [id], onDelete: SetNull)
+  hiringManagerId String?
+  targetDate      DateTime?   @db.Date // الموعد المستهدف لشغل الوظيفة
+  closedAt        DateTime?
+  createdBy       User        @relation("JobCreator", fields: [createdById], references: [id])
+  createdById     String
+  candidates      Candidate[]
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+}
+
+model Candidate {
+  id             String          @id @default(cuid())
+  number         Int             @unique @default(autoincrement())
+  job            JobOpening      @relation(fields: [jobId], references: [id])
+  jobId          String
+  fullName       String
+  phone          String
+  email          String?
+  nationality    String?
+  city           String?
+  currentTitle   String?
+  yearsExp       Int?
+  noticeDays     Int? // مدة الإشعار لدى جهة العمل الحالية
+  coverNote      String? // نبذة من المتقدم
+  source         CandidateSource @default(OTHER)
+  referredBy     User?           @relation("CandidateReferrer", fields: [referredById], references: [id], onDelete: SetNull)
+  referredById   String?
+  stage          CandidateStage  @default(NEW)
+  stageChangedAt DateTime        @default(now())
+  furthest       CandidateStage  @default(NEW) // أبعد مرحلة بلغها (لقمع التوظيف بعد الاستبعاد)
+  rejectReason   String?
+  startDate      DateTime?       @db.Date // تاريخ المباشرة المتفق عليه في العرض
+  ip             String? // للتقديم من الصفحة العامة (الحد من الإساءة)
+  employee       Employee?       @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+  employeeId     String?         @unique
+  documents      Document[]
+  interviews     Interview[]
+  notes          CandidateNote[]
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@index([jobId, stage])
+}
+
+model Interview {
+  id            String            @id @default(cuid())
+  candidate     Candidate         @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  candidateId   String
+  at            DateTime
+  mode          String            @default("IN_PERSON") // IN_PERSON | ONLINE | PHONE
+  place         String? // المكان أو رابط الاجتماع
+  interviewer   User              @relation("Interviewer", fields: [interviewerId], references: [id])
+  interviewerId String
+  status        InterviewStatus   @default(SCHEDULED)
+  score         Int? // 1 إلى 5
+  verdict       InterviewVerdict?
+  feedback      String?
+  createdBy     User              @relation("InterviewScheduler", fields: [createdById], references: [id])
+  createdById   String
+  createdAt     DateTime          @default(now())
+
+  @@index([interviewerId, status])
+}
+
+// سجل ملف المرشح: ملاحظات الفريق وتغييرات المرحلة
+model CandidateNote {
+  id          String    @id @default(cuid())
+  candidate   Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  candidateId String
+  author      User?     @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  authorId    String?
+  kind        String    @default("NOTE") // NOTE | STAGE
+  text        String
+  createdAt   DateTime  @default(now())
 }

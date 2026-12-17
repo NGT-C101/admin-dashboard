@@ -2,7 +2,7 @@
 // المفتاح: "القسم/الصفحة" كما في lib/nav — أي صفحة بلا أيقونة هنا تأخذ أيقونة افتراضية
 import {
   CalendarCheck2,
-  Activity, Archive, ArrowLeftRight, Award, BadgeCheck, Banknote, BellRing, BookOpen, Boxes, Building2,
+  Activity, Archive, ArrowLeftRight, Award, BriefcaseBusiness, BadgeCheck, Banknote, BellRing, BookOpen, Boxes, Building2,
   CalendarCheck, CalendarClock, CalendarDays, CalendarRange, ChartColumn, ChartLine, ChartPie, Circle,
   ClipboardCheck, ClipboardPen, Coins, Contact, CreditCard, Crown, DatabaseZap, FileChartColumn, FileCheck,
   FileSignature, Fingerprint, Funnel, Gavel, Gift, Globe, GraduationCap, HandCoins, HardHat, Hourglass, IdCard,
@@ -18,7 +18,7 @@ const SUB_ICONS: Record<string, LucideIcon> = {
   "employees/management": Crown, "employees/profiles": IdCard, "employees/requests": ClipboardPen,
   "employees/advances": HandCoins, "employees/discipline": Gavel, "employees/org-chart": Network,
   "employees/leaves": Plane, "employees/goals": Target, "employees/training": GraduationCap,
-  "employees/signatures": Signature, "employees/performance": Award, "employees/payroll": Banknote,
+  "employees/signatures": Signature, "employees/recruitment": BriefcaseBusiness, "employees/performance": Award, "employees/payroll": Banknote,
   "employees/incentives": Gift,
   // الحضور والانصراف
   "attendance/today": CalendarCheck, "attendance/calendar": CalendarDays, "attendance/report": FileChartColumn,

@@ -57,10 +57,11 @@ export default async function MyServicesPage() {
     db.pettyFund.findMany({ where: { custodianId: user.id, active: true }, select: { id: true } }),
   ]);
   // تقييم 360: تقييم ذاتي مطلوب، آراء مطلوبة مني، بنود تطوير مفتوحة
-  const [openCycles, peerAsks, openDevs] = await Promise.all([
+  const [openCycles, peerAsks, openDevs, myInterviews] = await Promise.all([
     db.reviewCycle.findMany({ where: { status: "OPEN" }, select: { period: true } }),
     db.peerFeedback.count({ where: { raterId: user.id, status: "REQUESTED" } }),
     db.devAction.count({ where: { doneAt: null, review: { employeeId: e.id, status: { not: "DRAFT" } } } }),
+    db.interview.count({ where: { interviewerId: user.id, status: "SCHEDULED" } }),
   ]);
   const selfDone = openCycles.length ? (await db.selfAssessment.findMany({ where: { employeeId: e.id, period: { in: openCycles.map((c) => c.period) }, submittedAt: { not: null } }, select: { period: true } })).map((s) => s.period) : [];
   const selfTodo = e.status === "TERMINATED" ? 0 : openCycles.filter((c) => !reviews.some((r) => r.period === c.period) && !selfDone.includes(c.period)).length;
@@ -109,6 +110,12 @@ export default async function MyServicesPage() {
       {perfTodo.length > 0 && (
         <Link href="/me/performance" prefetch={false} className={`card flex items-center justify-between gap-3 p-4 hover:ring-2 hover:ring-gold-400 ${selfTodo > 0 || peerAsks ? "ring-2 ring-gold-400" : ""}`}>
           <span><b className="text-navy-900">تقييمي</b> <span className="text-sm text-neutral-600">— {perfTodo.join("، ")}</span></span>
+          <span className="text-sm text-navy-700">فتح</span>
+        </Link>
+      )}
+      {myInterviews > 0 && (
+        <Link href="/employees/recruitment" prefetch={false} className="card flex items-center justify-between gap-3 p-4 ring-2 ring-gold-400 hover:ring-gold-500">
+          <span><b className="text-navy-900">مقابلات التوظيف</b> <span className="text-sm text-neutral-600">— {myInterviews} {myInterviews === 1 ? "مقابلة مسندة" : "مقابلات مسندة"} إليك</span></span>
           <span className="text-sm text-navy-700">فتح</span>
         </Link>
       )}

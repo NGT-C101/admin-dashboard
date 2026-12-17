@@ -15,6 +15,7 @@ import { fundBalances, pettyNumber } from "../../src/lib/petty";
 import { agingBucket, billBalance, billNumber, billState } from "../../src/lib/bills";
 import { allocateShared, budgetUse, monthsIn } from "../../src/lib/cost-alloc";
 import { avgScores, distribution, dueStage, peerSummary, selfGap } from "../../src/lib/perf360";
+import { avgDaysToHire, funnel, interviewSummary, normalizeMobile } from "../../src/lib/recruitment";
 
 const D = (s: string) => new Date(`${s}T00:00:00Z`);
 
@@ -367,5 +368,30 @@ describe("تقييم 360", () => {
     assert.equal(dueStage(D("2026-12-20"), t), "soon");
     assert.equal(dueStage(t, t), "today");
     assert.equal(dueStage(D("2026-12-16"), t), "late");
+  });
+});
+
+describe("التوظيف", () => {
+  test("قمع التوظيف يحسب أبعد مرحلة حتى للمستبعدين", () => {
+    const f = funnel([
+      { stage: "NEW", furthest: "NEW" },
+      { stage: "REJECTED", furthest: "INTERVIEW" },
+      { stage: "OFFER", furthest: "OFFER" },
+      { stage: "HIRED", furthest: "HIRED" },
+      { stage: "WITHDRAWN", furthest: "SCREENING" },
+    ]);
+    assert.deepEqual(f.map((x) => x.n), [5, 4, 3, 2, 1]);
+  });
+  test("ملخص المقابلات ومدة التوظيف والجوال", () => {
+    const s = interviewSummary([
+      { status: "DONE", score: 4, verdict: "YES" }, { status: "DONE", score: 5, verdict: "STRONG_YES" },
+      { status: "DONE", score: 2, verdict: "NO" }, { status: "SCHEDULED", score: null, verdict: null },
+    ]);
+    assert.deepEqual(s, { count: 3, avg: 3.7, net: 1, noCount: 1 });
+    assert.equal(avgDaysToHire([{ createdAt: D("2026-11-01"), stageChangedAt: D("2026-11-21") }, { createdAt: D("2026-11-01"), stageChangedAt: D("2026-12-01") }]), 25);
+    assert.equal(avgDaysToHire([]), null);
+    assert.equal(normalizeMobile("+966 55 123 4567"), "0551234567");
+    assert.equal(normalizeMobile("551234567"), "0551234567");
+    assert.equal(normalizeMobile("0112345678"), null);
   });
 });

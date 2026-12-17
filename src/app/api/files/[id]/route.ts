@@ -16,6 +16,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     handoff: { select: { sectionId: true, unitId: true, assigneeId: true, createdById: true, transaction: { select: { confidential: true, assigneeId: true, participants: { select: { userId: true } } } } } },
     payment: { select: { transaction: { select: { confidential: true, assigneeId: true, participants: { select: { userId: true } } } } } },
     pettySpend: { select: { fund: { select: { custodianId: true } } } },
+    candidate: { select: { job: { select: { hiringManagerId: true } }, interviews: { select: { interviewerId: true } } } },
   } });
   if (!doc) return new Response("غير موجود", { status: 404 });
 
@@ -23,6 +24,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   // مرفق إسناد بين الإدارات: لمن يرى الإسناد (أعضاء الإدارة المستهدفة والطالب ومن يرى المعاملة)
   const allowed = doc.handoff
     ? seesHandoff(user, await orgScope(user.employeeId), doc.handoff, doc.handoff.transaction)
+    : doc.candidate // سيرة المرشح: لمن يطّلع على الموظفين ولمدير التوظيف وللمقابِلين
+    ? can(user, "employees", "VIEW") || doc.candidate.job.hiringManagerId === user.id || doc.candidate.interviews.some((i) => i.interviewerId === user.id)
     : doc.pettySpend // إيصال العهدة النقدية: للحسابات ولأمين العهدة
     ? can(user, "accounts", "VIEW") || doc.pettySpend.fund.custodianId === user.id
     : doc.supplierBillId // فاتورة المورد: للحسابات

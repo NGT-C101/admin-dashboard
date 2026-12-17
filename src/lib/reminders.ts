@@ -676,6 +676,13 @@ export async function runDailyReminders(opts: { force?: boolean; now?: Date } = 
     } catch (e) {
       console.error("performance alerts failed", e);
     }
+    // التوظيف: المقابلات وتقييماتها والمتقدمون الجدد والوظائف المتأخرة
+    try {
+      const n = await (await import("./recruit-run")).recruitAlerts(today, once);
+      if (n) console.log(`🧑‍💼 تذكيرات التوظيف: ${n}`);
+    } catch (e) {
+      console.error("recruitment alerts failed", e);
+    }
     // الإسناد بين الإدارات: المتأخر عن موعده والمعلّق في الوارد دون استلام
     try {
       const n = await (await import("./handoffs")).handoffAlerts(today, once);
