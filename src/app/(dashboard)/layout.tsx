@@ -49,7 +49,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     { href: "/", label: "الرئيسية", icon: "home" },
     ...(canAccess(user, SECTIONS.find((s) => s.slug === "requests")!) ? [
       { href: "/requests/today", label: "يومي", icon: "today" as const },
-      { href: "/requests", label: "المعاملات", icon: "tx" as const },
+      { href: "/requests/all", label: "المعاملات", icon: "tx" as const },
     ] : []),
     ...(canAccess(user, SECTIONS.find((s) => s.slug === "clients")!) ? [{ href: "/clients/directory", label: "العملاء", icon: "clients" as const }] : []),
   ];

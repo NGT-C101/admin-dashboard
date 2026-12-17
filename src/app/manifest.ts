@@ -24,7 +24,7 @@ export default function manifest(): MetadataRoute.Manifest {
     ],
     shortcuts: [
       { name: "يومي", url: "/requests/today", icons: [{ src: "/app/icon-192.png", sizes: "192x192" }] },
-      { name: "المعاملات", url: "/requests", icons: [{ src: "/app/icon-192.png", sizes: "192x192" }] },
+      { name: "المعاملات", url: "/requests/all", icons: [{ src: "/app/icon-192.png", sizes: "192x192" }] },
       { name: "العملاء", url: "/clients/directory", icons: [{ src: "/app/icon-192.png", sizes: "192x192" }] },
     ],
   };
