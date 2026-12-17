@@ -87,26 +87,28 @@ export default async function DeliveryReceiptPage({ params }: { params: Promise<
           {t.platformRef && <p><span className="text-neutral-500">رقم الطلب على المنصة: </span><span dir="ltr">{t.platformRef}</span></p>}
         </section>
 
-        <table className="mt-5 w-full border-collapse text-sm">
-          <thead>
-            <tr className="bg-navy-800 text-white">
-              <th className="p-2 text-right font-semibold">#</th>
-              <th className="p-2 text-right font-semibold">البيان</th>
-              <th className="p-2 text-right font-semibold">النوع</th>
-              <th className="p-2 text-right font-semibold">تاريخ الانتهاء</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r, i) => (
-              <tr key={r.key} className="border-b border-neutral-200">
-                <td className="p-2">{i + 1}</td>
-                <td className="p-2">{r.label}</td>
-                <td className="p-2 whitespace-nowrap">{r.kind}</td>
-                <td className="p-2 whitespace-nowrap">{r.expiry ? formatDate(r.expiry) : "—"}</td>
+        <div className="overflow-x-auto mt-5">
+          <table className="w-full border-collapse text-sm">
+            <thead>
+              <tr className="bg-navy-800 text-white">
+                <th className="p-2 text-right font-semibold">#</th>
+                <th className="p-2 text-right font-semibold">البيان</th>
+                <th className="p-2 text-right font-semibold">النوع</th>
+                <th className="p-2 text-right font-semibold">تاريخ الانتهاء</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={r.key} className="border-b border-neutral-200">
+                  <td className="p-2">{i + 1}</td>
+                  <td className="p-2">{r.label}</td>
+                  <td className="p-2 whitespace-nowrap">{r.kind}</td>
+                  <td className="p-2 whitespace-nowrap">{r.expiry ? formatDate(r.expiry) : "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
 
         {d.note && <p className="mt-4 whitespace-pre-line text-sm"><b>ملاحظات: </b>{d.note}</p>}
 

@@ -941,3 +941,72 @@ a.nx-chip:hover, button.nx-chip:hover { border-color: var(--nx-gold); color: var
 @media (min-width: 1024px) { .install-card { display: none; } }
 /* داخل التطبيق المثبّت: لا يظهر شريط التمرير الأفقي المرن عند السحب */
 @media (display-mode: standalone) { html, body { overscroll-behavior-y: none; } }
+
+/* ===== البحث والفلاتر على الجوال: الفلاتر خلف زر «تصفية» ===== */
+.sb-filters { display: contents; }
+.sb-count { display: inline-grid; place-items: center; min-width: 1.25rem; height: 1.25rem; padding: 0 .3rem; border-radius: 999px; background: var(--color-gold-500, #c9a24a); color: #0b1530; font-size: .7rem; font-weight: 700; }
+@media (max-width: 639px) {
+  .sb > .relative { flex-basis: 100%; }
+  .sb > .btn-secondary { flex: 1; justify-content: center; }
+  .sb-filters { display: none; }
+  .sb-filters.is-open { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; flex-basis: 100%; order: 3; }
+  .sb-filters.is-open > * { width: 100% !important; max-width: none !important; min-width: 0; }
+  .sb-filters.is-open > div, .sb-filters.is-open > label { grid-column: 1 / -1; }
+  .sb-filters.is-open > div.flex { row-gap: .35rem; }
+  .sb-filters.is-open > div.flex > span { flex-basis: 100%; }
+}
+
+/* ===== الجداول على الجوال: كل صف بطاقة (ResponsiveTables يضع عنوان العمود لكل خلية) ===== */
+@media screen and (max-width: 639px) {
+  table.table.rt { min-width: 0 !important; width: 100% !important; border-collapse: separate !important; }
+  table.table.rt thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  table.table.rt :is(tbody, tfoot) { display: block; padding: .5rem; }
+  table.table.rt tr { display: block; margin: 0 0 .6rem; border: 1px solid var(--t-line, rgba(14, 26, 51, .1)) !important; border-radius: 14px; overflow: hidden; background: var(--t-row, transparent) !important; }
+  table.table.rt tr:last-child { margin-bottom: 0; }
+  table.table.rt td {
+    display: block !important; position: relative; overflow-wrap: anywhere;
+    min-width: 0 !important; max-width: none !important; white-space: normal !important; text-align: right !important;
+    padding: .55rem .8rem !important; padding-right: calc(32% + 1.1rem) !important; min-height: 2.4rem;
+    border: 0 !important; border-top: 1px solid var(--t-line, rgba(14, 26, 51, .06)) !important;
+    background-image: none !important;
+  }
+  table.table.rt td:first-child { border-top: 0 !important; }
+  table.table.rt td::before { content: attr(data-label); position: absolute; right: .8rem; top: .6rem; width: 32%; font-size: .75rem; font-weight: 600; opacity: .65; line-height: 1.35; text-align: right; }
+  table.table.rt td:not([data-label]), table.table.rt td[data-label=""], table.table.rt td.rt-head { padding-right: .8rem !important; }
+  table.table.rt td:not([data-label])::before, table.table.rt td[data-label=""]::before, table.table.rt td.rt-head::before { content: none; }
+  /* رأس البطاقة: بلا عنوان عمود، وبخط أوضح */
+  table.table.rt tr { position: relative; }
+  table.table.rt td.rt-head { border-top: 0 !important; padding-block: .45rem !important; font-size: .95rem; }
+  table.table.rt td.rt-head:first-of-type, table.table.rt td.rt-sel + td.rt-head { padding-top: .75rem !important; }
+  table.table.rt td.rt-head[style*="--st"] { border-right: 4px solid var(--st) !important; }
+  table.table.rt td.rt-head { text-align: right !important; }
+  table.table.rt tr:has(> td.rt-sel) > td.rt-head { padding-left: 2.4rem !important; }
+  /* خانة التحديد في زاوية البطاقة */
+  table.table.rt td.rt-sel { position: absolute; left: .35rem; top: .35rem; z-index: 1; padding: .4rem !important; min-height: 0; border: 0 !important; background: transparent !important; }
+  table.table.rt td.rt-sel::before { content: none; }
+  /* النماذج والأزرار داخل الخلية تلتف بدل أن تخرج من البطاقة */
+  table.table.rt td :is(.flex, form) { flex-wrap: wrap; }
+  table.table.rt td :is(.input, input, select, textarea) { max-width: 100%; }
+  table.table.rt td .whitespace-nowrap { white-space: normal; }
+  /* القيم الفارغة («—») لا تُعرض في البطاقة */
+  table.table.rt td[data-empty] { display: none !important; }
+  table.table.rt td:empty { display: none !important; }
+  /* الحاوية: بلا تمرير أفقي */
+  :is(.card, .overflow-x-auto, div):has(> table.table.rt) { overflow-x: visible !important; }
+}
+
+/* ===== إضافات الجوال: زر الإضافة العائم ومؤشر السحب للتحديث ===== */
+.m-fab {
+  position: fixed; z-index: 45; right: 1rem; bottom: calc(86px + env(safe-area-inset-bottom));
+  display: grid; place-items: center; width: 3.5rem; height: 3.5rem; border-radius: 1.1rem; color: #0b1530;
+  background-image: linear-gradient(135deg, var(--color-gold-300), var(--color-gold-500) 55%, var(--color-gold-600));
+  box-shadow: 0 10px 24px rgba(184, 134, 47, .35), 0 2px 6px rgba(0, 0, 0, .25);
+}
+.m-fab:active { transform: scale(.94); }
+.m-ptr {
+  position: fixed; z-index: 70; left: 50%; top: calc(76px + env(safe-area-inset-top));
+  display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 999px;
+  background: #0b1530; color: var(--color-gold-300); border: 1px solid rgba(233, 196, 106, .35); box-shadow: 0 6px 18px rgba(0, 0, 0, .3);
+}
+@media (min-width: 1024px) { .m-fab, .m-ptr { display: none; } }
+@media print { .m-fab, .m-ptr { display: none; } }

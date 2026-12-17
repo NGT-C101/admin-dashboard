@@ -8,9 +8,11 @@ import FawziChat from "@/components/FawziChat";
 import MobileTabBar, { type TabItem } from "@/components/MobileTabBar";
 import NavProgress from "@/components/NavProgress";
 import InstallApp from "@/components/InstallApp";
+import ResponsiveTables from "@/components/ResponsiveTables";
+import MobileExtras from "@/components/MobileExtras";
 import { Suspense } from "react";
 import { fawziOn } from "@/lib/fawzi-settings";
-import { canAccess, requireUser } from "@/lib/auth";
+import { can, canAccess, requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { advanceQueueWhere } from "@/lib/advances";
 import { unreadWhere, userDepartment } from "@/lib/announcements";
@@ -89,6 +91,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
       <Suspense fallback={null}><NavProgress /></Suspense>
       <MobileTabBar items={tabs} />
       <InstallApp />
+      <ResponsiveTables />
+      <MobileExtras canAddTx={can(user, "requests", "EDIT")} />
       {fawzi && (
         <FawziChat userId={user.id} firstName={user.name.split(" ")[0]} slugs={[...sections.map((s) => s.slug), "account"]} />
       )}

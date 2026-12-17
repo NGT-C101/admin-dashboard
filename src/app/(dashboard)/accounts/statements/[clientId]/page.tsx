@@ -126,28 +126,30 @@ export default async function StatementPage({ params, searchParams }: { params: 
           </div>
         </header>
 
-        <table className="mt-5 w-full border-collapse text-sm">
-          <thead>
-            <tr className="bg-navy-800 text-white">
-              <th className="p-2 text-right font-semibold">التاريخ</th><th className="p-2 text-right font-semibold">المرجع</th><th className="p-2 text-right font-semibold">البيان</th>
-              <th className="p-2 text-right font-semibold">مدين</th><th className="p-2 text-right font-semibold">دائن</th><th className="p-2 text-right font-semibold">الرصيد</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr className="border-b border-neutral-200 bg-neutral-50 font-semibold"><td className="p-2" colSpan={5}>الرصيد الافتتاحي في {formatDate(from)}</td><td className="p-2 whitespace-nowrap">{formatSAR(opening)}</td></tr>
-            {lines.length === 0 && <tr><td colSpan={6} className="p-4 text-center text-neutral-500">لا حركات في هذه الفترة</td></tr>}
-            {lines.map((e, i) => (
-              <tr key={i} className="border-b border-neutral-200">
-                <td className="p-2 whitespace-nowrap">{formatDate(e.date)}</td>
-                <td className="p-2 whitespace-nowrap" dir="ltr">{e.href ? <Link href={e.href} className="print:no-underline">{e.ref}</Link> : e.ref}</td>
-                <td className="p-2">{e.desc}</td>
-                <td className="p-2 whitespace-nowrap">{e.debit ? formatSAR(e.debit) : ""}</td>
-                <td className="p-2 whitespace-nowrap">{e.credit ? formatSAR(e.credit) : ""}</td>
-                <td className="p-2 whitespace-nowrap font-semibold">{formatSAR(e.bal)}</td>
+        <div className="overflow-x-auto mt-5">
+          <table className="w-full border-collapse text-sm">
+            <thead>
+              <tr className="bg-navy-800 text-white">
+                <th className="p-2 text-right font-semibold">التاريخ</th><th className="p-2 text-right font-semibold">المرجع</th><th className="p-2 text-right font-semibold">البيان</th>
+                <th className="p-2 text-right font-semibold">مدين</th><th className="p-2 text-right font-semibold">دائن</th><th className="p-2 text-right font-semibold">الرصيد</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              <tr className="border-b border-neutral-200 bg-neutral-50 font-semibold"><td className="p-2" colSpan={5}>الرصيد الافتتاحي في {formatDate(from)}</td><td className="p-2 whitespace-nowrap">{formatSAR(opening)}</td></tr>
+              {lines.length === 0 && <tr><td colSpan={6} className="p-4 text-center text-neutral-500">لا حركات في هذه الفترة</td></tr>}
+              {lines.map((e, i) => (
+                <tr key={i} className="border-b border-neutral-200">
+                  <td className="p-2 whitespace-nowrap">{formatDate(e.date)}</td>
+                  <td className="p-2 whitespace-nowrap" dir="ltr">{e.href ? <Link href={e.href} className="print:no-underline">{e.ref}</Link> : e.ref}</td>
+                  <td className="p-2">{e.desc}</td>
+                  <td className="p-2 whitespace-nowrap">{e.debit ? formatSAR(e.debit) : ""}</td>
+                  <td className="p-2 whitespace-nowrap">{e.credit ? formatSAR(e.credit) : ""}</td>
+                  <td className="p-2 whitespace-nowrap font-semibold">{formatSAR(e.bal)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
         <div className="mt-4 flex justify-end">
           <p className={`rounded-lg px-4 py-2 text-base font-bold ${closing > 0 ? "bg-navy-800 text-white" : "bg-emerald-50 text-emerald-800"}`}>
             {closing >= 0 ? "الرصيد المستحق" : "رصيد دائن لصالح العميل"}: {formatSAR(Math.abs(closing))}

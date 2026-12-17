@@ -66,14 +66,14 @@ export default function TransactionsTable({ transactions, showCompany, newIds, s
             // خط جانبي بلون المرحلة، وإطار أحمر للمتأخرة
             <tr key={t.id} className={isOverdue(t) ? "outline-2 outline-red-500 -outline-offset-2" : ""}>
               {selectForm && (
-                <td className="print:hidden">
+                <td className="rt-sel print:hidden">
                   <input type="checkbox" name="ids" value={t.id} form={selectForm} className="size-4 accent-brand-600" aria-label={`تحديد ${txNumber(t.number)}`} />
                 </td>
               )}
-              <td dir="ltr" className="text-right whitespace-nowrap" style={{ borderRight: `4px solid ${stageColor(t.stage).solid}`, ["--st" as string]: stageHex(t.stage, stageColor(t.stage).solid) }}>
+              <td dir="ltr" className="rt-head text-right whitespace-nowrap" style={{ borderRight: `4px solid ${stageColor(t.stage).solid}`, ["--st" as string]: stageHex(t.stage, stageColor(t.stage).solid) }}>
                 <Link href={`/requests/all/${t.id}`} className="link">{txNumber(t.number)}</Link>
               </td>
-              <td>
+              <td className="rt-head">
                 {newIds?.has(t.id) && <span className="ml-1.5 rounded-full bg-brand-600 px-1.5 py-0.5 text-[10px] font-bold text-white align-middle">جديد</span>}
                 <Link href={`/requests/all/${t.id}`} className="tx-t hover:underline">{t.title}</Link>
                 {t.confidential && <> <ConfidentialBadge /></>}

@@ -121,49 +121,53 @@ export default async function ClientReport({ params, searchParams }: {
 
         <H>المعاملات</H>
         {txs.length === 0 ? <p className="text-neutral-500">لا توجد معاملات خلال هذا الشهر.</p> : (
-          <table className="w-full text-sm border-collapse">
-            <thead><tr className="bg-neutral-100 text-right">
-              <th className="p-2">الرقم</th><th className="p-2">المعاملة</th><th className="p-2">الجهة</th><th className="p-2">الحالة</th><th className="p-2">آخر تحديث</th>
-            </tr></thead>
-            <tbody>
-              {txs.map((t) => (
-                <tr key={t.id} className="border-b border-neutral-100 align-top break-inside-avoid">
-                  <td className="p-2 whitespace-nowrap" dir="ltr">{txNumber(t.number)}</td>
-                  <td className="p-2">{t.title}<div className="text-xs text-neutral-500">{t.company.name}{t.serviceType ? ` · ${t.serviceType.name}` : ""}</div></td>
-                  <td className="p-2">{t.govEntity?.name ?? "—"}</td>
-                  <td className="p-2"><StageBadge name={t.stage.name} kind={t.stage.kind} color={t.stage.color} /></td>
-                  <td className="p-2 text-xs text-neutral-600">{t.events[0]?.note ?? "—"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm border-collapse">
+              <thead><tr className="bg-neutral-100 text-right">
+                <th className="p-2">الرقم</th><th className="p-2">المعاملة</th><th className="p-2">الجهة</th><th className="p-2">الحالة</th><th className="p-2">آخر تحديث</th>
+              </tr></thead>
+              <tbody>
+                {txs.map((t) => (
+                  <tr key={t.id} className="border-b border-neutral-100 align-top break-inside-avoid">
+                    <td className="p-2 whitespace-nowrap" dir="ltr">{txNumber(t.number)}</td>
+                    <td className="p-2">{t.title}<div className="text-xs text-neutral-500">{t.company.name}{t.serviceType ? ` · ${t.serviceType.name}` : ""}</div></td>
+                    <td className="p-2">{t.govEntity?.name ?? "—"}</td>
+                    <td className="p-2"><StageBadge name={t.stage.name} kind={t.stage.kind} color={t.stage.color} /></td>
+                    <td className="p-2 text-xs text-neutral-600">{t.events[0]?.note ?? "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
 
         <H>حالة المنشآت</H>
-        <table className="w-full text-sm border-collapse">
-          <thead><tr className="bg-neutral-100 text-right">
-            <th className="p-2">المنشأة</th><th className="p-2">السجل التجاري</th><th className="p-2">انتهاء السجل</th><th className="p-2">النطاق</th><th className="p-2">السعودة</th><th className="p-2">الامتثال</th>
-          </tr></thead>
-          <tbody>
-            {client.companies.map((co) => {
-              const left = co.crExpiry ? daysUntil(co.crExpiry) : null;
-              const rate = saudizationRate(co.saudiCount, co.nonSaudiCount);
-              return (
-                <tr key={co.id} className="border-b border-neutral-100">
-                  <td className="p-2 font-medium">{co.name}</td>
-                  <td className="p-2" dir="ltr">{co.crNumber ?? "—"}</td>
-                  <td className={`p-2 ${left !== null && left < 0 ? "text-rose-700 font-semibold" : left !== null && left <= 60 ? "text-amber-700 font-semibold" : ""}`}>
-                    {formatDate(co.crExpiry)}{left !== null && left < 0 ? " (منتهٍ)" : left !== null && left <= 60 ? ` (متبقٍ ${daysText(left)})` : ""}
-                  </td>
-                  <td className="p-2"><NitaqatBadge value={co.nitaqat} /></td>
-                  <td className="p-2">{rate === null ? "—" : `${rate}%`}</td>
-                  <td className="p-2 font-semibold">{(() => { const sc = cos.find((x) => x.co.id === co.id)?.score; return sc == null ? "—" : <span className={sc >= 80 ? "text-emerald-700" : sc >= 50 ? "text-amber-700" : "text-rose-700"}>{sc}%</span>; })()}</td>
-                </tr>
-              );
-            })}
-            {client.companies.length === 0 && <tr><td colSpan={6} className="p-2 text-neutral-500">لا توجد منشآت مسجّلة</td></tr>}
-          </tbody>
-        </table>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm border-collapse">
+            <thead><tr className="bg-neutral-100 text-right">
+              <th className="p-2">المنشأة</th><th className="p-2">السجل التجاري</th><th className="p-2">انتهاء السجل</th><th className="p-2">النطاق</th><th className="p-2">السعودة</th><th className="p-2">الامتثال</th>
+            </tr></thead>
+            <tbody>
+              {client.companies.map((co) => {
+                const left = co.crExpiry ? daysUntil(co.crExpiry) : null;
+                const rate = saudizationRate(co.saudiCount, co.nonSaudiCount);
+                return (
+                  <tr key={co.id} className="border-b border-neutral-100">
+                    <td className="p-2 font-medium">{co.name}</td>
+                    <td className="p-2" dir="ltr">{co.crNumber ?? "—"}</td>
+                    <td className={`p-2 ${left !== null && left < 0 ? "text-rose-700 font-semibold" : left !== null && left <= 60 ? "text-amber-700 font-semibold" : ""}`}>
+                      {formatDate(co.crExpiry)}{left !== null && left < 0 ? " (منتهٍ)" : left !== null && left <= 60 ? ` (متبقٍ ${daysText(left)})` : ""}
+                    </td>
+                    <td className="p-2"><NitaqatBadge value={co.nitaqat} /></td>
+                    <td className="p-2">{rate === null ? "—" : `${rate}%`}</td>
+                    <td className="p-2 font-semibold">{(() => { const sc = cos.find((x) => x.co.id === co.id)?.score; return sc == null ? "—" : <span className={sc >= 80 ? "text-emerald-700" : sc >= 50 ? "text-amber-700" : "text-rose-700"}>{sc}%</span>; })()}</td>
+                  </tr>
+                );
+              })}
+              {client.companies.length === 0 && <tr><td colSpan={6} className="p-2 text-neutral-500">لا توجد منشآت مسجّلة</td></tr>}
+            </tbody>
+          </table>
+        </div>
 
         <H>الالتزامات النظامية</H>
         {cos.every((x) => x.issues.length === 0) && branchIssues.length === 0 ? <p className="text-emerald-700">✅ جميع الرخص والشهادات المسجّلة سارية.</p> : (
@@ -180,22 +184,24 @@ export default async function ClientReport({ params, searchParams }: {
         {workers.length > 0 && (
           <>
             <H>وثائق العمالة التي تتطلب التجديد</H>
-            <table className="w-full text-sm border-collapse">
-              <thead><tr className="bg-neutral-100 text-right"><th className="p-2">العامل</th><th className="p-2">المنشأة</th><th className="p-2">الوثيقة</th><th className="p-2">الانتهاء</th></tr></thead>
-              <tbody>
-                {workers.map((w) => {
-                  const n = nearestExpiry(w)!;
-                  return (
-                    <tr key={w.id} className="border-b border-neutral-100 break-inside-avoid">
-                      <td className="p-2">{w.name}{w.iqamaNumber && <span className="block text-xs text-neutral-500" dir="ltr">{w.iqamaNumber}</span>}</td>
-                      <td className="p-2">{w.company.name}</td>
-                      <td className="p-2">{n.label}</td>
-                      <td className={`p-2 ${n.date < today ? "text-rose-700 font-semibold" : "text-amber-700"}`}>{formatDate(n.date)}{w.transactions.length > 0 && <span className="block text-xs text-emerald-700">قيد التجديد لدينا</span>}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm border-collapse">
+                <thead><tr className="bg-neutral-100 text-right"><th className="p-2">العامل</th><th className="p-2">المنشأة</th><th className="p-2">الوثيقة</th><th className="p-2">الانتهاء</th></tr></thead>
+                <tbody>
+                  {workers.map((w) => {
+                    const n = nearestExpiry(w)!;
+                    return (
+                      <tr key={w.id} className="border-b border-neutral-100 break-inside-avoid">
+                        <td className="p-2">{w.name}{w.iqamaNumber && <span className="block text-xs text-neutral-500" dir="ltr">{w.iqamaNumber}</span>}</td>
+                        <td className="p-2">{w.company.name}</td>
+                        <td className="p-2">{n.label}</td>
+                        <td className={`p-2 ${n.date < today ? "text-rose-700 font-semibold" : "text-amber-700"}`}>{formatDate(n.date)}{w.transactions.length > 0 && <span className="block text-xs text-emerald-700">قيد التجديد لدينا</span>}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </>
         )}
 

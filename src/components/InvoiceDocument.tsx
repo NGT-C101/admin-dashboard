@@ -76,33 +76,35 @@ export default async function InvoiceDocument({ id, backHref, clientId }: { id: 
         </section>
         {isNote && inv.reason && <p className="mt-4 text-sm"><b>سبب الإشعار Reason: </b>{inv.reason}</p>}
 
-        <table className="mt-5 w-full border-collapse text-sm">
-          <thead>
-            <tr className="bg-navy-800 text-white">
-              <th className="p-2 text-right font-semibold">#</th>
-              <th className="p-2 text-right font-semibold">الوصف<div className="text-[10px] font-normal opacity-80">Description</div></th>
-              <th className="p-2 text-right font-semibold">الكمية<div className="text-[10px] font-normal opacity-80">Qty</div></th>
-              <th className="p-2 text-right font-semibold">سعر الوحدة<div className="text-[10px] font-normal opacity-80">Unit price</div></th>
-              <th className="p-2 text-right font-semibold">الضريبة<div className="text-[10px] font-normal opacity-80">VAT {num(inv.vatRate)}%</div></th>
-              <th className="p-2 text-right font-semibold">الإجمالي شامل الضريبة<div className="text-[10px] font-normal opacity-80">Total incl. VAT</div></th>
-            </tr>
-          </thead>
-          <tbody>
-            {inv.items.map((it, i) => {
-              const line = num(it.lineTotal), vat = Math.round(line * num(inv.vatRate)) / 100;
-              return (
-                <tr key={it.id} className="border-b border-neutral-200">
-                  <td className="p-2">{i + 1}</td>
-                  <td className="p-2">{it.description}</td>
-                  <td className="p-2 tabular-nums">{num(it.quantity)}</td>
-                  <td className="p-2 whitespace-nowrap">{formatSAR(it.unitPrice)}</td>
-                  <td className="p-2 whitespace-nowrap">{formatSAR(vat)}</td>
-                  <td className="p-2 whitespace-nowrap font-semibold">{formatSAR(line + vat)}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <div className="overflow-x-auto mt-5">
+          <table className="w-full border-collapse text-sm">
+            <thead>
+              <tr className="bg-navy-800 text-white">
+                <th className="p-2 text-right font-semibold">#</th>
+                <th className="p-2 text-right font-semibold">الوصف<div className="text-[10px] font-normal opacity-80">Description</div></th>
+                <th className="p-2 text-right font-semibold">الكمية<div className="text-[10px] font-normal opacity-80">Qty</div></th>
+                <th className="p-2 text-right font-semibold">سعر الوحدة<div className="text-[10px] font-normal opacity-80">Unit price</div></th>
+                <th className="p-2 text-right font-semibold">الضريبة<div className="text-[10px] font-normal opacity-80">VAT {num(inv.vatRate)}%</div></th>
+                <th className="p-2 text-right font-semibold">الإجمالي شامل الضريبة<div className="text-[10px] font-normal opacity-80">Total incl. VAT</div></th>
+              </tr>
+            </thead>
+            <tbody>
+              {inv.items.map((it, i) => {
+                const line = num(it.lineTotal), vat = Math.round(line * num(inv.vatRate)) / 100;
+                return (
+                  <tr key={it.id} className="border-b border-neutral-200">
+                    <td className="p-2">{i + 1}</td>
+                    <td className="p-2">{it.description}</td>
+                    <td className="p-2 tabular-nums">{num(it.quantity)}</td>
+                    <td className="p-2 whitespace-nowrap">{formatSAR(it.unitPrice)}</td>
+                    <td className="p-2 whitespace-nowrap">{formatSAR(vat)}</td>
+                    <td className="p-2 whitespace-nowrap font-semibold">{formatSAR(line + vat)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
 
         <div className="mt-4 flex justify-end">
           <dl className="w-full max-w-sm space-y-1 text-sm">
