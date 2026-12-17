@@ -22,9 +22,11 @@ import ReviewView from "@/components/ReviewView";
 import { acknowledgeReview } from "../employees/review-actions";
 import { periodLabel, rating } from "@/lib/performance";
 import { requireUser } from "@/lib/auth";
+import { probationOpen, stepsLabel, taskState } from "@/lib/onboarding";
+import { myTasksWhere } from "@/lib/onboarding-server";
 import { db } from "@/lib/db";
 import { LEAVE_TYPE_LABELS } from "@/lib/leave";
-import { currentMonthKey, dateKey, monthLabel, riyadhToday } from "@/lib/time";
+import { DAY_MS, currentMonthKey, dateKey, monthLabel, riyadhToday } from "@/lib/time";
 import { formatSAR } from "@/lib/format";
 import Link from "next/link";
 import CustodyList, { CUSTODY_INCLUDE } from "@/components/CustodyList";
@@ -57,12 +59,19 @@ export default async function MyServicesPage() {
     db.pettyFund.findMany({ where: { custodianId: user.id, active: true }, select: { id: true } }),
   ]);
   // تقييم 360: تقييم ذاتي مطلوب، آراء مطلوبة مني، بنود تطوير مفتوحة
-  const [openCycles, peerAsks, openDevs, myInterviews] = await Promise.all([
+  const [openCycles, peerAsks, openDevs, myInterviews, onbTasks, probReports] = await Promise.all([
     db.reviewCycle.findMany({ where: { status: "OPEN" }, select: { period: true } }),
     db.peerFeedback.count({ where: { raterId: user.id, status: "REQUESTED" } }),
     db.devAction.count({ where: { doneAt: null, review: { employeeId: e.id, status: { not: "DRAFT" } } } }),
     db.interview.count({ where: { interviewerId: user.id, status: "SCHEDULED" } }),
+    db.employeeTask.findMany({ where: myTasksWhere(user), select: { done: true, dueDate: true }, take: 300 }),
+    db.employee.findMany({
+      where: { manager: { userId: user.id }, status: { not: "TERMINATED" }, probationEnd: { gte: new Date(riyadhToday().getTime() - 30 * DAY_MS), lte: new Date(riyadhToday().getTime() + 14 * DAY_MS) } },
+      select: { probationEnd: true, probationReviews: { orderBy: { createdAt: "desc" }, take: 1, select: { decision: true, newEnd: true } } },
+    }),
   ]);
+  const probTodo = probReports.filter((r) => probationOpen(r.probationEnd, r.probationReviews[0] ?? null)).length;
+  const onbLate = onbTasks.filter((t) => taskState(t, riyadhToday()) === "late").length;
   const selfDone = openCycles.length ? (await db.selfAssessment.findMany({ where: { employeeId: e.id, period: { in: openCycles.map((c) => c.period) }, submittedAt: { not: null } }, select: { period: true } })).map((s) => s.period) : [];
   const selfTodo = e.status === "TERMINATED" ? 0 : openCycles.filter((c) => !reviews.some((r) => r.period === c.period) && !selfDone.includes(c.period)).length;
   const perfTodo = [selfTodo > 0 ? "تقييمك الذاتي مطلوب" : "", peerAsks ? `رأيك في ${peerAsks} ${peerAsks === 1 ? "زميل" : "زملاء"}` : "", openDevs ? `${openDevs} ${openDevs === 1 ? "بند" : "بنود"} في خطة تطويرك` : ""].filter(Boolean);
@@ -116,6 +125,12 @@ export default async function MyServicesPage() {
       {myInterviews > 0 && (
         <Link href="/employees/recruitment" prefetch={false} className="card flex items-center justify-between gap-3 p-4 ring-2 ring-gold-400 hover:ring-gold-500">
           <span><b className="text-navy-900">مقابلات التوظيف</b> <span className="text-sm text-neutral-600">— {myInterviews} {myInterviews === 1 ? "مقابلة مسندة" : "مقابلات مسندة"} إليك</span></span>
+          <span className="text-sm text-navy-700">فتح</span>
+        </Link>
+      )}
+      {(onbTasks.length > 0 || probTodo > 0) && (
+        <Link href="/me/onboarding" prefetch={false} className={`card flex items-center justify-between gap-3 p-4 hover:ring-2 hover:ring-gold-400 ${onbLate || probTodo ? "ring-2 ring-gold-400" : ""}`}>
+          <span><b className="text-navy-900">مهامي في التهيئة</b> <span className="text-sm text-neutral-600">— {[onbTasks.length ? `${stepsLabel(onbTasks.length)} بانتظارك${onbLate ? `، منها ${onbLate} متأخرة` : ""}` : "", probTodo ? `قرار فترة تجربة لـ${probTodo} من فريقك` : ""].filter(Boolean).join(" · ")}</span></span>
           <span className="text-sm text-navy-700">فتح</span>
         </Link>
       )}

@@ -683,6 +683,13 @@ export async function runDailyReminders(opts: { force?: boolean; now?: Date } = 
     } catch (e) {
       console.error("recruitment alerts failed", e);
     }
+    // التهيئة وإنهاء الخدمة: خطوات حلّ موعدها، ونهاية فترة التجربة دون قرار
+    try {
+      const n = await (await import("./onboarding-run")).onboardingAlerts(today, once);
+      if (n) console.log(`🧭 تذكيرات التهيئة: ${n}`);
+    } catch (e) {
+      console.error("onboarding alerts failed", e);
+    }
     // الإسناد بين الإدارات: المتأخر عن موعده والمعلّق في الوارد دون استلام
     try {
       const n = await (await import("./handoffs")).handoffAlerts(today, once);

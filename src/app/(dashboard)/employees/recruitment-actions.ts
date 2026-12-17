@@ -7,7 +7,7 @@ import { can, requireUser, type CurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import type { FormState } from "@/lib/forms";
 import { formatDateTime } from "@/lib/format";
-import { DEFAULT_TASKS } from "@/lib/hr-requests";
+import { startLifecycle, templatesFor } from "@/lib/onboarding-server";
 import { notify, sectionUsers } from "@/lib/notifications";
 import { EMPLOYMENT_TYPES, PIPELINE, SOURCE_LABELS, STAGE, VERDICT, candidateNumber, jobNumber, normalizeMobile } from "@/lib/recruitment";
 import { applyEmployeeSectionPerms } from "@/lib/section-perms";
@@ -34,7 +34,7 @@ const reval = (jobId?: string, candId?: string) => {
 
 const editor = (u: CurrentUser) => can(u, "employees", "EDIT");
 async function loadCand(id: string) {
-  return db.candidate.findUnique({ where: { id }, include: { job: { select: { id: true, title: true, number: true, hiringManagerId: true, createdById: true, headcount: true, orgUnitId: true } } } });
+  return db.candidate.findUnique({ where: { id }, include: { job: { select: { id: true, title: true, number: true, hiringManagerId: true, createdById: true, headcount: true, orgUnitId: true, employmentType: true } } } });
 }
 // من يدير ملف المرشح: محرر الموظفين أو مدير التوظيف للوظيفة
 const manages = (u: CurrentUser, c: { job: { hiringManagerId: string | null } }) => editor(u) || c.job.hiringManagerId === u.id;
@@ -250,6 +250,8 @@ export async function hireCandidate(_p: FormState, fd: FormData): Promise<FormSt
   const startDate = day(fd, "startDate") ?? c.startDate;
   if (!startDate) return { error: "يرجى تحديد تاريخ المباشرة" };
   const unit = c.job.orgUnitId ? await db.orgUnit.findUnique({ where: { id: c.job.orgUnitId }, select: { id: true, managerId: true, section: { select: { name: true } } } }) : null;
+  const tpl = await templatesFor("ONBOARDING");
+  const empType = ({ FULL_TIME: "FULL_TIME", PART_TIME: "PART_TIME", CONTRACT: "TEMPORARY", INTERNSHIP: "TRAINEE" } as const)[c.job.employmentType as "FULL_TIME"] ?? "FULL_TIME";
   let employeeId = "";
   try {
     await db.$transaction(async (tx) => {
@@ -257,14 +259,14 @@ export async function hireCandidate(_p: FormState, fd: FormData): Promise<FormSt
       if (!fresh.count) throw new Error("STALE");
       const e = await tx.employee.create({
         data: {
-          fullName: c.fullName, phone: c.phone, personalEmail: c.email, nationality: c.nationality, jobTitle: c.job.title,
+          fullName: c.fullName, phone: c.phone, personalEmail: c.email, nationality: c.nationality, jobTitle: c.job.title, employmentType: empType,
           hireDate: startDate, probationEnd: new Date(startDate.getTime() + 89 * DAY_MS),
           orgUnitId: unit?.id ?? null, orgDepartment: unit?.section.name ?? null, managerId: unit?.managerId ?? null,
         },
       });
       employeeId = e.id;
       await tx.candidate.update({ where: { id: c.id }, data: { employeeId: e.id, notes: { create: { authorId: user.id, kind: "STAGE", text: "عرض وظيفي ← عُيّن، وأُنشئ ملف الموظف وقائمة التهيئة" } } } });
-      await tx.employeeTask.createMany({ data: DEFAULT_TASKS.ONBOARDING.map((title, order) => ({ employeeId: e.id, kind: "ONBOARDING" as const, title, order })) });
+      await startLifecycle(tx, e.id, "ONBOARDING", startDate, tpl);
       // السيرة الذاتية تنتقل لمستندات الموظف (تبقى مرتبطة بملف التوظيف أيضاً للاطلاع)
       await tx.document.updateMany({ where: { candidateId: c.id }, data: { employeeId: e.id } });
     });

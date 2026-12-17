@@ -16,6 +16,7 @@ import { agingBucket, billBalance, billNumber, billState } from "../../src/lib/b
 import { allocateShared, budgetUse, monthsIn } from "../../src/lib/cost-alloc";
 import { avgScores, distribution, dueStage, peerSummary, selfGap } from "../../src/lib/perf360";
 import { avgDaysToHire, funnel, interviewSummary, normalizeMobile } from "../../src/lib/recruitment";
+import { extensionError, maxProbationEnd, probationOpen, taskState } from "../../src/lib/onboarding";
 
 const D = (s: string) => new Date(`${s}T00:00:00Z`);
 
@@ -393,5 +394,32 @@ describe("التوظيف", () => {
     assert.equal(normalizeMobile("+966 55 123 4567"), "0551234567");
     assert.equal(normalizeMobile("551234567"), "0551234567");
     assert.equal(normalizeMobile("0112345678"), null);
+  });
+});
+
+describe("التهيئة وفترة التجربة", () => {
+  test("حالة الخطوة حسب الموعد", () => {
+    const today = D("2026-12-10");
+    assert.equal(taskState({ done: true, dueDate: D("2026-12-01") }, today), "done");
+    assert.equal(taskState({ done: false, dueDate: D("2026-12-09") }, today), "late");
+    assert.equal(taskState({ done: false, dueDate: D("2026-12-10") }, today), "today");
+    assert.equal(taskState({ done: false, dueDate: D("2026-12-11") }, today), "open");
+    assert.equal(taskState({ done: false, dueDate: null }, today), "open");
+  });
+  test("تمديد التجربة لا يتجاوز 180 يوماً من المباشرة", () => {
+    const hire = D("2026-01-01");
+    assert.equal(maxProbationEnd(hire).toISOString().slice(0, 10), "2026-06-29");
+    assert.equal(extensionError(hire, D("2026-03-31"), D("2026-06-29")), null);
+    assert.match(extensionError(hire, D("2026-03-31"), D("2026-06-30"))!, /180/);
+    assert.match(extensionError(hire, D("2026-03-31"), D("2026-03-31"))!, /بعد/);
+    assert.ok(extensionError(hire, D("2026-03-31"), null));
+  });
+  test("هل ينتظر قراراً", () => {
+    const end = D("2026-03-31");
+    assert.equal(probationOpen(null, null), false);
+    assert.equal(probationOpen(end, null), true);
+    assert.equal(probationOpen(end, { decision: "CONFIRMED", newEnd: null }), false);
+    assert.equal(probationOpen(end, { decision: "NOT_CONFIRMED", newEnd: null }), false);
+    assert.equal(probationOpen(end, { decision: "EXTENDED", newEnd: D("2026-03-31") }), true);
   });
 });

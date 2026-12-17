@@ -26,6 +26,7 @@ export const SECTIONS: Section[] = [
       { slug: "training", title: "التدريب والشهادات" },
       { slug: "signatures", title: "سجل التوقيعات" },
       { slug: "recruitment", title: "التوظيف" },
+      { slug: "onboarding", title: "التهيئة وفترة التجربة" },
       { slug: "performance", title: "تقييم الأداء" },
       { slug: "payroll", title: "الرواتب والمستحقات" },
       { slug: "incentives", title: "حوافز الموظفين" },

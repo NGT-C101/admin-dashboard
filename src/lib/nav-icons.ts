@@ -6,7 +6,7 @@ import {
   CalendarCheck, CalendarClock, CalendarDays, CalendarRange, ChartColumn, ChartLine, ChartPie, Circle,
   ClipboardCheck, ClipboardPen, Coins, Contact, CreditCard, Crown, DatabaseZap, FileChartColumn, FileCheck,
   FileSignature, Fingerprint, Funnel, Gavel, Gift, Globe, GraduationCap, HandCoins, HardHat, Hourglass, IdCard,
-  Kanban, Landmark, Layers, Lock, LibraryBig, LayoutDashboard, LayoutTemplate, Lightbulb, Link2, ListTodo, Mail, Mails, MessageSquareReply,
+  Kanban, Landmark, Layers, Lock, LibraryBig, LayoutDashboard, LayoutTemplate, Lightbulb, Link2, ListChecks, ListTodo, Mail, Mails, MessageSquareReply,
   MessageSquareWarning, MessagesSquare, Network, Newspaper, NotebookPen, PackageCheck, PartyPopper, PiggyBank, Plane,
   RadioTower, Receipt, ReceiptText, ScrollText, RefreshCw, Repeat, Rocket, Route, Settings2, ShieldAlert, ShieldCheck,
   ShoppingCart, Shuffle, Signature, SmilePlus, Sun, Target, TrendingDown, TrendingUp, Undo2, Wallet, Workflow,
@@ -18,7 +18,7 @@ const SUB_ICONS: Record<string, LucideIcon> = {
   "employees/management": Crown, "employees/profiles": IdCard, "employees/requests": ClipboardPen,
   "employees/advances": HandCoins, "employees/discipline": Gavel, "employees/org-chart": Network,
   "employees/leaves": Plane, "employees/goals": Target, "employees/training": GraduationCap,
-  "employees/signatures": Signature, "employees/recruitment": BriefcaseBusiness, "employees/performance": Award, "employees/payroll": Banknote,
+  "employees/signatures": Signature, "employees/recruitment": BriefcaseBusiness, "employees/onboarding": ListChecks, "employees/performance": Award, "employees/payroll": Banknote,
   "employees/incentives": Gift,
   // الحضور والانصراف
   "attendance/today": CalendarCheck, "attendance/calendar": CalendarDays, "attendance/report": FileChartColumn,

@@ -9,6 +9,9 @@ import { Field, FieldGrid } from "@/components/ui/Field";
 import { addTask, cancelHrRequest, deleteTask, handleHrRequest, startChecklist, submitHrRequest, toggleTask } from "@/app/(dashboard)/employees/hr-actions";
 import { formatDate, formatDateTime, formatSAR } from "@/lib/format";
 import { MODULE_COLORS } from "@/lib/module-colors";
+import DateField from "@/components/ui/DateField";
+import { OWNER_LABELS, OWNER_STYLES, taskState } from "@/lib/onboarding";
+import { riyadhToday } from "@/lib/time";
 import { HR_STATUS_LABELS, HR_STATUS_STYLES, HR_TYPE_HINTS, HR_TYPE_LABELS, LETTER_TYPES, LIFECYCLE_LABELS, hrNumber } from "@/lib/hr-requests";
 
 export function HrRequestForm({ employees }: { employees?: { id: string; fullName: string }[] }) {
@@ -85,8 +88,9 @@ export function HrRequestRow({ r, manage, mine, showEmployee = true }: { r: Req;
   );
 }
 
-export function LifecycleCard({ employeeId, kind, tasks, canEdit }: { employeeId: string; kind: LifecycleKind; tasks: (EmployeeTask & { doneBy: { name: string } | null })[]; canEdit: boolean }) {
+export function LifecycleCard({ employeeId, kind, tasks, canEdit, tickIds = [] }: { employeeId: string; kind: LifecycleKind; tasks: (EmployeeTask & { doneBy: { name: string } | null })[]; canEdit: boolean; tickIds?: string[] }) {
   const done = tasks.filter((t) => t.done).length;
+  const today = riyadhToday();
   const pct = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
   return (
     <section className="card p-5 space-y-3">
@@ -106,24 +110,28 @@ export function LifecycleCard({ employeeId, kind, tasks, canEdit }: { employeeId
         <>
           <div className="h-2 overflow-hidden rounded-full bg-neutral-100"><div className="h-full rounded-full bg-emerald-500" style={{ width: `${pct}%` }} /></div>
           <ul className="divide-y divide-neutral-100">
-            {tasks.map((t) => (
-              <li key={t.id} className="flex items-center gap-2 py-2 text-sm">
-                {canEdit ? (
+            {tasks.map((t) => { const st = taskState(t, today); return (
+              <li key={t.id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
+                {canEdit || tickIds.includes(t.id) ? (
                   <form action={toggleTask}><input type="hidden" name="taskId" value={t.id} />
                     <button className={t.done ? "text-emerald-600" : "text-neutral-300 hover:text-neutral-500"} aria-label={t.done ? "إلغاء الإنجاز" : "تم"}>
                       {t.done ? <CheckCircle2 size={20} /> : <Circle size={20} />}
                     </button></form>
                 ) : t.done ? <CheckCircle2 size={20} className="text-emerald-600" /> : <Circle size={20} className="text-neutral-300" />}
-                <span className={`flex-1 ${t.done ? "text-neutral-400 line-through" : ""}`}>{t.title}</span>
+                <span className={`min-w-40 flex-1 ${t.done ? "text-neutral-400 line-through" : ""}`}>{t.title}</span>
+                <span className={`rounded-full px-2 py-0.5 text-[11px] ${OWNER_STYLES[t.owner]}`}>{OWNER_LABELS[t.owner]}</span>
+                {!t.done && t.dueDate && <span className={`text-[11px] ${st === "late" ? "font-semibold text-red-700" : st === "today" ? "font-semibold text-amber-700" : "text-neutral-500"}`}>{st === "late" ? "متأخرة — " : st === "today" ? "اليوم — " : ""}{formatDate(t.dueDate)}</span>}
                 {t.done && t.doneAt && <span className="text-[11px] text-neutral-400">{t.doneBy?.name} · {formatDate(t.doneAt)}</span>}
                 {canEdit && <form action={deleteTask}><input type="hidden" name="taskId" value={t.id} /><button className="p-1 text-neutral-300 hover:text-rose-600" aria-label="حذف المهمة"><Trash2 size={14} /></button></form>}
               </li>
-            ))}
+            ); })}
           </ul>
           {canEdit && (
             <ActionForm action={addTask} submitLabel="إضافة" className="flex flex-wrap gap-2">
               <input type="hidden" name="id" value={employeeId} /><input type="hidden" name="kind" value={kind} />
-              <input name="title" placeholder="مهمة إضافية…" className="input flex-1" aria-label="مهمة إضافية" />
+              <input name="title" placeholder="مهمة إضافية…" className="input min-w-48 flex-1" aria-label="مهمة إضافية" />
+              <select name="owner" defaultValue="HR" className="input w-auto" aria-label="الجهة المسؤولة">{Object.entries(OWNER_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+              <DateField name="dueDate" ariaLabel="الموعد" />
             </ActionForm>
           )}
         </>

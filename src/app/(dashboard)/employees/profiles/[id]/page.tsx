@@ -10,6 +10,7 @@ import AccessSummary from "@/components/AccessSummary";
 import DocumentsSection from "@/components/DocumentsSection";
 import EmployeeAvatar from "@/components/EmployeeAvatar";
 import { HrRequestForm, HrRequestRow, LifecycleCard } from "@/components/hr/HrParts";
+import { canTick } from "@/lib/onboarding-server";
 import HrAlertsList from "@/components/HrAlertsList";
 import LoginFields from "@/components/LoginFields";
 import PermissionMatrix from "@/components/PermissionMatrix";
@@ -178,12 +179,14 @@ export default async function EmployeePage({ params, searchParams }: {
   );
 
   async function LifecycleTab() {
-    const tasks = await db.employeeTask.findMany({ where: { employeeId: id }, orderBy: [{ kind: "asc" }, { order: "asc" }], include: { doneBy: { select: { name: true } } } });
+    const tasks = await db.employeeTask.findMany({ where: { employeeId: id }, orderBy: [{ kind: "asc" }, { done: "asc" }, { dueDate: { sort: "asc", nulls: "last" } }, { order: "asc" }], include: { doneBy: { select: { name: true } } } });
+    const rel = await db.employee.findUnique({ where: { id }, select: { userId: true, manager: { select: { userId: true } } } });
+    const tickIds = rel ? tasks.filter((t) => canTick(user, t.owner, rel)).map((t) => t.id) : [];
     return (
       <div className="grid gap-5 lg:grid-cols-2 [&>*]:min-w-0">
         {canManage && e!.status !== "TERMINATED" && <section className="card p-5 lg:col-span-2"><OffboardingChecklist /></section>}
-        <LifecycleCard employeeId={id} kind="ONBOARDING" tasks={tasks.filter((t) => t.kind === "ONBOARDING")} canEdit={canEdit} />
-        <LifecycleCard employeeId={id} kind="OFFBOARDING" tasks={tasks.filter((t) => t.kind === "OFFBOARDING")} canEdit={canEdit} />
+        <LifecycleCard employeeId={id} kind="ONBOARDING" tasks={tasks.filter((t) => t.kind === "ONBOARDING")} canEdit={canEdit} tickIds={tickIds} />
+        <LifecycleCard employeeId={id} kind="OFFBOARDING" tasks={tasks.filter((t) => t.kind === "OFFBOARDING")} canEdit={canEdit} tickIds={tickIds} />
       </div>
     );
   }

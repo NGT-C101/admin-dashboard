@@ -3,14 +3,16 @@
 import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import type { LifecycleKind } from "@prisma/client";
+import type { LifecycleKind, TaskOwner } from "@prisma/client";
 import { can, requireSection, requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { type FormState, firstError, optionalText } from "@/lib/forms";
 import { totalWage } from "@/lib/hr";
-import { DEFAULT_TASKS, HR_STATUS_LABELS, HR_TYPE_LABELS, LETTER_TYPES, hrNumber } from "@/lib/hr-requests";
+import { HR_STATUS_LABELS, HR_TYPE_LABELS, LETTER_TYPES, hrNumber } from "@/lib/hr-requests";
 import { letterNumber, nextSeq } from "@/lib/letters";
-import { dateKey, riyadhToday } from "@/lib/time";
+import { DAY_MS, dateKey, parseDateKey, riyadhToday } from "@/lib/time";
+import { OWNER_LABELS } from "@/lib/onboarding";
+import { canTick, startLifecycle } from "@/lib/onboarding-server";
 import { notify, sectionUsers } from "@/lib/notifications";
 import { deleteStoredFile, detectType, saveFile } from "@/lib/storage";
 
@@ -135,19 +137,28 @@ export async function startChecklist(fd: FormData) {
   await requireSection("employees", "EDIT");
   const id = String(fd.get("id"));
   const kind = fd.get("kind") === "OFFBOARDING" ? "OFFBOARDING" : "ONBOARDING" as LifecycleKind;
-  if (await db.employeeTask.count({ where: { employeeId: id, kind } })) return;
-  await db.employeeTask.createMany({ data: DEFAULT_TASKS[kind].map((title, order) => ({ employeeId: id, kind, title, order })) });
+  const e = await db.employee.findUnique({ where: { id }, select: { hireDate: true } });
+  if (!e) return;
+  // التهيئة من تاريخ المباشرة (أو اليوم إن مضى عليها أكثر من أسبوعين)، وإنهاء الخدمة من اليوم
+  const today = riyadhToday();
+  const base = kind === "ONBOARDING" && e.hireDate.getTime() >= today.getTime() - 14 * DAY_MS ? e.hireDate : today;
+  await startLifecycle(db, id, kind, base);
   revalidatePath(profile(id));
   revalidatePath("/employees/profiles");
+  revalidatePath("/employees/onboarding");
 }
 
+// إنجاز خطوة: المسؤول عنها (المدير، الموظف، الشؤون الإدارية…) أو الموارد البشرية
 export async function toggleTask(fd: FormData) {
-  const user = await requireSection("employees", "EDIT");
-  const t = await db.employeeTask.findUnique({ where: { id: String(fd.get("taskId")) } });
-  if (!t) return;
+  const user = await requireUser();
+  const t = await db.employeeTask.findUnique({ where: { id: String(fd.get("taskId")) }, include: { employee: { select: { userId: true, manager: { select: { userId: true } } } } } });
+  if (!t || !canTick(user, t.owner, t.employee)) return;
   await db.employeeTask.update({ where: { id: t.id }, data: t.done ? { done: false, doneAt: null, doneById: null } : { done: true, doneAt: new Date(), doneById: user.id } });
   revalidatePath(profile(t.employeeId));
   revalidatePath("/employees/profiles");
+  revalidatePath("/employees/onboarding");
+  revalidatePath("/me");
+  revalidatePath("/me/onboarding");
 }
 
 export async function addTask(_prev: FormState, fd: FormData): Promise<FormState> {
@@ -156,8 +167,11 @@ export async function addTask(_prev: FormState, fd: FormData): Promise<FormState
   const kind = fd.get("kind") === "OFFBOARDING" ? "OFFBOARDING" : "ONBOARDING" as LifecycleKind;
   const title = String(fd.get("title") ?? "").trim();
   if (title.length < 3) return { error: "يرجى كتابة المهمة" };
+  const owner = String(fd.get("owner") ?? "HR") as TaskOwner;
+  if (!OWNER_LABELS[owner]) return { error: "الجهة المسؤولة غير صحيحة" };
+  const due = String(fd.get("dueDate") ?? "");
   const max = await db.employeeTask.aggregate({ where: { employeeId: id, kind }, _max: { order: true } });
-  await db.employeeTask.create({ data: { employeeId: id, kind, title: title.slice(0, 200), order: (max._max.order ?? -1) + 1 } });
+  await db.employeeTask.create({ data: { employeeId: id, kind, title: title.slice(0, 200), owner, dueDate: /^\d{4}-\d{2}-\d{2}$/.test(due) ? parseDateKey(due) : null, order: (max._max.order ?? -1) + 1 } });
   revalidatePath(profile(id));
   return { success: "تمت إضافة المهمة" };
 }

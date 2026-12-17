@@ -118,6 +118,7 @@ model User {
   interviewsGiven        Interview[]            @relation("Interviewer")
   interviewsScheduled    Interview[]            @relation("InterviewScheduler")
   candidateNotes         CandidateNote[]
+  probationDecisions     ProbationReview[]      @relation("ProbationDecider")
   employeeTasksDone      EmployeeTask[]
   // حماية الدخول
   failedLogins           Int                    @default(0) // محاولات خاطئة متتالية
@@ -885,6 +886,7 @@ model Employee {
   payslips           Payslip[]
   reviews            PerformanceReview[]
   selfAssessments    SelfAssessment[]
+  probationReviews   ProbationReview[]
   candidate          Candidate? // ملف التوظيف الذي عُيّن منه
   peerFeedback       PeerFeedback[]
   documents          Document[]
@@ -2024,9 +2026,52 @@ model EmployeeTask {
   doneAt     DateTime?
   doneBy     User?         @relation(fields: [doneById], references: [id])
   doneById   String?
+  owner      TaskOwner     @default(HR) // الجهة المسؤولة عن الخطوة
+  dueDate    DateTime?     @db.Date
   createdAt  DateTime      @default(now())
 
   @@index([employeeId, kind])
+}
+
+// الجهة المسؤولة عن خطوة التهيئة أو إنهاء الخدمة
+enum TaskOwner {
+  HR // الموارد البشرية
+  MANAGER // المدير المباشر
+  EMPLOYEE // الموظف نفسه
+  IT // تقنية المعلومات (مديرو النظام)
+  ADMIN // الشؤون الإدارية
+  ACCOUNTS // الحسابات
+}
+
+// قالب قائمة التهيئة / إنهاء الخدمة: الخطوة ومسؤولها وموعدها بالنسبة لتاريخ المباشرة
+model LifecycleTemplate {
+  id        String        @id @default(cuid())
+  kind      LifecycleKind
+  title     String
+  owner     TaskOwner     @default(HR)
+  dueOffset Int           @default(0) // أيام من المباشرة (سالب = قبلها) أو من بدء إنهاء الخدمة
+  order     Int           @default(0)
+  active    Boolean       @default(true)
+  createdAt DateTime      @default(now())
+}
+
+enum ProbationDecision {
+  CONFIRMED // تثبيت
+  EXTENDED // تمديد
+  NOT_CONFIRMED // عدم تثبيت
+}
+
+// قرار نهاية فترة التجربة
+model ProbationReview {
+  id          String            @id @default(cuid())
+  employee    Employee          @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  employeeId  String
+  decision    ProbationDecision
+  newEnd      DateTime?         @db.Date // عند التمديد
+  notes       String?
+  decidedBy   User              @relation("ProbationDecider", fields: [decidedById], references: [id])
+  decidedById String
+  createdAt   DateTime          @default(now())
 }
 
 // ======================= سجل التدقيق والتذكيرات =======================
