@@ -1,5 +1,6 @@
 "use server";
 
+import { isBatchPath } from "@/lib/tx-batch";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -197,12 +198,14 @@ export async function bulkTransactions(fd: FormData) {
   const ids = fd.getAll("ids").map(String).filter(Boolean).slice(0, 300);
   const op = String(fd.get("op") ?? "");
   const back = String(fd.get("back") ?? "").replace(/[?&]?(bulk|bulkSkip|bulkWhy)=[^&]*/g, "");
+  // الرجوع لصفحة الدفعة لو الإجراء منها، وإلا لقائمة المعاملات
+  const path = String(fd.get("path") ?? "");
   const go = (done: number, skip = 0, why = "") => {
     const p = new URLSearchParams(back);
     p.set("bulk", String(done));
     if (skip) p.set("bulkSkip", String(skip));
     if (why) p.set("bulkWhy", why.slice(0, 200));
-    redirect(`/requests/all?${p}`);
+    redirect(`${isBatchPath(path) ? path : "/requests/all"}?${p}`);
   };
   if (!ids.length) go(0, 0, "لم تُحدَّد أي معاملة");
   const txs = await db.transaction.findMany({
@@ -261,10 +264,17 @@ export async function bulkTransactions(fd: FormData) {
     for (const t of changed) await logTxChanges(db, t.id, user.id, t, { priority });
     done = r.count;
     skip += txs.length - changed.length;
+  } else if (op === "note") {
+    // ملاحظة واحدة تُضاف لسجل كل معاملة محددة (مثل: «تم رفع الطلبات على المنصة»)
+    const note = String(fd.get("note") ?? "").trim().slice(0, 1000);
+    if (note.length < 2) go(0, 0, "يرجى كتابة الملاحظة");
+    await db.transactionEvent.createMany({ data: txs.map((t) => ({ transactionId: t.id, userId: user.id, note })) });
+    done = txs.length;
   } else {
     go(0, 0, "إجراء غير معروف");
   }
   revalidatePath("/requests/tracking");
+  if (isBatchPath(path)) revalidatePath(path);
   go(done, skip, why);
 }
 

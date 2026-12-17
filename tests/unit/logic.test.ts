@@ -140,3 +140,15 @@ describe("ملف التقويم iCal", () => {
     assert.match(ics, /DTSTART;VALUE=DATE:20261225/);
   });
 });
+
+// ===== دفعات المعاملات =====
+import { batchItemTitle, batchPercent, isBatchPath, parseBatchLines } from "../../src/lib/tx-batch";
+test("دفعات المعاملات: الأسطر والعناوين والتقدّم ومسار الرجوع", () => {
+  assert.deepEqual(parseBatchLines(" فرع الرياض \n\nفرع  جدة\nفرع الرياض\r\n"), ["فرع الرياض", "فرع جدة"]);
+  assert.equal(batchItemTitle("تجديد إقامة ", " عامل أ"), "تجديد إقامة — عامل أ");
+  assert.equal(batchPercent({ total: 10, done: 3, open: 5, canceled: 2, overdue: 0 }), 38);
+  assert.equal(batchPercent({ total: 2, done: 0, open: 0, canceled: 2, overdue: 0 }), 0);
+  assert.ok(isBatchPath("/requests/batches/cmabc1234567890xyz"));
+  assert.ok(!isBatchPath("https://evil.example/requests/batches/abc"));
+  assert.ok(!isBatchPath("/requests/batches/abc?x=1"));
+});

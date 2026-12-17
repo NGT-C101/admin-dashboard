@@ -9,7 +9,7 @@ type Opt = { id: string; name: string };
 const FORM = "tx-bulk";
 const boxes = () => [...document.querySelectorAll<HTMLInputElement>(`input[name="ids"][form="${FORM}"]`)];
 
-export default function TxBulkBar({ stages, users, canEdit, canManage, back }: { stages: Opt[]; users: Opt[]; canEdit: boolean; canManage: boolean; back: string }) {
+export default function TxBulkBar({ stages, users, canEdit, canManage, back, path }: { stages: Opt[]; users: Opt[]; canEdit: boolean; canManage: boolean; back: string; path?: string }) {
   const [ids, setIds] = useState<string[]>([]);
   const [total, setTotal] = useState(0);
   const [op, setOp] = useState("stage");
@@ -41,6 +41,7 @@ export default function TxBulkBar({ stages, users, canEdit, canManage, back }: {
     <form id={FORM} action={bulkTransactions} className="card flex flex-wrap items-center gap-2 p-3 text-sm print:hidden"
       onSubmit={(e) => { if (!n) e.preventDefault(); }}>
       <input type="hidden" name="back" value={back} />
+      {path && <input type="hidden" name="path" value={path} />}
       <label className="flex items-center gap-1.5">
         <input type="checkbox" checked={n > 0 && n === total} onChange={(e) => toggleAll(e.target.checked)} className="size-4 accent-brand-600" aria-label="تحديد الكل" />
         {n ? <b>المحدد: {n}</b> : <span className="text-neutral-500">حدّد معاملات لإجراء جماعي</span>}
@@ -53,6 +54,7 @@ export default function TxBulkBar({ stages, users, canEdit, canManage, back }: {
                 <option value="stage">نقل إلى مرحلة</option>
                 {canManage && <option value="assign">إسناد إلى موظف</option>}
                 <option value="priority">تغيير الأولوية</option>
+                <option value="note">إضافة ملاحظة للكل</option>
               </select>
               {op === "stage" && (
                 <select name="stageId" required defaultValue="" className="input w-auto" aria-label="المرحلة">
@@ -70,6 +72,9 @@ export default function TxBulkBar({ stages, users, canEdit, canManage, back }: {
                 <select name="priority" defaultValue="HIGH" className="input w-auto" aria-label="الأولوية">
                   <option value="NORMAL">عادية</option><option value="HIGH">مهمة</option><option value="URGENT">عاجلة</option>
                 </select>
+              )}
+              {op === "note" && (
+                <input name="note" required minLength={2} maxLength={1000} placeholder="مثال: تم رفع الطلبات على المنصة" className="input w-auto min-w-56 flex-1" aria-label="الملاحظة" />
               )}
               <button className="btn-primary !py-1.5">تطبيق على {n}</button>
             </>

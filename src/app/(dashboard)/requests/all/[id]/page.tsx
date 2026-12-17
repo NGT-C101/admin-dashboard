@@ -115,6 +115,7 @@ export default async function TransactionPage({ params, searchParams }: { params
       steps: { orderBy: { order: "asc" }, include: { doneBy: { select: { name: true } } } },
       govNotes: { orderBy: { createdAt: "desc" }, include: { createdBy: { select: { name: true } } } },
       parent: { select: { id: true, number: true, title: true } },
+      batch: { select: { id: true, title: true, _count: { select: { transactions: true } } } },
       children: { orderBy: { createdAt: "asc" }, select: { id: true, number: true, title: true, dueDate: true, stage: { select: { name: true, kind: true, color: true } }, assignee: { select: { name: true } } } },
       payments: { orderBy: { paidAt: "desc" }, include: { createdBy: { select: { name: true } }, receipts: { select: { id: true, fileName: true } } } },
       reviews: { orderBy: { createdAt: "desc" }, include: { requestedBy: { select: { name: true } }, reviewer: { select: { name: true } } } },
@@ -226,6 +227,7 @@ export default async function TransactionPage({ params, searchParams }: { params
     <div className="space-y-5">
       <nav className="flex items-center gap-1.5 text-sm text-neutral-500" aria-label="مسار التنقل">
         <Link href="/requests/all" className="hover:underline">المعاملات</Link><span aria-hidden="true">‹</span><span dir="ltr" className="nx-num">{txNumber(tx.number)}</span>
+        {tx.batch && <span className="ms-auto">ضمن دفعة <Link href={`/requests/batches/${tx.batch.id}`} prefetch={false} className="font-semibold text-gold-300 hover:underline">{tx.batch.title}</Link> ({tx.batch._count.transactions} معاملات)</span>}
       </nav>
       <TxPassport
         number={txNumber(tx.number)} title={tx.title} stage={tx.stage} priority={{ key: tx.priority, label: PRIORITY_LABELS[tx.priority] }}

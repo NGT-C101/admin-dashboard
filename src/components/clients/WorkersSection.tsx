@@ -94,6 +94,12 @@ export default function WorkersSection({ companyId, workers, today, edit, manage
           <div key={l} className="card p-3 text-center"><div className={`stat-value text-2xl ${c}`}>{v}</div><div className="text-xs text-neutral-500">{l}</div></div>
         ))}
       </div>
+      {canTx && expired + soon >= 2 && (
+        <div className="card flex flex-wrap items-center gap-3 border-s-4 border-gold-500 p-3 text-sm">
+          <span>{expired + soon} عمال لديهم وثائق منتهية أو تنتهي قريباً — افتح معاملات تجديدهم دفعة واحدة.</span>
+          <Link href={`/requests/batches/new?${new URLSearchParams({ companyId, title: "تجديد إقامة", ...(serviceId ? { serviceId } : {}) })}`} prefetch={false} className="btn-primary ms-auto !py-1.5">فتح دفعة تجديد</Link>
+        </div>
+      )}
       {nats.size > 0 && (
         <p className="text-xs text-neutral-500">{[...nats].sort((a, b) => b[1] - a[1]).map(([n, c]) => `${n} ${c}`).join(" · ")}</p>
       )}

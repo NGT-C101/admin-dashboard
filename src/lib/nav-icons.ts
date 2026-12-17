@@ -6,7 +6,7 @@ import {
   CalendarCheck, CalendarClock, CalendarDays, CalendarRange, ChartColumn, ChartLine, ChartPie, Circle,
   ClipboardCheck, ClipboardPen, Coins, Contact, CreditCard, Crown, DatabaseZap, FileChartColumn, FileCheck,
   FileSignature, Fingerprint, Funnel, Gavel, Gift, Globe, GraduationCap, HandCoins, HardHat, Hourglass, IdCard,
-  Kanban, Landmark, LayoutDashboard, LayoutTemplate, Lightbulb, Link2, ListTodo, Mail, Mails, MessageSquareReply,
+  Kanban, Landmark, Layers, LayoutDashboard, LayoutTemplate, Lightbulb, Link2, ListTodo, Mail, Mails, MessageSquareReply,
   MessageSquareWarning, MessagesSquare, Network, Newspaper, NotebookPen, PackageCheck, PartyPopper, PiggyBank, Plane,
   RadioTower, Receipt, ReceiptText, RefreshCw, Repeat, Rocket, Route, Settings2, ShieldAlert, ShieldCheck,
   ShoppingCart, Shuffle, Signature, SmilePlus, Sun, Target, TrendingDown, TrendingUp, Undo2, Workflow,
@@ -31,7 +31,7 @@ const SUB_ICONS: Record<string, LucideIcon> = {
   "clients/alerts": BellRing, "clients/analytics": ChartPie, "clients/data-quality": DatabaseZap,
   // المعاملات
   "requests/today": Sun, "requests/tower": RadioTower, "requests/risk": ShieldAlert,
-  "requests/followups": Hourglass, "requests/intake": Globe, "requests/all": ListTodo,
+  "requests/followups": Hourglass, "requests/intake": Globe, "requests/all": ListTodo, "requests/batches": Layers,
   "requests/tracking": Kanban, "requests/quotes": Receipt, "requests/deliverables": PackageCheck,
   "requests/calendar": CalendarRange, "requests/analytics": ChartLine, "requests/quality": BadgeCheck,
   "requests/profitability": TrendingUp, "requests/templates": LayoutTemplate, "requests/rules": Workflow,

@@ -28,6 +28,7 @@ enum Department {
 }
 
 model User {
+  txBatches    TxBatch[]   @relation("TxBatchCreator")
   id           String      @id @default(cuid())
   name         String
   email        String      @unique
@@ -328,6 +329,7 @@ model ClientBooking {
 
 // شركة يملكها العميل
 model Company {
+  txBatches       TxBatch[]
   id              String                 @id @default(cuid())
   number          Int                    @unique @default(autoincrement()) // رمز الشركة CO-0001
   logoKey         String? // شعار الشركة
@@ -383,6 +385,7 @@ model Company {
 
 // نوع الخدمة (ترخيص صناعي، تأسيس شركة...)
 model ServiceType {
+  txBatches       TxBatch[]
   id              String        @id @default(cuid())
   name            String
   govEntity       GovEntity?    @relation(fields: [govEntityId], references: [id])
@@ -511,6 +514,8 @@ model Transaction {
   children        Transaction[]         @relation("TxChildren")
   recurring       TxRecurring?          @relation(fields: [recurringId], references: [id], onDelete: SetNull)
   recurringId     String? // أُنشئت تلقائياً من معاملة دورية
+  batch           TxBatch?              @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  batchId         String? // ضمن دفعة معاملات متطابقة
   payments        TxPayment[]
   reviews         TxReview[]
   approvals       TxApproval[]
@@ -527,6 +532,24 @@ model Transaction {
   @@index([companyId])
   @@index([stageId])
   @@index([assigneeId])
+  @@index([batchId])
+}
+
+// دفعة معاملات متطابقة لنفس الشركة (مثل تجديد إقامات 20 عاملاً): تُفتح معاً وتُتابع وتُحرَّك معاً
+model TxBatch {
+  id            String        @id @default(cuid())
+  title         String
+  company       Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId     String
+  serviceType   ServiceType?  @relation(fields: [serviceTypeId], references: [id], onDelete: SetNull)
+  serviceTypeId String?
+  createdBy     User          @relation("TxBatchCreator", fields: [createdById], references: [id])
+  createdById   String
+  createdAt     DateTime      @default(now())
+  transactions  Transaction[]
+
+  @@index([companyId])
+  @@index([createdAt])
 }
 
 // سجل المتابعة: كل تغيير مرحلة أو ملاحظة
