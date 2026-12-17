@@ -238,6 +238,9 @@ model User {
   risksCreated           Risk[]                 @relation("RiskCreator")
   riskActions            RiskAction[]           @relation("RiskActionAssignee")
   riskReviews            RiskReview[]           @relation("RiskReviewer")
+  tasksAssigned          Task[]                 @relation("TaskAssignee")
+  tasksCreated           Task[]                 @relation("TaskCreator")
+  tasksDone              Task[]                 @relation("TaskDoneBy")
 }
 
 // ======================= العملاء والشركات =======================
@@ -322,6 +325,7 @@ model Client {
   credentials      ClientCredential[]
   bookings         ClientBooking[]
   onlinePayments   OnlinePayment[]
+  tasks            Task[]
 }
 
 // رسائل بوابة العميل: من العميل لفريقنا والرد عليه (تظهر في البوابة وملف العميل)
@@ -590,6 +594,7 @@ model Transaction {
   letters         Letter[]
   journeyStages   CompanyJourneyStage[]
   escalations     TxEscalation[]
+  tasks           Task[]
 
   @@index([companyId])
   @@index([stageId])
@@ -1738,6 +1743,7 @@ enum NotificationKind {
   SECURITY // أمان الحساب (دخول من جهاز جديد، النسخ الاحتياطي)
   OFFICE // المكتب: القاعات والمستلزمات
   MANAGEMENT // الإدارة التنفيذية: المخاطر والتوقعات
+  TASK // مركز المهام: مهمة مسندة، مستحقة، منجزة
   CHAT // المحادثة الداخلية (إشعار الجوال فقط، لا يُسجَّل في قائمة الإشعارات)
 }
 
@@ -5140,4 +5146,56 @@ model RevenueForecastSnapshot {
 
   @@unique([month, madeOn])
   @@index([month])
+}
+
+// ======================= مركز المهام =======================
+enum TaskPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum TaskStatus {
+  OPEN
+  DONE
+  CANCELLED
+}
+
+enum TaskRepeat {
+  NONE
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+// مهمة عامة (TS-0001): لنفسي أو أسندها لزميل، بموعد وأولوية وقائمة تحقق، ويمكن ربطها بعميل أو معاملة وتكرارها
+model Task {
+  id            String       @id @default(cuid())
+  number        Int          @unique @default(autoincrement())
+  title         String
+  notes         String?
+  priority      TaskPriority @default(NORMAL)
+  status        TaskStatus   @default(OPEN)
+  dueAt         DateTime?    @db.Date
+  repeat        TaskRepeat   @default(NONE)
+  checklist     Json? // [{ t: نص البند, d: منجز }]
+  assignee      User         @relation("TaskAssignee", fields: [assigneeId], references: [id])
+  assigneeId    String
+  createdBy     User         @relation("TaskCreator", fields: [createdById], references: [id])
+  createdById   String
+  client        Client?      @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  clientId      String?
+  transaction   Transaction? @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+  transactionId String?
+  doneAt        DateTime?
+  doneBy        User?        @relation("TaskDoneBy", fields: [doneById], references: [id], onDelete: SetNull)
+  doneById      String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  @@index([assigneeId, status])
+  @@index([createdById, status])
+  @@index([clientId])
+  @@index([transactionId])
 }

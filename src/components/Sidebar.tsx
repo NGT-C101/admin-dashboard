@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
-  Bot, BookUser, Building2, DatabaseBackup, ChevronDown, ClipboardList, Clock, Fingerprint, FolderOpen, Handshake, Award, Inbox, LayoutDashboard, ListChecks, History, UserCircle,
+  Bot, BookUser, Building2, DatabaseBackup, ChevronDown, ClipboardList, Clock, Fingerprint, FolderOpen, Handshake, Award, Inbox, LayoutDashboard, ListChecks, ListTodo, History, UserCircle,
   Layers, Megaphone, Menu, Network, Gavel, Target, Settings, Trophy, Tv, Users, Wallet, X, CalendarClock, HandCoins,
   type LucideIcon,
 } from "lucide-react";
@@ -59,9 +59,9 @@ function Item({ href, label, Icon, color = NEUTRAL, active, count = 0, countLabe
 
 type Tip = { label: string; y: number } | null;
 
-export default function Sidebar({ sections, isAdmin, hasEmployee, pendingApprovals = 0, attendancePending = 0, advancesPending = 0, announcementsUnread = 0, teamLead = false, handoffsOpen = 0, showHandoffs = false }: {
+export default function Sidebar({ sections, isAdmin, hasEmployee, pendingApprovals = 0, attendancePending = 0, advancesPending = 0, announcementsUnread = 0, teamLead = false, handoffsOpen = 0, tasksDue = 0, showHandoffs = false }: {
   sections: Section[]; isAdmin: boolean; hasEmployee: boolean; pendingApprovals?: number; attendancePending?: number; advancesPending?: number; announcementsUnread?: number;
-  handoffsOpen?: number; showHandoffs?: boolean;
+  handoffsOpen?: number; tasksDue?: number; showHandoffs?: boolean;
   teamLead?: boolean; // مدير مباشر بدون صلاحية على قسم الموظفين
 }) {
   const pathname = usePathname();
@@ -158,6 +158,7 @@ export default function Sidebar({ sections, isAdmin, hasEmployee, pendingApprova
           <Item cls={linkCls} tip={tipProps} href="/sections" label="أقسام المنصة" Icon={Layers} active={pathname === "/sections"} />
           <Item cls={linkCls} tip={tipProps} href="/org" label="الأقسام الإدارية" Icon={Network} active={pathname === "/org" || pathname.startsWith("/org/")} />
           <Item cls={linkCls} tip={tipProps} href="/leaderboard" label="لوحة الشرف" Icon={Trophy} color={AMBER} active={pathname.startsWith("/leaderboard")} />
+          <Item cls={linkCls} tip={tipProps} href="/tasks" label="مهامي" Icon={ListTodo} active={pathname === "/tasks" || pathname.startsWith("/tasks/")} count={tasksDue} countLabel={`${tasksDue} مهمة مستحقة أو متأخرة`} />
           {hasEmployee && <Item cls={linkCls} tip={tipProps} href="/me" label="خدماتي" Icon={UserCircle} active={pathname === "/me"} />}
           {hasEmployee && <Item cls={linkCls} tip={tipProps} href="/attendance/mine" label="حضوري وطلباتي" Icon={Fingerprint} active={pathname === "/attendance/mine"} />}
           {showHandoffs && <Item cls={linkCls} tip={tipProps} href="/handoffs" label="وارد الإدارات" Icon={Inbox} active={pathname.startsWith("/handoffs")} count={handoffsOpen} countLabel={`${handoffsOpen} بانتظار إدارتك`} />}

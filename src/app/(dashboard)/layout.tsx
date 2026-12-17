@@ -1,3 +1,5 @@
+import { dueTaskCount } from "@/lib/task-center";
+import { riyadhToday } from "@/lib/time";
 import Link from "next/link";
 import { ChevronDown, KeyRound, LogOut } from "lucide-react";
 import GlobalSearch from "@/components/GlobalSearch";
@@ -38,7 +40,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const sections = SECTIONS.filter((s) => canAccess(user, s));
   const dept = await userDepartment(user);
   const hScope = await orgScope(user.employeeId);
-  const [employee, pendingApprovals, reports, attendancePending, advancesPending, announcementsUnread, handoffsOpen] = await Promise.all([
+  const [employee, pendingApprovals, reports, attendancePending, advancesPending, announcementsUnread, handoffsOpen, tasksDue] = await Promise.all([
     user.employeeId ? db.employee.findUnique({ where: { id: user.employeeId }, select: { jobTitle: true } }) : null,
     db.leaveRequest.count({ where: pendingForWhere(user) }),
     user.employeeId ? db.employee.count({ where: { managerId: user.employeeId, status: { not: "TERMINATED" } } }) : 0,
@@ -46,6 +48,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     db.salaryAdvance.count({ where: advanceQueueWhere(user) }),
     db.announcement.count({ where: unreadWhere(user, dept) }),
     db.txHandoff.count({ where: { AND: [inboxWhere(user, hScope), { status: "OPEN" }] } }),
+    dueTaskCount(user.id, riyadhToday()),
   ]);
   const fawzi = (await fawziOn()) && !user.mustChangePassword;
   const tabs: TabItem[] = [
@@ -60,7 +63,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   return (
     <div className="app-shell min-h-screen print:bg-white">
-      <Sidebar sections={sections} isAdmin={user.isAdmin} hasEmployee={!!user.employeeId} pendingApprovals={pendingApprovals} attendancePending={attendancePending} advancesPending={advancesPending} announcementsUnread={announcementsUnread} teamLead={teamLead} handoffsOpen={handoffsOpen} showHandoffs={!!user.employeeId || user.isAdmin} />
+      <Sidebar sections={sections} isAdmin={user.isAdmin} hasEmployee={!!user.employeeId} pendingApprovals={pendingApprovals} attendancePending={attendancePending} advancesPending={advancesPending} announcementsUnread={announcementsUnread} teamLead={teamLead} handoffsOpen={handoffsOpen} tasksDue={tasksDue} showHandoffs={!!user.employeeId || user.isAdmin} />
       <div className="lg:mr-72 rail:mr-[84px] print:mr-0 transition-[margin]">
         <header className="shell-dark shell-bar print:hidden sticky top-0 z-30 h-[72px] backdrop-blur-md border-b flex items-center gap-2.5 pr-16 pl-3 sm:pl-4 lg:px-8">
           <GlobalSearch />

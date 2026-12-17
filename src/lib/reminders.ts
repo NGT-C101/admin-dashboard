@@ -718,6 +718,13 @@ export async function runDailyReminders(opts: { force?: boolean; now?: Date } = 
     } catch (e) {
       console.error("office alerts failed", e);
     }
+    // مركز المهام: مستحقة اليوم ومتأخرة
+    try {
+      const n = await (await import("./task-run")).taskReminders(today, once);
+      if (n) console.log(`✅ تذكيرات المهام: ${n}`);
+    } catch (e) {
+      console.error("task reminders failed", e);
+    }
     // توقع الإيرادات: لقطة شهرية لقياس الدقة، وتنبيه إن قلّ التوقع عن المستهدف
     try {
       const n = await (await import("./forecast-run")).forecastDaily(today, once);

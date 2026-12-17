@@ -18,6 +18,7 @@ import { avgScores, distribution, dueStage, peerSummary, selfGap } from "../../s
 import { avgDaysToHire, funnel, interviewSummary, normalizeMobile } from "../../src/lib/recruitment";
 import { extensionError, maxProbationEnd, probationOpen, taskState } from "../../src/lib/onboarding";
 import { coverage, expandDates, shiftError, weekStart } from "../../src/lib/shifts";
+import { bucketOf, checklistFromText, groupItems, nextDue, parseChecklist, taskNumber } from "../../src/lib/tasks";
 import { accuracyPct, addMonthKey, contractPeriodIn, dealMonth, parseSettings, recencyAverage, renewalMonths, renewalRateFrom, scenarios, seasonFactor, targetGap } from "../../src/lib/forecast";
 import { costPerKm, docState, fuelEconomy, normalizePlate, serviceDue, tripError } from "../../src/lib/fleet";
 import { annualCost, monthlyCost, nextExpiry, orgState, reminderStage, seatsState } from "../../src/lib/org-items";
@@ -633,5 +634,41 @@ describe("توقع الإيرادات", () => {
     assert.deepEqual(parseSettings(null), { runRateMonths: 6, renewalRate: null, seasonality: true });
     assert.deepEqual(parseSettings(JSON.stringify({ runRateMonths: 5, renewalRate: 2, seasonality: false })), { runRateMonths: 6, renewalRate: null, seasonality: false });
     assert.equal(parseSettings("{bad").runRateMonths, 6);
+  });
+});
+
+describe("مركز المهام", () => {
+  const D = (s: string) => new Date(`${s}T00:00:00Z`);
+  const today = D("2026-12-18");
+  test("مجموعات الاستحقاق", () => {
+    assert.equal(bucketOf(D("2026-12-17"), today), "overdue");
+    assert.equal(bucketOf(D("2026-12-18"), today), "today");
+    assert.equal(bucketOf(D("2026-12-25"), today), "week");
+    assert.equal(bucketOf(D("2026-12-26"), today), "later");
+    assert.equal(bucketOf(null, today), "none");
+    assert.equal(bucketOf(new Date("2026-12-18T09:30:00Z"), today), "today");
+    assert.equal(taskNumber(7), "TS-0007");
+  });
+  test("الموعد التالي للمهام المتكررة", () => {
+    assert.deepEqual(nextDue(D("2026-12-18"), "DAILY", today), D("2026-12-19"));
+    assert.deepEqual(nextDue(D("2026-12-10"), "WEEKLY", today), D("2026-12-24"));
+    assert.deepEqual(nextDue(D("2027-01-31"), "MONTHLY", today), D("2027-02-28"));
+    assert.deepEqual(nextDue(D("2026-10-31"), "MONTHLY", today), D("2026-12-31"));
+    assert.equal(nextDue(D("2026-12-18"), "NONE", today), null);
+  });
+  test("قائمة التحقق والترتيب", () => {
+    const c = checklistFromText("أ\n\n ب \nج", [{ t: "ب", d: true }, { t: "د", d: true }]);
+    assert.deepEqual(c, [{ t: "أ", d: false }, { t: "ب", d: true }, { t: "ج", d: false }]);
+    assert.deepEqual(parseChecklist([{ t: "x", d: 1 }, { t: "" }, null, "bad"]), [{ t: "x", d: true }]);
+    assert.deepEqual(parseChecklist(null), []);
+    const g = groupItems([
+      { key: "a", source: "tx", title: "a", due: D("2026-12-18"), href: "/" },
+      { key: "b", source: "task", title: "b", due: D("2026-12-18"), href: "/", priority: "URGENT" },
+      { key: "c", source: "task", title: "c", due: D("2026-12-01"), href: "/" },
+      { key: "d", source: "deal", title: "d", due: null, href: "/" },
+    ], today);
+    assert.deepEqual(g.get("today")!.map((i) => i.key), ["b", "a"]);
+    assert.deepEqual(g.get("overdue")!.map((i) => i.key), ["c"]);
+    assert.equal(g.get("none")!.length, 1);
   });
 });

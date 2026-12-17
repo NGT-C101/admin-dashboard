@@ -6,7 +6,7 @@ import { trackUrl, trackWhatsapp } from "@/lib/track";
 import { ConfidentialBadge } from "@/components/ui/TxFlags";
 import { notFound } from "next/navigation";
 import type { TxEventType } from "@prisma/client";
-import { LibraryBig, MessageCircle, Paperclip, Printer, QrCode, Receipt } from "lucide-react";
+import { LibraryBig, MessageCircle, Paperclip, Printer, QrCode, Receipt, ListTodo } from "lucide-react";
 import { recentChangeSince } from "@/lib/gov-library";
 import ActionForm from "@/components/ui/ActionForm";
 import Badge from "@/components/ui/Badge";
@@ -256,6 +256,7 @@ export default async function TransactionPage({ params, searchParams }: { params
         actions={<>
           <Link href={`/requests/all/${tx.id}/print`} className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-sm hover:bg-white/10"><Printer size={15} aria-hidden="true" /> طباعة / PDF</Link>
           <Link href={`/requests/all/${tx.id}/cover`} className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-sm hover:bg-white/10"><QrCode size={15} aria-hidden="true" /> غلاف الملف</Link>
+          <Link href={`/tasks?new=1&tx=${encodeURIComponent(txNumber(tx.number))}`} prefetch={false} className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-sm hover:bg-white/10"><ListTodo size={15} aria-hidden="true" /> مهمة جديدة</Link>
           {tx.serviceTypeId && <Link href={`/requests/library/${tx.serviceTypeId}`} prefetch={false} className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-sm hover:bg-white/10"><LibraryBig size={15} aria-hidden="true" /> دليل الإجراء</Link>}
         </>}
       />
