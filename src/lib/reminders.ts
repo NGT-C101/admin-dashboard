@@ -669,6 +669,13 @@ export async function runDailyReminders(opts: { force?: boolean; now?: Date } = 
     } catch (e) {
       console.error("referral rewards failed", e);
     }
+    // تقييم الأداء 360: مواعيد الدورة الجارية وبنود التطوير المتأخرة
+    try {
+      const n = await (await import("./perf360-run")).perfAlerts(today, once);
+      if (n) console.log(`📋 تذكيرات تقييم الأداء: ${n}`);
+    } catch (e) {
+      console.error("performance alerts failed", e);
+    }
     // الإسناد بين الإدارات: المتأخر عن موعده والمعلّق في الوارد دون استلام
     try {
       const n = await (await import("./handoffs")).handoffAlerts(today, once);

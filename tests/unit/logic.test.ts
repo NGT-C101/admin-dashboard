@@ -14,6 +14,7 @@ import { DEFAULT_REFERRAL_POLICY, parseReferralPolicy, rewardFor } from "../../s
 import { fundBalances, pettyNumber } from "../../src/lib/petty";
 import { agingBucket, billBalance, billNumber, billState } from "../../src/lib/bills";
 import { allocateShared, budgetUse, monthsIn } from "../../src/lib/cost-alloc";
+import { avgScores, distribution, dueStage, peerSummary, selfGap } from "../../src/lib/perf360";
 
 const D = (s: string) => new Date(`${s}T00:00:00Z`);
 
@@ -336,5 +337,35 @@ describe("مراكز التكلفة", () => {
     assert.deepEqual(budgetUse(10, null), { pct: null, level: "none" });
     assert.equal(monthsIn(D("2026-01-01"), D("2027-01-01")), 12);
     assert.equal(monthsIn(D("2026-04-01"), D("2026-07-01")), 3);
+  });
+});
+
+describe("تقييم 360", () => {
+  test("آراء الزملاء تُخفى قبل رأيين وتُجمع بعدهما", () => {
+    const one = peerSummary([{ status: "SUBMITTED", scores: { quality: 4, service: 5, teamwork: 3, initiative: 4 } }, { status: "REQUESTED", scores: null }]);
+    assert.equal(one.hidden, true);
+    assert.deepEqual([one.asked, one.submitted, one.pending], [2, 1, 1]);
+    const two = peerSummary([
+      { status: "SUBMITTED", scores: { quality: 4, service: 5, teamwork: 3, initiative: 4 } },
+      { status: "SUBMITTED", scores: { quality: 5, service: 4, teamwork: 4, initiative: 3 } },
+      { status: "DECLINED", scores: null },
+    ]);
+    assert.equal(two.hidden, false);
+    assert.equal(two.per.quality, 4.5);
+    assert.equal(two.avg, 4);
+  });
+  test("الفجوة والتوزيع ومراحل المواعيد", () => {
+    assert.equal(avgScores({ a: 5, b: 4, c: 0 }), 4.5);
+    assert.equal(avgScores(null), null);
+    assert.deepEqual(selfGap(4.6, 3.4), { gap: 1.2, flag: "over" });
+    assert.deepEqual(selfGap(3, 3.5), { gap: -0.5, flag: null });
+    const d = distribution([4.8, 4.5, 3.9, 2.0, 1.2]);
+    assert.deepEqual(d.map((b) => b.n), [2, 1, 0, 1, 1]);
+    assert.equal(d[0].pct, 40);
+    const t = D("2026-12-17");
+    assert.equal(dueStage(D("2026-12-25"), t), null);
+    assert.equal(dueStage(D("2026-12-20"), t), "soon");
+    assert.equal(dueStage(t, t), "today");
+    assert.equal(dueStage(D("2026-12-16"), t), "late");
   });
 });

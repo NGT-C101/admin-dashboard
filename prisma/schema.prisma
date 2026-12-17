@@ -54,6 +54,9 @@ model User {
   payrollRunsCreated     PayrollRun[]           @relation("RunCreator")
   payrollRunsApproved    PayrollRun[]           @relation("RunApprover")
   reviewsGiven           PerformanceReview[]
+  reviewCycles           ReviewCycle[]          @relation("ReviewCycleCreator")
+  peerFeedbackGiven      PeerFeedback[]         @relation("PeerRater")
+  peerFeedbackAsked      PeerFeedback[]         @relation("PeerRequester")
   createdContracts       Contract[]
   interactions           Interaction[]          @relation("InteractionCreator")
   followUps              Interaction[]          @relation("FollowUpAssignee")
@@ -873,6 +876,8 @@ model Employee {
   incentives         IncentiveAward[]
   payslips           Payslip[]
   reviews            PerformanceReview[]
+  selfAssessments    SelfAssessment[]
+  peerFeedback       PeerFeedback[]
   documents          Document[]
   leaveRequests      LeaveRequest[]
   attendance         Attendance[]
@@ -1129,8 +1134,84 @@ model PerformanceReview {
   acknowledgedAt  DateTime?
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
+  devActions      DevAction[]
 
   @@unique([employeeId, period])
+}
+
+// ——— تقييم 360: دورة التقييم، التقييم الذاتي، آراء الزملاء، خطة التطوير ———
+
+enum ReviewCycleStatus {
+  OPEN // جارية
+  CLOSED // مغلقة
+}
+
+// دورة تقييم لفترة واحدة: مواعيد التقييم الذاتي وآراء الزملاء وتقييم المديرين
+model ReviewCycle {
+  id          String            @id @default(cuid())
+  period      String            @unique
+  selfDue     DateTime          @db.Date
+  peerDue     DateTime          @db.Date
+  managerDue  DateTime          @db.Date
+  status      ReviewCycleStatus @default(OPEN)
+  note        String?
+  createdBy   User              @relation("ReviewCycleCreator", fields: [createdById], references: [id])
+  createdById String
+  closedAt    DateTime?
+  createdAt   DateTime          @default(now())
+}
+
+// تقييم الموظف لنفسه قبل تقييم المدير (يُقفل عند إرساله)
+model SelfAssessment {
+  id           String    @id @default(cuid())
+  employee     Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  employeeId   String
+  period       String
+  scores       Json
+  achievements String?
+  challenges   String?
+  support      String? // ما يحتاجه من دعم أو تدريب
+  submittedAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@unique([employeeId, period])
+}
+
+enum PeerFeedbackStatus {
+  REQUESTED // بانتظار الزميل
+  SUBMITTED // أرسل رأيه
+  DECLINED // اعتذر
+}
+
+// رأي زميل في الموظف (يُعرض للمقيّم مجمّعاً دون أسماء)
+model PeerFeedback {
+  id            String             @id @default(cuid())
+  employee      Employee           @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  employeeId    String
+  period        String
+  rater         User               @relation("PeerRater", fields: [raterId], references: [id], onDelete: Cascade)
+  raterId       String
+  requestedBy   User               @relation("PeerRequester", fields: [requestedById], references: [id])
+  requestedById String
+  scores        Json?
+  comment       String?
+  status        PeerFeedbackStatus @default(REQUESTED)
+  submittedAt   DateTime?
+  createdAt     DateTime           @default(now())
+
+  @@unique([employeeId, period, raterId])
+}
+
+// بنود خطة التطوير بعد التقييم ومتابعة إنجازها
+model DevAction {
+  id        String            @id @default(cuid())
+  review    PerformanceReview @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  reviewId  String
+  title     String
+  dueDate   DateTime?         @db.Date
+  doneAt    DateTime?
+  createdAt DateTime          @default(now())
 }
 
 // ================= عروض الأسعار =================

@@ -56,6 +56,15 @@ export default async function MyServicesPage() {
     }),
     db.pettyFund.findMany({ where: { custodianId: user.id, active: true }, select: { id: true } }),
   ]);
+  // تقييم 360: تقييم ذاتي مطلوب، آراء مطلوبة مني، بنود تطوير مفتوحة
+  const [openCycles, peerAsks, openDevs] = await Promise.all([
+    db.reviewCycle.findMany({ where: { status: "OPEN" }, select: { period: true } }),
+    db.peerFeedback.count({ where: { raterId: user.id, status: "REQUESTED" } }),
+    db.devAction.count({ where: { doneAt: null, review: { employeeId: e.id, status: { not: "DRAFT" } } } }),
+  ]);
+  const selfDone = openCycles.length ? (await db.selfAssessment.findMany({ where: { employeeId: e.id, period: { in: openCycles.map((c) => c.period) }, submittedAt: { not: null } }, select: { period: true } })).map((s) => s.period) : [];
+  const selfTodo = e.status === "TERMINATED" ? 0 : openCycles.filter((c) => !reviews.some((r) => r.period === c.period) && !selfDone.includes(c.period)).length;
+  const perfTodo = [selfTodo > 0 ? "تقييمك الذاتي مطلوب" : "", peerAsks ? `رأيك في ${peerAsks} ${peerAsks === 1 ? "زميل" : "زملاء"}` : "", openDevs ? `${openDevs} ${openDevs === 1 ? "بند" : "بنود"} في خطة تطويرك` : ""].filter(Boolean);
   const toReply = violations.filter((v) => v.status === "PENDING_REPLY");
   // أهدافي هذا الشهر
   const month = currentMonthKey();
@@ -96,6 +105,12 @@ export default async function MyServicesPage() {
           <h2 className="text-lg font-semibold">⚠️ مخالفة بانتظار إفادتك</h2>
           <div className="card p-0"><ul className="divide-y divide-neutral-100">{toReply.map((v) => <ViolationRow key={v.id} v={v} showEmployee={false} />)}</ul></div>
         </section>
+      )}
+      {perfTodo.length > 0 && (
+        <Link href="/me/performance" prefetch={false} className={`card flex items-center justify-between gap-3 p-4 hover:ring-2 hover:ring-gold-400 ${selfTodo > 0 || peerAsks ? "ring-2 ring-gold-400" : ""}`}>
+          <span><b className="text-navy-900">تقييمي</b> <span className="text-sm text-neutral-600">— {perfTodo.join("، ")}</span></span>
+          <span className="text-sm text-navy-700">فتح</span>
+        </Link>
       )}
       {pettyFunds.length > 0 && (
         <Link href="/me/petty-cash" prefetch={false} className="card flex items-center justify-between gap-3 p-4 hover:ring-2 hover:ring-gold-400">
