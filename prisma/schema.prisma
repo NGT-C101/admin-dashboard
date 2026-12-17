@@ -5126,3 +5126,18 @@ model RiskReview {
 
   @@index([riskId, createdAt])
 }
+
+// لقطات توقع الإيرادات: تُحفظ أول كل شهر لقياس دقة التوقع لاحقاً مقابل الفعلي
+model RevenueForecastSnapshot {
+  id        String   @id @default(cuid())
+  month     String // الشهر المتوقَّع YYYY-MM
+  madeOn    DateTime @db.Date // يوم إعداد التوقع
+  low       Decimal  @db.Decimal(14, 2)
+  base      Decimal  @db.Decimal(14, 2)
+  high      Decimal  @db.Decimal(14, 2)
+  parts     Json // المكونات { contracted, renewals, pipeline, runRate, actual }
+  createdAt DateTime @default(now())
+
+  @@unique([month, madeOn])
+  @@index([month])
+}

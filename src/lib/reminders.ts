@@ -718,6 +718,13 @@ export async function runDailyReminders(opts: { force?: boolean; now?: Date } = 
     } catch (e) {
       console.error("office alerts failed", e);
     }
+    // توقع الإيرادات: لقطة شهرية لقياس الدقة، وتنبيه إن قلّ التوقع عن المستهدف
+    try {
+      const n = await (await import("./forecast-run")).forecastDaily(today, once);
+      if (n) console.log(`📈 تنبيه توقع الإيرادات: ${n}`);
+    } catch (e) {
+      console.error("revenue forecast failed", e);
+    }
     // سجل المخاطر: المراجعات المستحقة والإجراءات المتأخرة
     try {
       const n = await (await import("./risk-run")).riskAlerts(today, once);

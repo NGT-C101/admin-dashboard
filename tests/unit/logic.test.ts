@@ -18,6 +18,7 @@ import { avgScores, distribution, dueStage, peerSummary, selfGap } from "../../s
 import { avgDaysToHire, funnel, interviewSummary, normalizeMobile } from "../../src/lib/recruitment";
 import { extensionError, maxProbationEnd, probationOpen, taskState } from "../../src/lib/onboarding";
 import { coverage, expandDates, shiftError, weekStart } from "../../src/lib/shifts";
+import { accuracyPct, addMonthKey, contractPeriodIn, dealMonth, parseSettings, recencyAverage, renewalMonths, renewalRateFrom, scenarios, seasonFactor, targetGap } from "../../src/lib/forecast";
 import { costPerKm, docState, fuelEconomy, normalizePlate, serviceDue, tripError } from "../../src/lib/fleet";
 import { annualCost, monthlyCost, nextExpiry, orgState, reminderStage, seatsState } from "../../src/lib/org-items";
 import { bookingError, isLow, issuePlan, overlaps, slotBox, suggestQty, utilization, weeklyDays } from "../../src/lib/office";
@@ -582,5 +583,55 @@ describe("سجل المخاطر", () => {
     assert.deepEqual(nextReviewDate(D("2026-12-17"), 1), D("2026-12-24"));
     assert.equal(reviewDue({ status: "OPEN", nextReviewAt: D("2026-12-17") }, D("2026-12-17")), true);
     assert.equal(reviewDue({ status: "CLOSED", nextReviewAt: D("2026-12-01") }, D("2026-12-17")), false);
+  });
+});
+
+describe("توقع الإيرادات", () => {
+  const D = (s: string) => new Date(`${s}T00:00:00Z`);
+  test("فترات العقود والتجديد", () => {
+    const monthly = { type: "MONTHLY" as const, startDate: D("2026-03-15"), endDate: D("2027-02-28"), autoRenew: false };
+    assert.equal(contractPeriodIn(monthly, "2026-12"), "2026-12");
+    assert.equal(contractPeriodIn(monthly, "2026-02"), null);
+    assert.equal(contractPeriodIn(monthly, "2027-03"), null);
+    assert.equal(contractPeriodIn({ ...monthly, autoRenew: true }, "2027-05"), "2027-05");
+    const annual = { type: "ANNUAL" as const, startDate: D("2026-03-01"), endDate: null, autoRenew: false };
+    assert.equal(contractPeriodIn(annual, "2027-03"), "2027");
+    assert.equal(contractPeriodIn(annual, "2027-04"), null);
+    assert.deepEqual(renewalMonths({ ...monthly, endDate: D("2027-02-28") }, ["2027-01", "2027-02", "2027-03", "2027-04"]), ["2027-03", "2027-04"]);
+    assert.deepEqual(renewalMonths({ ...annual, endDate: D("2027-02-28") }, ["2027-02", "2027-03", "2027-04"]), ["2027-03"]);
+    assert.equal(renewalRateFrom(2, 2), null);
+    assert.equal(renewalRateFrom(4, 3), 0.75);
+  });
+  test("الصفقات والمتوسط والموسمية", () => {
+    assert.equal(dealMonth(D("2027-02-10"), "PROPOSAL", D("2026-12-17")), "2027-02");
+    assert.equal(dealMonth(D("2026-11-01"), "PROPOSAL", D("2026-12-17")), "2027-01");
+    assert.equal(dealMonth(null, "NEGOTIATION", D("2026-12-17")), "2026-12");
+    assert.equal(dealMonth(null, "NEW", D("2026-12-17")), "2027-03");
+    assert.equal(recencyAverage([100, 200]), 166.67);
+    assert.equal(recencyAverage([]), 0);
+    assert.equal(addMonthKey("2026-12", 1), "2027-01");
+    const h = new Map<string, number>();
+    for (let k = 0; k < 12; k++) h.set(addMonthKey("2026-01", k), 100);
+    h.set("2026-03", 200); h.set("2026-04", 10);
+    assert.equal(seasonFactor(h, "2027-03", "2026-12"), 1.3);
+    assert.equal(seasonFactor(h, "2027-04", "2026-12"), 0.7);
+    assert.equal(seasonFactor(new Map([["2026-12", 5]]), "2027-03", "2026-12"), 1);
+    h.set("2026-06", 0);
+    assert.equal(seasonFactor(h, "2027-03", "2026-12"), 1);
+  });
+  test("السيناريوهات والدقة والمستهدف والإعدادات", () => {
+    const sc = scenarios({ actual: 100, contracted: 1000, renewals: 100, pipeline: 200, runRate: 1000 }, { renewals: 110, pipeline: 250 });
+    assert.equal(sc.base, 2400);
+    assert.equal(sc.low, 100 + 1000 + 70 + 100 + 850);
+    assert.equal(sc.high, 100 + 1000 + 110 + 250 + 1150);
+    assert.equal(accuracyPct(90, 100), 90);
+    assert.equal(accuracyPct(300, 100), 0);
+    assert.equal(accuracyPct(0, 0), null);
+    assert.deepEqual(targetGap(80, 100), { pct: 80, state: "below" });
+    assert.equal(targetGap(90, 100)?.state, "near");
+    assert.equal(targetGap(100, null), null);
+    assert.deepEqual(parseSettings(null), { runRateMonths: 6, renewalRate: null, seasonality: true });
+    assert.deepEqual(parseSettings(JSON.stringify({ runRateMonths: 5, renewalRate: 2, seasonality: false })), { runRateMonths: 6, renewalRate: null, seasonality: false });
+    assert.equal(parseSettings("{bad").runRateMonths, 6);
   });
 });
