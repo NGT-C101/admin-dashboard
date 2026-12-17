@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   Bot, BookUser, Building2, DatabaseBackup, ChevronDown, ClipboardList, Clock, Fingerprint, FolderOpen, Handshake, Award, Inbox, LayoutDashboard, ListChecks, ListTodo, History, UserCircle,
-  Layers, Megaphone, Menu, Network, Gavel, Target, Settings, Trophy, Tv, Users, Wallet, X, CalendarClock, HandCoins,
+  Layers, Megaphone, Menu, Network, Gavel, Target, Settings, Trophy, Tv, Users, Wallet, X, Stamp,
   type LucideIcon,
 } from "lucide-react";
 import { BRAND } from "@/lib/brand";
@@ -59,8 +59,8 @@ function Item({ href, label, Icon, color = NEUTRAL, active, count = 0, countLabe
 
 type Tip = { label: string; y: number } | null;
 
-export default function Sidebar({ sections, isAdmin, hasEmployee, pendingApprovals = 0, attendancePending = 0, advancesPending = 0, announcementsUnread = 0, teamLead = false, handoffsOpen = 0, tasksDue = 0, showHandoffs = false }: {
-  sections: Section[]; isAdmin: boolean; hasEmployee: boolean; pendingApprovals?: number; attendancePending?: number; advancesPending?: number; announcementsUnread?: number;
+export default function Sidebar({ sections, isAdmin, hasEmployee, approvalsPending = 0, announcementsUnread = 0, teamLead = false, handoffsOpen = 0, tasksDue = 0, showHandoffs = false }: {
+  sections: Section[]; isAdmin: boolean; hasEmployee: boolean; approvalsPending?: number; announcementsUnread?: number;
   handoffsOpen?: number; tasksDue?: number; showHandoffs?: boolean;
   teamLead?: boolean; // مدير مباشر بدون صلاحية على قسم الموظفين
 }) {
@@ -159,6 +159,7 @@ export default function Sidebar({ sections, isAdmin, hasEmployee, pendingApprova
           <Item cls={linkCls} tip={tipProps} href="/org" label="الأقسام الإدارية" Icon={Network} active={pathname === "/org" || pathname.startsWith("/org/")} />
           <Item cls={linkCls} tip={tipProps} href="/leaderboard" label="لوحة الشرف" Icon={Trophy} color={AMBER} active={pathname.startsWith("/leaderboard")} />
           <Item cls={linkCls} tip={tipProps} href="/tasks" label="مهامي" Icon={ListTodo} active={pathname === "/tasks" || pathname.startsWith("/tasks/")} count={tasksDue} countLabel={`${tasksDue} مهمة مستحقة أو متأخرة`} />
+          <Item cls={linkCls} tip={tipProps} href="/approvals" label="بانتظار قراري" Icon={Stamp} color={approvalsPending ? ALERT : undefined} active={pathname === "/approvals"} count={approvalsPending} countLabel={`بانتظار قرارك: ${approvalsPending}`} />
           {hasEmployee && <Item cls={linkCls} tip={tipProps} href="/me" label="خدماتي" Icon={UserCircle} active={pathname === "/me"} />}
           {hasEmployee && <Item cls={linkCls} tip={tipProps} href="/attendance/mine" label="حضوري وطلباتي" Icon={Fingerprint} active={pathname === "/attendance/mine"} />}
           {showHandoffs && <Item cls={linkCls} tip={tipProps} href="/handoffs" label="وارد الإدارات" Icon={Inbox} active={pathname.startsWith("/handoffs")} count={handoffsOpen} countLabel={`${handoffsOpen} بانتظار إدارتك`} />}
@@ -168,9 +169,6 @@ export default function Sidebar({ sections, isAdmin, hasEmployee, pendingApprova
           {teamLead && <Item cls={linkCls} tip={tipProps} href="/employees/performance" label="تقييم أداء فريقي" Icon={Award} active={pathname.startsWith("/employees/performance")} />}
           {teamLead && <Item cls={linkCls} tip={tipProps} href="/employees/discipline" label="مخالفات فريقي" Icon={Gavel} active={pathname.startsWith("/employees/discipline")} />}
           {teamLead && <Item cls={linkCls} tip={tipProps} href="/employees/goals" label="أهداف فريقي" Icon={Target} active={pathname.startsWith("/employees/goals")} />}
-          {pendingApprovals > 0 && <Item cls={linkCls} tip={tipProps} href="/employees/leaves" label="طلبات بانتظار موافقتي" Icon={Inbox} color={ALERT} active={pathname === "/employees/leaves"} count={pendingApprovals} />}
-          {advancesPending > 0 && <Item cls={linkCls} tip={tipProps} href="/employees/advances?tab=queue" label="سلف بانتظار قراري" Icon={HandCoins} color={ALERT} active={pathname === "/employees/advances"} count={advancesPending} />}
-          {attendancePending > 0 && <Item cls={linkCls} tip={tipProps} href="/attendance/requests" label="طلبات حضور بانتظار موافقتي" Icon={CalendarClock} color={ALERT} active={pathname === "/attendance/requests"} count={attendancePending} />}
 
           <div className="mx-3 my-3 h-px bg-white/10" aria-hidden="true" />
 

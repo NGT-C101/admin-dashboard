@@ -17,10 +17,8 @@ import { Suspense } from "react";
 import { fawziOn } from "@/lib/fawzi-settings";
 import { can, canAccess, requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { advanceQueueWhere } from "@/lib/advances";
 import { unreadWhere, userDepartment } from "@/lib/announcements";
-import { pendingForWhere } from "@/lib/leave";
-import { pendingAttCount } from "@/lib/attendance-requests";
+import { approvalCount } from "@/lib/approvals-server";
 import { SECTIONS } from "@/lib/nav";
 import { inboxWhere, orgScope } from "@/lib/handoffs";
 import { initials } from "@/lib/hr";
@@ -40,12 +38,10 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const sections = SECTIONS.filter((s) => canAccess(user, s));
   const dept = await userDepartment(user);
   const hScope = await orgScope(user.employeeId);
-  const [employee, pendingApprovals, reports, attendancePending, advancesPending, announcementsUnread, handoffsOpen, tasksDue] = await Promise.all([
+  const [employee, approvalsPending, reports, announcementsUnread, handoffsOpen, tasksDue] = await Promise.all([
     user.employeeId ? db.employee.findUnique({ where: { id: user.employeeId }, select: { jobTitle: true } }) : null,
-    db.leaveRequest.count({ where: pendingForWhere(user) }),
+    approvalCount(user),
     user.employeeId ? db.employee.count({ where: { managerId: user.employeeId, status: { not: "TERMINATED" } } }) : 0,
-    pendingAttCount(user),
-    db.salaryAdvance.count({ where: advanceQueueWhere(user) }),
     db.announcement.count({ where: unreadWhere(user, dept) }),
     db.txHandoff.count({ where: { AND: [inboxWhere(user, hScope), { status: "OPEN" }] } }),
     dueTaskCount(user.id, riyadhToday()),
@@ -63,7 +59,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   return (
     <div className="app-shell min-h-screen print:bg-white">
-      <Sidebar sections={sections} isAdmin={user.isAdmin} hasEmployee={!!user.employeeId} pendingApprovals={pendingApprovals} attendancePending={attendancePending} advancesPending={advancesPending} announcementsUnread={announcementsUnread} teamLead={teamLead} handoffsOpen={handoffsOpen} tasksDue={tasksDue} showHandoffs={!!user.employeeId || user.isAdmin} />
+      <Sidebar sections={sections} isAdmin={user.isAdmin} hasEmployee={!!user.employeeId} approvalsPending={approvalsPending} announcementsUnread={announcementsUnread} teamLead={teamLead} handoffsOpen={handoffsOpen} tasksDue={tasksDue} showHandoffs={!!user.employeeId || user.isAdmin} />
       <div className="lg:mr-72 rail:mr-[84px] print:mr-0 transition-[margin]">
         <header className="shell-dark shell-bar print:hidden sticky top-0 z-30 h-[72px] backdrop-blur-md border-b flex items-center gap-2.5 pr-16 pl-3 sm:pl-4 lg:px-8">
           <GlobalSearch />

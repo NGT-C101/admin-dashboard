@@ -672,3 +672,24 @@ describe("مركز المهام", () => {
     assert.equal(g.get("none")!.length, 1);
   });
 });
+
+import { groupApprovals, isLate, kindCounts, waitingText, type ApprovalItem } from "../../src/lib/approvals";
+describe("صندوق الموافقات", () => {
+  const now = new Date("2026-12-17T12:00:00Z");
+  const ago = (h: number) => new Date(now.getTime() - h * 3_600_000);
+  const it = (key: string, kind: ApprovalItem["kind"], h: number): ApprovalItem => ({ key, kind, ref: "x", title: "t", who: null, since: ago(h), href: "/" });
+  test("مدة الانتظار والتأخر", () => {
+    assert.equal(waitingText(ago(0.5), now), "منذ أقل من ساعة");
+    assert.equal(waitingText(ago(2), now), "منذ ساعتين");
+    assert.equal(waitingText(ago(30), now), "منذ يوم");
+    assert.equal(waitingText(ago(24 * 12), now), "منذ 12 يوماً");
+    assert.equal(isLate(ago(47), now), false);
+    assert.equal(isLate(ago(49), now), true);
+  });
+  test("التجميع بترتيب ثابت والأقدم أولاً", () => {
+    const g = groupApprovals([it("a", "petty", 5), it("b", "leave", 1), it("c", "advance", 50), it("d", "extension", 3)]);
+    assert.deepEqual(g.map((x) => x.group), ["hr", "requests", "accounts"]);
+    assert.deepEqual(g[0].items.map((i) => i.key), ["c", "b"]);
+    assert.deepEqual(kindCounts([it("a", "petty", 1), it("b", "leave", 1), it("c", "leave", 2)]), [["leave", 2], ["petty", 1]]);
+  });
+});

@@ -725,6 +725,13 @@ export async function runDailyReminders(opts: { force?: boolean; now?: Date } = 
     } catch (e) {
       console.error("task reminders failed", e);
     }
+    // صندوق الموافقات: تذكير بما ينتظر القرار أكثر من 48 ساعة
+    try {
+      const n = await (await import("./approvals-run")).approvalDigest(today, once);
+      if (n) console.log(`📥 تذكير الموافقات المتأخرة: ${n}`);
+    } catch (e) {
+      console.error("approvals digest failed", e);
+    }
     // توقع الإيرادات: لقطة شهرية لقياس الدقة، وتنبيه إن قلّ التوقع عن المستهدف
     try {
       const n = await (await import("./forecast-run")).forecastDaily(today, once);
