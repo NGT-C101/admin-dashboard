@@ -13,10 +13,11 @@ import { formatDate, formatDateTime } from "@/lib/format";
 import { portalUrl, portalWhatsapp } from "@/lib/portal";
 
 export default async function PortalTab({ clientId, user }: { clientId: string; user: CurrentUser }) {
-  const [client, messages, profile] = await Promise.all([
+  const [client, messages, profile, appDevices] = await Promise.all([
     db.client.findUniqueOrThrow({ where: { id: clientId }, select: { id: true, name: true, phone: true, portalToken: true, portalSince: true, portalSeenAt: true } }),
     db.clientMessage.findMany({ where: { clientId }, orderBy: { createdAt: "desc" }, take: 100, include: { user: { select: { name: true } } } }),
     getCompanyProfile(),
+    db.clientPushSubscription.count({ where: { clientId } }),
   ]);
   const edit = can(user, "clients", "EDIT") || can(user, "accounts", "EDIT");
   const reply = can(user, "clients", "EDIT");
@@ -41,7 +42,9 @@ export default async function PortalTab({ clientId, user }: { clientId: string; 
             <p className="text-xs text-[var(--cl-sub)]">
               {client.portalSince && <>فُعّل في {formatDate(client.portalSince)} · </>}
               {client.portalSeenAt ? <>آخر زيارة للعميل: {formatDateTime(client.portalSeenAt)}</> : "لم يزر العميل البوابة بعد"}
+              {" · "}{appDevices ? `إشعارات تطبيق العملاء مفعّلة على ${appDevices} ${appDevices === 1 ? "جهاز" : appDevices === 2 ? "جهازين" : "أجهزة"}` : "لم يفعّل العميل إشعارات التطبيق"}
             </p>
+            <p className="text-xs text-[var(--cl-sub)]">يمكن للعميل تثبيت البوابة كتطبيق على جواله وتفعيل الإشعارات منها؛ يصله تنبيه عام (دون أسماء أو مبالغ) عند تحديث معاملة أو صدور فاتورة أو رد الفريق. تجديد الرابط أو إيقافه يوقف إشعارات أجهزته.</p>
           </div>
         ) : edit ? (
           <ConfirmForm action={setPortalLink} fields={{ clientId, op: "new" }} confirm="إنشاء رابط بوابة لهذا العميل؟" label="إنشاء رابط البوابة" className="btn-primary" />

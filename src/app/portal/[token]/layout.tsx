@@ -1,12 +1,27 @@
 // بوابة العميل: رابط سري واحد يجمع المعاملات والفواتير والتراخيص وطلب الخدمة والتواصل (بلا تسجيل دخول)
+import type { Metadata } from "next";
 import Image from "next/image";
 import { XCircle } from "lucide-react";
 import PortalNav from "@/components/portal/PortalNav";
 import { BRAND } from "@/lib/brand";
 import { portalClient } from "@/lib/client-portal";
 import { db } from "@/lib/db";
+import { validPortalToken } from "@/lib/portal";
+import PortalApp from "@/components/portal/PortalApp";
 
-export const metadata = { title: { default: "بوابة العميل", template: "%s — بوابة العميل" }, robots: { index: false, follow: false } };
+// بيان تطبيق خاص بكل عميل (بدل بيان منصة الموظفين)، حتى يُثبَّت رابط بوابته كتطبيق مستقل
+export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
+  const { token } = await params;
+  const ok = validPortalToken(token);
+  return {
+    title: { default: "بوابة العميل", template: "%s — بوابة العميل" },
+    robots: { index: false, follow: false },
+    manifest: ok ? `/portal/${token}/manifest.webmanifest` : null,
+    applicationName: `${BRAND.short} عملاء`,
+    appleWebApp: { capable: true, title: `${BRAND.short} عملاء`, statusBarStyle: "black" },
+    icons: { apple: "/app/client-192.png" },
+  };
+}
 export const dynamic = "force-dynamic";
 
 export default async function PortalLayout({ children, params }: { children: React.ReactNode; params: Promise<{ token: string }> }) {
@@ -26,6 +41,7 @@ export default async function PortalLayout({ children, params }: { children: Rea
             <Image src={BRAND.logoOnDark} alt={BRAND.short} width={80} height={44} className="h-9 w-auto" />
           </div>
           {client && <PortalNav token={token} unread={unread} />}
+          {client && <PortalApp token={token} />}
         </header>
         {client ? children : (
           <p className="flex items-center gap-2 p-6 font-bold text-red-700"><XCircle size={22} aria-hidden="true" /> الرابط غير صالح أو أُوقف. يسعدنا تواصلكم معنا مباشرة.</p>

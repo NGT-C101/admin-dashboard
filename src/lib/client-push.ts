@@ -1,0 +1,66 @@
+// تطبيق العملاء: إشعارات الجوال للعميل. النص عام دائماً (لا اسم معاملة ولا مبلغ)، والتفاصيل داخل البوابة.
+// تُجمع الأحداث كل 10 دقائق (من المؤقت الداخلي) فيصل العميلَ إشعار واحد بالأهم، وتُؤجَّل في ساعات الهدوء إلى الصباح.
+import "server-only";
+import { db } from "@/lib/db";
+import { isQuietHours, sendClientPush } from "@/lib/push";
+
+export const CLIENT_PUSH_TEXT = {
+  waiting: { text: "معاملتكم بحاجة إلى إجراء منكم", path: "/transactions" },
+  message: { text: "رسالة جديدة من فريقنا", path: "/messages" },
+  done: { text: "اكتملت إحدى معاملاتكم", path: "/transactions" },
+  invoice: { text: "فاتورة جديدة في بوابتكم", path: "/invoices" },
+  update: { text: "تحديث على إحدى معاملاتكم", path: "/transactions" },
+} as const;
+type Ev = keyof typeof CLIENT_PUSH_TEXT;
+const RANK: Ev[] = ["waiting", "message", "done", "invoice", "update"]; // الأهم أولاً
+
+const CURSOR = "client_push_cursor";
+
+/** رد فريقنا على العميل: إشعار فوري، إلا في ساعات الهدوء فيُرسَل مع جولة الصباح */
+export async function pushClientReply(clientId: string) {
+  if (isQuietHours()) return;
+  const t = CLIENT_PUSH_TEXT.message;
+  await sendClientPush(clientId, t.text, t.path);
+}
+
+export async function runClientPushSweep(now = new Date()): Promise<{ held?: boolean; clients: number; sent: number }> {
+  if (isQuietHours(now)) return { held: true, clients: 0, sent: 0 }; // المؤشر لا يتقدم، فتُرسل أحداث الليل صباحاً
+  const meta = await db.appMeta.findUnique({ where: { key: CURSOR } });
+  await db.appMeta.upsert({ where: { key: CURSOR }, update: { value: now.toISOString() }, create: { key: CURSOR, value: now.toISOString() } });
+  if (!meta) return { clients: 0, sent: 0 }; // أول تشغيل: لا تُرسل أحداث قديمة
+  const since = new Date(meta.value);
+  if (!(since < now)) return { clients: 0, sent: 0 };
+
+  const subs = await db.clientPushSubscription.findMany({ where: { client: { portalToken: { not: null }, archivedAt: null } }, select: { clientId: true }, distinct: ["clientId"] });
+  const ids = subs.map((s) => s.clientId);
+  if (ids.length === 0) return { clients: 0, sent: 0 };
+  const win = { gt: since, lte: now };
+  const tx = { confidential: false, company: { clientId: { in: ids } } };
+
+  const [events, waiting, invoices, messages] = await Promise.all([
+    db.transactionEvent.findMany({
+      where: { createdAt: win, byClient: false, OR: [{ stageId: { not: null } }, { external: true }], transaction: tx },
+      select: { stage: { select: { kind: true } }, transaction: { select: { company: { select: { clientId: true } } } } },
+    }),
+    db.transaction.findMany({ where: { ...tx, waitingSince: win }, select: { company: { select: { clientId: true } } } }),
+    db.invoice.findMany({ where: { clientId: { in: ids }, kind: "INVOICE", status: { not: "DRAFT" }, issuedAt: win }, select: { clientId: true } }),
+    db.clientMessage.findMany({ where: { clientId: { in: ids }, byClient: false, createdAt: win }, select: { clientId: true, createdAt: true } }),
+  ]);
+
+  const best = new Map<string, Ev>();
+  const add = (clientId: string, ev: Ev) => {
+    const cur = best.get(clientId);
+    if (!cur || RANK.indexOf(ev) < RANK.indexOf(cur)) best.set(clientId, ev);
+  };
+  for (const e of events) add(e.transaction.company.clientId, e.stage?.kind === "DONE" ? "done" : "update");
+  for (const t of waiting) add(t.company.clientId, "waiting");
+  for (const i of invoices) add(i.clientId, "invoice");
+  for (const m of messages) if (isQuietHours(m.createdAt)) add(m.clientId, "message"); // ما كُتب نهاراً أُرسل فوراً
+
+  let sent = 0;
+  for (const [clientId, ev] of best) {
+    const t = CLIENT_PUSH_TEXT[ev];
+    sent += (await sendClientPush(clientId, t.text, t.path).catch(() => ({ sent: 0 }))).sent;
+  }
+  return { clients: best.size, sent };
+}

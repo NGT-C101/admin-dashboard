@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { can, requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import type { FormState } from "@/lib/forms";
+import { pushClientReply } from "@/lib/client-push";
 
 export async function replyClientMessage(_prev: FormState, fd: FormData): Promise<FormState> {
   const user = await requireUser();
@@ -20,7 +21,10 @@ export async function replyClientMessage(_prev: FormState, fd: FormData): Promis
     db.clientMessage.updateMany({ where: { clientId, byClient: true, readAt: null }, data: { readAt: new Date() } }),
   ]);
   revalidatePath(`/clients/directory/${clientId}`);
-  if (client.portalToken) revalidatePath(`/portal/${client.portalToken}`, "layout");
+  if (client.portalToken) {
+    revalidatePath(`/portal/${client.portalToken}`, "layout");
+    void pushClientReply(clientId).catch((e) => console.error("client push failed", e));
+  }
   return { success: client.portalToken ? "أُرسل الرد ويظهر للعميل في بوابته" : "حُفظ الرد — لا يوجد رابط بوابة فعّال، فلن يراه العميل حتى يُنشأ الرابط" };
 }
 

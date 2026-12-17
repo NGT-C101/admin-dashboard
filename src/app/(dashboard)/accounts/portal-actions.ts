@@ -20,10 +20,14 @@ export async function setPortalLink(fd: FormData) {
   const clientId = String(fd.get("clientId") ?? ""), op = String(fd.get("op") ?? "");
   const client = await db.client.findUnique({ where: { id: clientId }, select: { id: true } });
   if (!client) return;
-  await db.client.update({
-    where: { id: clientId },
-    data: op === "stop" ? { portalToken: null, portalSince: null } : { portalToken: newPortalToken(), portalSince: new Date() },
-  });
+  await db.$transaction([
+    db.client.update({
+      where: { id: clientId },
+      data: op === "stop" ? { portalToken: null, portalSince: null } : { portalToken: newPortalToken(), portalSince: new Date() },
+    }),
+    // أجهزة التطبيق المفعّلة من الرابط السابق لا تستقبل بعد إيقافه أو تجديده
+    db.clientPushSubscription.deleteMany({ where: { clientId } }),
+  ]);
   refresh(clientId);
 }
 

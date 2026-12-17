@@ -1,6 +1,6 @@
 // عامل الخدمة لتطبيق NGT: لا يخزّن أي صفحة أو بيانات (المنصة تحوي بيانات حساسة)،
 // وإنما يعرض صفحة «لا يوجد اتصال» عند انقطاع الإنترنت فقط.
-const CACHE = "ngt-shell-v3";
+const CACHE = "ngt-shell-v4";
 const SHELL = ["/offline.html", "/app/icon-192.png"];
 
 self.addEventListener("install", (e) => {
@@ -34,7 +34,7 @@ self.addEventListener("push", (e) => {
   e.waitUntil(Promise.all([
     self.registration.showNotification(title, {
       body: d.body || "لديك إشعار جديد",
-      icon: "/app/icon-192.png",
+      icon: typeof d.icon === "string" && /^\/app\/[a-z0-9-]+\.png$/.test(d.icon) ? d.icon : "/app/icon-192.png",
       badge: "/app/icon-192.png",
       dir: "rtl",
       lang: "ar",

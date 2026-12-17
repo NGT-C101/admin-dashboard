@@ -203,21 +203,21 @@ enum ClientStatus {
 }
 
 model Client {
-  id               String                 @id @default(cuid())
-  number           Int                    @unique @default(autoincrement()) // رمز العميل CL-0001
+  id               String                   @id @default(cuid())
+  number           Int                      @unique @default(autoincrement()) // رمز العميل CL-0001
   logoKey          String? // شعار العميل أو صورته
   logoUpdatedAt    DateTime?
   name             String
-  nationalId       String?                @unique // رقم الهوية / الإقامة
+  nationalId       String?                  @unique // رقم الهوية / الإقامة
   phone            String?
   phone2           String?
   email            String?
   nationality      String?
   city             String?
-  status           ClientStatus           @default(ACTIVE)
-  vip              Boolean                @default(false) // عميل مميز
+  status           ClientStatus             @default(ACTIVE)
+  vip              Boolean                  @default(false) // عميل مميز
   source           String? // جالنا منين (توصية، سوشيال ميديا...)
-  accountManager   User?                  @relation("ClientManager", fields: [accountManagerId], references: [id])
+  accountManager   User?                    @relation("ClientManager", fields: [accountManagerId], references: [id])
   accountManagerId String? // الموظف المسؤول عن العميل
   notes            String?
   archivedAt       DateTime? // العميل المؤرشف بيختفي من القوايم من غير ما يتمسح
@@ -226,8 +226,8 @@ model Client {
   contracts        Contract[]
   interactions     Interaction[]
   quotes           Quote[]
-  createdAt        DateTime               @default(now())
-  updatedAt        DateTime               @updatedAt
+  createdAt        DateTime                 @default(now())
+  updatedAt        DateTime                 @updatedAt
   letters          Letter[]
   surveys          Survey[]
   prEventGuests    PrEventGuest[]
@@ -236,11 +236,11 @@ model Client {
   alertUpdatedAt   DateTime?
   deals            Deal[]
   prMentions       PrMention[]
-  tags             String[]               @default([]) // تصنيفات حرة (قطاع مقاولات، عميل حكومي…)
+  tags             String[]                 @default([]) // تصنيفات حرة (قطاع مقاولات، عميل حكومي…)
   representatives  ClientRepresentative[]
-  referredBy       Client?                @relation("ClientReferral", fields: [referredById], references: [id], onDelete: SetNull)
+  referredBy       Client?                  @relation("ClientReferral", fields: [referredById], references: [id], onDelete: SetNull)
   referredById     String? // العميل الذي أحال هذا العميل
-  referrals        Client[]               @relation("ClientReferral")
+  referrals        Client[]                 @relation("ClientReferral")
   prices           ClientPrice[]
   complaints       ClientComplaint[]
   lostReason       String? // سبب توقف العميل أو خسارته
@@ -248,11 +248,12 @@ model Client {
   lostAt           DateTime?
   wonBackAt        DateTime? // تاريخ استرجاعه بعد التوقف
   onboardedAt      DateTime? // اكتمال استلام العميل الجديد
-  requestToken     String?                @unique // رابط «اطلب خدمة» العام للعميل
-  portalToken      String?                @unique // رابط «حساب العميل» العام: المستحقات والفواتير وإثبات التحويل
+  requestToken     String?                  @unique // رابط «اطلب خدمة» العام للعميل
+  portalToken      String?                  @unique // رابط «حساب العميل» العام: المستحقات والفواتير وإثبات التحويل
   portalSince      DateTime?
   portalSeenAt     DateTime? // آخر زيارة للبوابة (تُحدَّث كل ساعة على الأكثر)
   messages         ClientMessage[]
+  pushSubs         ClientPushSubscription[]
   paymentProofs    PaymentProof[]
   intakes          TxIntake[]
   invoices         Invoice[]
@@ -1495,6 +1496,23 @@ model PushSubscription {
   lastSentAt DateTime?
 
   @@index([userId])
+}
+
+// اشتراك جهاز العميل في إشعارات «تطبيق العملاء» (بوابة العميل المثبّتة). مربوط برابط البوابة:
+// إيقاف الرابط أو تجديده يوقف الإشعارات. النص المرسل عام ولا يحوي تفاصيل.
+model ClientPushSubscription {
+  id         String    @id @default(cuid())
+  client     Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  clientId   String
+  tokenHash  String // بصمة رابط البوابة الذي فُعّلت منه
+  endpoint   String    @unique
+  p256dh     String
+  auth       String
+  device     String?
+  createdAt  DateTime  @default(now())
+  lastSentAt DateTime?
+
+  @@index([clientId])
 }
 
 // ===== المعاملات: المشاركة، التقييم، والإسناد الخارجي =====
