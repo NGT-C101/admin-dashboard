@@ -1,6 +1,6 @@
 // فتح رسالة واتساب جاهزة لعميل (من قالب أو طلب مستندات ناقصة) وتسجيلها في سجل التواصل
 import { NextResponse } from "next/server";
-import { can, getCurrentUser } from "@/lib/auth";
+import { can, getApiUser, isCrossSiteRequest } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { docReadiness, docsRequestText, messageVars, pickCompany, waText } from "@/lib/client-service";
 import { renderTemplate } from "@/lib/client-service-labels";
@@ -10,8 +10,9 @@ import { portalUrl } from "@/lib/portal";
 import { RENEWAL_REMIND_PREFIX, remindable, renewalPlan, renewalReminderText } from "@/lib/renewals";
 
 export async function GET(req: Request) {
-  const user = await getCurrentUser();
+  const user = await getApiUser();
   if (!user) return NextResponse.redirect(new URL("/login", req.url));
+  if (isCrossSiteRequest(req)) return new NextResponse("طلب غير مسموح", { status: 403 });
   const u = new URL(req.url).searchParams;
   const back = (q = "") => NextResponse.redirect(new URL(`/clients/messages${q}`, req.url));
   if (!can(user, "clients", "EDIT") && !can(user, "requests", "EDIT")) return back();

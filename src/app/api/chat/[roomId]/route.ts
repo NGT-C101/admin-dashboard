@@ -1,13 +1,13 @@
 // الرسائل الجديدة في محادثة (منذ آخر استعلام) + تعليمها مقروءة — يستدعيها المتصفح كل بضع ثوانٍ أثناء فتح المحادثة
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { getApiUser } from "@/lib/auth";
 import { membership, toMsg } from "@/lib/chat";
 import { db } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request, { params }: { params: Promise<{ roomId: string }> }) {
-  const user = await getCurrentUser();
+  const user = await getApiUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const { roomId } = await params;
   if (!(await membership(roomId, user.id))) return NextResponse.json({ error: "forbidden" }, { status: 403 });

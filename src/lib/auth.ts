@@ -52,6 +52,23 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   };
 });
 
+// لمسارات الـAPI: نفس قيود requireUser (تغيير كلمة المرور الإجباري والتحقق الثنائي الإلزامي)
+// لكن بترجع null بدل التحويل، عشان المسار يرد 401.
+export async function getApiUser() {
+  const user = await getCurrentUser();
+  if (!user) return null;
+  if (user.mustChangePassword) return null;
+  if (!user.twoFactor && twoFactorRequired(await getTwoFactorPolicy(), user.isAdmin)) return null;
+  return user;
+}
+
+// روابط GET اللي بتسجّل حاجة (فتح واتساب مع تسجيل التواصل): نرفض لو جاية من موقع تاني (CSRF)
+// المتصفحات الحديثة بترسل Sec-Fetch-Site؛ none = رابط مكتوب أو مفضّلة
+export function isCrossSiteRequest(req: Request) {
+  const site = req.headers.get("sec-fetch-site");
+  return site !== null && site !== "same-origin" && site !== "none";
+}
+
 // allowPasswordChange: صفحة "حسابي" مسموحة حتى لو لازم يغيّر كلمة المرور
 export async function requireUser(opts: { allowPasswordChange?: boolean } = {}) {
   const user = await getCurrentUser();

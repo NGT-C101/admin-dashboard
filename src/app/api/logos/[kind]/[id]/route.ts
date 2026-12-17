@@ -1,10 +1,10 @@
 // شعارات العملاء والشركات (لأصحاب صلاحية العملاء أو المعاملات)
-import { can, getCurrentUser } from "@/lib/auth";
+import { can, getApiUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { readStoredFile } from "@/lib/storage";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ kind: string; id: string }> }) {
-  const user = await getCurrentUser();
+  const user = await getApiUser();
   if (!user || !(can(user, "clients") || can(user, "requests"))) return new Response("غير مسموح", { status: 403 });
   const { kind, id } = await params;
   const row = kind === "client" ? await db.client.findUnique({ where: { id }, select: { logoKey: true } })

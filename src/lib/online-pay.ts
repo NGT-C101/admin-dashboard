@@ -73,7 +73,6 @@ export async function startOnlinePayment(clientId: string, invoiceId: string, or
       body: {
         amount: cents(bal), currency: "SAR", description: `سداد الفاتورة ${no}`,
         success_url: `${origin}/portal/${token}/pay/${op.id}`, back_url: `${origin}/portal/${token}/invoices`,
-        callback_url: `${origin}/api/pay/moyasar`,
         expired_at: new Date(Date.now() + EXPIRE_MS).toISOString(),
         metadata: { op: op.id, invoice: no },
       },

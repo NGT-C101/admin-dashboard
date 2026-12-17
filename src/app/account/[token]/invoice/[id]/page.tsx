@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export default async function ClientInvoicePage({ params }: { params: Promise<{ token: string; id: string }> }) {
   const { token, id } = await params;
-  const client = validPortalToken(token) ? await db.client.findUnique({ where: { portalToken: token }, select: { id: true } }) : null;
+  const client = validPortalToken(token) ? await db.client.findFirst({ where: { portalToken: token, archivedAt: null }, select: { id: true } }) : null;
   if (!client) notFound();
   const doc = await InvoiceDocument({ id, backHref: `/portal/${token}/invoices`, clientId: client.id });
   if (!doc) notFound();

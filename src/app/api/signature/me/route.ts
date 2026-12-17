@@ -1,10 +1,10 @@
 // صورة توقيعي الحالي (لصاحبه فقط)
-import { getCurrentUser } from "@/lib/auth";
+import { getApiUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { readStoredFile } from "@/lib/storage";
 
 export async function GET() {
-  const user = await getCurrentUser();
+  const user = await getApiUser();
   if (!user) return new Response("غير مسموح", { status: 403 });
   const u = await db.user.findUnique({ where: { id: user.id }, select: { signatureKey: true } });
   if (!u?.signatureKey) return new Response("غير موجود", { status: 404 });

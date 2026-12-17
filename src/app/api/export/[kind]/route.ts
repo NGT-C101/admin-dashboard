@@ -1,5 +1,5 @@
 // تصدير القوايم لـ Excel (لأصحاب صلاحية قسم العملاء)
-import { can, canAccess, getCurrentUser } from "@/lib/auth";
+import { can, canAccess, getApiUser } from "@/lib/auth";
 import { CLIENT_STATUS_LABELS, CONTRACT_STATE_LABELS, CONTRACT_TYPE_LABELS, contractState, saudizationRate } from "@/lib/clients";
 import { db } from "@/lib/db";
 import { ExcelJS, addSheet, xlsxResponse } from "@/lib/excel";
@@ -12,7 +12,7 @@ import { DAY_MS, currentMonthKey, monthBounds } from "@/lib/time";
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 
 export async function GET(req: Request, { params }: { params: Promise<{ kind: string }> }) {
-  const user = await getCurrentUser();
+  const user = await getApiUser();
   const { kind } = await params;
   const section = kind === "attendance" ? "attendance" : kind === "payroll" || kind === "employee-template" ? "employees" : "clients";
   if (!user || !canAccess(user, findSection(section)!)) return new Response("غير مسموح", { status: 403 });

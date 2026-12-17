@@ -66,12 +66,12 @@ export async function boardData(s: BoardSettings) {
     db.transactionEvent.findMany({
       where: { createdAt: { gte: new Date(Math.min(from.getTime(), now.getTime() - 90 * DAY_MS)) }, stage: { kind: "DONE" }, transaction: { stage: { kind: "DONE" } } },
       orderBy: { createdAt: "asc" },
-      select: { transactionId: true, createdAt: true, transaction: { select: { number: true, confidential: true, createdAt: true, dueDate: true, serviceTypeId: true, title: true, serviceType: { select: { name: true } }, assignee: { select: { name: true } } } } },
+      select: { transactionId: true, createdAt: true, transaction: { select: { number: true, confidential: true, createdAt: true, dueDate: true, serviceTypeId: true, serviceType: { select: { name: true } }, assignee: { select: { name: true } } } } },
     }),
     s.showDue ? db.transaction.findMany({
       where: { stage: { kind: "OPEN" }, confidential: false, dueDate: { lt: tomorrow } },
       orderBy: { dueDate: "asc" }, take: 8,
-      select: { number: true, dueDate: true, waitingSince: true, serviceType: { select: { name: true } }, title: true, stage: { select: { name: true } }, assignee: { select: { name: true } } },
+      select: { number: true, dueDate: true, waitingSince: true, serviceType: { select: { name: true } }, stage: { select: { name: true } }, assignee: { select: { name: true } } },
     }) : Promise.resolve([]),
     db.announcement.findMany({
       where: { archivedAt: null, departments: { isEmpty: true }, publishAt: { lte: now }, OR: [{ pinned: true }, { urgent: true }, { publishAt: { gte: new Date(now.getTime() - 7 * DAY_MS) } }], AND: [{ OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] }] },
@@ -156,7 +156,7 @@ export async function boardData(s: BoardSettings) {
   const star = week.find((r) => r.points > 0);
   const starEmp = star ? empByUser.get(star.userId) : undefined;
   const recent = done.filter((e) => !e.transaction.confidential && e.createdAt >= new Date(now.getTime() - 2 * DAY_MS)).slice(-10).reverse()
-    .map((e) => ({ number: e.transaction.number, service: e.transaction.serviceType?.name ?? e.transaction.title, who: e.transaction.assignee ? first(e.transaction.assignee.name) : "—", at: e.createdAt.toISOString() }));
+    .map((e) => ({ number: e.transaction.number, service: e.transaction.serviceType?.name ?? "معاملة", who: e.transaction.assignee ? first(e.transaction.assignee.name) : "—", at: e.createdAt.toISOString() }));
 
   return {
     now: now.toISOString(), month, dom, daysInMonth,
@@ -168,7 +168,7 @@ export async function boardData(s: BoardSettings) {
     comment: comment?.comment ? { text: comment.comment.length > 160 ? `${comment.comment.slice(0, 157)}…` : comment.comment, score: comment.overall ?? 5 } : null,
     heat, hFrom, hTo,
     collection: s.showCollection ? { rate: pct(paid, invoiced) } : null,
-    due: due.map((t) => ({ number: t.number, service: t.serviceType?.name ?? t.title, stage: t.stage.name, who: t.assignee ? first(t.assignee.name) : "—", late: !!t.dueDate && t.dueDate < today && !t.waitingSince, waiting: !!t.waitingSince })),
+    due: due.map((t) => ({ number: t.number, service: t.serviceType?.name ?? "معاملة", stage: t.stage.name, who: t.assignee ? first(t.assignee.name) : "—", late: !!t.dueDate && t.dueDate < today && !t.waitingSince, waiting: !!t.waitingSince })),
     announcements,
     top: monthBoard.filter((r) => r.points > 0).slice(0, 5).map((r) => {
       const e = empByUser.get(r.userId);

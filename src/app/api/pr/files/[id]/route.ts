@@ -1,11 +1,11 @@
 // مرفق من مرفقات العلاقات العامة: لمن لديه صلاحية عرض القسم، أو لمن تُفتح له الفعالية أو المادة
-import { can, getCurrentUser } from "@/lib/auth";
+import { can, getApiUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { canOpenContent, canOpenEvent } from "@/lib/pr-access";
 import { readStoredFile } from "@/lib/storage";
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const user = await getCurrentUser();
+  const user = await getApiUser();
   if (!user) return new Response("غير مسموح", { status: 403 });
   const { id } = await params;
   const f = await db.prFile.findUnique({ where: { id } });

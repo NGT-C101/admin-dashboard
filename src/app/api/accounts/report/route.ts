@@ -1,5 +1,5 @@
 // تصدير التقرير المالي للفترة إلى Excel: الملخص، الفواتير، الدفعات، المصروفات، الضريبة
-import { can, getCurrentUser } from "@/lib/auth";
+import { can, getApiUser } from "@/lib/auth";
 import { ExcelJS, addSheet, xlsxResponse } from "@/lib/excel";
 import { financeReport, monthName, parsePeriod } from "@/lib/finance-report";
 import { expenseNumber } from "@/lib/expenses";
@@ -7,7 +7,7 @@ import { KIND_LABELS, METHOD_LABELS, invoiceNumber } from "@/lib/invoices";
 import { riyadhToday } from "@/lib/time";
 
 export async function GET(req: Request) {
-  const user = await getCurrentUser();
+  const user = await getApiUser();
   if (!user || !can(user, "accounts")) return new Response("غير مسموح", { status: 403 });
   const sp = new URL(req.url).searchParams;
   const p = parsePeriod(sp.get("year") ?? undefined, sp.get("period") ?? undefined, riyadhToday());

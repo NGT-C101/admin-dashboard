@@ -2,7 +2,7 @@
 // الأحداث: {t:"text",v} جزء من الرد | {t:"replace",v} استبدال النص كله | {t:"tool",v} فوزي يبحث | {t:"done",id,left} | {t:"error",v,left}
 import type Anthropic from "@anthropic-ai/sdk";
 import type { NextRequest } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { getApiUser } from "@/lib/auth";
 import { aiEnabled, runFawzi } from "@/lib/ai";
 import { db } from "@/lib/db";
 import { fawziUsage } from "@/lib/fawzi";
@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
   // نفس الموقع فقط (حماية من الطلبات المزوّرة من مواقع أخرى)
   const origin = req.headers.get("origin");
   if (origin && new URL(origin).host !== req.headers.get("host")) return json({ error: "طلب غير مسموح" }, 403);
-  const user = await getCurrentUser();
+  const user = await getApiUser();
   if (!user || user.mustChangePassword) return json({ error: "انتهت الجلسة، سجّل الدخول مرة أخرى" }, 401);
   if (!aiEnabled()) return json({ error: "المساعد الذكي غير مفعّل" }, 503);
   if (Number(req.headers.get("content-length") ?? 0) > MAX_BODY) return json({ error: "المرفق أكبر من 5 ميجابايت" }, 413);

@@ -30,7 +30,7 @@ export function portalWhatsapp(phone: string | null | undefined, clientName: str
 }
 
 export const clientByPortalToken = (token: string) =>
-  validPortalToken(token) ? db.client.findUnique({ where: { portalToken: token }, select: { id: true, name: true, phone: true, accountManagerId: true } }) : null;
+  validPortalToken(token) ? db.client.findFirst({ where: { portalToken: token, archivedAt: null }, select: { id: true, name: true, phone: true, accountManagerId: true } }) : null;
 
 export const PROOF_DAILY_LIMIT = 5;
 export const proofNumber = (n: number) => `PRF-${String(n).padStart(4, "0")}`;

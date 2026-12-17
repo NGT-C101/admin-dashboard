@@ -1,10 +1,10 @@
 // ملف شهادة موظف: للموارد البشرية (عرض الموظفين) أو للموظف نفسه
-import { can, getCurrentUser } from "@/lib/auth";
+import { can, getApiUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { readStoredFile } from "@/lib/storage";
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const user = await getCurrentUser();
+  const user = await getApiUser();
   if (!user) return new Response("غير مسموح", { status: 403 });
   const { id } = await params;
   const c = await db.employeeCertificate.findUnique({ where: { id }, select: { employeeId: true, storageKey: true, fileName: true, mimeType: true } });

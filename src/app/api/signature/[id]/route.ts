@@ -1,5 +1,5 @@
 // صورة توقيع مسجّل: للموقّع نفسه، أو لمن يملك صلاحية على القسم الذي يخصه الإقرار
-import { can, getCurrentUser } from "@/lib/auth";
+import { can, getApiUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { readStoredFile } from "@/lib/storage";
 
@@ -8,7 +8,7 @@ const SECTION: Record<string, string> = {
 };
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const user = await getCurrentUser();
+  const user = await getApiUser();
   if (!user) return new Response("غير مسموح", { status: 403 });
   const { id } = await params;
   const s = await db.signature.findUnique({ where: { id }, select: { userId: true, kind: true, imageKey: true } });

@@ -39,7 +39,7 @@ export default async function PortalReport({ params, searchParams }: { params: P
     db.invoice.aggregate({ where: { clientId: client.id, kind: "INVOICE", status: { not: "DRAFT" }, issueDate: { gte: start, lt: end } }, _sum: { total: true }, _count: true }),
     db.invoicePayment.aggregate({ where: { invoice: { clientId: client.id }, paidOn: { gte: start, lt: end } }, _sum: { amount: true }, _count: true }),
     db.invoice.findMany({ where: { clientId: client.id, status: "ISSUED", kind: "INVOICE" }, select: { total: true, paid: true, credited: true, debited: true } }),
-    db.txPayment.findMany({ where: { payer: "OFFICE", reimbursedAt: null, transaction: { company: { clientId: client.id } } }, select: { amount: true } }),
+    db.txPayment.findMany({ where: { payer: "OFFICE", reimbursedAt: null, transaction: portalTxWhere(client.id) }, select: { amount: true } }),
     db.company.findMany({
       where: { id: { in: client.companies.map((c) => c.id) } },
       include: { compliance: true, documents: { where: { type: { in: ["CR", "BALADY_LICENSE", "ZAKAT_CERT", "VAT_CERT", "NATIONAL_ADDRESS", "OTHER_LICENSE", "CERTIFICATE"] } }, select: { id: true, type: true, title: true, fileName: true, mimeType: true, createdAt: true } } },

@@ -1,10 +1,10 @@
 // تصدير نتيجة منشئ التقارير إلى Excel — بنفس صلاحيات من يطلبه
-import { getCurrentUser } from "@/lib/auth";
+import { getApiUser } from "@/lib/auth";
 import { ExcelJS, addSheet, xlsxResponse } from "@/lib/excel";
 import { canUseSource, parseConfig, runReport, sourceOf } from "@/lib/report-builder";
 
 export async function GET(req: Request) {
-  const user = await getCurrentUser();
+  const user = await getApiUser();
   if (!user) return new Response("غير مسموح", { status: 403 });
   const sp = Object.fromEntries(new URL(req.url).searchParams.entries());
   const source = sourceOf(sp.src ?? "");

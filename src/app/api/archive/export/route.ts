@@ -1,13 +1,13 @@
 // تصدير نتائج الأرشيف إلى Excel بنفس فلاتر الصفحة وصلاحياتها
 import { arLookup } from "@/lib/ar-search";
 import { ARCHIVE_AR_TABLES, ARCHIVE_INCLUDE, OWNER_LABELS, archiveWhere, ownerOf } from "@/lib/archive";
-import { can, getCurrentUser } from "@/lib/auth";
+import { can, getApiUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { DOC_TYPE_LABELS } from "@/lib/documents";
 import { ExcelJS, addSheet, xlsxResponse } from "@/lib/excel";
 
 export async function GET(req: Request) {
-  const user = await getCurrentUser();
+  const user = await getApiUser();
   if (!user || !can(user, "admin-affairs")) return new Response("غير مسموح", { status: 403 });
   const sp = new URL(req.url).searchParams;
   const f = { q: sp.get("q") ?? undefined, type: sp.get("type") ?? undefined, owner: sp.get("owner") ?? undefined, expiry: sp.get("expiry") ?? undefined };

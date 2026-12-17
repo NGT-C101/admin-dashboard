@@ -1,12 +1,12 @@
 // فتح مستند حسب صلاحية القسم اللي المستند تبعه
-import { can, getCurrentUser } from "@/lib/auth";
+import { can, getApiUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { canSeeTx } from "@/lib/transactions";
 import { orgScope, seesHandoff } from "@/lib/handoffs";
 import { readStoredFile } from "@/lib/storage";
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const user = await getCurrentUser();
+  const user = await getApiUser();
   if (!user) return new Response("غير مسموح", { status: 403 });
   const { id } = await params;
   const doc = await db.document.findUnique({ where: { id }, include: {

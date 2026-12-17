@@ -1,12 +1,12 @@
 // تصدير القيود للمحاسب: ميزان المراجعة ودفتر اليومية وشجرة الحسابات للفترة
-import { can, getCurrentUser } from "@/lib/auth";
+import { can, getApiUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { ExcelJS, addSheet, xlsxResponse } from "@/lib/excel";
 import { DEBIT_NATURE, SOURCE_LABELS, TYPE_LABELS, balances, jvNumber, syncLedger } from "@/lib/ledger";
 import { dateKey, parseDateKey, riyadhToday } from "@/lib/time";
 
 export async function GET(req: Request) {
-  const user = await getCurrentUser();
+  const user = await getApiUser();
   if (!user || !can(user, "accounts")) return new Response("غير مسموح", { status: 403 });
   const sp = new URL(req.url).searchParams;
   const today = riyadhToday();

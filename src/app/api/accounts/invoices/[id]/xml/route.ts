@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
-import { can, getCurrentUser } from "@/lib/auth";
+import { can, getApiUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { invoiceNumber } from "@/lib/invoices";
 
 // تنزيل مستند الفاتورة الإلكترونية (المعتمد من «فاتورة» أو المُرسَل ما لم يُعتمد)
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const user = await getCurrentUser();
+  const user = await getApiUser();
   if (!user || !can(user, "accounts", "VIEW")) return new NextResponse("غير مصرح", { status: 403 });
   const { id } = await params;
   const inv = await db.invoice.findUnique({ where: { id }, select: { kind: true, number: true, status: true, zatcaXml: true, zatcaStatus: true } });

@@ -153,13 +153,13 @@ export async function myDayData(user: CurrentUser) {
   const L: string[] = [`اليوم: ${formatDate(new Date())}`];
   const n = { open: 0, overdue: 0, soon: 0, accept: 0, leaves: 0 };
   if (can(user, "requests", "VIEW")) {
-    const mine = { AND: [visibleTxWhere(user), { assigneeId: user.id, stage: { kind: "OPEN" as const } }] };
+    const mine = { AND: [visibleTxWhere(user), { confidential: false, assigneeId: user.id, stage: { kind: "OPEN" as const } }] };
     const week = new Date(Date.now() + 7 * DAY_MS);
     const [open, overdue, soon, accept, waiting] = await Promise.all([
       db.transaction.count({ where: mine }),
       db.transaction.findMany({ where: { AND: [mine, overdueWhere()] }, select: TX_SELECT, orderBy: { dueDate: "asc" }, take: 8 }),
       db.transaction.findMany({ where: { AND: [mine, { waitingSince: null, dueDate: { gte: new Date(), lt: week } }] }, select: TX_SELECT, orderBy: { dueDate: "asc" }, take: 8 }),
-      db.transaction.findMany({ where: awaitingAcceptanceWhere(user.id), select: TX_SELECT, take: 8 }),
+      db.transaction.findMany({ where: { AND: [awaitingAcceptanceWhere(user.id), { confidential: false }] }, select: TX_SELECT, take: 8 }),
       db.transaction.count({ where: { AND: [mine, { waitingSince: { not: null } }] } }),
     ]);
     Object.assign(n, { open, overdue: overdue.length, soon: soon.length, accept: accept.length });
@@ -176,7 +176,8 @@ export async function myDayData(user: CurrentUser) {
 const myDay = async (user: CurrentUser) => (await myDayData(user)).text;
 
 async function overview(user: CurrentUser) {
-  const vis = visibleTxWhere(user);
+  // المعاملات السرية لا تُرسل للمساعد
+  const vis = { AND: [visibleTxWhere(user), { confidential: false }] };
   const open = { AND: [vis, { stage: { kind: "OPEN" as const } }] };
   const now = new Date();
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
@@ -204,7 +205,7 @@ async function searchTx(user: CurrentUser, i: { query?: string; status?: (typeof
   const q = i.query?.trim().slice(0, 100) || undefined;
   const ar = q ? await arLookup(q, TX_AR_TABLES) : {};
   const limits = i.status === "stuck" ? await db.stage.findMany({ select: { id: true, maxDays: true } }) : [];
-  const where = txListWhere(user, { q, status: i.status ?? "open", assignee: i.mine ? "me" : undefined }, ar, limits);
+  const where = { AND: [txListWhere(user, { q, status: i.status ?? "open", assignee: i.mine ? "me" : undefined }, ar, limits), { confidential: false }] };
   const take = i.limit ?? 10;
   const [total, rows] = await Promise.all([
     db.transaction.count({ where }),

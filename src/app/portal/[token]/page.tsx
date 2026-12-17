@@ -30,7 +30,7 @@ export default async function PortalHome({ params }: { params: Promise<{ token: 
     }),
     db.txApproval.findMany({ where: { status: "PENDING", transaction: { ...txW, stage: { kind: "OPEN" } } }, select: { id: true, title: true, amount: true, transactionId: true, transaction: { select: { number: true } } } }),
     db.invoice.findMany({ where: { clientId: client.id, status: "ISSUED", kind: "INVOICE" }, select: { id: true, dueDate: true, total: true, paid: true, credited: true, debited: true, installments: { select: { id: true, seq: true, dueOn: true, amount: true } } } }),
-    db.txPayment.findMany({ where: { payer: "OFFICE", reimbursedAt: null, transaction: { company: { clientId: client.id } } }, select: { amount: true } }),
+    db.txPayment.findMany({ where: { payer: "OFFICE", reimbursedAt: null, transaction: portalTxWhere(client.id) }, select: { amount: true } }),
     db.company.findMany({
       where: { id: { in: client.companies.map((c) => c.id) } },
       include: { compliance: true, documents: { where: { type: { in: ["CR", "BALADY_LICENSE", "ZAKAT_CERT", "VAT_CERT", "NATIONAL_ADDRESS", "OTHER_LICENSE", "CERTIFICATE"] } }, select: { id: true, type: true, title: true, fileName: true, mimeType: true, createdAt: true } } },

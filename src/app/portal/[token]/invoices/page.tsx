@@ -1,7 +1,7 @@
 // بوابة العميل: الفواتير والمستحقات والأقساط والرسوم الحكومية، وإرسال إثبات التحويل
 import Link from "next/link";
 import { CheckCircle2, Clock, CreditCard, FileText, XCircle } from "lucide-react";
-import { portalClient } from "@/lib/client-portal";
+import { portalClient, portalTxWhere } from "@/lib/client-portal";
 import ActionForm from "@/components/ui/ActionForm";
 import DateField from "@/components/ui/DateField";
 import { getCompanyProfile } from "@/lib/company";
@@ -47,7 +47,7 @@ export default async function PortalInvoices({ params, searchParams }: { params:
       orderBy: [{ issueDate: "desc" }, { number: "desc" }],
     }),
     db.txPayment.findMany({
-      where: { payer: "OFFICE", reimbursedAt: null, transaction: { company: { clientId: client.id } } },
+      where: { payer: "OFFICE", reimbursedAt: null, transaction: portalTxWhere(client.id) },
       select: { id: true, amount: true, paidAt: true, sadadNo: true, transaction: { select: { number: true, title: true } } }, orderBy: { paidAt: "asc" },
     }),
     db.paymentProof.findMany({ where: { clientId: client.id }, orderBy: { createdAt: "desc" }, take: 10, select: { id: true, number: true, amount: true, paidOn: true, status: true, rejectReason: true, createdAt: true } }),

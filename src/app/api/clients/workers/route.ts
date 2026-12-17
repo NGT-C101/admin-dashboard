@@ -1,11 +1,11 @@
 // قالب استيراد العمالة — ومعه عمالة الشركة الحالية (يصلح للتصدير أيضاً)
-import { can, getCurrentUser } from "@/lib/auth";
+import { can, getApiUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { ExcelJS, addSheet, xlsxResponse } from "@/lib/excel";
 import { WORKER_STATUS_LABELS } from "@/lib/workers";
 
 export async function GET(req: Request) {
-  const user = await getCurrentUser();
+  const user = await getApiUser();
   if (!user || !can(user, "clients")) return new Response("غير مسموح", { status: 403 });
   const companyId = new URL(req.url).searchParams.get("companyId");
   const company = companyId ? await db.company.findUnique({ where: { id: companyId }, select: { name: true } }) : null;

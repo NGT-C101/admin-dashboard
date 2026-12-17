@@ -1,10 +1,10 @@
 // صورة الموظف: لأي مستخدم مسجّل الدخول (تظهر في دليل الموظفين)
-import { getCurrentUser } from "@/lib/auth";
+import { getApiUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { readStoredFile } from "@/lib/storage";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const user = await getCurrentUser();
+  const user = await getApiUser();
   if (!user) return new Response("غير مسموح", { status: 403 });
   const { id } = await params;
   const e = await db.employee.findUnique({ where: { id }, select: { photoKey: true } });

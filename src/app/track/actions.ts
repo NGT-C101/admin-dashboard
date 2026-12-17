@@ -30,7 +30,7 @@ async function clientUploadImpl(_prev: FormState, fd: FormData): Promise<FormSta
   const k = await txWhere(fd);
   const tx = k ? await db.transaction.findFirst({
     where: k.where,
-    select: { id: true, number: true, title: true, companyId: true, assigneeId: true, createdById: true, stage: { select: { kind: true } }, participants: { select: { userId: true } } },
+    select: { id: true, number: true, title: true, companyId: true, confidential: true, assigneeId: true, createdById: true, stage: { select: { kind: true } }, participants: { select: { userId: true } } },
   }) : null;
   if (!tx) return { error: "الرابط غير صالح أو أُوقف" };
   if (tx.stage.kind !== "OPEN") return { error: "المعاملة منتهية ولا تقبل مستندات جديدة. يسعدنا تواصلكم معنا مباشرة." };
@@ -59,7 +59,7 @@ async function clientUploadImpl(_prev: FormState, fd: FormData): Promise<FormSta
           create: {
             type, fileName: name, mimeType: kind.mime, size: buf.length, storageKey: key, uploadedById: owner,
             // المستندات النظامية تُضاف لملف الشركة لتُحتسب ضمن المستندات المطلوبة للخدمة
-            ...(type !== "OTHER" ? { companyId: tx.companyId } : {}),
+            ...(type !== "OTHER" && !tx.confidential ? { companyId: tx.companyId } : {}),
             title: "مرفوع من العميل عبر رابط المتابعة — يُرجى التحقق",
           },
         },

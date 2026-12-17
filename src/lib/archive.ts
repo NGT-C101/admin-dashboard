@@ -21,7 +21,9 @@ export type ArchiveFilters = { q?: string; type?: string; owner?: string; expiry
 function visibleWhere(user: CurrentUser): Prisma.DocumentWhereInput[] {
   const or: Prisma.DocumentWhereInput[] = [];
   if (can(user, "clients")) {
-    or.push({ OR: [{ clientId: { not: null } }, { companyId: { not: null } }, { contractId: { not: null } }] });
+    const docs: Prisma.DocumentWhereInput = { OR: [{ clientId: { not: null } }, { companyId: { not: null } }, { contractId: { not: null } }] };
+    // مرفقات سجل معاملة سرية (مثل رفع العميل القديم على الشركة) لا تظهر إلا لمن يرى المعاملة
+    or.push(user.isAdmin ? docs : { ...docs, NOT: { event: { is: { transaction: { confidential: true } } } } });
   }
   if (can(user, "employees", "MANAGE")) or.push({ employeeId: { not: null } });
   else if (user.employeeId) or.push({ employeeId: user.employeeId });

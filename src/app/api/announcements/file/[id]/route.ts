@@ -1,11 +1,11 @@
 // مرفق إعلان: لمن يرى الإعلان فقط
-import { getCurrentUser } from "@/lib/auth";
+import { getApiUser } from "@/lib/auth";
 import { userDepartment, visibleWhere } from "@/lib/announcements";
 import { db } from "@/lib/db";
 import { readStoredFile } from "@/lib/storage";
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const user = await getCurrentUser();
+  const user = await getApiUser();
   if (!user) return new Response("غير مسموح", { status: 403 });
   const { id } = await params;
   const f = await db.announcementFile.findUnique({ where: { id } });

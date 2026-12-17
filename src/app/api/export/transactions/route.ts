@@ -1,6 +1,6 @@
 // تصدير قائمة المعاملات إلى Excel بالفلاتر الحالية نفسها
 import type { NextRequest } from "next/server";
-import { can, getCurrentUser } from "@/lib/auth";
+import { can, getApiUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { ExcelJS, addSheet, xlsxResponse } from "@/lib/excel";
 import { txNumber } from "@/lib/format";
@@ -11,7 +11,7 @@ import { PRIORITY_LABELS } from "@/lib/transactions";
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 
 export async function GET(req: NextRequest) {
-  const user = await getCurrentUser();
+  const user = await getApiUser();
   if (!user || !can(user, "requests")) return new Response("غير مسموح", { status: 403 });
   const sp = Object.fromEntries(req.nextUrl.searchParams) as TxListParams;
   const rows = await db.transaction.findMany({

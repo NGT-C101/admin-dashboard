@@ -1,12 +1,13 @@
 // فتح رسالة واتساب الجاهزة للعميل مع رابط الاستبيان، وتسجيل وقت الإرسال
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { getApiUser, isCrossSiteRequest } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { canSendSurvey, canViewSurvey, surveyUrl, surveyWhatsapp } from "@/lib/surveys";
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const user = await getCurrentUser();
+  const user = await getApiUser();
   if (!user) return NextResponse.redirect(new URL("/login", req.url));
+  if (isCrossSiteRequest(req)) return new NextResponse("طلب غير مسموح", { status: 403 });
   const { id } = await params;
   const s = await db.survey.findUnique({
     where: { id },

@@ -1,0 +1,142 @@
+// اختبارات وحدة لمنطق الحساب الصرف (بلا قاعدة بيانات): الأرقام، الأرصدة، الأقساط، التقارير، المستهدفات، التقويم
+import assert from "node:assert/strict";
+import { describe, test } from "node:test";
+import { parseTxRef, txNumber } from "../../src/lib/format";
+import { allocate, buildPlan, planStatus } from "../../src/lib/installments";
+import { agingKey, balanceOf, invoiceNumber, kindSign, validVat } from "../../src/lib/invoices";
+import { configQuery, parseConfig, sourceOf } from "../../src/lib/report-builder";
+import { monthElapsed, targetState } from "../../src/lib/unit-targets";
+import { newCalendarToken, toIcs, validCalendarToken } from "../../src/lib/staff-calendar";
+import { directKey } from "../../src/lib/chat";
+import { validPortalToken, newPortalToken } from "../../src/lib/portal";
+
+const D = (s: string) => new Date(`${s}T00:00:00Z`);
+
+describe("رقم المعاملة", () => {
+  test("النمط NGT والرقم القديم", () => {
+    assert.equal(txNumber(2026 * 100000 + 1), "NGT2026-00001");
+    assert.equal(txNumber(42), "TR-0042");
+  });
+  test("قراءة الرقم المكتوب بأشكاله", () => {
+    assert.deepEqual(parseTxRef("NGT2026-00049"), { number: 202600049 });
+    assert.deepEqual(parseTxRef("٢٠٢٦-٤٩"), { number: 202600049 });
+    assert.deepEqual(parseTxRef("TR-0042"), { legacy: 42 });
+    assert.deepEqual(parseTxRef("49"), { seq: 49 });
+    assert.equal(parseTxRef("abc"), null);
+    assert.equal(parseTxRef("2026-0"), null);
+  });
+});
+
+describe("الفواتير", () => {
+  test("المتبقي = الإجمالي + المدين − المدفوع − الدائن", () => {
+    assert.equal(balanceOf({ total: 1150, paid: 150, credited: 100, debited: 50 }), 950);
+    assert.equal(balanceOf({ total: 1000, paid: 1000, credited: 0 }), 0);
+  });
+  test("ترقيم المستندات وأثر الإشعار الدائن", () => {
+    assert.equal(invoiceNumber("INVOICE", 7), "INV-0007");
+    assert.equal(invoiceNumber("CREDIT_NOTE", 12), "CN-0012");
+    assert.equal(invoiceNumber("INVOICE", null), "مسودة");
+    assert.equal(kindSign("CREDIT_NOTE"), -1);
+    assert.equal(kindSign("DEBIT_NOTE"), 1);
+  });
+  test("الرقم الضريبي 15 رقماً يبدأ وينتهي بـ 3", () => {
+    assert.ok(validVat("300000000000003"));
+    assert.ok(!validVat("30000000000000"));
+    assert.ok(!validVat("100000000000003"));
+  });
+  test("أعمار الذمم", () => {
+    const today = D("2026-12-17");
+    assert.notEqual(agingKey(D("2026-12-20"), today), agingKey(D("2026-08-01"), today));
+  });
+});
+
+describe("خطط الأقساط", () => {
+  test("الأقساط تساوي الصافي بالهللة والفرق على الأخير", () => {
+    const p = buildPlan(1000, 3, D("2026-01-31"), "month");
+    assert.deepEqual(p.map((x) => x.amount), [333.33, 333.33, 333.34]);
+    assert.equal(p[1].dueOn.toISOString().slice(0, 10), "2026-02-28"); // تثبيت آخر الشهر
+  });
+  test("الدفعة الأولى هي القسط الأول", () => {
+    const p = buildPlan(1000, 3, D("2026-01-01"), "month", 400);
+    assert.deepEqual(p.map((x) => x.amount), [400, 300, 300]);
+  });
+  test("توزيع المدفوع والمتأخر", () => {
+    const insts = buildPlan(900, 3, D("2026-10-01"), "month").map((x, i) => ({ ...x, id: String(i) }));
+    const rows = allocate(insts, 400, D("2026-11-15"));
+    assert.deepEqual(rows.map((r) => r.state), ["PAID", "OVERDUE", "UPCOMING"]);
+    const st = planStatus(rows);
+    assert.equal(st.overdue, 200);
+    assert.equal(st.next?.seq, 3);
+  });
+});
+
+describe("منشئ التقارير", () => {
+  const tx = sourceOf("transactions")!;
+  test("يرفض الأعمدة والقيم غير المعروفة", () => {
+    const c = parseConfig({ c: "number,evil,title", from: "2026-13-99x", st: "HACK", u: "x' OR 1=1", g: "title", un: "abc" }, tx);
+    assert.deepEqual(c.c, ["number", "title"]);
+    assert.equal(c.from, "");
+    assert.equal(c.st, "");
+    assert.equal(c.u, "");
+    assert.equal(c.g, ""); // العنوان ليس عمود تجميع
+    assert.equal(c.un, "abc");
+  });
+  test("الأعمدة الافتراضية والتحويل إلى رابط والعكس", () => {
+    const c = parseConfig({ src: "transactions", g: "assignee", st: "DONE" }, tx);
+    assert.deepEqual(c.c, tx.defaultCols);
+    const back = parseConfig(Object.fromEntries(new URLSearchParams(configQuery(c))), tx);
+    assert.deepEqual(back, c);
+  });
+  test("مصادر التقارير لا تحوي رواتب أو هويات", () => {
+    for (const key of ["transactions", "invoices", "payments", "clients", "interactions"]) {
+      const cols = sourceOf(key)!.cols.map((x) => x.key).join(",");
+      assert.doesNotMatch(cols, /salary|nationalId|phone|iban|basic|gross/i, key);
+    }
+  });
+});
+
+describe("مستهدفات الإدارات", () => {
+  test("نسبة ما مضى من الشهر", () => {
+    assert.equal(monthElapsed("2026-11", new Date("2026-12-17T10:00:00Z")), 1);
+    assert.equal(monthElapsed("2027-01", new Date("2026-12-17T10:00:00Z")), 0);
+    const half = monthElapsed("2026-12", new Date("2026-12-15T10:00:00Z"));
+    assert.ok(half > 0.45 && half < 0.55, String(half));
+  });
+  test("الحالة حسب الوتيرة", () => {
+    assert.equal(targetState(10, 10, 0.5), "done");
+    assert.equal(targetState(5, 10, 0.5), "track");
+    assert.equal(targetState(2, 10, 0.5), "behind");
+    assert.equal(targetState(2, null, 0.5), "none");
+  });
+});
+
+describe("الرموز والروابط السرية", () => {
+  test("رمز البوابة 32 حرفاً سداسياً وعشوائي", () => {
+    const a = newPortalToken(), b = newPortalToken();
+    assert.ok(validPortalToken(a));
+    assert.notEqual(a, b);
+    assert.ok(!validPortalToken("../../etc/passwd"));
+    assert.ok(!validPortalToken(a.toUpperCase()));
+  });
+  test("رمز التقويم 32 حرفاً base64url", () => {
+    const t = newCalendarToken();
+    assert.ok(validCalendarToken(t));
+    assert.ok(!validCalendarToken(t + "x"));
+  });
+  test("مفتاح المحادثة المباشرة لا يعتمد على الترتيب", () => {
+    assert.equal(directKey("b", "a"), directKey("a", "b"));
+  });
+});
+
+describe("ملف التقويم iCal", () => {
+  test("أسطر CRLF لا تتجاوز 75 بايت ونص عام", () => {
+    const ics = toIcs([
+      { uid: "fu-1", title: "متابعة عميل — ".repeat(8), start: new Date("2026-12-20T07:00:00Z"), allDay: false, path: "/clients/communications" },
+      { uid: "hd-1", title: "عطلة رسمية", start: D("2026-12-25"), allDay: true, path: "/" },
+    ], "https://example.com", "تقويمي");
+    assert.ok(ics.startsWith("BEGIN:VCALENDAR\r\n"));
+    assert.ok(!/[^\r]\n/.test(ics), "لا LF منفرد");
+    for (const line of ics.split("\r\n")) assert.ok(Buffer.byteLength(line) <= 75, line);
+    assert.match(ics, /DTSTART;VALUE=DATE:20261225/);
+  });
+});
