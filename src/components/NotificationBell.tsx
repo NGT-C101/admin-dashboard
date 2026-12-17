@@ -21,7 +21,13 @@ export default function NotificationBell() {
   const load = useCallback(async () => {
     try {
       const r = await fetch("/api/notifications", { cache: "no-store" });
-      if (r.ok) setData(await r.json());
+      if (r.ok) {
+        const d = await r.json();
+        setData(d);
+        // رقم على أيقونة التطبيق المثبّت = الإشعارات غير المقروءة
+        const nav = navigator as Navigator & { setAppBadge?: (n: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
+        if (typeof d?.unread === "number") (d.unread > 0 ? nav.setAppBadge?.(d.unread) : nav.clearAppBadge?.())?.catch(() => {});
+      }
     } catch { /* الشبكة غير متاحة مؤقتاً */ }
   }, []);
 

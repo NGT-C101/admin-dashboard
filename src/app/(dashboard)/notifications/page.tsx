@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { NotificationKind } from "@prisma/client";
-import { CheckCheck } from "lucide-react";
+import { CheckCheck, Smartphone } from "lucide-react";
 import PageHeader from "@/components/ui/PageHeader";
 import { KindIcon, timeAgo } from "@/components/notification-ui";
 import { requireUser } from "@/lib/auth";
@@ -44,11 +44,14 @@ export default async function NotificationsPage({ searchParams }: { searchParams
       <PageHeader
         title="الإشعارات"
         crumbs={[{ label: "الرئيسية", href: "/" }, { label: "الإشعارات" }]}
-        actions={unread > 0 && (
-          <form action={markAllNotificationsRead}>
-            <button className="btn-secondary"><CheckCheck size={16} /> تحديد الكل كمقروء ({unread})</button>
-          </form>
-        )}
+        actions={<>
+          <Link href="/notifications/mobile" className="btn-secondary"><Smartphone size={16} aria-hidden="true" /> إشعارات الجوال</Link>
+          {unread > 0 && (
+            <form action={markAllNotificationsRead}>
+              <button className="btn-secondary"><CheckCheck size={16} /> تحديد الكل كمقروء ({unread})</button>
+            </form>
+          )}
+        </>}
       />
 
       <div className="flex flex-wrap gap-2">

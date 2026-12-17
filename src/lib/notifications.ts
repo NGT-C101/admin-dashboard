@@ -3,6 +3,7 @@ import "server-only";
 import type { Department, NotificationKind, PermLevel, Prisma } from "@prisma/client";
 import { db } from "./db";
 import { findSection } from "./nav";
+import { sendPush } from "./push";
 
 export const KIND_LABELS: Record<NotificationKind, string> = {
   TRANSACTION: "المعاملات",
@@ -45,6 +46,8 @@ export async function notify(n: Input) {
         title: clip(n.title, 200)!, body: clip(n.body, 300), href: n.href,
       })),
     });
+    // إشعار الجوال في الخلفية: نص عام فقط، وفشله لا يؤثر على العملية
+    void sendPush(ids, n.kind, n.href).catch((e) => console.error("push failed", e));
   } catch (e) {
     console.error("notify failed", e);
   }

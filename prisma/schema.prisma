@@ -88,6 +88,9 @@ model User {
   purchaseReceipts     PurchaseRequest[]      @relation("PurchaseReceiver")
   purchaseEvents       PurchaseEvent[]
   notifications        Notification[]         @relation("NotificationRecipient")
+  pushSubs             PushSubscription[]
+  pushMuted            NotificationKind[]     @default([]) // أنواع لا تصل إشعاراتها إلى الجوال
+  pushQuiet            Boolean                @default(true) // لا إشعارات للجوال من 10 مساءً إلى 7 صباحاً (عدا أمان الحساب)
   notificationsSent    Notification[]         @relation("NotificationActor")
   txParticipations     TxParticipant[]        @relation("TxParticipant")
   txSharesAdded        TxParticipant[]        @relation("TxShareAdder")
@@ -1477,6 +1480,23 @@ model Notification {
   @@index([userId, createdAt])
 }
 
+// اشتراك جهاز في إشعارات الجوال (Web Push). النص المرسل عام ولا يحوي بيانات العملاء.
+model PushSubscription {
+  id         String       @id @default(cuid())
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId     String
+  session    UserSession? @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  sessionId  String? // جلسة الدخول التي فُعّل منها؛ إنهاء الجلسة أو الخروج يوقف إشعارات هذا الجهاز
+  endpoint   String       @unique
+  p256dh     String
+  auth       String
+  device     String? // وصف مختصر للجهاز (من المتصفح)
+  createdAt  DateTime     @default(now())
+  lastSentAt DateTime?
+
+  @@index([userId])
+}
+
 // ===== المعاملات: المشاركة، التقييم، والإسناد الخارجي =====
 // زملاء مشاركون في المعاملة (يرونها ولو كانت سرية، وتصلهم إشعاراتها) مع بقاء مسؤول واحد
 // ======================= الإسناد بين الإدارات =======================
@@ -1776,15 +1796,16 @@ model AuditLog {
 
 // جلسة دخول على جهاز: تظهر في «أجهزتي» ويمكن إنهاؤها منفردة
 model UserSession {
-  id          String    @id @default(cuid())
-  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id          String             @id @default(cuid())
+  user        User               @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId      String
   ip          String?
   userAgent   String?
-  createdAt   DateTime  @default(now())
-  lastSeenAt  DateTime  @default(now())
+  createdAt   DateTime           @default(now())
+  lastSeenAt  DateTime           @default(now())
   revokedAt   DateTime?
   revokedNote String?
+  pushSubs    PushSubscription[]
 
   @@index([userId, revokedAt])
 }
