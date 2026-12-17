@@ -62,7 +62,7 @@ export default async function MyServicesPage() {
     db.pettyFund.findMany({ where: { custodianId: user.id, active: true }, select: { id: true } }),
   ]);
   // تقييم 360: تقييم ذاتي مطلوب، آراء مطلوبة مني، بنود تطوير مفتوحة
-  const [openCycles, peerAsks, openDevs, myInterviews, onbTasks, probReports, myRoster, swapAsks, myCars, myOrgItems, myMeetings, mySupplyReady] = await Promise.all([
+  const [openCycles, peerAsks, openDevs, myInterviews, onbTasks, probReports, myRoster, swapAsks, myCars, myOrgItems, myMeetings, mySupplyReady, myRiskActions, myRiskReviews] = await Promise.all([
     db.reviewCycle.findMany({ where: { status: "OPEN" }, select: { period: true } }),
     db.peerFeedback.count({ where: { raterId: user.id, status: "REQUESTED" } }),
     db.devAction.count({ where: { doneAt: null, review: { employeeId: e.id, status: { not: "DRAFT" } } } }),
@@ -78,6 +78,8 @@ export default async function MyServicesPage() {
     db.orgItem.findMany({ where: { ownerId: user.id, status: "ACTIVE" }, select: { id: true, title: true, expiryDate: true, remindDays: true, status: true } }),
     db.roomBooking.findMany({ where: { cancelledAt: null, endsAt: { gte: new Date() }, startsAt: { lt: new Date(riyadhToday().getTime() + DAY_MS - 3 * 3600000) }, OR: [{ organizerId: user.id }, { attendees: { some: { id: user.id } } }] }, select: { id: true, title: true, startsAt: true, room: { select: { name: true } } }, orderBy: { startsAt: "asc" } }),
     db.supplyRequest.count({ where: { requesterId: user.id, status: "ISSUED", decidedAt: { gte: new Date(Date.now() - 2 * DAY_MS) } } }),
+    db.riskAction.findMany({ where: { assigneeId: user.id, doneAt: null, risk: { status: { not: "CLOSED" } } }, select: { riskId: true } }),
+    db.risk.findMany({ where: { ownerId: user.id, status: { not: "CLOSED" }, nextReviewAt: { lte: riyadhToday() } }, select: { id: true } }),
   ]);
   const todayPlan = dayPlan(myRoster.get(`${e.id}|${dateKey(riyadhToday())}`));
   const probTodo = probReports.filter((r) => probationOpen(r.probationEnd, r.probationReviews[0] ?? null)).length;
@@ -152,6 +154,12 @@ export default async function MyServicesPage() {
       {myCars.length > 0 && (
         <Link href="/me/vehicle" prefetch={false} className="card flex items-center justify-between gap-3 p-4 hover:ring-2 hover:ring-gold-400">
           <span><b className="text-navy-900">سيارتي</b> <span className="text-sm text-neutral-600">— {myCars.map((c) => c.plate).join("، ")} · تسجيل المشاوير والوقود</span></span>
+          <span className="text-sm text-navy-700">فتح</span>
+        </Link>
+      )}
+      {(myRiskActions.length > 0 || myRiskReviews.length > 0) && (
+        <Link href={`/executive/risks/${myRiskReviews[0]?.id ?? myRiskActions[0].riskId}`} prefetch={false} className="card flex items-center justify-between gap-3 p-4 ring-2 ring-gold-400 hover:ring-gold-500">
+          <span><b className="text-navy-900">سجل المخاطر</b> <span className="text-sm text-neutral-600">— {[myRiskActions.length ? `${myRiskActions.length === 1 ? "إجراء معالجة مطلوب منك" : `${myRiskActions.length} إجراءات معالجة مطلوبة منك`}` : "", myRiskReviews.length ? `${myRiskReviews.length === 1 ? "مراجعة خطر مستحقة" : `${myRiskReviews.length} مراجعات مستحقة`}` : ""].filter(Boolean).join(" · ")}</span></span>
           <span className="text-sm text-navy-700">فتح</span>
         </Link>
       )}

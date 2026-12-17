@@ -21,6 +21,7 @@ import { coverage, expandDates, shiftError, weekStart } from "../../src/lib/shif
 import { costPerKm, docState, fuelEconomy, normalizePlate, serviceDue, tripError } from "../../src/lib/fleet";
 import { annualCost, monthlyCost, nextExpiry, orgState, reminderStage, seatsState } from "../../src/lib/org-items";
 import { bookingError, isLow, issuePlan, overlaps, slotBox, suggestQty, utilization, weeklyDays } from "../../src/lib/office";
+import { nextReviewDate, reviewDue, riskLevel, riskMatrix, riskScore, riskTrend, validScale } from "../../src/lib/risks";
 
 const D = (s: string) => new Date(`${s}T00:00:00Z`);
 
@@ -556,5 +557,30 @@ describe("القاعات والمستلزمات", () => {
     assert.deepEqual(issuePlan([{ itemId: "a", qty: 5 }, { itemId: "b", qty: 4 }, { itemId: "c", qty: 2 }], stock), [{ itemId: "a", issued: 3 }, { itemId: "b", issued: 4 }, { itemId: "c", issued: 0 }]);
     assert.deepEqual(issuePlan([{ itemId: "b", qty: 4 }], stock, new Map([["b", 9]])), [{ itemId: "b", issued: 4 }]);
     assert.deepEqual(issuePlan([{ itemId: "b", qty: 4 }], stock, new Map([["b", 1]])), [{ itemId: "b", issued: 1 }]);
+  });
+});
+
+describe("سجل المخاطر", () => {
+  test("الدرجة والمستوى", () => {
+    assert.equal(riskScore(4, 5), 20);
+    assert.equal(riskLevel(4), "low");
+    assert.equal(riskLevel(5), "medium");
+    assert.equal(riskLevel(10), "high");
+    assert.equal(riskLevel(15), "critical");
+    assert.equal(validScale(3), true);
+    assert.equal(validScale(0), false);
+    assert.equal(validScale(2.5), false);
+  });
+  test("المصفوفة والاتجاه وموعد المراجعة", () => {
+    const m = riskMatrix([{ likelihood: 5, impact: 4 }, { likelihood: 5, impact: 4 }, { likelihood: 1, impact: 1 }, { likelihood: 9, impact: 1 }]);
+    assert.equal(m[5][4], 2);
+    assert.equal(m[1][1], 1);
+    assert.equal(riskTrend([{ likelihood: 2, impact: 2, createdAt: D("2026-01-01") }, { likelihood: 3, impact: 3, createdAt: D("2026-02-01") }]), "up");
+    assert.equal(riskTrend([{ likelihood: 4, impact: 4, createdAt: D("2026-01-01") }, { likelihood: 2, impact: 3, createdAt: D("2026-02-01") }]), "down");
+    assert.equal(riskTrend([{ likelihood: 2, impact: 2, createdAt: D("2026-01-01") }]), null);
+    assert.deepEqual(nextReviewDate(D("2026-12-17"), 90), D("2027-03-17"));
+    assert.deepEqual(nextReviewDate(D("2026-12-17"), 1), D("2026-12-24"));
+    assert.equal(reviewDue({ status: "OPEN", nextReviewAt: D("2026-12-17") }, D("2026-12-17")), true);
+    assert.equal(reviewDue({ status: "CLOSED", nextReviewAt: D("2026-12-01") }, D("2026-12-17")), false);
   });
 });

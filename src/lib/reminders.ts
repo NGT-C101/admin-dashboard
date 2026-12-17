@@ -718,6 +718,13 @@ export async function runDailyReminders(opts: { force?: boolean; now?: Date } = 
     } catch (e) {
       console.error("office alerts failed", e);
     }
+    // سجل المخاطر: المراجعات المستحقة والإجراءات المتأخرة
+    try {
+      const n = await (await import("./risk-run")).riskAlerts(today, once);
+      if (n) console.log(`🛡️ تذكيرات سجل المخاطر: ${n}`);
+    } catch (e) {
+      console.error("risk alerts failed", e);
+    }
     // الإسناد بين الإدارات: المتأخر عن موعده والمعلّق في الوارد دون استلام
     try {
       const n = await (await import("./handoffs")).handoffAlerts(today, once);
