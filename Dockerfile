@@ -10,6 +10,8 @@ FROM node:22-alpine AS build
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
+# ذاكرة أكبر لعملية البناء (كانت تتوقف بـ SIGABRT لنفاد الذاكرة بعد كبر المنصة)
+ENV NODE_OPTIONS=--max-old-space-size=3072 NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 
 # ---- التشغيل ----

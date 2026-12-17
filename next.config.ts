@@ -4,7 +4,11 @@ const nextConfig: NextConfig = {
   output: process.env.STANDALONE === "0" ? undefined : "standalone", // نسخة خفيفة للتشغيل داخل Docker
   experimental: {
     serverActions: { bodySizeLimit: "11mb" }, // رفع مستندات لحد 10 ميجا
+    webpackMemoryOptimizations: true, // بناء أقل استهلاكاً للذاكرة (السيرفر ذاكرته محدودة)
+    cpus: 1, // عامل بناء واحد بدل عدة عمّال متوازية: أبطأ قليلاً لكن لا تنفد الذاكرة
   },
+  // الفحص (lint) يُشغَّل أثناء التطوير وقبل الدمج؛ تشغيله داخل بناء السيرفر يستهلك ذاكرة إضافية
+  eslint: { ignoreDuringBuilds: true },
   // عامل الخدمة لتطبيق الجوال: يُجلب دائماً من الخادم حتى تصل تحديثاته فوراً
   async headers() {
     // ترويسات أمان عامة: منع تضمين المنصة داخل إطار (clickjacking)، منع تخمين نوع الملف، وإجبار HTTPS
