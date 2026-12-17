@@ -35,7 +35,7 @@ export async function staffEvents(user: { id: string; employeeId: string | null 
   const today = riyadhToday(now);
   const from = new Date(today.getTime() - 30 * DAY_MS), to = new Date(today.getTime() + 183 * DAY_MS);
   const range = { gte: from, lt: to };
-  const [follows, meetings, actions, txs, deals, complaints, leaves, holidays] = await Promise.all([
+  const [follows, meetings, actions, txs, deals, complaints, leaves, holidays, rooms] = await Promise.all([
     db.interaction.findMany({ where: { followUpAt: range, followUpDone: false, client: { archivedAt: null }, OR: [{ assigneeId: user.id }, { assigneeId: null, createdById: user.id }] }, select: { id: true, clientId: true, followUpAt: true } }),
     db.interaction.findMany({ where: { type: { in: ["MEETING", "VISIT", "CALL"] }, occurredAt: { gte: from, lt: to }, client: { archivedAt: null }, OR: [{ createdById: user.id }, { assigneeId: user.id }] }, select: { id: true, clientId: true, type: true, occurredAt: true, summary: true } }),
     db.meetingAction.findMany({ where: { assigneeId: user.id, dueAt: range, doneAt: null }, select: { id: true, dueAt: true, interaction: { select: { clientId: true } } } }),
@@ -44,6 +44,7 @@ export async function staffEvents(user: { id: string; employeeId: string | null 
     db.clientComplaint.findMany({ where: { assigneeId: user.id, dueAt: range, status: { not: "RESOLVED" } }, select: { id: true, dueAt: true } }),
     user.employeeId ? db.leaveRequest.findMany({ where: { employeeId: user.employeeId, status: "APPROVED", endDate: { gte: from }, startDate: { lt: to } }, select: { id: true, kind: true, startDate: true, endDate: true } }) : Promise.resolve([]),
     db.holiday.findMany({ where: { endDate: { gte: from }, startDate: { lt: to } }, select: { id: true, name: true, startDate: true, endDate: true } }),
+    db.roomBooking.findMany({ where: { cancelledAt: null, startsAt: range, OR: [{ organizerId: user.id }, { attendees: { some: { id: user.id } } }] }, select: { id: true, startsAt: true, endsAt: true, room: { select: { name: true } } } }),
   ]);
   // متابعة بلا وقت محدد (منتصف الليل بتوقيت السعودية) تظهر طوال اليوم
   const timedOrDay = (d: Date) => (riyadhHM(d) === "00:00" ? { start: riyadhToday(d), allDay: true } : { start: d, minutes: 30 });
@@ -59,6 +60,7 @@ export async function staffEvents(user: { id: string; employeeId: string | null 
     ...deals.map((d) => ({ uid: `dl-${d.id}`, title: "الخطوة التالية في صفقة", start: d.nextStepAt!, allDay: true, path: `/clients/pipeline/${d.id}` })),
     ...complaints.map((c) => ({ uid: `cp-${c.id}`, title: "موعد حل شكوى", start: c.dueAt!, allDay: true, path: `/clients/complaints/${c.id}` })),
     ...leaves.map((l) => ({ uid: `lv-${l.id}`, title: l.kind === "LEAVE" ? "إجازة" : "طلب معتمد", start: l.startDate, endDay: l.endDate, allDay: true, path: "/me" })),
+    ...rooms.map((r) => ({ uid: `rb-${r.id}`, title: `اجتماع في ${r.room.name}`, start: r.startsAt, minutes: Math.round((r.endsAt.getTime() - r.startsAt.getTime()) / 60000), path: `/me/rooms?d=${dateKey(riyadhToday(r.startsAt))}` })),
     ...holidays.map((h) => ({ uid: `hd-${h.id}`, title: `عطلة رسمية: ${h.name}`, start: h.startDate, endDay: h.endDate, allDay: true, path: "/" })),
   ];
 }

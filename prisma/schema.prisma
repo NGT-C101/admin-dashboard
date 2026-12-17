@@ -229,6 +229,11 @@ model User {
   orgItemsOwned          OrgItem[]              @relation("OrgItemOwner")
   orgItemsCreated        OrgItem[]              @relation("OrgItemCreator")
   orgItemRenewals        OrgItemRenewal[]       @relation("OrgItemRenewer")
+  roomBookingsOrganized  RoomBooking[]          @relation("RoomBookingOrganizer")
+  roomBookingsAttending  RoomBooking[]          @relation("RoomBookingAttendees")
+  supplyMoves            SupplyMove[]           @relation("SupplyMoveCreator")
+  supplyRequests         SupplyRequest[]        @relation("SupplyRequester")
+  supplyDecisions        SupplyRequest[]        @relation("SupplyDecider")
 }
 
 // ======================= العملاء والشركات =======================
@@ -364,6 +369,7 @@ model ClientBooking {
   interaction   Interaction?  @relation(fields: [interactionId], references: [id], onDelete: SetNull)
   interactionId String?       @unique // يُسجَّل في سجل التواصل عند التأكيد فيظهر في تقويم المتابعات
   createdAt     DateTime      @default(now())
+  roomBookings  RoomBooking[]
 
   @@index([startsAt])
   @@index([clientId, status])
@@ -1664,6 +1670,7 @@ model PurchaseRequest {
   costCenterId  String? // مركز التكلفة
   createdAt     DateTime        @default(now())
   updatedAt     DateTime        @updatedAt
+  supplyMoves   SupplyMove[]
 
   @@index([status])
   @@index([requestedById])
@@ -1680,6 +1687,8 @@ model PurchaseItem {
   isAsset      Boolean         @default(false) // يُضاف لسجل الأصول عند الاستلام
   category     AssetCategory?  @relation(fields: [categoryId], references: [id])
   categoryId   String?
+  supplyItem   SupplyItem?     @relation(fields: [supplyItemId], references: [id], onDelete: SetNull)
+  supplyItemId String? // بند مستلزمات: يُضاف للمخزون عند الاستلام
 }
 
 // عرض سعر من مورد على طلب شراء (اختياري)
@@ -1723,6 +1732,7 @@ enum NotificationKind {
   PR // العلاقات العامة
   ACCOUNTS // الحسابات (الفواتير والتحصيل)
   SECURITY // أمان الحساب (دخول من جهاز جديد، النسخ الاحتياطي)
+  OFFICE // المكتب: القاعات والمستلزمات
   CHAT // المحادثة الداخلية (إشعار الجوال فقط، لا يُسجَّل في قائمة الإشعارات)
 }
 
@@ -4898,4 +4908,129 @@ model OrgItemRenewal {
   createdAt   DateTime  @default(now())
 
   @@index([itemId])
+}
+
+// قاعات الاجتماعات وحجزها
+model Room {
+  id        String        @id @default(cuid())
+  name      String        @unique
+  capacity  Int           @default(6)
+  location  String? // الدور أو الجناح
+  equipment String? // شاشة، سبورة، اتصال مرئي…
+  active    Boolean       @default(true)
+  order     Int           @default(0)
+  bookings  RoomBooking[]
+  createdAt DateTime      @default(now())
+}
+
+model RoomBooking {
+  id              String         @id @default(cuid())
+  number          Int            @unique @default(autoincrement()) // MR-0001
+  room            Room           @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  roomId          String
+  title           String
+  startsAt        DateTime
+  endsAt          DateTime
+  organizer       User           @relation("RoomBookingOrganizer", fields: [organizerId], references: [id], onDelete: Cascade)
+  organizerId     String
+  attendees       User[]         @relation("RoomBookingAttendees")
+  guests          Int            @default(0) // ضيوف من خارج الفريق
+  clientBooking   ClientBooking? @relation(fields: [clientBookingId], references: [id], onDelete: SetNull)
+  clientBookingId String? // زيارة عميل محجوزة من البوابة
+  seriesId        String? // الحجوزات المتكررة أسبوعياً تشترك فيه
+  notes           String?
+  cancelledAt     DateTime?
+  createdAt       DateTime       @default(now())
+
+  @@index([roomId, startsAt])
+  @@index([organizerId, startsAt])
+  @@index([seriesId])
+}
+
+enum SupplyCategory {
+  STATIONERY // قرطاسية
+  PRINTING // أحبار وورق طباعة
+  HOSPITALITY // ضيافة
+  CLEANING // نظافة
+  OTHER
+}
+
+enum SupplyMoveKind {
+  IN // إضافة للمخزون (شراء أو استلام)
+  OUT // صرف لموظف
+  ADJUST // تسوية جرد
+}
+
+enum SupplyRequestStatus {
+  PENDING
+  ISSUED // صُرف (كلياً أو جزئياً)
+  REJECTED
+  CANCELLED
+}
+
+// مخزون المستلزمات المكتبية
+model SupplyItem {
+  id         String              @id @default(cuid())
+  name       String              @unique
+  unit       String              @default("حبة")
+  category   SupplyCategory      @default(STATIONERY)
+  stock      Int                 @default(0)
+  minStock   Int                 @default(0) // حد إعادة الطلب
+  reorderQty Int? // الكمية المقترحة عند الشراء
+  location   String?
+  active     Boolean             @default(true)
+  moves      SupplyMove[]
+  lines      SupplyRequestLine[]
+  purchases  PurchaseItem[]
+  createdAt  DateTime            @default(now())
+}
+
+model SupplyMove {
+  id          String           @id @default(cuid())
+  item        SupplyItem       @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  itemId      String
+  kind        SupplyMoveKind
+  qty         Int // موجب للإضافة، سالب للصرف والتسوية بالنقص
+  balance     Int // الرصيد بعد الحركة
+  note        String?
+  request     SupplyRequest?   @relation(fields: [requestId], references: [id], onDelete: SetNull)
+  requestId   String?
+  purchase    PurchaseRequest? @relation(fields: [purchaseId], references: [id], onDelete: SetNull)
+  purchaseId  String?
+  createdBy   User             @relation("SupplyMoveCreator", fields: [createdById], references: [id])
+  createdById String
+  createdAt   DateTime         @default(now())
+
+  @@index([itemId, createdAt])
+}
+
+model SupplyRequest {
+  id           String              @id @default(cuid())
+  number       Int                 @unique @default(autoincrement()) // SR-0001
+  requester    User                @relation("SupplyRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  requesterId  String
+  status       SupplyRequestStatus @default(PENDING)
+  note         String?
+  lines        SupplyRequestLine[]
+  moves        SupplyMove[]
+  decidedBy    User?               @relation("SupplyDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+  decidedById  String?
+  decidedAt    DateTime?
+  rejectReason String?
+  createdAt    DateTime            @default(now())
+
+  @@index([status])
+  @@index([requesterId])
+}
+
+model SupplyRequestLine {
+  id        String        @id @default(cuid())
+  request   SupplyRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  requestId String
+  item      SupplyItem    @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  itemId    String
+  qty       Int
+  issued    Int?
+
+  @@unique([requestId, itemId])
 }

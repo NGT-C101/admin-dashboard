@@ -29,7 +29,7 @@ import { myVehicles } from "@/lib/fleet-server";
 import { orgState } from "@/lib/org-items";
 import { db } from "@/lib/db";
 import { LEAVE_TYPE_LABELS } from "@/lib/leave";
-import { DAY_MS, currentMonthKey, dateKey, monthLabel, riyadhToday } from "@/lib/time";
+import { DAY_MS, currentMonthKey, dateKey, monthLabel, riyadhHM, riyadhToday } from "@/lib/time";
 import { formatDate, formatSAR } from "@/lib/format";
 import Link from "next/link";
 import CustodyList, { CUSTODY_INCLUDE } from "@/components/CustodyList";
@@ -62,7 +62,7 @@ export default async function MyServicesPage() {
     db.pettyFund.findMany({ where: { custodianId: user.id, active: true }, select: { id: true } }),
   ]);
   // تقييم 360: تقييم ذاتي مطلوب، آراء مطلوبة مني، بنود تطوير مفتوحة
-  const [openCycles, peerAsks, openDevs, myInterviews, onbTasks, probReports, myRoster, swapAsks, myCars, myOrgItems] = await Promise.all([
+  const [openCycles, peerAsks, openDevs, myInterviews, onbTasks, probReports, myRoster, swapAsks, myCars, myOrgItems, myMeetings, mySupplyReady] = await Promise.all([
     db.reviewCycle.findMany({ where: { status: "OPEN" }, select: { period: true } }),
     db.peerFeedback.count({ where: { raterId: user.id, status: "REQUESTED" } }),
     db.devAction.count({ where: { doneAt: null, review: { employeeId: e.id, status: { not: "DRAFT" } } } }),
@@ -76,6 +76,8 @@ export default async function MyServicesPage() {
     db.shiftSwap.count({ where: { peerId: e.id, status: "PENDING_PEER" } }),
     myVehicles(user),
     db.orgItem.findMany({ where: { ownerId: user.id, status: "ACTIVE" }, select: { id: true, title: true, expiryDate: true, remindDays: true, status: true } }),
+    db.roomBooking.findMany({ where: { cancelledAt: null, endsAt: { gte: new Date() }, startsAt: { lt: new Date(riyadhToday().getTime() + DAY_MS - 3 * 3600000) }, OR: [{ organizerId: user.id }, { attendees: { some: { id: user.id } } }] }, select: { id: true, title: true, startsAt: true, room: { select: { name: true } } }, orderBy: { startsAt: "asc" } }),
+    db.supplyRequest.count({ where: { requesterId: user.id, status: "ISSUED", decidedAt: { gte: new Date(Date.now() - 2 * DAY_MS) } } }),
   ]);
   const todayPlan = dayPlan(myRoster.get(`${e.id}|${dateKey(riyadhToday())}`));
   const probTodo = probReports.filter((r) => probationOpen(r.probationEnd, r.probationReviews[0] ?? null)).length;
@@ -153,6 +155,14 @@ export default async function MyServicesPage() {
           <span className="text-sm text-navy-700">فتح</span>
         </Link>
       )}
+      <Link href="/me/rooms" prefetch={false} className={`card flex items-center justify-between gap-3 p-4 hover:ring-2 hover:ring-gold-400 ${myMeetings.length ? "ring-2 ring-gold-400" : ""}`}>
+        <span><b className="text-navy-900">القاعات</b> <span className="text-sm text-neutral-600">— {myMeetings.length ? `اجتماعاتك اليوم: ${myMeetings.map((m) => `${riyadhHM(m.startsAt)} ${m.room.name}`).join("، ")}` : "حجز قاعة اجتماعات"}</span></span>
+        <span className="text-sm text-navy-700">الجدول</span>
+      </Link>
+      <Link href="/me/supplies" prefetch={false} className="card flex items-center justify-between gap-3 p-4 hover:ring-2 hover:ring-gold-400">
+        <span><b className="text-navy-900">المستلزمات</b> <span className="text-sm text-neutral-600">— {mySupplyReady ? "صُرف طلبك، استلمه من الشؤون الإدارية" : "طلب قرطاسية وأحبار وضيافة"}</span></span>
+        <span className="text-sm text-navy-700">طلب</span>
+      </Link>
       {(myRoster.size > 0 || swapAsks > 0) && (
         <Link href="/me/shifts" prefetch={false} className={`card flex items-center justify-between gap-3 p-4 hover:ring-2 hover:ring-gold-400 ${swapAsks ? "ring-2 ring-gold-400" : ""}`}>
           <span><b className="text-navy-900">ورديتي</b> <span className="text-sm text-neutral-600">— اليوم: {todayPlan.kind === "shift" ? `${todayPlan.name} ${todayPlan.start}–${todayPlan.end}` : todayPlan.kind === "rest" ? "راحة" : "الدوام العام"}{swapAsks ? ` · ${swapAsks === 1 ? "طلب تبديل" : `${swapAsks} طلبات تبديل`} بانتظار ردك` : ""}</span></span>

@@ -711,6 +711,13 @@ export async function runDailyReminders(opts: { force?: boolean; now?: Date } = 
     } catch (e) {
       console.error("org item alerts failed", e);
     }
+    // المستلزمات: حد إعادة الطلب والطلبات المعلّقة
+    try {
+      const n = await (await import("./office-run")).officeAlerts(today, once);
+      if (n) console.log(`📦 تذكيرات المستلزمات: ${n}`);
+    } catch (e) {
+      console.error("office alerts failed", e);
+    }
     // الإسناد بين الإدارات: المتأخر عن موعده والمعلّق في الوارد دون استلام
     try {
       const n = await (await import("./handoffs")).handoffAlerts(today, once);

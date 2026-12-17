@@ -20,6 +20,7 @@ import { extensionError, maxProbationEnd, probationOpen, taskState } from "../..
 import { coverage, expandDates, shiftError, weekStart } from "../../src/lib/shifts";
 import { costPerKm, docState, fuelEconomy, normalizePlate, serviceDue, tripError } from "../../src/lib/fleet";
 import { annualCost, monthlyCost, nextExpiry, orgState, reminderStage, seatsState } from "../../src/lib/org-items";
+import { bookingError, isLow, issuePlan, overlaps, slotBox, suggestQty, utilization, weeklyDays } from "../../src/lib/office";
 
 const D = (s: string) => new Date(`${s}T00:00:00Z`);
 
@@ -518,5 +519,42 @@ describe("تراخيص الشركة واشتراكاتها", () => {
     assert.equal(seatsState(10, 5), "idle");
     assert.equal(seatsState(10, 9), "ok");
     assert.equal(seatsState(null, 3), null);
+  });
+});
+
+describe("القاعات والمستلزمات", () => {
+  const now = new Date("2026-12-17T06:00:00Z"); // 9:00 بتوقيت السعودية
+  const at = (hm: string) => new Date(`2026-12-17T${hm}:00+03:00`);
+  test("التحقق من وقت الحجز", () => {
+    assert.equal(bookingError(600, 660, at("10:00"), now), null);
+    assert.match(bookingError(660, 600, at("11:00"), now)!, /بعد البداية/);
+    assert.match(bookingError(360, 420, at("06:00"), now)!, /الحجز بين/);
+    assert.match(bookingError(600, 610, at("10:00"), now)!, /أقل مدة/);
+    assert.match(bookingError(420, 960, at("07:00"), now)!, /8 ساعات/);
+    assert.match(bookingError(480, 540, at("08:00"), now)!, /مضى/);
+  });
+  test("التعارض والتكرار الأسبوعي", () => {
+    assert.equal(overlaps({ startsAt: at("10:00"), endsAt: at("11:00") }, { startsAt: at("10:30"), endsAt: at("12:00") }), true);
+    assert.equal(overlaps({ startsAt: at("10:00"), endsAt: at("11:00") }, { startsAt: at("11:00"), endsAt: at("12:00") }), false);
+    const w = weeklyDays(D("2026-12-20"), 3);
+    assert.deepEqual(w.map((d) => d.toISOString().slice(0, 10)), ["2026-12-20", "2026-12-27", "2027-01-03"]);
+    assert.equal(weeklyDays(D("2026-12-20"), 99).length, 12);
+  });
+  test("الشبكة والإشغال", () => {
+    assert.deepEqual(slotBox(7 * 60, 22 * 60), { start: 0, size: 100 });
+    assert.equal(Math.round(slotBox(10 * 60, 11 * 60).size * 100) / 100, 6.67);
+    assert.equal(utilization(480, 1, 1), 100);
+    assert.equal(utilization(240, 2, 1), 25);
+    assert.equal(utilization(10, 0, 5), 0);
+  });
+  test("حد الطلب وخطة الصرف", () => {
+    assert.equal(isLow({ stock: 3, minStock: 5 }), true);
+    assert.equal(isLow({ stock: 3, minStock: 0 }), false);
+    assert.equal(suggestQty({ stock: 2, minStock: 5, reorderQty: null }), 8);
+    assert.equal(suggestQty({ stock: 2, minStock: 5, reorderQty: 20 }), 20);
+    const stock = new Map([["a", 3], ["b", 10], ["c", 0]]);
+    assert.deepEqual(issuePlan([{ itemId: "a", qty: 5 }, { itemId: "b", qty: 4 }, { itemId: "c", qty: 2 }], stock), [{ itemId: "a", issued: 3 }, { itemId: "b", issued: 4 }, { itemId: "c", issued: 0 }]);
+    assert.deepEqual(issuePlan([{ itemId: "b", qty: 4 }], stock, new Map([["b", 9]])), [{ itemId: "b", issued: 4 }]);
+    assert.deepEqual(issuePlan([{ itemId: "b", qty: 4 }], stock, new Map([["b", 1]])), [{ itemId: "b", issued: 1 }]);
   });
 });

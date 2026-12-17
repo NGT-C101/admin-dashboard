@@ -204,31 +204,39 @@ export async function receivePurchase(_prev: FormState, fd: FormData): Promise<F
     }
   }
 
-  await db.$transaction([
-    db.purchaseRequest.update({
+  const supplyLines = p.items.filter((i) => i.supplyItemId);
+  await db.$transaction(async (tx) => {
+    await Promise.all([
+      tx.purchaseRequest.update({
       where: { id: p.id },
       data: {
         status: "RECEIVED", supplierId: sup.id, invoiceNumber: d.invoiceNumber, totalActual: d.totalActual, receivedAt, receivedById: user.id,
         events: { create: { userId: user.id, note: `تم الشراء من ${sup.name} واستلام الطلب بإجمالي ${formatSAR(d.totalActual)}${assetRows.length ? `، وأُضيف ${assetRows.length} أصل لسجل الأصول` : ""}` } },
       },
     }),
-    db.supplierQuote.updateMany({ where: { purchaseId: p.id }, data: { selected: false } }),
-    db.supplierQuote.updateMany({ where: { purchaseId: p.id, supplierId: sup.id }, data: { selected: true } }),
-    ...assetRows.map((a) => db.asset.create({
+      tx.supplierQuote.updateMany({ where: { purchaseId: p.id }, data: { selected: false } }),
+      tx.supplierQuote.updateMany({ where: { purchaseId: p.id, supplierId: sup.id }, data: { selected: true } }),
+    ...assetRows.map((a) => tx.asset.create({
       data: {
         name: a.name, categoryId: a.categoryId, purchaseDate: receivedAt, purchasePrice: a.price, supplier: sup.name,
         notes: `من طلب الشراء ${purchaseNumber(p.number)}${d.invoiceNumber ? ` — فاتورة ${d.invoiceNumber}` : ""}`,
         createdById: user.id, purchaseId: p.id,
       },
     })),
-  ]);
+    ]);
+    // بنود المستلزمات: تُضاف كمياتها للمخزون
+    for (const it of supplyLines) {
+      const up = await tx.supplyItem.update({ where: { id: it.supplyItemId! }, data: { stock: { increment: it.quantity } }, select: { stock: true } });
+      await tx.supplyMove.create({ data: { itemId: it.supplyItemId!, kind: "IN", qty: it.quantity, balance: up.stock, purchaseId: p.id, note: `استلام طلب الشراء ${purchaseNumber(p.number)}`, createdById: user.id } });
+    }
+  });
   await notify({
     to: [p.requestedById], actorId: user.id, kind: "PURCHASE", href: path(p.id),
     title: `تم شراء طلبك ${purchaseNumber(p.number)} واستلامه`, body: `${p.title} — من ${sup.name}`,
   });
   await deptBudgetAlert(p.requestedById, user.id);
   refresh(p.id);
-  return { success: assetRows.length ? `تم تسجيل الاستلام وإضافة ${assetRows.length} أصل لسجل الأصول` : "تم تسجيل الاستلام" };
+  return { success: [assetRows.length ? `تم تسجيل الاستلام وإضافة ${assetRows.length} أصل لسجل الأصول` : "تم تسجيل الاستلام", supplyLines.length ? "وأُضيفت المستلزمات للمخزون" : ""].filter(Boolean).join(" ") };
 }
 
 const supplierSchema = z.object({
