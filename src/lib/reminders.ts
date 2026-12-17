@@ -704,6 +704,13 @@ export async function runDailyReminders(opts: { force?: boolean; now?: Date } = 
     } catch (e) {
       console.error("fleet alerts failed", e);
     }
+    // تراخيص الشركة واشتراكاتها: قبل الانتهاء وعنده
+    try {
+      const n = await (await import("./org-items-run")).orgItemAlerts(today, once);
+      if (n) console.log(`📜 تذكيرات التراخيص والاشتراكات: ${n}`);
+    } catch (e) {
+      console.error("org item alerts failed", e);
+    }
     // الإسناد بين الإدارات: المتأخر عن موعده والمعلّق في الوارد دون استلام
     try {
       const n = await (await import("./handoffs")).handoffAlerts(today, once);

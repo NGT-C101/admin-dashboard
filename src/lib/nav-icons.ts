@@ -8,7 +8,7 @@ import {
   FileSignature, Fingerprint, Funnel, Gavel, Gift, Globe, GraduationCap, HandCoins, HardHat, Hourglass, IdCard,
   Kanban, Landmark, Layers, Lock, LibraryBig, LayoutDashboard, LayoutTemplate, Lightbulb, Link2, ListChecks, ListTodo, Mail, Mails, MessageSquareReply,
   MessageSquareWarning, MessagesSquare, Network, Newspaper, NotebookPen, PackageCheck, PartyPopper, PiggyBank, Plane,
-  RadioTower, Receipt, ReceiptText, ScrollText, RefreshCw, Repeat, Rocket, Route, Settings2, ShieldAlert, ShieldCheck,
+  RadioTower, Receipt, ReceiptText, ScrollText, Stamp, RefreshCw, Repeat, Rocket, Route, Settings2, ShieldAlert, ShieldCheck,
   ShoppingCart, Shuffle, Signature, SmilePlus, Sun, Target, TrendingDown, TrendingUp, Undo2, Wallet, Workflow,
   type LucideIcon,
 } from "lucide-react";
@@ -38,7 +38,7 @@ const SUB_ICONS: Record<string, LucideIcon> = {
   "requests/auto-assign": Shuffle, "requests/backups": ArrowLeftRight, "requests/recurring": Repeat,
   "requests/gov-notes": NotebookPen, "requests/replies": MessageSquareReply, "requests/services": Route,
   // الشؤون الإدارية
-  "admin-affairs/correspondence": Mails, "admin-affairs/archive": Archive, "admin-affairs/assets": Boxes, "admin-affairs/fleet": CarFront,
+  "admin-affairs/correspondence": Mails, "admin-affairs/archive": Archive, "admin-affairs/assets": Boxes, "admin-affairs/fleet": CarFront, "admin-affairs/licenses": Stamp,
   "admin-affairs/procurement": ShoppingCart,
   // الحسابات
   "accounts/invoices": ReceiptText, "accounts/payments": CreditCard, "accounts/collections": Coins,

@@ -19,6 +19,7 @@ import { avgDaysToHire, funnel, interviewSummary, normalizeMobile } from "../../
 import { extensionError, maxProbationEnd, probationOpen, taskState } from "../../src/lib/onboarding";
 import { coverage, expandDates, shiftError, weekStart } from "../../src/lib/shifts";
 import { costPerKm, docState, fuelEconomy, normalizePlate, serviceDue, tripError } from "../../src/lib/fleet";
+import { annualCost, monthlyCost, nextExpiry, orgState, reminderStage, seatsState } from "../../src/lib/org-items";
 
 const D = (s: string) => new Date(`${s}T00:00:00Z`);
 
@@ -481,5 +482,41 @@ describe("أسطول السيارات", () => {
     assert.ok(tripError(150, 100));
     assert.ok(tripError(0, 5000));
     assert.equal(normalizePlate("  أ ب   ج 1234 "), "أ ب ج 1234");
+  });
+});
+
+describe("تراخيص الشركة واشتراكاتها", () => {
+  test("الحالة حسب مهلة التذكير", () => {
+    const t = D("2026-12-17");
+    assert.equal(orgState({ status: "ACTIVE", expiryDate: null, remindDays: 30 }, t), "nodate");
+    assert.equal(orgState({ status: "ACTIVE", expiryDate: D("2026-12-16"), remindDays: 30 }, t), "expired");
+    assert.equal(orgState({ status: "ACTIVE", expiryDate: D("2027-01-10"), remindDays: 30 }, t), "soon");
+    assert.equal(orgState({ status: "ACTIVE", expiryDate: D("2027-01-10"), remindDays: 14 }, t), "ok");
+    assert.equal(orgState({ status: "CANCELLED", expiryDate: D("2026-01-01"), remindDays: 30 }, t), "cancelled");
+  });
+  test("التكلفة الشهرية والسنوية", () => {
+    assert.equal(monthlyCost({ cost: 1200, everyMonths: 12 }), 100);
+    assert.equal(annualCost({ cost: 300, everyMonths: 3 }), 1200);
+    assert.equal(monthlyCost({ cost: 500, everyMonths: null }), 0);
+    assert.equal(monthlyCost({ cost: 1200, everyMonths: 12, status: "CANCELLED" }), 0);
+  });
+  test("الانتهاء التالي يثبت آخر الشهر ويبدأ من اليوم إن انتهى منذ زمن", () => {
+    const t = D("2026-12-17");
+    assert.deepEqual(nextExpiry(D("2027-01-31"), 1, t), D("2027-02-28"));
+    assert.deepEqual(nextExpiry(D("2026-12-20"), 12, t), D("2027-12-20"));
+    assert.deepEqual(nextExpiry(D("2025-06-01"), 12, t), D("2027-12-17"));
+    assert.equal(nextExpiry(D("2026-12-20"), null, t), null);
+  });
+  test("مراحل التذكير والمقاعد", () => {
+    const t = D("2026-12-17");
+    assert.equal(reminderStage(D("2027-01-20"), 60, t), "early");
+    assert.equal(reminderStage(D("2027-01-20"), 30, t), null);
+    assert.equal(reminderStage(D("2026-12-22"), 30, t), "7");
+    assert.equal(reminderStage(D("2026-12-10"), 30, t), "expired");
+    assert.equal(reminderStage(D("2026-10-01"), 30, t), null);
+    assert.equal(seatsState(10, 12), "over");
+    assert.equal(seatsState(10, 5), "idle");
+    assert.equal(seatsState(10, 9), "ok");
+    assert.equal(seatsState(null, 3), null);
   });
 });

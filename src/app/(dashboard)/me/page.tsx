@@ -26,10 +26,11 @@ import { probationOpen, stepsLabel, taskState } from "@/lib/onboarding";
 import { myTasksWhere } from "@/lib/onboarding-server";
 import { dayPlan, rosterMap } from "@/lib/shift-server";
 import { myVehicles } from "@/lib/fleet-server";
+import { orgState } from "@/lib/org-items";
 import { db } from "@/lib/db";
 import { LEAVE_TYPE_LABELS } from "@/lib/leave";
 import { DAY_MS, currentMonthKey, dateKey, monthLabel, riyadhToday } from "@/lib/time";
-import { formatSAR } from "@/lib/format";
+import { formatDate, formatSAR } from "@/lib/format";
 import Link from "next/link";
 import CustodyList, { CUSTODY_INCLUDE } from "@/components/CustodyList";
 import Badge from "@/components/ui/Badge";
@@ -61,7 +62,7 @@ export default async function MyServicesPage() {
     db.pettyFund.findMany({ where: { custodianId: user.id, active: true }, select: { id: true } }),
   ]);
   // تقييم 360: تقييم ذاتي مطلوب، آراء مطلوبة مني، بنود تطوير مفتوحة
-  const [openCycles, peerAsks, openDevs, myInterviews, onbTasks, probReports, myRoster, swapAsks, myCars] = await Promise.all([
+  const [openCycles, peerAsks, openDevs, myInterviews, onbTasks, probReports, myRoster, swapAsks, myCars, myOrgItems] = await Promise.all([
     db.reviewCycle.findMany({ where: { status: "OPEN" }, select: { period: true } }),
     db.peerFeedback.count({ where: { raterId: user.id, status: "REQUESTED" } }),
     db.devAction.count({ where: { doneAt: null, review: { employeeId: e.id, status: { not: "DRAFT" } } } }),
@@ -74,6 +75,7 @@ export default async function MyServicesPage() {
     rosterMap([e.id], riyadhToday(), new Date(riyadhToday().getTime() + 13 * DAY_MS)),
     db.shiftSwap.count({ where: { peerId: e.id, status: "PENDING_PEER" } }),
     myVehicles(user),
+    db.orgItem.findMany({ where: { ownerId: user.id, status: "ACTIVE" }, select: { id: true, title: true, expiryDate: true, remindDays: true, status: true } }),
   ]);
   const todayPlan = dayPlan(myRoster.get(`${e.id}|${dateKey(riyadhToday())}`));
   const probTodo = probReports.filter((r) => probationOpen(r.probationEnd, r.probationReviews[0] ?? null)).length;
@@ -81,6 +83,7 @@ export default async function MyServicesPage() {
   const selfDone = openCycles.length ? (await db.selfAssessment.findMany({ where: { employeeId: e.id, period: { in: openCycles.map((c) => c.period) }, submittedAt: { not: null } }, select: { period: true } })).map((s) => s.period) : [];
   const selfTodo = e.status === "TERMINATED" ? 0 : openCycles.filter((c) => !reviews.some((r) => r.period === c.period) && !selfDone.includes(c.period)).length;
   const perfTodo = [selfTodo > 0 ? "تقييمك الذاتي مطلوب" : "", peerAsks ? `رأيك في ${peerAsks} ${peerAsks === 1 ? "زميل" : "زملاء"}` : "", openDevs ? `${openDevs} ${openDevs === 1 ? "بند" : "بنود"} في خطة تطويرك` : ""].filter(Boolean);
+  const orgDue = myOrgItems.map((i) => ({ ...i, st: orgState(i, riyadhToday()) })).filter((i) => i.st === "soon" || i.st === "expired");
   const toReply = violations.filter((v) => v.status === "PENDING_REPLY");
   // أهدافي هذا الشهر
   const month = currentMonthKey();
@@ -133,6 +136,16 @@ export default async function MyServicesPage() {
           <span><b className="text-navy-900">مقابلات التوظيف</b> <span className="text-sm text-neutral-600">— {myInterviews} {myInterviews === 1 ? "مقابلة مسندة" : "مقابلات مسندة"} إليك</span></span>
           <span className="text-sm text-navy-700">فتح</span>
         </Link>
+      )}
+      {orgDue.length > 0 && (
+        <div className="card p-4 ring-2 ring-gold-400">
+          <b className="text-navy-900">تراخيص واشتراكات تتابعها</b>
+          <ul className="mt-2 space-y-1 text-sm">
+            {orgDue.map((i) => (
+              <li key={i.id}><Link href={`/admin-affairs/licenses/${i.id}`} prefetch={false} className="link">{i.title}</Link> <span className={i.st === "expired" ? "text-red-700" : "text-amber-700"}>— {i.st === "expired" ? "منتهٍ" : `ينتهي ${formatDate(i.expiryDate!)}`}</span></li>
+            ))}
+          </ul>
+        </div>
       )}
       {myCars.length > 0 && (
         <Link href="/me/vehicle" prefetch={false} className="card flex items-center justify-between gap-3 p-4 hover:ring-2 hover:ring-gold-400">
