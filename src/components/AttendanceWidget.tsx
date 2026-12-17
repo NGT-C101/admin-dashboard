@@ -4,16 +4,21 @@ import { lateMinutes, quickLeaveDay } from "@/lib/attendance";
 import { db } from "@/lib/db";
 import { formatDate, formatDateLong } from "@/lib/format";
 import { getScheduleSettings, scheduleOn } from "@/lib/schedule";
-import { isWeekend, minutesText, riyadhHM, riyadhToday } from "@/lib/time";
+import { rosterMap, shiftSchedule } from "@/lib/shift-server";
+import { dateKey, isWeekend, minutesText, riyadhHM, riyadhToday } from "@/lib/time";
 
 // بطاقة تسجيل الحضور والانصراف للموظف
 export default async function AttendanceWidget({ employeeId }: { employeeId: string }) {
   const today = riyadhToday();
-  const [r, settings] = await Promise.all([
+  const [r, settings, roster] = await Promise.all([
     db.attendance.findUnique({ where: { employeeId_date: { employeeId, date: today } } }),
     getScheduleSettings(),
+    rosterMap([employeeId], today, today),
   ]);
-  const s = scheduleOn(today, settings);
+  const entry = roster.get(`${employeeId}|${dateKey(today)}`);
+  const shift = shiftSchedule(entry, settings);
+  const s = shift ?? scheduleOn(today, settings);
+  const rest = !!entry && !entry.shift;
   const late = r?.checkIn ? lateMinutes(r.checkIn, s) : 0;
   const [openPerm, leaveDay] = await Promise.all([
     db.leaveRequest.findFirst({ where: { employeeId, kind: "PERMISSION", startDate: today, endTime: null, status: "PENDING" }, select: { startTime: true } }),
@@ -28,7 +33,7 @@ export default async function AttendanceWidget({ employeeId }: { employeeId: str
       <div className="flex-1 min-w-48">
         <div className="font-semibold">حضوري اليوم — {formatDate(today)}</div>
         <div className="text-sm text-neutral-600">
-          الدوام من <span dir="ltr">{s.start}</span> إلى <span dir="ltr">{s.end}</span>{isWeekend(today) && " · اليوم عطلة أسبوعية"}
+          {rest ? "اليوم راحة حسب جدول الورديات" : <>{shift ? `وردية ${shift.shift}: ` : "الدوام "}من <span dir="ltr">{s.start}</span> إلى <span dir="ltr">{s.end}</span>{!shift && isWeekend(today) && " · اليوم عطلة أسبوعية"}</>}
         </div>
       </div>
       {r?.checkIn && (

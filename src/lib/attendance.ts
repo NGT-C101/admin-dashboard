@@ -3,6 +3,7 @@ import type { Attendance, AttendanceMission, LeaveRequest } from "@prisma/client
 import { db } from "./db";
 import { holidaySet, LEAVE_TYPE_LABELS } from "./leave";
 import { getScheduleSettings, scheduleOn, type WorkSchedule } from "./schedule";
+import { rosterMap, shiftSchedule } from "./shift-server";
 import { DAY_MS, dateKey, hmToMinutes, isWeekend, riyadhHM, riyadhToday } from "./time";
 
 export type Mission = Pick<AttendanceMission, "kind" | "startDate" | "endDate" | "startTime" | "endTime" | "place">;
@@ -44,6 +45,7 @@ export function dayState(args: {
   day: Date; hireDate: Date; today: Date; schedule: WorkSchedule; holidays: Set<string>;
   record?: Attendance; leave?: Pick<LeaveRequest, "type">; mission?: Mission; earlyGrace?: number;
   trackingStart?: Date | null; // أول يوم اتسجّل فيه حضور على المنصة — قبله مفيش غياب
+  roster?: "work" | "rest"; // من جدول الورديات: وردية معيّنة (يوم عمل ولو كان عطلة) أو راحة
 }): DayState {
   const { day, hireDate, today, schedule, holidays, record, leave, mission, trackingStart } = args;
   if (record?.checkIn) {
@@ -56,8 +58,9 @@ export function dayState(args: {
     };
   }
   if (day < new Date(Date.UTC(hireDate.getUTCFullYear(), hireDate.getUTCMonth(), hireDate.getUTCDate()))) return { kind: "before-hire", label: "—" };
-  if (isWeekend(day)) return { kind: "weekend", label: "عطلة أسبوعية" };
-  if (holidays.has(dateKey(day))) return { kind: "holiday", label: "عطلة رسمية" };
+  if (args.roster === "rest") return { kind: "weekend", label: "راحة (جدول الورديات)" };
+  if (args.roster !== "work" && isWeekend(day)) return { kind: "weekend", label: "عطلة أسبوعية" };
+  if (args.roster !== "work" && holidays.has(dateKey(day))) return { kind: "holiday", label: "عطلة رسمية" };
   if (leave) return { kind: "leave", label: leave.type ? LEAVE_TYPE_LABELS[leave.type] : "إجازة" };
   if (mission) return { kind: "mission", label: MISSION_LABELS[mission.kind], mission, record };
   if (day > today) return { kind: "future", label: "—" };
@@ -68,7 +71,7 @@ export function dayState(args: {
 
 // بيانات الحضور لمجموعة موظفين في فترة
 export async function attendanceData(employeeIds: string[], from: Date, to: Date) {
-  const [records, leaves, missions, overtime, holidays, settings, first] = await Promise.all([
+  const [records, leaves, missions, overtime, holidays, settings, first, roster] = await Promise.all([
     db.attendance.findMany({ where: { employeeId: { in: employeeIds }, date: { gte: from, lte: to } } }),
     db.leaveRequest.findMany({
       where: { employeeId: { in: employeeIds }, kind: "LEAVE", status: "APPROVED", startDate: { lte: to }, endDate: { gte: from } },
@@ -85,6 +88,7 @@ export async function attendanceData(employeeIds: string[], from: Date, to: Date
     holidaySet(from, to),
     getScheduleSettings(),
     db.attendance.aggregate({ _min: { date: true } }),
+    rosterMap(employeeIds, from, to),
   ]);
   const rec = new Map(records.map((r) => [`${r.employeeId}|${dateKey(r.date)}`, r]));
   const leaveOn = (employeeId: string, day: Date) =>
@@ -97,15 +101,21 @@ export async function attendanceData(employeeIds: string[], from: Date, to: Date
     otOn.set(k, (otOn.get(k) ?? 0) + (o.approvedMinutes ?? o.minutes));
   }
   const today = riyadhToday();
+  const entry = (employeeId: string, day: Date) => roster.get(`${employeeId}|${dateKey(day)}`);
+  // الدوام الساري لموظف: ورديته في جدول الورديات، وإلا الدوام العام (أو دوام رمضان)
+  const scheduleFor = (employeeId: string, day: Date) => shiftSchedule(entry(employeeId, day), settings) ?? scheduleOn(day, settings);
   return {
-    rec, leaveOn, missionOn, otOn, holidays, settings, today, trackingStart: first._min.date,
+    rec, leaveOn, missionOn, otOn, holidays, settings, today, trackingStart: first._min.date, roster,
     schedule: scheduleOn(today, settings),
     scheduleOn: (day: Date) => scheduleOn(day, settings),
+    scheduleFor,
     // حالة اليوم لموظف (اختصار لكل الصفحات)
     state(e: { id: string; hireDate: Date }, day: Date) {
+      const r = entry(e.id, day);
       return dayState({
-        day, hireDate: e.hireDate, today, schedule: scheduleOn(day, settings), holidays, earlyGrace: settings.earlyGrace,
+        day, hireDate: e.hireDate, today, schedule: scheduleFor(e.id, day), holidays, earlyGrace: settings.earlyGrace,
         record: rec.get(`${e.id}|${dateKey(day)}`), leave: leaveOn(e.id, day), mission: missionOn(e.id, day), trackingStart: first._min.date,
+        roster: r ? (r.shift ? "work" : "rest") : undefined,
       });
     },
   };

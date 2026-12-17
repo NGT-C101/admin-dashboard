@@ -21,7 +21,7 @@ const SUB_ICONS: Record<string, LucideIcon> = {
   "employees/signatures": Signature, "employees/recruitment": BriefcaseBusiness, "employees/onboarding": ListChecks, "employees/performance": Award, "employees/payroll": Banknote,
   "employees/incentives": Gift,
   // الحضور والانصراف
-  "attendance/today": CalendarCheck, "attendance/calendar": CalendarDays, "attendance/report": FileChartColumn,
+  "attendance/today": CalendarCheck, "attendance/shifts": CalendarClock, "attendance/calendar": CalendarDays, "attendance/report": FileChartColumn,
   "attendance/requests": ClipboardCheck, "attendance/import": Fingerprint, "attendance/settings": Settings2,
   // العملاء
   "clients/directory": Contact, "clients/companies": Building2, "clients/pipeline": Funnel,

@@ -4,7 +4,8 @@ import "server-only";
 import { lateMinutes } from "@/lib/attendance";
 import { db } from "@/lib/db";
 import { getSchedule } from "@/lib/schedule";
-import { monthBounds } from "@/lib/time";
+import { dateKey, monthBounds } from "@/lib/time";
+import { rosterMap, shiftSchedule } from "@/lib/shift-server";
 
 export const POINTS = { done: 10, onTime: 5, rating5: 5, rating4: 2, ratingLow: -3, csat5: 3, onTimeDay: 1 };
 
@@ -39,16 +40,17 @@ export async function leaderboard(month: string): Promise<ScoreRow[]> {
 export async function scoresBetween(start: Date, end: Date): Promise<ScoreRow[]> {
   const users = await db.user.findMany({ where: { active: true, employee: { isNot: null } }, select: { id: true, name: true, employee: { select: { id: true } } } });
   const ids = users.map((u) => u.id);
-  const [txs, ratings, surveys, att, schedule, lifetime] = await Promise.all([
+  const [txs, ratings, surveys, att, schedule, lifetime, roster] = await Promise.all([
     db.transaction.findMany({
       where: { assigneeId: { in: ids }, stage: { kind: "DONE" }, events: { some: { createdAt: { gte: start, lt: end }, stage: { kind: "DONE" } } } },
       select: { assigneeId: true, dueDate: true, events: { where: { stage: { kind: "DONE" } }, select: { createdAt: true }, orderBy: { createdAt: "asc" }, take: 1 } },
     }),
     db.txRating.findMany({ where: { userId: { in: ids }, createdAt: { gte: start, lt: end } }, select: { userId: true, score: true } }),
     db.survey.findMany({ where: { employeeId: { in: ids }, status: "ANSWERED", answeredAt: { gte: start, lt: end }, overall: 5 }, select: { employeeId: true } }),
-    db.attendance.findMany({ where: { employeeId: { in: users.map((u) => u.employee!.id) }, date: { gte: start, lt: end }, checkIn: { not: null } }, select: { employeeId: true, checkIn: true } }),
+    db.attendance.findMany({ where: { employeeId: { in: users.map((u) => u.employee!.id) }, date: { gte: start, lt: end }, checkIn: { not: null } }, select: { employeeId: true, date: true, checkIn: true } }),
     getSchedule(),
     db.transaction.groupBy({ by: ["assigneeId"], where: { assigneeId: { in: ids }, stage: { kind: "DONE" } }, _count: true }),
+    rosterMap(users.map((u) => u.employee!.id), start, end), // الوردية تحدد موعد الحضور لمن له جدول
   ]);
 
   const rows: ScoreRow[] = users.map((u) => {
@@ -60,7 +62,7 @@ export async function scoresBetween(start: Date, end: Date): Promise<ScoreRow[]>
     const ratingAvg = rs.length ? Math.round((rs.reduce((s, r) => s + r.score, 0) / rs.length) * 10) / 10 : null;
     const csatPts = surveys.filter((s) => s.employeeId === u.id).length * POINTS.csat5;
     const days = att.filter((a) => a.employeeId === u.employee!.id);
-    const onTimeDays = days.filter((a) => lateMinutes(a.checkIn!, schedule) === 0).length;
+    const onTimeDays = days.filter((a) => lateMinutes(a.checkIn!, shiftSchedule(roster.get(`${a.employeeId}|${dateKey(a.date)}`), schedule) ?? schedule) === 0).length;
     const points = done * POINTS.done + onTime * POINTS.onTime + ratingPts + csatPts + onTimeDays * POINTS.onTimeDay;
     const life = lifetime.find((l) => l.assigneeId === u.id)?._count ?? 0;
     const badges: Badge[] = [];

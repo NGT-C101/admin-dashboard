@@ -37,6 +37,7 @@ export const SECTIONS: Section[] = [
     subs: [
       { slug: "today", title: "لوحة اليوم" },
       { slug: "calendar", title: "السجل الشهري" },
+      { slug: "shifts", title: "جدول الورديات" },
       { slug: "report", title: "التقارير" },
       { slug: "requests", title: "الطلبات والموافقات" },
       { slug: "import", title: "استيراد جهاز البصمة" },

@@ -690,6 +690,13 @@ export async function runDailyReminders(opts: { force?: boolean; now?: Date } = 
     } catch (e) {
       console.error("onboarding alerts failed", e);
     }
+    // الورديات: نقص التغطية وطلبات التبديل المعلّقة
+    try {
+      const n = await (await import("./shift-run")).shiftAlerts(today, once);
+      if (n) console.log(`🗓️ تذكيرات الورديات: ${n}`);
+    } catch (e) {
+      console.error("shift alerts failed", e);
+    }
     // الإسناد بين الإدارات: المتأخر عن موعده والمعلّق في الوارد دون استلام
     try {
       const n = await (await import("./handoffs")).handoffAlerts(today, once);

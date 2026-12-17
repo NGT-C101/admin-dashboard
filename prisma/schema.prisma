@@ -120,6 +120,8 @@ model User {
   candidateNotes         CandidateNote[]
   probationDecisions     ProbationReview[]      @relation("ProbationDecider")
   employeeTasksDone      EmployeeTask[]
+  shiftAssignmentsMade   ShiftAssignment[]
+  shiftSwapsDecided      ShiftSwap[]            @relation("SwapDecider")
   // حماية الدخول
   failedLogins           Int                    @default(0) // محاولات خاطئة متتالية
   lockedUntil            DateTime? // مقفل مؤقتاً حتى
@@ -911,6 +913,9 @@ model Employee {
   attendanceCorrections AttendanceCorrection[]
   attendanceMissions    AttendanceMission[]
   overtimeRequests      OvertimeRequest[]
+  shiftAssignments      ShiftAssignment[]
+  swapsRequested        ShiftSwap[]            @relation("SwapRequester")
+  swapsReceived         ShiftSwap[]            @relation("SwapPeer")
 
   @@index([managerId])
   @@index([status])
@@ -4617,4 +4622,69 @@ model CandidateNote {
   kind        String    @default("NOTE") // NOTE | STAGE
   text        String
   createdAt   DateTime  @default(now())
+}
+
+// ======================= الورديات =======================
+// تعريف وردية (صباحية، مسائية...) — بلا تجاوز منتصف الليل
+model Shift {
+  id          String            @id @default(cuid())
+  name        String
+  code        String // اختصار يظهر في الجدول (ص، م...)
+  start       String // HH:MM
+  end         String // HH:MM
+  grace       Int? // دقائق السماح؛ فارغ = سماح الدوام العام
+  color       String            @default("sky")
+  minStaff    Int               @default(0) // أقل عدد مطلوب يومياً لتغطية الوردية
+  active      Boolean           @default(true)
+  order       Int               @default(0)
+  createdAt   DateTime          @default(now())
+  assignments ShiftAssignment[]
+}
+
+// جدول الورديات: وردية الموظف في يوم (بلا وردية = راحة). عدم وجود سجل = الدوام العام
+model ShiftAssignment {
+  id          String   @id @default(cuid())
+  employee    Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  employeeId  String
+  date        DateTime @db.Date
+  shift       Shift?   @relation(fields: [shiftId], references: [id])
+  shiftId     String?
+  createdBy   User     @relation(fields: [createdById], references: [id])
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([employeeId, date])
+  @@index([date])
+}
+
+enum SwapStatus {
+  PENDING_PEER // بانتظار موافقة الزميل
+  PENDING_APPROVAL // بانتظار اعتماد المسؤول
+  APPROVED
+  REJECTED
+  DECLINED // رفضها الزميل
+  CANCELLED
+}
+
+// طلب تبديل وردية بين موظفين في يوم واحد
+model ShiftSwap {
+  id           String     @id @default(cuid())
+  number       Int        @unique @default(autoincrement())
+  requester    Employee   @relation("SwapRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  requesterId  String
+  peer         Employee   @relation("SwapPeer", fields: [peerId], references: [id], onDelete: Cascade)
+  peerId       String
+  date         DateTime   @db.Date
+  reason       String?
+  status       SwapStatus @default(PENDING_PEER)
+  peerAt       DateTime?
+  decidedBy    User?      @relation("SwapDecider", fields: [decidedById], references: [id])
+  decidedById  String?
+  decidedAt    DateTime?
+  decisionNote String?
+  createdAt    DateTime   @default(now())
+
+  @@index([status])
+  @@index([date])
 }

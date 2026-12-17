@@ -53,7 +53,7 @@ export const MODEL_LABELS: Record<string, string> = {
   Quote: "عرض سعر", QuoteItem: "بند عرض سعر", Delivery: "تسليم مخرجات",
   Employee: "موظف", Position: "منصب", LeaveRequest: "إجازة / إذن", Holiday: "عطلة رسمية", Attendance: "حضور",
   AttendanceCorrection: "تصحيح حضور", AttendanceMission: "مهمة عمل", OvertimeRequest: "عمل إضافي", AttendanceImport: "استيراد حضور",
-  PayrollRun: "مسير رواتب", Payslip: "قسيمة راتب", PerformanceReview: "تقييم أداء", JobOpening: "وظيفة شاغرة", Candidate: "مرشح للتوظيف", Interview: "مقابلة توظيف", CandidateNote: "ملاحظة على مرشح", ReviewCycle: "دورة تقييم", SelfAssessment: "تقييم ذاتي", PeerFeedback: "رأي زميل", DevAction: "بند خطة تطوير", HrRequest: "طلب موارد بشرية", EmployeeTask: "مهمة تهيئة / إنهاء خدمة", LifecycleTemplate: "قالب تهيئة / إنهاء خدمة", ProbationReview: "قرار فترة التجربة",
+  PayrollRun: "مسير رواتب", Payslip: "قسيمة راتب", PerformanceReview: "تقييم أداء", JobOpening: "وظيفة شاغرة", Candidate: "مرشح للتوظيف", Interview: "مقابلة توظيف", CandidateNote: "ملاحظة على مرشح", ReviewCycle: "دورة تقييم", SelfAssessment: "تقييم ذاتي", PeerFeedback: "رأي زميل", DevAction: "بند خطة تطوير", HrRequest: "طلب موارد بشرية", EmployeeTask: "مهمة تهيئة / إنهاء خدمة", LifecycleTemplate: "قالب تهيئة / إنهاء خدمة", ProbationReview: "قرار فترة التجربة", Shift: "وردية", ShiftAssignment: "جدول الورديات", ShiftSwap: "طلب تبديل وردية",
   Letter: "خطاب", LetterEvent: "حركة خطاب", LetterTemplate: "قالب خطاب",
   AssetCategory: "تصنيف أصول", Asset: "أصل", Custody: "عهدة",
   Announcement: "إعلان", AnnouncementFile: "مرفق إعلان",

@@ -17,6 +17,7 @@ import { allocateShared, budgetUse, monthsIn } from "../../src/lib/cost-alloc";
 import { avgScores, distribution, dueStage, peerSummary, selfGap } from "../../src/lib/perf360";
 import { avgDaysToHire, funnel, interviewSummary, normalizeMobile } from "../../src/lib/recruitment";
 import { extensionError, maxProbationEnd, probationOpen, taskState } from "../../src/lib/onboarding";
+import { coverage, expandDates, shiftError, weekStart } from "../../src/lib/shifts";
 
 const D = (s: string) => new Date(`${s}T00:00:00Z`);
 
@@ -421,5 +422,33 @@ describe("التهيئة وفترة التجربة", () => {
     assert.equal(probationOpen(end, { decision: "CONFIRMED", newEnd: null }), false);
     assert.equal(probationOpen(end, { decision: "NOT_CONFIRMED", newEnd: null }), false);
     assert.equal(probationOpen(end, { decision: "EXTENDED", newEnd: D("2026-03-31") }), true);
+  });
+});
+
+describe("الورديات", () => {
+  test("التحقق من أوقات الوردية", () => {
+    assert.equal(shiftError("08:00", "16:00"), null);
+    assert.match(shiftError("22:00", "06:00")!, /اليوم نفسه/);
+    assert.match(shiftError("06:00", "19:00")!, /12/);
+    assert.ok(shiftError("8:00", "16:00"));
+    assert.ok(shiftError("08:00", "08:00"));
+  });
+  test("بداية الأسبوع وأيام التوزيع", () => {
+    assert.equal(weekStart(D("2026-12-17")).toISOString().slice(0, 10), "2026-12-13"); // الخميس ← الأحد
+    assert.equal(weekStart(D("2026-12-13")).toISOString().slice(0, 10), "2026-12-13");
+    const ds = expandDates(D("2026-12-13"), D("2026-12-26"), [5, 6]); // الجمعة والسبت فقط
+    assert.deepEqual(ds.map((d) => d.toISOString().slice(0, 10)), ["2026-12-18", "2026-12-19", "2026-12-25", "2026-12-26"]);
+  });
+  test("التغطية والنقص عن الحد الأدنى", () => {
+    const days = [D("2026-12-13"), D("2026-12-14")];
+    const shifts = [{ id: "m", name: "صباحية", minStaff: 2 }, { id: "e", name: "مسائية", minStaff: 0 }];
+    const c = coverage([
+      { date: D("2026-12-13"), shiftId: "m" }, { date: D("2026-12-13"), shiftId: "m" },
+      { date: D("2026-12-14"), shiftId: "m" }, { date: D("2026-12-14"), shiftId: "e" }, { date: D("2026-12-14"), shiftId: null },
+    ], shifts, days);
+    assert.equal(c.at(days[0], "m"), 2);
+    assert.equal(c.at(days[1], "e"), 1);
+    assert.equal(c.short.length, 1);
+    assert.equal(c.short[0].have, 1);
   });
 });
