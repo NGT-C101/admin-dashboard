@@ -11,6 +11,7 @@ import { directKey } from "../../src/lib/chat";
 import { validPortalToken, newPortalToken } from "../../src/lib/portal";
 import { dayKeyOf, firstOpenDay, isLocked } from "../../src/lib/period-lock";
 import { DEFAULT_REFERRAL_POLICY, parseReferralPolicy, rewardFor } from "../../src/lib/referrals";
+import { fundBalances, pettyNumber } from "../../src/lib/petty";
 
 const D = (s: string) => new Date(`${s}T00:00:00Z`);
 
@@ -263,5 +264,26 @@ describe("إقفال الفترات", () => {
     assert.equal(isLocked(lock, new Date("2026-11-30T22:30:00Z")), false);
     assert.equal(isLocked(lock, new Date("2026-11-30T20:00:00Z")), true);
     assert.equal(firstOpenDay(lock).toISOString().slice(0, 10), "2026-12-01");
+  });
+});
+
+describe("العهدة النقدية", () => {
+  test("الأرصدة واقتراح التعويض (بالهللات)", () => {
+    // سقف 2000، غُذّيت 2000، اعتُمد 650.50، معلّق 300 (مصروفان)
+    const b = fundBalances(2000, { funded: 200000, returned: 0, approved: 65050, pending: 30000, pendingCount: 2 });
+    assert.equal(b.cash, 104950);
+    assert.equal(b.book, 134950);
+    assert.equal(b.replenish, 65050); // يعوّض المعتمد فقط
+    assert.equal(b.pct, 52);
+    assert.equal(b.low, false);
+  });
+  test("تنبيه النقدية المنخفضة والإعادة", () => {
+    const low = fundBalances(1000, { funded: 100000, returned: 10000, approved: 75000, pending: 0, pendingCount: 0 });
+    assert.equal(low.cash, 15000);
+    assert.equal(low.low, true); // 15% < 20%
+    assert.equal(low.replenish, 85000);
+    const over = fundBalances(500, { funded: 80000, returned: 0, approved: 0, pending: 0, pendingCount: 0 });
+    assert.equal(over.replenish, 0);
+    assert.equal(pettyNumber(7), "PC-0007");
   });
 });

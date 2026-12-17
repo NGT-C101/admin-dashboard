@@ -112,6 +112,7 @@ export const SECTIONS: Section[] = [
       { slug: "gov-fees", title: "استرداد الرسوم الحكومية" },
       { slug: "cashflow", title: "التدفق النقدي" },
       { slug: "expenses", title: "المصروفات" },
+      { slug: "petty-cash", title: "العهد النقدية" },
       { slug: "reports", title: "التقارير المالية" },
       { slug: "client-profitability", title: "ربحية العملاء" },
       { slug: "unit-profitability", title: "ربحية الإدارات" },

@@ -15,6 +15,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     purchase: { select: { requestedById: true } },
     handoff: { select: { sectionId: true, unitId: true, assigneeId: true, createdById: true, transaction: { select: { confidential: true, assigneeId: true, participants: { select: { userId: true } } } } } },
     payment: { select: { transaction: { select: { confidential: true, assigneeId: true, participants: { select: { userId: true } } } } } },
+    pettySpend: { select: { fund: { select: { custodianId: true } } } },
   } });
   if (!doc) return new Response("غير موجود", { status: 404 });
 
@@ -22,6 +23,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   // مرفق إسناد بين الإدارات: لمن يرى الإسناد (أعضاء الإدارة المستهدفة والطالب ومن يرى المعاملة)
   const allowed = doc.handoff
     ? seesHandoff(user, await orgScope(user.employeeId), doc.handoff, doc.handoff.transaction)
+    : doc.pettySpend // إيصال العهدة النقدية: للحسابات ولأمين العهدة
+    ? can(user, "accounts", "VIEW") || doc.pettySpend.fund.custodianId === user.id
     : doc.expenseId || doc.paymentProofId
     ? can(user, "accounts", "VIEW")
     : doc.employeeId

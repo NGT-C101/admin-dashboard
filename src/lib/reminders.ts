@@ -647,7 +647,8 @@ export async function runDailyReminders(opts: { force?: boolean; now?: Date } = 
       const { contractDrafts, invoiceAlerts } = await import("./invoice-alerts");
       const { installmentAlerts, promiseAlerts } = await import("./collections");
       const n = (await contractDrafts(today, once)) + (await invoiceAlerts(today, once)) + (await promiseAlerts(today, once)) + (await installmentAlerts(today, once))
-        + (await (await import("./budget")).recurringExpenseAlerts(today, once)) + (await (await import("./budget")).budgetAlerts(today, once));
+        + (await (await import("./budget")).recurringExpenseAlerts(today, once)) + (await (await import("./budget")).budgetAlerts(today, once))
+        + (await (await import("./petty-run")).pettyAlerts(today, once));
       if (n) console.log(`🧾 تنبيهات الفواتير: ${n}`);
       await (await import("./ledger")).syncLedger(); // القيود الآلية تبقى محدَّثة حتى دون فتح صفحاتها
     } catch (e) {

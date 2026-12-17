@@ -204,6 +204,10 @@ model User {
   referralRewardsDecided ReferralReward[]       @relation("ReferralRewardDecider")
   periodLocks            PeriodLock[]           @relation("PeriodLocker")
   periodReleases         PeriodLock[]           @relation("PeriodReleaser")
+  pettyFunds             PettyFund[]            @relation("PettyCustodian")
+  pettyMoves             PettyMove[]            @relation("PettyMoveBy")
+  pettySpends            PettySpend[]           @relation("PettySpendBy")
+  pettyReviews           PettySpend[]           @relation("PettySpendReviewer")
 }
 
 // ======================= العملاء والشركات =======================
@@ -663,6 +667,8 @@ model Document {
   intakeId       String? // مرفق طلب خدمة إلكتروني من العميل
   expense        Expense?          @relation(fields: [expenseId], references: [id], onDelete: Cascade)
   expenseId      String? // إيصال أو فاتورة مصروف (الحسابات)
+  pettySpend     PettySpend?       @relation(fields: [pettySpendId], references: [id], onDelete: Cascade)
+  pettySpendId   String? // إيصال مصروف من العهدة النقدية
   paymentProof   PaymentProof?     @relation(fields: [paymentProofId], references: [id], onDelete: Cascade)
   paymentProofId String? // صورة الحوالة المرفوعة من العميل
   handoff        TxHandoff?        @relation(fields: [handoffId], references: [id], onDelete: Cascade)
@@ -3609,6 +3615,7 @@ model Expense {
   assetId       String? // صيانة أو إصلاح أصل من أصول المنشأة
   notes         String?
   receipts      Document[]
+  pettySpend    PettySpend?
   createdBy     User              @relation(fields: [createdById], references: [id])
   createdById   String
   createdAt     DateTime          @default(now())
@@ -3804,6 +3811,7 @@ enum JournalSource {
   ADVANCE // صرف سلفة موظف
   ADVANCE_REPAY // سداد سلفة نقداً
   PURCHASE // مشتريات مستلمة
+  PETTY_FUND // تغذية العهدة النقدية أو إعادتها
 }
 
 // شجرة الحسابات: حسابات النظام (key) تُنشأ تلقائياً، ويضيف المدير حساباته
@@ -4174,4 +4182,79 @@ model PeriodLock {
   releaseNote  String?
 
   @@index([releasedAt, through])
+}
+
+// ======================= العهدة النقدية =======================
+
+// صندوق عهدة نقدية لدى أمين (نظام السلفة المستديمة): يُغذّى من البنك، ويصرف الأمين منه مصروفات صغيرة بإيصالات،
+// وتعتمدها الحسابات فتصير مصروفات وقيوداً، ثم يُعوَّض الصندوق بقيمتها
+model PettyFund {
+  id          String       @id @default(cuid())
+  name        String
+  custodian   User         @relation("PettyCustodian", fields: [custodianId], references: [id])
+  custodianId String
+  limit       Decimal      @db.Decimal(12, 2) // سقف العهدة
+  active      Boolean      @default(true)
+  note        String?
+  moves       PettyMove[]
+  spends      PettySpend[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([custodianId])
+}
+
+enum PettyMoveKind {
+  FUND // تغذية أو تعويض من البنك أو الصندوق
+  RETURN // إعادة نقدية من الأمين
+}
+
+model PettyMove {
+  id          String        @id @default(cuid())
+  fund        PettyFund     @relation(fields: [fundId], references: [id])
+  fundId      String
+  kind        PettyMoveKind
+  amount      Decimal       @db.Decimal(12, 2)
+  date        DateTime      @db.Date
+  method      PaymentMethod @default(BANK_TRANSFER)
+  reference   String?
+  note        String?
+  createdBy   User          @relation("PettyMoveBy", fields: [createdById], references: [id])
+  createdById String
+  createdAt   DateTime      @default(now())
+
+  @@index([fundId, date])
+}
+
+enum PettySpendStatus {
+  PENDING // بانتظار اعتماد الحسابات
+  APPROVED // اعتُمد وصار مصروفاً
+  REJECTED // رُفض (يعيد الأمين المبلغ أو يصحّحه)
+}
+
+model PettySpend {
+  id           String           @id @default(cuid())
+  number       Int              @unique @default(autoincrement()) // PC-0001
+  fund         PettyFund        @relation(fields: [fundId], references: [id])
+  fundId       String
+  date         DateTime         @db.Date
+  amount       Decimal          @db.Decimal(12, 2) // شامل الضريبة
+  vatAmount    Decimal          @default(0) @db.Decimal(12, 2)
+  supplierVat  String?
+  category     String
+  description  String
+  payee        String?
+  status       PettySpendStatus @default(PENDING)
+  rejectReason String?
+  receipts     Document[]
+  expense      Expense?         @relation(fields: [expenseId], references: [id], onDelete: SetNull)
+  expenseId    String?          @unique
+  createdBy    User             @relation("PettySpendBy", fields: [createdById], references: [id])
+  createdById  String
+  reviewedBy   User?            @relation("PettySpendReviewer", fields: [reviewedById], references: [id])
+  reviewedById String?
+  reviewedAt   DateTime?
+  createdAt    DateTime         @default(now())
+
+  @@index([fundId, status])
 }

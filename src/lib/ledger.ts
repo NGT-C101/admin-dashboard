@@ -14,7 +14,7 @@ export const TYPE_LABELS: Record<AccountType, string> = { ASSET: "أصول", LIA
 export const DEBIT_NATURE: Record<AccountType, boolean> = { ASSET: true, EXPENSE: true, LIABILITY: false, EQUITY: false, REVENUE: false };
 export const SOURCE_LABELS: Record<JournalSource, string> = {
   MANUAL: "قيد يدوي", INVOICE: "فاتورة / إشعار", PAYMENT: "دفعة عميل", GOV_FEE: "رسوم حكومية عن العميل", GOV_REFUND: "استرداد رسوم حكومية",
-  EXPENSE: "مصروف", PAYROLL: "اعتماد مسير", PAYROLL_PAID: "صرف مسير", ADVANCE: "سلفة موظف", ADVANCE_REPAY: "سداد سلفة", PURCHASE: "مشتريات",
+  EXPENSE: "مصروف", PAYROLL: "اعتماد مسير", PAYROLL_PAID: "صرف مسير", ADVANCE: "سلفة موظف", ADVANCE_REPAY: "سداد سلفة", PURCHASE: "مشتريات", PETTY_FUND: "عهدة نقدية",
 };
 export const jvNumber = (n: number) => `JV-${String(n).padStart(4, "0")}`;
 
@@ -23,6 +23,7 @@ type SysAccount = { key: string; code: string; name: string; type: AccountType; 
 export const SYSTEM_ACCOUNTS: SysAccount[] = [
   { key: "g:asset", code: "1000", name: "الأصول", type: "ASSET", group: true },
   { key: "cash", code: "1100", name: "الصندوق (النقدية)", type: "ASSET", parent: "g:asset" },
+  { key: "petty", code: "1105", name: "العهد النقدية لدى الموظفين", type: "ASSET", parent: "g:asset" },
   { key: "bank", code: "1110", name: "البنك", type: "ASSET", parent: "g:asset" },
   { key: "ar", code: "1200", name: "ذمم العملاء", type: "ASSET", parent: "g:asset" },
   { key: "govrec", code: "1300", name: "رسوم حكومية مستحقة الاسترداد من العملاء", type: "ASSET", parent: "g:asset" },
@@ -88,15 +89,16 @@ export async function ensureAccounts(expenseCats: string[] = []) {
 /** القيود المتوقعة من المستندات الحالية */
 export async function plannedEntries(): Promise<PlannedEntry[]> {
   const out: PlannedEntry[] = [];
-  const [invoices, payments, fees, expenses, runs, advances, repays, purchases] = await Promise.all([
+  const [invoices, payments, fees, expenses, runs, advances, repays, purchases, pettyMoves] = await Promise.all([
     baseDb.invoice.findMany({ where: { status: { not: "DRAFT" }, number: { not: null } }, select: { id: true, kind: true, number: true, issueDate: true, issuedAt: true, subtotal: true, vatAmount: true, total: true, clientId: true, client: { select: { name: true } } } }),
     baseDb.invoicePayment.findMany({ select: { id: true, amount: true, paidOn: true, method: true, reference: true, invoice: { select: { kind: true, number: true, clientId: true, client: { select: { name: true } } } } } }),
     baseDb.txPayment.findMany({ where: { payer: "OFFICE" }, select: { id: true, amount: true, paidAt: true, reimbursedAt: true, sadadNo: true, transaction: { select: { number: true, company: { select: { clientId: true, client: { select: { name: true } } } } } } } }),
-    baseDb.expense.findMany({ select: { id: true, number: true, date: true, category: true, description: true, amount: true, vatAmount: true, method: true } }),
+    baseDb.expense.findMany({ select: { id: true, number: true, date: true, category: true, description: true, amount: true, vatAmount: true, method: true, pettySpend: { select: { id: true } } } }),
     baseDb.payrollRun.findMany({ where: { status: { in: ["APPROVED", "PAID"] } }, select: { id: true, month: true, status: true, approvedAt: true, paidAt: true, slips: { select: { net: true, gosiDeduction: true, advanceDeduction: true } } } }),
     baseDb.salaryAdvance.findMany({ where: { status: { in: ["ACTIVE", "SETTLED"] } }, select: { id: true, number: true, amount: true, approvedAt: true, createdAt: true, employee: { select: { fullName: true } }, repayments: { where: { kind: "OPENING" }, select: { amount: true } } } }),
     baseDb.advanceRepayment.findMany({ where: { kind: { in: ["CASH", "SETTLEMENT"] } }, select: { id: true, amount: true, kind: true, createdAt: true, advance: { select: { number: true, employee: { select: { fullName: true } } } } } }),
     baseDb.purchaseRequest.findMany({ where: { status: "RECEIVED", totalActual: { not: null } }, select: { id: true, number: true, title: true, totalActual: true, receivedAt: true, updatedAt: true } }),
+    baseDb.pettyMove.findMany({ select: { id: true, kind: true, amount: true, date: true, method: true, reference: true, fund: { select: { name: true } } } }),
   ]);
 
   for (const i of invoices) {
@@ -130,7 +132,7 @@ export async function plannedEntries(): Promise<PlannedEntry[]> {
     const a = cents(e.amount), v = cents(e.vatAmount);
     out.push({
       source: "EXPENSE", sourceId: e.id, date: e.date, memo: `${expenseNumber(e.number)} — ${e.description}`,
-      lines: [{ key: `exp:${e.category}`, c: a - v }, { key: "vatin", c: v }, { key: methodAccount(e.method), c: -a }],
+      lines: [{ key: `exp:${e.category}`, c: a - v }, { key: "vatin", c: v }, { key: e.pettySpend ? "petty" : methodAccount(e.method), c: -a }], // مصروف العهدة يُخصم من حسابها
     });
   }
   for (const r of runs) {
@@ -165,6 +167,13 @@ export async function plannedEntries(): Promise<PlannedEntry[]> {
     out.push({
       source: "PURCHASE", sourceId: p.id, date: p.receivedAt ?? riyadhDay(p.updatedAt), memo: `مشتريات PUR-${String(p.number).padStart(4, "0")} — ${p.title}`,
       lines: [{ key: "pur", c: amt }, { key: "bank", c: -amt }],
+    });
+  }
+  for (const m of pettyMoves) {
+    const amt = cents(m.amount), sign = m.kind === "FUND" ? 1 : -1;
+    out.push({
+      source: "PETTY_FUND", sourceId: m.id, date: m.date, memo: `${m.kind === "FUND" ? "تغذية" : "إعادة نقدية من"} العهدة «${m.fund.name}»${m.reference ? ` (${m.reference})` : ""}`,
+      lines: [{ key: "petty", c: sign * amt }, { key: methodAccount(m.method), c: -sign * amt }],
     });
   }
   // حذف السطور الصفرية؛ القيد بلا سطور لا يُنشأ
@@ -289,6 +298,7 @@ export function sourceHref(source: JournalSource, sourceId: string | null): stri
     case "EXPENSE": return `/accounts/expenses/${sourceId}`;
     case "PAYROLL": case "PAYROLL_PAID": return `/employees/payroll/${sourceId}`;
     case "PURCHASE": return `/admin-affairs/procurement/${sourceId}`;
+    case "PETTY_FUND": return "/accounts/petty-cash";
     case "PAYMENT": case "GOV_FEE": case "GOV_REFUND": case "ADVANCE": case "ADVANCE_REPAY": return null;
     default: return null;
   }

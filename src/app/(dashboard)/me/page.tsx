@@ -40,7 +40,7 @@ export default async function MyServicesPage() {
     where: { employeeId: e.id }, orderBy: { createdAt: "desc" }, take: 20,
     include: { employee: { select: { id: true, fullName: true } }, handledBy: { select: { name: true } } },
   });
-  const [requests, slips, reviews, custodies, purchases, advances, violations] = await Promise.all([
+  const [requests, slips, reviews, custodies, purchases, advances, violations, pettyFunds] = await Promise.all([
     db.leaveRequest.findMany({ where: { employeeId: e.id }, include: REQUEST_INCLUDE, orderBy: { createdAt: "desc" }, take: 30 }),
     db.payslip.findMany({ where: { employeeId: e.id, run: { status: { not: "DRAFT" } } }, include: { run: { select: { month: true } } }, orderBy: { run: { month: "desc" } }, take: 12 }),
     db.performanceReview.findMany({ where: { employeeId: e.id, status: { not: "DRAFT" } }, include: { reviewer: { select: { name: true } } }, orderBy: { periodStart: "desc" } }),
@@ -54,6 +54,7 @@ export default async function MyServicesPage() {
       where: { employeeId: e.id, status: { not: "CANCELLED" } }, orderBy: { createdAt: "desc" }, take: 10,
       include: { employee: { select: { id: true, fullName: true } }, type: { select: { name: true, category: true } } },
     }),
+    db.pettyFund.findMany({ where: { custodianId: user.id, active: true }, select: { id: true } }),
   ]);
   const toReply = violations.filter((v) => v.status === "PENDING_REPLY");
   // أهدافي هذا الشهر
@@ -95,6 +96,12 @@ export default async function MyServicesPage() {
           <h2 className="text-lg font-semibold">⚠️ مخالفة بانتظار إفادتك</h2>
           <div className="card p-0"><ul className="divide-y divide-neutral-100">{toReply.map((v) => <ViolationRow key={v.id} v={v} showEmployee={false} />)}</ul></div>
         </section>
+      )}
+      {pettyFunds.length > 0 && (
+        <Link href="/me/petty-cash" prefetch={false} className="card flex items-center justify-between gap-3 p-4 hover:ring-2 hover:ring-gold-400">
+          <span><b className="text-navy-900">عهدتي النقدية</b> <span className="text-sm text-neutral-600">— رصيدك وتسجيل المصروفات بإيصالاتها</span></span>
+          <span className="text-sm text-navy-700">فتح</span>
+        </Link>
       )}
       {custodies.some((c) => c.status === "PENDING") && <CustodyList custodies={custodies.filter((c) => c.status === "PENDING")} employeeName={e.fullName} selfService />}
       <LeaveBalanceCard employee={e} />
