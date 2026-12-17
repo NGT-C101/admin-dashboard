@@ -215,6 +215,20 @@ export async function globalSearch(user: CurrentUser, raw: string, take = 5): Pr
     })));
   }
 
+  // قاعدة المعرفة: المقالات المنشورة الموجّهة للمستخدم
+  {
+    const { kbPublishedWhere } = await import("./kb-server");
+    const { kbNumber } = await import("./kb");
+    const vis = await kbPublishedWhere(user);
+    jobs.push(db.kbArticle.findMany({
+      where: { AND: [vis, { OR: [{ title: i(q) }, { summary: i(q) }, { body: i(q) }, { tags: { has: q } }] }] }, orderBy: [{ pinned: "desc" }, { views: "desc" }], take,
+      select: { id: true, number: true, title: true },
+    }).then((r) => ({
+      key: "kb", label: "قاعدة المعرفة", more: `/kb?q=${enc}`,
+      hits: r.map((a) => ({ id: a.id, title: a.title, sub: kbNumber(a.number), href: `/kb/${a.id}` })),
+    })));
+  }
+
   const groups = await Promise.all(jobs);
   return groups.filter((g): g is SearchGroup => !!g && g.hits.length > 0);
 }

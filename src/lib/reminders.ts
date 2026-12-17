@@ -732,6 +732,13 @@ export async function runDailyReminders(opts: { force?: boolean; now?: Date } = 
     } catch (e) {
       console.error("approvals digest failed", e);
     }
+    // قاعدة المعرفة: المقالات التي حان موعد مراجعتها الدورية
+    try {
+      const n = await (await import("./kb-run")).kbReviewReminders(today, once);
+      if (n) console.log(`📚 تذكير مراجعة مقالات المعرفة: ${n}`);
+    } catch (e) {
+      console.error("kb review reminders failed", e);
+    }
     // توقع الإيرادات: لقطة شهرية لقياس الدقة، وتنبيه إن قلّ التوقع عن المستهدف
     try {
       const n = await (await import("./forecast-run")).forecastDaily(today, once);

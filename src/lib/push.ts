@@ -26,6 +26,7 @@ export const PUSH_KIND_TEXT: Record<NotificationKind, string> = {
   OFFICE: "لديك تحديث جديد في القاعات والمستلزمات",
   MANAGEMENT: "لديك تحديث جديد في الإدارة التنفيذية",
   TASK: "لديك تحديث جديد في مهامك",
+  KNOWLEDGE: "لديك تحديث جديد في قاعدة المعرفة",
   CHAT: "رسالة جديدة من زميل",
 };
 

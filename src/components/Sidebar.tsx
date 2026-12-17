@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   Bot, BookUser, Building2, DatabaseBackup, ChevronDown, ClipboardList, Clock, Fingerprint, FolderOpen, Handshake, Award, Inbox, LayoutDashboard, ListChecks, ListTodo, History, UserCircle,
-  Layers, Megaphone, Menu, Network, Gavel, Target, Settings, Trophy, Tv, Users, Wallet, X, Stamp,
+  Layers, Megaphone, Menu, Network, Gavel, Target, Settings, Trophy, Tv, Users, Wallet, X, Stamp, BookOpen,
   type LucideIcon,
 } from "lucide-react";
 import { BRAND } from "@/lib/brand";
@@ -163,6 +163,7 @@ export default function Sidebar({ sections, isAdmin, hasEmployee, approvalsPendi
           {hasEmployee && <Item cls={linkCls} tip={tipProps} href="/me" label="خدماتي" Icon={UserCircle} active={pathname === "/me"} />}
           {hasEmployee && <Item cls={linkCls} tip={tipProps} href="/attendance/mine" label="حضوري وطلباتي" Icon={Fingerprint} active={pathname === "/attendance/mine"} />}
           {showHandoffs && <Item cls={linkCls} tip={tipProps} href="/handoffs" label="وارد الإدارات" Icon={Inbox} active={pathname.startsWith("/handoffs")} count={handoffsOpen} countLabel={`${handoffsOpen} بانتظار إدارتك`} />}
+          <Item cls={linkCls} tip={tipProps} href="/kb" label="قاعدة المعرفة" Icon={BookOpen} active={pathname === "/kb" || pathname.startsWith("/kb/")} />
           <Item cls={linkCls} tip={tipProps} href="/directory" label="دليل الموظفين" Icon={BookUser} active={pathname === "/directory"} />
           <Item cls={linkCls} tip={tipProps} href="/announcements" label="الإعلانات" Icon={Megaphone} color={MODULE_COLORS.announcements.solid} active={pathname.startsWith("/announcements")}
             count={announcementsUnread} countLabel={`${announcementsUnread} غير مقروء`} gold />

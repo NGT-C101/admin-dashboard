@@ -4,7 +4,7 @@ import { AlarmClock, Hourglass, Inbox, Layers } from "lucide-react";
 import Kpi from "@/components/ui/Kpi";
 import PageHeader from "@/components/ui/PageHeader";
 import { requireUser } from "@/lib/auth";
-import { GROUP_LABELS, KIND_LABELS, LATE_HOURS, groupApprovals, isLate, kindCounts, waitingHours, waitingText, type ApprovalItem, type ApprovalKind } from "@/lib/approvals";
+import { GROUP_LABELS, KIND_LABELS, LATE_HOURS, groupApprovals, isLate, kindCounts, waitingText, type ApprovalItem, type ApprovalKind } from "@/lib/approvals";
 import { myApprovals } from "@/lib/approvals-server";
 
 export const metadata = { title: "بانتظار قراري" };
@@ -43,7 +43,7 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
         </div>
       )}
 
-      {shown.length === 0 && <p className="card p-10 text-center text-sm text-neutral-500">لا شيء ينتظر قرارك الآن ✅</p>}
+      {shown.length === 0 && <p className="card p-10 text-center text-sm text-neutral-500">لا شيء ينتظر قرارك الآن.</p>}
 
       {groups.map((g) => (
         <section key={g.group} className="card overflow-hidden" aria-label={GROUP_LABELS[g.group]}>
@@ -61,7 +61,6 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
 
 function Row({ i, now }: { i: ApprovalItem; now: Date }) {
   const late = isLate(i.since, now);
-  const veryLate = waitingHours(i.since, now) > LATE_HOURS * 3;
   return (
     <li className={`flex items-center gap-3 px-3 py-2.5 ${late ? "border-s-2 border-s-rose-400" : ""}`}>
       <span className="hidden w-32 shrink-0 text-[11px] text-neutral-500 sm:block">{KIND_LABELS[i.kind]}</span>
@@ -74,7 +73,7 @@ function Row({ i, now }: { i: ApprovalItem; now: Date }) {
         </span>
       </span>
       <span className={`shrink-0 text-xs ${late ? "font-semibold text-rose-700" : "text-neutral-500"}`}>
-        {waitingText(i.since, now)}{veryLate ? " ⚠" : ""}
+        {waitingText(i.since, now)}
       </span>
     </li>
   );

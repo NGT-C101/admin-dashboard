@@ -693,3 +693,29 @@ describe("صندوق الموافقات", () => {
     assert.deepEqual(kindCounts([it("a", "petty", 1), it("b", "leave", 1), it("c", "leave", 2)]), [["leave", 2], ["petty", 1]]);
   });
 });
+
+import { helpfulPct, kbNumber, nextReview, parseBody, parseTags, reviewState, snippet } from "../../src/lib/kb";
+describe("قاعدة المعرفة", () => {
+  test("الوسوم والترقيم", () => {
+    assert.equal(kbNumber(7), "KB-0007");
+    assert.deepEqual(parseTags("إقامات، #جوازات, إقامات\nمقيم"), ["إقامات", "جوازات", "مقيم"]);
+  });
+  test("تحليل المحتوى المنسق", () => {
+    const b = parseBody("## الخطوات\n1. افتح المنصة\n2. ادخل البيانات\n\nفقرة\nتكملة\n> مهم\n> جداً\n- أ\n- ب");
+    assert.deepEqual(b.map((x) => x.t), ["h2", "ol", "p", "note", "ul"]);
+    assert.deepEqual((b[1] as { items: string[] }).items, ["افتح المنصة", "ادخل البيانات"]);
+    assert.equal((b[2] as { text: string }).text, "فقرة\nتكملة");
+    assert.equal((b[3] as { text: string }).text, "مهم\nجداً");
+  });
+  test("المراجعة الدورية والتقييم والمقتطف", () => {
+    const d = (s: string) => new Date(`${s}T00:00:00Z`);
+    assert.equal(nextReview(d("2026-08-31"), 6)!.toISOString().slice(0, 10), "2027-02-28");
+    assert.equal(nextReview(d("2026-01-15"), 0), null);
+    assert.equal(reviewState(d("2026-12-17"), d("2026-12-17")), "due");
+    assert.equal(reviewState(d("2026-12-25"), d("2026-12-17")), "soon");
+    assert.equal(reviewState(null, d("2026-12-17")), "none");
+    assert.equal(helpfulPct(1, 1), null);
+    assert.equal(helpfulPct(3, 1), 75);
+    assert.ok(snippet("## عنوان\nنص طويل عن تجديد الإقامة للعامل", "الإقامة", 20).includes("الإقامة"));
+  });
+});
