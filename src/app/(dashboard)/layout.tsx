@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ChevronDown, KeyRound, LogOut } from "lucide-react";
 import GlobalSearch from "@/components/GlobalSearch";
 import NotificationBell from "@/components/NotificationBell";
+import ChatButton from "@/components/chat/ChatButton";
 import ThemeToggle from "@/components/nx/ThemeToggle";
 import Sidebar from "@/components/Sidebar";
 import FawziChat from "@/components/FawziChat";
@@ -65,6 +66,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           <GlobalSearch />
           <div className="flex-1" />
           <ThemeToggle />
+          <ChatButton />
           <NotificationBell />
           {/* حساب المستخدم: الاسم والمسمى، ومنه «حسابي» و«خروج» */}
           <details className="group relative">

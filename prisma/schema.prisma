@@ -122,6 +122,9 @@ model User {
   sessions             UserSession[]
   clientMessages       ClientMessage[]        @relation("ClientMessageUser")
   clientBookings       ClientBooking[]        @relation("BookingHandler")
+  chatRoomsCreated     ChatRoom[]             @relation("ChatRoomCreator")
+  chatMemberships      ChatMember[]
+  chatMessages         ChatMessage[]
   auditLogs            AuditLog[]
   advancesRequested    SalaryAdvance[]        @relation("AdvanceRequester")
   advancesManaged      SalaryAdvance[]        @relation("AdvanceManager")
@@ -1504,6 +1507,7 @@ enum NotificationKind {
   PR // العلاقات العامة
   ACCOUNTS // الحسابات (الفواتير والتحصيل)
   SECURITY // أمان الحساب (دخول من جهاز جديد، النسخ الاحتياطي)
+  CHAT // المحادثة الداخلية (إشعار الجوال فقط، لا يُسجَّل في قائمة الإشعارات)
 }
 
 model Notification {
@@ -3870,4 +3874,54 @@ model TxEscalation {
 model TxCounter {
   year Int @id
   last Int @default(0)
+}
+
+// ======================= المحادثة الداخلية للفريق =======================
+// محادثات بين الموظفين (ثنائية أو مجموعات). لا تُرسل لفوزي ولا تظهر في البحث العام،
+// وإشعار الجوال عنها عام دائماً («رسالة جديدة من زميل») دون نص الرسالة.
+enum ChatKind {
+  DIRECT // بين موظفَين
+  GROUP // مجموعة باسم
+}
+
+model ChatRoom {
+  id            String        @id @default(cuid())
+  kind          ChatKind
+  name          String? // اسم المجموعة
+  directKey     String?       @unique // للمحادثة الثنائية: معرّفا الطرفين مرتّبين (محادثة واحدة لكل ثنائي)
+  createdBy     User?         @relation("ChatRoomCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdById   String?
+  members       ChatMember[]
+  messages      ChatMessage[]
+  createdAt     DateTime      @default(now())
+  lastMessageAt DateTime      @default(now())
+
+  @@index([lastMessageAt])
+}
+
+model ChatMember {
+  room       ChatRoom  @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  roomId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId     String
+  lastReadAt DateTime  @default(now())
+  lastPushAt DateTime? // آخر إشعار جوال عن هذه المحادثة (لا يتكرر أكثر من مرة كل 10 دقائق)
+  muted      Boolean   @default(false) // كتم إشعارات هذه المحادثة
+  joinedAt   DateTime  @default(now())
+
+  @@id([roomId, userId])
+  @@index([userId])
+}
+
+model ChatMessage {
+  id        String    @id @default(cuid())
+  room      ChatRoom  @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  roomId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  body      String
+  createdAt DateTime  @default(now())
+  deletedAt DateTime? // حذفها صاحبها: تظهر «حُذفت هذه الرسالة»
+
+  @@index([roomId, createdAt])
 }

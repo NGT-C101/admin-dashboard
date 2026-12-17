@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { baseDb } from "./db";
 
 // جداول لا تُسجَّل: السجل نفسه، الإشعارات، سجل التذكيرات
-const SKIP = new Set(["AuditLog", "Notification", "ReminderLog", "AnnouncementRead", "TxAiLog", "UserSession"]); // UserSession: يُسجَّل الدخول والإنهاء صراحةً // TxAiLog: سجل استخدام فوزي نفسه سجل
+const SKIP = new Set(["AuditLog", "Notification", "ReminderLog", "AnnouncementRead", "TxAiLog", "UserSession", "ChatMessage", "ChatMember"]); // المحادثة: رسائل الفريق وحالة القراءة لا تُنسخ لسجل التدقيق // UserSession: يُسجَّل الدخول والإنهاء صراحةً // TxAiLog: سجل استخدام فوزي نفسه سجل
 // تحديثات تقنية لا معنى لتسجيلها (تُسجَّل محاولات الدخول من صفحة الدخول مباشرة)
 const NOISE = new Set(["updatedAt", "failedLogins", "lockedUntil", "lastLoginAt", "sessionVersion", "totpLastStep"]);
 const SENSITIVE = new Set(["passwordHash", "totpSecret", "recoveryCodes"]);

@@ -18,6 +18,7 @@ export const KIND_LABELS: Record<NotificationKind, string> = {
   PR: "العلاقات العامة",
   ACCOUNTS: "الحسابات",
   SECURITY: "أمان الحساب",
+  CHAT: "المحادثة الداخلية",
 };
 
 type Input = {
