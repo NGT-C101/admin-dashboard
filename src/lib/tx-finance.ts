@@ -69,7 +69,7 @@ export async function runRecurring(db: PrismaClient, today: Date) {
         title: `${r.title} — ${periodLabel(r.nextRunAt)}`, description: r.description, companyId: r.companyId,
         serviceTypeId: r.serviceTypeId, govEntityId: r.serviceType?.govEntityId ?? null, fee: r.fee, priority: r.priority,
         stageId: firstStage.id, createdById: r.createdById, assigneeId: assignee?.id ?? null, recurringId: r.id,
-        ...(await serviceDefaults(db, r.serviceTypeId)),
+        ...(await serviceDefaults(db, r.serviceTypeId, null, r.companyId)),
         events: { create: [
           { stageId: firstStage.id, note: `أُنشئت تلقائياً من المعاملات الدورية (${everyLabel(r.everyMonths)})`, userId: r.createdById },
           ...(assignee ? [{ type: "ASSIGN" as const, userId: r.createdById, targetUserId: assignee.id, createdAt: new Date(Date.now() + 1000), note: `أُسندت تلقائياً إلى ${assignee.name}` }] : []),

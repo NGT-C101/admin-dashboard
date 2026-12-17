@@ -162,3 +162,38 @@ test("مكتبة الإجراءات: رابط الجهة https فقط", () => {
   assert.equal(safeOfficialUrl("javascript:alert(1)"), null);
   assert.equal(safeOfficialUrl("not a url"), null);
 });
+
+import { metDue, monthRange, parseSlaPolicy, scaleDays, scaledSteps, tierDueDays } from "../../src/lib/client-sla";
+
+describe("client SLA tiers", () => {
+  test("due days by tier percent, at least one day", () => {
+    assert.equal(tierDueDays(10, 70), 7);
+    assert.equal(tierDueDays(10, 85), 9);
+    assert.equal(tierDueDays(1, 30), 1);
+  });
+  test("escalation thresholds scale and stay increasing", () => {
+    assert.equal(scaleDays(4, 50), 2);
+    assert.equal(scaleDays(1, 50), 1);
+    assert.deepEqual(scaledSteps([1, 3, 7], 50), [1, 2, 4]);
+    assert.deepEqual(scaledSteps([1, 3, 7], 25), [1, 2, 3]);
+    assert.deepEqual(scaledSteps([1, 3, 7], 100), [1, 3, 7]);
+  });
+  test("policy parsing clamps and falls back to defaults", () => {
+    const p = parseSlaPolicy(JSON.stringify({ GOLD: { duePct: 5, escalatePct: "x", target: 99 } }));
+    assert.deepEqual(p.GOLD, { duePct: 30, escalatePct: 50, target: 99 });
+    assert.equal(p.STANDARD.duePct, 100);
+    assert.equal(parseSlaPolicy("not json").SILVER.duePct, 85);
+  });
+  test("on-time compares Riyadh days", () => {
+    const due = new Date("2026-12-10T00:00:00Z"); // يوم 10 ديسمبر
+    assert.equal(metDue(due, new Date("2026-12-10T20:30:00Z")), true); // 11:30 مساءً بالرياض
+    assert.equal(metDue(due, new Date("2026-12-10T21:30:00Z")), false); // بعد منتصف الليل بالرياض
+  });
+  test("month range uses Riyadh midnight and rejects bad input", () => {
+    const r = monthRange("2026-12")!;
+    assert.equal(r.from.toISOString(), "2026-11-30T21:00:00.000Z");
+    assert.equal(r.to.toISOString(), "2026-12-31T21:00:00.000Z");
+    assert.equal(monthRange("2026-13"), null);
+    assert.equal(monthRange(undefined), null);
+  });
+});

@@ -1,6 +1,7 @@
 // التذكيرات اليومية التلقائية في جرس الإشعارات (تعمل مرة واحدة يومياً بعد الساعة 8 صباحاً بتوقيت الرياض)
 import "server-only";
-import type { NotificationKind } from "@prisma/client";
+import type { NotificationKind, ServiceTier } from "@prisma/client";
+import { getSlaPolicy, scaleDays, scaledSteps } from "./client-sla";
 import { baseDb, db } from "./db";
 import { formatDate, formatDateTime, txNumber } from "./format";
 import { approversOf, managerUserOf, notify, sectionUsers } from "./notifications";
@@ -95,7 +96,13 @@ async function transactions(today: Date) {
   }
   const tomorrow = new Date(today.getTime() + DAY_MS);
   const open = { stage: { kind: "OPEN" as const }, assigneeId: { not: null } };
-  const select = { id: true, number: true, title: true, dueDate: true, assigneeId: true, confidential: true, assignee: { select: { name: true } } };
+  const select = {
+    id: true, number: true, title: true, dueDate: true, assigneeId: true, confidential: true, assignee: { select: { name: true } },
+    company: { select: { client: { select: { tier: true } } } },
+  };
+  // مستوى خدمة العميل يسرّع التصعيد (نسبة من الحدود المعتادة)
+  const sla = await getSlaPolicy(db);
+  const escPct = (t: { company: { client: { tier: ServiceTier } | null } | null }) => sla[t.company?.client?.tier ?? "STANDARD"].escalatePct;
   const [overdue, dueTomorrow, notAccepted, readyWaiting] = await Promise.all([
     db.transaction.findMany({ where: { ...open, dueDate: { lt: today }, waitingSince: null }, select, orderBy: { dueDate: "asc" } }),
     db.transaction.findMany({ where: { ...open, dueDate: { gte: tomorrow, lt: new Date(tomorrow.getTime() + DAY_MS) } }, select }),
@@ -132,15 +139,17 @@ async function transactions(today: Date) {
   });
   const managers = stuckRows.length ? await sectionUsers("requests", "MANAGE") : [];
   for (const t of stuckRows) {
-    const level = stuckLevel(t);
+    const pct = escPct(t);
+    const level = stuckLevel(t, Date.now(), pct);
     if (!level) continue;
     const d = daysSince(t.stageChangedAt);
-    const title = `${txNumber(t.number)} — ${t.title}: في مرحلة «${t.stage.name}» منذ ${daysAr(d)} (الحد ${daysAr(t.stage.maxDays!)})`;
+    const limit = scaleDays(t.stage.maxDays!, pct);
+    const title = `${txNumber(t.number)} — ${t.title}: في مرحلة «${t.stage.name}» منذ ${daysAr(d)} (الحد ${daysAr(limit)})`;
     for (let l = 1; l <= level; l++) {
       if (!(await once(`tx-stuck:${t.id}:${t.stageId}:${t.stageChangedAt.getTime()}:${l}`))) continue;
       const mgr = t.assigneeId ? await managerUserOf(t.assigneeId) : null;
       const to = l === 1 ? [t.assigneeId ?? managers[0]] : l === 2 ? [mgr ?? managers[0]] : t.confidential ? [] : managers;
-      await logEscalation(t.id, "STAGE", l, `في مرحلة «${t.stage.name}» منذ ${daysAr(d)} (الحد ${daysAr(t.stage.maxDays!)})`, to);
+      await logEscalation(t.id, "STAGE", l, `في مرحلة «${t.stage.name}» منذ ${daysAr(d)} (الحد ${daysAr(limit)})`, to);
       stuckBox.add(to.filter((x): x is string => !!x), { key: t.id, title: l === 1 ? title : `تصعيد: ${title}${t.assignee ? ` — ${t.assignee.name}` : ""}`, href: href(t.id) });
     }
   }
@@ -149,7 +158,8 @@ async function transactions(today: Date) {
   const dueManagers = overdue.length ? (managers.length ? managers : await sectionUsers("requests", "MANAGE")) : [];
   for (const t of overdue) {
     const d = days(t.dueDate!);
-    const level = d >= DUE_ESCALATION[2] ? 3 : d >= DUE_ESCALATION[1] ? 2 : 1;
+    const steps = scaledSteps(DUE_ESCALATION, escPct(t));
+    const level = d >= steps[2] ? 3 : d >= steps[1] ? 2 : 1;
     for (let l = 1; l <= level; l++) {
       if (!(await once(`tx-due:${t.id}:${t.dueDate!.getTime()}:${l}`))) continue;
       const mgr = l === 2 && t.assigneeId ? await managerUserOf(t.assigneeId) : null;

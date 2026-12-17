@@ -66,7 +66,7 @@ export async function createTransaction(_prev: FormState, formData: FormData): P
   };
   // القالب: خطواته الخاصة تحل محل خطوات الخدمة، ويُحتسب استخدامه
   const tpl = formData.get("templateId") ? await db.txTemplate.findUnique({ where: { id: String(formData.get("templateId")) }, select: { id: true, steps: true } }) : null;
-  const defaults = await serviceDefaults(db, parsed.data.serviceTypeId, parsed.data.dueDate); // المدة المعيارية وخطوات العمل
+  const defaults = await serviceDefaults(db, parsed.data.serviceTypeId, parsed.data.dueDate, parsed.data.companyId); // المدة المعيارية وخطوات العمل
   if (tpl?.steps.length) defaults.steps = { create: tpl.steps.map((title, order) => ({ title, order, description: null, days: null })) };
   const tx = await db.transaction.create({
     data: {

@@ -5,6 +5,7 @@ import type { Client, Company } from "@prisma/client";
 import { Field, FieldGrid } from "@/components/ui/Field";
 import { CLIENT_SOURCES, CLIENT_STATUS_LABELS, COMPANY_STATUS_LABELS, LEGAL_FORMS, NITAQAT_OPTIONS } from "@/lib/clients";
 import { dateInputValue } from "@/lib/format";
+import { TIERS, TIER_LABELS } from "@/lib/client-sla";
 
 type Opt = { id: string; name: string };
 
@@ -40,6 +41,11 @@ export function ClientFields({ client, users, clients = [], tagOptions = [] }: {
       <Field label="الحالة">
         <select name="status" defaultValue={client?.status ?? "ACTIVE"} className="input">
           {Object.entries(CLIENT_STATUS_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        </select>
+      </Field>
+      <Field label="مستوى الخدمة (يحدد الموعد المستهدف وسرعة التصعيد)">
+        <select name="tier" defaultValue={client?.tier ?? "STANDARD"} className="input">
+          {TIERS.map((t) => <option key={t} value={t}>{TIER_LABELS[t]}</option>)}
         </select>
       </Field>
       {client && (

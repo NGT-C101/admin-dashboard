@@ -61,6 +61,8 @@ import TransactionFields, { loadTxOptions } from "../../fields";
 import HandoffCard from "@/components/handoffs/HandoffCard";
 import { sectionDirectory } from "@/lib/handoffs";
 import { riyadhToday } from "@/lib/time";
+import { getSlaPolicy, scaleDays } from "@/lib/client-sla";
+import TierBadge from "@/components/clients/TierBadge";
 
 // شكل كل نوع حدث في سجل المتابعة
 // «بطاقات الهوية»: كل نوع تعليق ببطاقة بتدرّج من ألوان هوية NGT (اختيار المالك)
@@ -183,7 +185,10 @@ export default async function TransactionPage({ params, searchParams }: { params
   const pendingReview = tx.reviews.find((x) => x.approved === null);
   const reviewRequired = stages.some((s) => s.requireReview && s.active);
   const inStage = daysSince(tx.stageChangedAt);
-  const stuck = stuckLevel(tx);
+  const tier = tx.company.client.tier;
+  const escalatePct = tier === "STANDARD" ? 100 : (await getSlaPolicy(db))[tier].escalatePct; // مستوى خدمة العميل يسرّع التصعيد
+  const stageMax = tx.stage.maxDays ? scaleDays(tx.stage.maxDays, escalatePct) : null;
+  const stuck = stuckLevel(tx, Date.now(), escalatePct);
   const edit = can(user, "requests", "EDIT");
   const waiting = awaitingAcceptance(tx);
   const isAssignee = tx.assigneeId === user.id;
@@ -221,7 +226,7 @@ export default async function TransactionPage({ params, searchParams }: { params
     ["الموعد المستهدف", tx.dueDate && <span key="d" className={isOverdue(tx) ? "text-rose-600" : ""}>{formatDate(tx.dueDate)}{isOverdue(tx) && " (متأخرة)"}
       {tx.pausedDays > 0 && <span className="block text-xs text-sky-700">مُدِّد {daysAr(tx.pausedDays)} بسبب انتظار العميل</span>}</span>],
     ["المدة المعيارية للخدمة", tx.serviceType?.slaDays ? daysAr(tx.serviceType.slaDays) : null],
-    ["في المرحلة الحالية منذ", open && <span key="st" className={stuck ? "font-semibold text-orange-700" : ""}>{daysAr(inStage)}{tx.stage.maxDays && <span className="text-xs text-neutral-500"> (الحد {daysAr(tx.stage.maxDays)})</span>}</span>],
+    ["في المرحلة الحالية منذ", open && <span key="st" className={stuck ? "font-semibold text-orange-700" : ""}>{daysAr(inStage)}{stageMax && <span className="text-xs text-neutral-500"> (الحد {daysAr(stageMax)})</span>}</span>],
     ["أتعاب المكتب", formatSAR(tx.fee)],
     ["الرسوم الحكومية", formatSAR(tx.govFees)],
     ["الإجمالي", formatSAR(total)],
@@ -241,8 +246,9 @@ export default async function TransactionPage({ params, searchParams }: { params
         dept={tx.serviceType?.department ?? null} service={tx.serviceType?.name ?? null} assignee={tx.assignee?.name ?? null} awaitingAccept={waiting}
         createdAt={tx.createdAt} dueDate={tx.dueDate} slaDays={tx.serviceType?.slaDays ?? null} fee={tx.fee != null ? Number(tx.fee) : null}
         progress={progress} countdown={countdown} currentStep={open ? tx.steps.find((x) => !x.doneAt)?.title ?? null : null}
-        flags={(tx.confidential || (open && tx.waitingSince) || stuck > 0 || (open && waitingOn.length > 0)) ? <>
+        flags={(tx.confidential || tier !== "STANDARD" || (open && tx.waitingSince) || stuck > 0 || (open && waitingOn.length > 0)) ? <>
           {tx.confidential && <ConfidentialBadge />}
+          {tier !== "STANDARD" && <TierBadge tier={tier} />}
           {open && waitingOn.length > 0 && <span className="inline-flex items-center rounded-full bg-sky-100 px-2.5 py-0.5 text-xs font-semibold text-sky-900">بانتظار {waitingOn.join("، ")}</span>}
           {open && tx.waitingSince && <WaitingBadge since={tx.waitingSince} />}
           {stuck > 0 && <StuckBadge days={inStage} />}
@@ -475,7 +481,7 @@ export default async function TransactionPage({ params, searchParams }: { params
 
       {tab === "log" && (
         <div className="grid gap-6 lg:grid-cols-2 [&>*]:min-w-0">
-          <EscalationCard rows={tx.escalations} stageMax={tx.stage.maxDays} />
+          <EscalationCard rows={tx.escalations} stageMax={stageMax} />
           <ChangesCard changes={tx.changes} />
         </div>
       )}

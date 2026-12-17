@@ -205,6 +205,13 @@ model User {
 // ======================= العملاء والشركات =======================
 
 // العميل (فرد)
+// تصنيف مستوى الخدمة للعميل: يحدد الموعد المستهدف وسرعة التصعيد
+enum ServiceTier {
+  GOLD // ذهبي
+  SILVER // فضي
+  STANDARD // عادي
+}
+
 enum ClientStatus {
   LEAD // عميل محتمل
   ACTIVE // نشط
@@ -225,6 +232,7 @@ model Client {
   city             String?
   status           ClientStatus             @default(ACTIVE)
   vip              Boolean                  @default(false) // عميل مميز
+  tier             ServiceTier              @default(STANDARD) // مستوى الخدمة (اتفاقية مستوى الخدمة)
   source           String? // جالنا منين (توصية، سوشيال ميديا...)
   accountManager   User?                    @relation("ClientManager", fields: [accountManagerId], references: [id])
   accountManagerId String? // الموظف المسؤول عن العميل

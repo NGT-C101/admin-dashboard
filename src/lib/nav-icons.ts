@@ -31,7 +31,7 @@ const SUB_ICONS: Record<string, LucideIcon> = {
   "clients/alerts": BellRing, "clients/analytics": ChartPie, "clients/data-quality": DatabaseZap,
   // المعاملات
   "requests/today": Sun, "requests/tower": RadioTower, "requests/risk": ShieldAlert,
-  "requests/followups": Hourglass, "requests/intake": Globe, "requests/all": ListTodo, "requests/batches": Layers, "requests/library": LibraryBig,
+  "requests/followups": Hourglass, "requests/intake": Globe, "requests/all": ListTodo, "requests/batches": Layers, "requests/library": LibraryBig, "requests/sla": Crown,
   "requests/tracking": Kanban, "requests/quotes": Receipt, "requests/deliverables": PackageCheck,
   "requests/calendar": CalendarRange, "requests/analytics": ChartLine, "requests/quality": BadgeCheck,
   "requests/profitability": TrendingUp, "requests/templates": LayoutTemplate, "requests/rules": Workflow,

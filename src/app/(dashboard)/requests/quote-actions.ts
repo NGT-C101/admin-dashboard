@@ -150,7 +150,7 @@ export async function convertQuoteToTransaction(_prev: FormState, fd: FormData):
       stageId: firstStage.id,
       createdById: user.id,
       assigneeId: assignee?.id ?? null,
-      ...(await serviceDefaults(db, service?.id)),
+      ...(await serviceDefaults(db, service?.id, null, companyId)),
       events: {
         create: [
           { stageId: firstStage.id, note: `تم إنشاء المعاملة من عرض السعر ${quoteNumber(q.number)}`, userId: user.id },

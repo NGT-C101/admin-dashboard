@@ -1,6 +1,7 @@
 // سير عمل المعاملة: المدة المعيارية للخدمة، خطوات العمل، شروط الانتقال بين المراحل،
 // حالة «بانتظار العميل» التي توقف احتساب التأخير، والتصعيد عند التعثر في مرحلة
 import type { Prisma, PrismaClient } from "@prisma/client";
+import { companyTier, getSlaPolicy, scaleDays, tierDueDays } from "./client-sla";
 import { DAY_MS, riyadhToday } from "./time";
 import { externalCommentWhatsapp } from "./transactions";
 import { fillVars } from "./tx-labels";
@@ -26,13 +27,19 @@ export const daysAr = (n: number) => (n === 0 ? "اليوم" : n === 1 ? "يوم
 export const daysSince = (d: Date, now = Date.now()) => Math.max(0, Math.floor((now - d.getTime()) / DAY_MS));
 
 // الموعد المستهدف من المدة المعيارية وخطوات العمل الافتراضية عند إنشاء المعاملة
-export async function serviceDefaults(db: PrismaClient, serviceTypeId: string | null | undefined, dueDate?: Date | null) {
+// مع الشركة: يُعدَّل الموعد حسب مستوى خدمة العميل (ذهبي/فضي/عادي)
+export async function serviceDefaults(db: PrismaClient, serviceTypeId: string | null | undefined, dueDate?: Date | null, companyId?: string | null) {
   if (!serviceTypeId) return {};
   const s = await db.serviceType.findUnique({ where: { id: serviceTypeId }, select: { slaDays: true, steps: true, stepDetails: true, sequentialSteps: true } });
   if (!s) return {};
   const det = stepDetails(s.stepDetails);
+  let days = s.slaDays ?? 0;
+  if (!dueDate && days && companyId) {
+    const tier = await companyTier(db, companyId);
+    if (tier !== "STANDARD") days = tierDueDays(days, (await getSlaPolicy(db))[tier].duePct);
+  }
   return {
-    ...(!dueDate && s.slaDays ? { dueDate: new Date(riyadhToday().getTime() + s.slaDays * DAY_MS) } : {}),
+    ...(!dueDate && days ? { dueDate: new Date(riyadhToday().getTime() + days * DAY_MS) } : {}),
     ...(s.steps.length ? {
       sequentialSteps: s.sequentialSteps,
       steps: { create: s.steps.map((title, order) => ({ title, order, description: det[order]?.d ?? null, days: det[order]?.days ?? null })) },
@@ -60,8 +67,9 @@ export async function stageBlock(db: PrismaClient, tx: { id: string; platformRef
 }
 
 // مستوى التعثر في المرحلة الحالية: 1 تجاوز الحد، 2 ضعفه، 3 ثلاثة أضعافه
-export function stuckLevel(t: { stageChangedAt: Date; waitingSince: Date | null; stage: { kind: string; maxDays: number | null } }, now = Date.now()) {
-  const max = t.stage.maxDays;
+// escalatePct: نسبة الحد حسب مستوى خدمة العميل (100 = الحد المعتاد)
+export function stuckLevel(t: { stageChangedAt: Date; waitingSince: Date | null; stage: { kind: string; maxDays: number | null } }, now = Date.now(), escalatePct = 100) {
+  const max = t.stage.maxDays && escalatePct !== 100 ? scaleDays(t.stage.maxDays, escalatePct) : t.stage.maxDays;
   if (!max || t.stage.kind !== "OPEN" || t.waitingSince) return 0;
   const d = daysSince(t.stageChangedAt, now);
   return d >= max * 3 ? 3 : d >= max * 2 ? 2 : d > max ? 1 : 0;

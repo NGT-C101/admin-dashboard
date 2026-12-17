@@ -70,7 +70,7 @@ export async function createTxBatch(_prev: FormState, fd: FormData): Promise<For
   const perAssignee = new Map<string, { name: string; ids: string[]; nos: string[] }>();
   for (const it of items) {
     const assignee = choice === "auto" ? await pickAssignee(db, d.serviceTypeId) : fixed;
-    const defaults = await serviceDefaults(db, d.serviceTypeId, d.dueDate);
+    const defaults = await serviceDefaults(db, d.serviceTypeId, d.dueDate, company.id);
     const tx = await db.transaction.create({
       data: {
         number: await nextTxNumber(),

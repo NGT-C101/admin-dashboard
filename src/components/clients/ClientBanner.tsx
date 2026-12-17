@@ -12,6 +12,8 @@ import { clientCode, logoUrl } from "@/lib/crm";
 
 const STATUS_TONE = { ACTIVE: "border-emerald-400/50 bg-emerald-500/15 text-emerald-300", LEAD: "border-amber-400/50 bg-amber-500/15 text-amber-200", INACTIVE: "border-white/25 bg-white/10 text-white/70" } as const;
 
+import { TIER_LABELS } from "@/lib/client-sla";
+
 export default function ClientBanner({ client, user, manager }: { client: Client; user: CurrentUser; manager?: string | null }) {
   const base = `/clients/directory/${client.id}`;
   const logo = logoUrl("client", client);
@@ -50,6 +52,7 @@ export default function ClientBanner({ client, user, manager }: { client: Client
             <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${STATUS_TONE[client.status]}`}>{CLIENT_STATUS_LABELS[client.status]}</span>
             {client.archivedAt && <span className="rounded-full border border-rose-300/60 bg-rose-500/15 px-2.5 py-0.5 text-xs font-semibold text-rose-200" title="العميل مخفي من قائمة العملاء">مؤرشف</span>}
             {client.vip && <span className="rounded-full border border-[#e7cf95]/60 px-2.5 py-0.5 text-xs text-[#e7cf95]">عميل مميز</span>}
+            {client.tier !== "STANDARD" && <span className="rounded-full border border-[#e7cf95]/60 bg-[#e7cf95]/10 px-2.5 py-0.5 text-xs font-semibold text-[#e7cf95]" title="مستوى الخدمة">مستوى {TIER_LABELS[client.tier]}</span>}
             {manager && <span>مدير الحساب: <span className="text-[#e7cf95]">{manager}</span></span>}
           </p>
           <div className="flex flex-wrap items-center gap-2 pt-2">

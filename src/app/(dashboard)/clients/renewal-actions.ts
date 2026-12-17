@@ -65,7 +65,7 @@ export async function renewalTransactions(fd: FormData) {
     const tx = await db.transaction.create({
       data: {
         number: await nextTxNumber(),
-        ...(await serviceDefaults(db, sid, due)),
+        ...(await serviceDefaults(db, sid, due, i.companyId)),
         title: i.title, companyId: i.companyId!, serviceTypeId: sid, govEntityId: services.find((s) => s.id === sid)?.govEntityId ?? null,
         workerId: i.workerId ?? null, complianceId: i.complianceId ?? null, ...(due ? { dueDate: due } : {}),
         stageId: firstStage!.id, createdById: user.id, assigneeId: assignee?.id ?? null,

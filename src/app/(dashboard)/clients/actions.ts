@@ -23,6 +23,7 @@ const clientSchema = z.object({
   city: optionalText,
   status: z.enum(["LEAD", "ACTIVE", "INACTIVE"]).default("ACTIVE"),
   vip: z.string().optional().transform((v) => v === "on"),
+  tier: z.enum(["GOLD", "SILVER", "STANDARD"]).optional(), // غيابه لا يغيّر التصنيف الحالي
   source: optionalText,
   accountManagerId: optionalText,
   notes: optionalText,
