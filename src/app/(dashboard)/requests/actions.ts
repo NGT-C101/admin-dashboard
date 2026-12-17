@@ -18,6 +18,7 @@ import { newTrackToken } from "@/lib/track";
 import { nextTxNumber } from "@/lib/tx-number";
 import { overdueNewWorkAlert } from "@/lib/client-overdue";
 import { applyServiceHandoffs } from "@/lib/handoffs";
+import { serviceFeeDefaults } from "@/lib/gov-library";
 
 const MAX_COMMENT_FILES = 3;
 
@@ -72,6 +73,7 @@ export async function createTransaction(_prev: FormState, formData: FormData): P
       number: await nextTxNumber(),
       ...parsed.data,
       ...defaults,
+      ...(await serviceFeeDefaults(db, parsed.data.serviceTypeId, parsed.data)), // الأتعاب والرسوم المعتادة من مكتبة الإجراءات لو تُركت فارغة
       ...(await link()),
       assigneeId: assignee?.id ?? null,
       stageId: firstStage.id,

@@ -31,6 +31,8 @@ export default async function NewBatchPage({ searchParams }: { searchParams: Pro
       <div className="space-y-6">
         <PageHeader title="دفعة معاملات جديدة" crumbs={crumbs} />
         <form method="get" className="card space-y-4 p-5">
+          {sp.serviceId && <input type="hidden" name="serviceId" value={sp.serviceId.slice(0, 40)} />}
+          {sp.title && <input type="hidden" name="title" value={sp.title.slice(0, 120)} />}
           <Field label="الشركة *">
             <select name="companyId" required defaultValue="" className="input">
               <option value="" disabled>اختر الشركة</option>
@@ -62,7 +64,7 @@ export default async function NewBatchPage({ searchParams }: { searchParams: Pro
           <input type="hidden" name="companyId" value={company.id} />
           <p className="mb-4 text-sm">
             الشركة: <b>{company.name}</b> <span className="text-neutral-500">({company.client.name})</span>{" "}
-            <Link href="/requests/batches/new" prefetch={false} className="link text-xs">تغيير</Link>
+            <Link href={`/requests/batches/new${sp.serviceId ? `?serviceId=${encodeURIComponent(sp.serviceId)}` : ""}`} prefetch={false} className="link text-xs">تغيير</Link>
           </p>
           <FieldGrid>
             <Field label="عنوان الدفعة *">

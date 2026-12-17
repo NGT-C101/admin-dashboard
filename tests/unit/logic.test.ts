@@ -152,3 +152,13 @@ test("دفعات المعاملات: الأسطر والعناوين والتق�
   assert.ok(!isBatchPath("https://evil.example/requests/batches/abc"));
   assert.ok(!isBatchPath("/requests/batches/abc?x=1"));
 });
+
+// ===== مكتبة الإجراءات =====
+import { safeOfficialUrl } from "../../src/lib/gov-library";
+test("مكتبة الإجراءات: رابط الجهة https فقط", () => {
+  assert.equal(safeOfficialUrl("https://www.example.gov.sa/services/1"), "https://www.example.gov.sa/services/1");
+  assert.equal(safeOfficialUrl("  "), null);
+  assert.equal(safeOfficialUrl("http://example.gov.sa"), null);
+  assert.equal(safeOfficialUrl("javascript:alert(1)"), null);
+  assert.equal(safeOfficialUrl("not a url"), null);
+});

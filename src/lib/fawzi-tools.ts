@@ -115,6 +115,19 @@ const DEFS: Record<string, { section?: string; label: string; def: Tool }> = {
       },
     },
   },
+  service_guide: {
+    section: "requests",
+    label: "يقرأ دليل الإجراء",
+    def: {
+      name: "service_guide",
+      description: "دليل خدمة حكومية من مكتبة الإجراءات: الشروط والملاحظات العملية، المستندات المطلوبة، خطوات العمل، المدة المعيارية، آخر تغييرات الجهة، وأكثر ملاحظات الجهة تكراراً. استخدمها لأسئلة مثل «ما متطلبات تجديد الإقامة؟» أو «هل تغيّر شيء في خدمة كذا؟».",
+      input_schema: {
+        type: "object",
+        properties: { service: { type: "string", description: "اسم الخدمة أو جزء منه، ويمكن إضافة اسم الجهة" } },
+        required: ["service"], additionalProperties: false,
+      },
+    },
+  },
 };
 
 /** الأدوات المتاحة لهذا المستخدم فقط (حسب صلاحياته على الأقسام) */
@@ -279,7 +292,43 @@ const SCHEMAS = {
   search_clients: z.object({ query: z.string().max(200) }),
   leaves_on_date: z.object({ date: z.string().max(20).optional() }),
   accounts_overview: z.object({ client: z.string().max(200).optional() }),
+  service_guide: z.object({ service: z.string().min(2).max(120) }),
 };
+
+// دليل الخدمة: بيانات مرجعية عامة فقط (بلا أسماء عملاء أو مبالغ)
+async function serviceGuide({ service }: { service: string }) {
+  const { arNormalize } = await import("@/lib/ar-search");
+  const { DOC_TYPE_LABELS } = await import("@/lib/documents");
+  const { servicePath } = await import("@/lib/tx-path");
+  const words = arNormalize(service).split(/\s+/).filter((w) => w.length > 1);
+  const all = await db.serviceType.findMany({ where: { active: true }, select: { id: true, name: true, govEntity: { select: { name: true } } } });
+  const scored = all
+    .map((x) => { const h = arNormalize(`${x.name} ${x.govEntity?.name ?? ""}`); return { x, n: words.filter((w) => h.includes(w)).length }; })
+    .filter((r) => r.n > 0).sort((a, b) => b.n - a.n);
+  if (!scored.length) return "لم أجد خدمة بهذا الاسم في مكتبة الإجراءات. الرابط: /requests/library";
+  const best = scored.filter((r) => r.n === scored[0].n).slice(0, 3);
+  if (best.length > 1) return `أكثر من خدمة مطابقة، حدّد أيها:\n${best.map((r) => `• ${r.x.name} — ${r.x.govEntity?.name ?? "خدمة عامة"}`).join("\n")}`;
+  const s = await db.serviceType.findUniqueOrThrow({
+    where: { id: best[0].x.id },
+    select: {
+      id: true, name: true, slaDays: true, steps: true, stepDetails: true, requiredDocs: true, guide: true, officialUrl: true, guideUpdatedAt: true,
+      govEntity: { select: { name: true } },
+      guideChanges: { orderBy: { createdAt: "desc" }, take: 3, select: { note: true, createdAt: true, effectiveOn: true } },
+    },
+  });
+  const notes = await db.txGovNote.groupBy({ by: ["reason"], where: { createdAt: { gte: new Date(Date.now() - 365 * DAY_MS) }, transaction: { serviceTypeId: s.id, confidential: false } }, _count: true, orderBy: { _count: { reason: "desc" } }, take: 5 });
+  return [
+    `الخدمة: ${s.name} — ${s.govEntity?.name ?? "خدمة عامة"}${s.guideUpdatedAt ? ` (آخر تحديث للدليل ${formatDate(s.guideUpdatedAt)})` : ""}`,
+    `المدة المعيارية: ${s.slaDays ? `${s.slaDays} يوم` : "غير محددة"}`,
+    `الشروط والملاحظات: ${s.guide ?? "لم يُكتب الدليل بعد"}`,
+    `المستندات المطلوبة: ${s.requiredDocs.map((d) => DOC_TYPE_LABELS[d]).join("، ") || "غير محددة"}`,
+    ...(s.steps.length ? ["خطوات العمل:", ...servicePath(s).map((p, i) => `${i + 1}. ${p.t}${p.d ? ` — ${p.d}` : ""}`)] : ["خطوات العمل: غير محددة"]),
+    ...(s.guideChanges.length ? ["آخر تغييرات الجهة:", ...s.guideChanges.map((c) => `• ${formatDate(c.createdAt)}: ${c.note}${c.effectiveOn ? ` (يسري من ${formatDate(c.effectiveOn)})` : ""}`)] : []),
+    ...(notes.length ? ["أكثر ملاحظات الجهة تكراراً (آخر 12 شهراً):", ...notes.map((n) => `• ${n.reason} (${n._count})`)] : []),
+    s.officialUrl ? `صفحة الخدمة لدى الجهة: ${s.officialUrl}` : "",
+    `الرابط: /requests/library/${s.id}`,
+  ].filter(Boolean).join("\n");
+}
 
 // الحسابات: مبالغ مجمّعة وفواتير مفتوحة فقط (بلا بيانات بنكية أو هواتف)
 async function accountsOverview({ client }: { client?: string }) {
@@ -335,6 +384,7 @@ export async function runTool(user: CurrentUser, name: string, input: unknown): 
       case "search_clients": return { text: cut(await searchClients(user, i)) };
       case "leaves_on_date": return { text: cut(await leavesOn(i)) };
       case "accounts_overview": return { text: cut(await accountsOverview(i)) };
+      case "service_guide": return { text: cut(await serviceGuide(i)) };
     }
   } catch (e) {
     console.error("[fawzi-tool]", name, e);

@@ -72,6 +72,7 @@ export const SECTIONS: Section[] = [
       { slug: "intake", title: "طلبات العملاء الإلكترونية" },
       { slug: "all", title: "كل المعاملات" },
       { slug: "batches", title: "دفعات المعاملات" },
+      { slug: "library", title: "مكتبة الإجراءات" },
       { slug: "tracking", title: "لوحة المتابعة" },
       { slug: "quotes", title: "عروض الأسعار" },
       { slug: "deliverables", title: "تسليم المخرجات" },

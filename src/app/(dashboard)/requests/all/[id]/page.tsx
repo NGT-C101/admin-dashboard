@@ -6,7 +6,8 @@ import { trackUrl, trackWhatsapp } from "@/lib/track";
 import { ConfidentialBadge } from "@/components/ui/TxFlags";
 import { notFound } from "next/navigation";
 import type { TxEventType } from "@prisma/client";
-import { MessageCircle, Paperclip, Printer, QrCode, Receipt } from "lucide-react";
+import { LibraryBig, MessageCircle, Paperclip, Printer, QrCode, Receipt } from "lucide-react";
+import { recentChangeSince } from "@/lib/gov-library";
 import ActionForm from "@/components/ui/ActionForm";
 import Badge from "@/components/ui/Badge";
 import Collapsible from "@/components/ui/Collapsible";
@@ -157,6 +158,10 @@ export default async function TransactionPage({ params, searchParams }: { params
       : [],
   ]);
   const open = tx.stage.kind === "OPEN";
+  // آخر تغيير أعلنته الجهة على الخدمة خلال الفترة الأخيرة (مكتبة الإجراءات)
+  const guideChange = open && tx.serviceTypeId
+    ? await db.serviceGuideChange.findFirst({ where: { serviceTypeId: tx.serviceTypeId, createdAt: { gte: recentChangeSince() } }, orderBy: { createdAt: "desc" }, select: { note: true, effectiveOn: true, createdAt: true } })
+    : null;
   // الذكاء: الموعد المتوقع ومؤشر الخطر من المعاملات المماثلة المنجزة، قائمة الفحص من ملاحظات الجهات، والمعاملات المشابهة
   const [durStats, checklist, similar, phases] = await Promise.all([
     open ? durationStats(db, [tx.serviceTypeId]) : null,
@@ -245,8 +250,15 @@ export default async function TransactionPage({ params, searchParams }: { params
         actions={<>
           <Link href={`/requests/all/${tx.id}/print`} className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-sm hover:bg-white/10"><Printer size={15} aria-hidden="true" /> طباعة / PDF</Link>
           <Link href={`/requests/all/${tx.id}/cover`} className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-sm hover:bg-white/10"><QrCode size={15} aria-hidden="true" /> غلاف الملف</Link>
+          {tx.serviceTypeId && <Link href={`/requests/library/${tx.serviceTypeId}`} prefetch={false} className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-sm hover:bg-white/10"><LibraryBig size={15} aria-hidden="true" /> دليل الإجراء</Link>}
         </>}
       />
+      {open && guideChange && (
+        <div role="status" className="card border-s-4 border-amber-500 p-3 text-sm">
+          <b className="text-amber-800">تغيير حديث من الجهة على هذه الخدمة:</b> <span className="text-neutral-800">{guideChange.note}</span>
+          <span className="block text-xs text-neutral-500">{guideChange.effectiveOn ? `يسري من ${formatDate(guideChange.effectiveOn)} · ` : ""}سُجّل في {formatDate(guideChange.createdAt)} — <Link href={`/requests/library/${tx.serviceTypeId}`} prefetch={false} className="link">دليل الإجراء</Link></span>
+        </div>
+      )}
 
       <ClientAlertBanner client={tx.company.client} showClient />
       {waiting && isAssignee && (

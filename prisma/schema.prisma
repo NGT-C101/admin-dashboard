@@ -28,16 +28,17 @@ enum Department {
 }
 
 model User {
-  txBatches    TxBatch[]   @relation("TxBatchCreator")
-  id           String      @id @default(cuid())
+  guideChanges ServiceGuideChange[] @relation("GuideChangeCreator")
+  txBatches    TxBatch[]            @relation("TxBatchCreator")
+  id           String               @id @default(cuid())
   name         String
-  email        String      @unique
+  email        String               @unique
   passwordHash String
-  role         Role        @default(EMPLOYEE)
+  role         Role                 @default(EMPLOYEE)
   department   Department?
-  active       Boolean     @default(true)
-  createdAt    DateTime    @default(now())
-  updatedAt    DateTime    @updatedAt
+  active       Boolean              @default(true)
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
 
   assignedTransactions Transaction[]          @relation("Assignee")
   createdTransactions  Transaction[]          @relation("Creator")
@@ -411,6 +412,14 @@ model ServiceType {
   txRecurrings     TxRecurring[]
   txTemplates      TxTemplate[]
   invoiceItems     InvoiceItem[]
+
+  // مكتبة الإجراءات الحكومية: دليل الخدمة المرجعي الموحّد
+  guide          String? // الشروط والمتطلبات والملاحظات العملية (نص حر)
+  officialUrl    String? // رابط الخدمة على موقع الجهة
+  stdFee         Decimal?             @db.Decimal(12, 2) // أتعاب المكتب المعتادة (تُعبّأ في المعاملة الجديدة)
+  stdGovFees     Decimal?             @db.Decimal(12, 2) // الرسوم الحكومية المعتادة
+  guideUpdatedAt DateTime? // آخر مراجعة للدليل
+  guideChanges   ServiceGuideChange[]
 
   @@unique([name, govEntityId])
   @@index([govEntityId])
@@ -4022,4 +4031,19 @@ model OnlinePayment {
 
   @@index([invoiceId])
   @@index([status, createdAt])
+}
+
+// تغيير أعلنته الجهة على إجراء خدمة (رسوم جديدة، مستند إضافي، توقف مؤقت…) — يُبلَّغ به المسؤولون عن المعاملات الجارية
+model ServiceGuideChange {
+  id            String      @id @default(cuid())
+  serviceType   ServiceType @relation(fields: [serviceTypeId], references: [id], onDelete: Cascade)
+  serviceTypeId String
+  note          String
+  effectiveOn   DateTime?   @db.Date // تاريخ سريان التغيير
+  notified      Int         @default(0) // عدد الموظفين الذين أُبلغوا
+  createdBy     User        @relation("GuideChangeCreator", fields: [createdById], references: [id])
+  createdById   String
+  createdAt     DateTime    @default(now())
+
+  @@index([serviceTypeId, createdAt])
 }

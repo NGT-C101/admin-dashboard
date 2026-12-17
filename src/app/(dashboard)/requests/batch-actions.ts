@@ -16,6 +16,7 @@ import { runRules } from "@/lib/tx-rules";
 import { nextTxNumber } from "@/lib/tx-number";
 import { overdueNewWorkAlert } from "@/lib/client-overdue";
 import { applyServiceHandoffs } from "@/lib/handoffs";
+import { serviceFeeDefaults } from "@/lib/gov-library";
 import { BATCH_MAX, batchItemTitle, batchPath, parseBatchLines } from "@/lib/tx-batch";
 
 const schema = z.object({
@@ -64,6 +65,7 @@ export async function createTxBatch(_prev: FormState, fd: FormData): Promise<For
     if (!fixed) return { error: "الموظف المختار غير موجود" };
   }
 
+  const fees = await serviceFeeDefaults(db, d.serviceTypeId, d); // الأتعاب والرسوم المعتادة لو تُركت فارغة
   const batch = await db.txBatch.create({ data: { title: d.title, companyId: company.id, serviceTypeId: d.serviceTypeId ?? null, createdById: user.id } });
   const perAssignee = new Map<string, { name: string; ids: string[]; nos: string[] }>();
   for (const it of items) {
@@ -73,6 +75,7 @@ export async function createTxBatch(_prev: FormState, fd: FormData): Promise<For
       data: {
         number: await nextTxNumber(),
         ...d,
+        ...fees,
         title: batchItemTitle(d.title, it.label),
         ...defaults,
         workerId: it.workerId,
