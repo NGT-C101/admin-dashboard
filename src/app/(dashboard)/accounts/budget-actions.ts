@@ -45,6 +45,7 @@ const recSchema = z.object({
   method: z.enum(["BANK_TRANSFER", "CASH", "CARD", "CHEQUE", "OTHER"]),
   everyMonths: z.coerce.number().refine((n) => [1, 3, 6, 12].includes(n), "التكرار غير صحيح"),
   nextDue: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "يرجى تحديد موعد الاستحقاق القادم"),
+  costCenterId: optionalText,
   notes: optionalText,
 });
 
@@ -56,10 +57,11 @@ async function validateRec(fd: FormData) {
   if (vat > 0 && !d.supplierVat) return { error: "ضريبة المدخلات تتطلب الرقم الضريبي للمورد" };
   if (vat > amount * 0.15 / 1.15 + 0.05) return { error: "مبلغ الضريبة أكبر من 15% من المبلغ قبل الضريبة" };
   if (d.supplierId && !(await db.supplier.findUnique({ where: { id: d.supplierId }, select: { id: true } }))) return { error: "المورد غير موجود" };
+  if (d.costCenterId && !(await db.costCenter.findUnique({ where: { id: d.costCenterId }, select: { id: true } }))) return { error: "مركز التكلفة غير موجود" };
   return {
     data: {
       title: d.title, category: d.category, supplierId: d.supplierId, payee: d.payee, amount, vatAmount: vat, supplierVat: d.supplierVat,
-      method: d.method, everyMonths: d.everyMonths, nextDue: parseDateKey(d.nextDue), notes: d.notes,
+      method: d.method, everyMonths: d.everyMonths, nextDue: parseDateKey(d.nextDue), costCenterId: d.costCenterId, notes: d.notes,
     },
   };
 }
@@ -124,7 +126,7 @@ export async function recordRecurring(_prev: FormState, fd: FormData): Promise<F
         data: {
           date: on.date, category: r.category, description: r.title, payee: r.payee, supplierId: r.supplierId,
           amount, vatAmount: sameAmount ? r.vatAmount : 0, supplierVat: sameAmount ? r.supplierVat : null, invoiceRef: ref,
-          method: r.method, notes: r.notes, recurringId: r.id, createdById: user.id,
+          method: r.method, notes: r.notes, recurringId: r.id, costCenterId: r.costCenterId, createdById: user.id,
         },
       });
     }

@@ -12,15 +12,18 @@ import { formatSAR } from "@/lib/format";
 import { purchaseNumber } from "@/lib/purchases";
 import { DAY_MS, dateKey, riyadhToday } from "@/lib/time";
 import { createBill } from "../../bill-actions";
+import CostCenterField from "@/components/CostCenterField";
+import { activeCenters } from "@/lib/cost-centers";
 
 export const metadata = { title: "فاتورة مورد جديدة" };
 
 export default async function NewBillPage({ searchParams }: { searchParams: Promise<{ purchase?: string; supplier?: string }> }) {
   await requireSection("accounts", "EDIT");
   const sp = await searchParams;
-  const [suppliers, purchase] = await Promise.all([
+  const [suppliers, purchase, centers] = await Promise.all([
     db.supplier.findMany({ where: { active: true }, select: { id: true, name: true, vatNumber: true }, orderBy: { name: "asc" } }),
     sp.purchase ? db.purchaseRequest.findFirst({ where: { id: sp.purchase, status: "RECEIVED", bill: null }, select: { id: true, number: true, title: true, supplierId: true, invoiceNumber: true, totalActual: true, receivedAt: true } }) : null,
+    activeCenters(),
   ]);
   const today = riyadhToday();
   const billDate = purchase?.receivedAt ?? today;
@@ -60,6 +63,7 @@ export default async function NewBillPage({ searchParams }: { searchParams: Prom
               <Field label="المبلغ شامل الضريبة (ر.س) *"><input name="amount" required inputMode="decimal" dir="ltr" className="input" defaultValue={purchase?.totalActual ? Number(purchase.totalActual).toFixed(2) : ""} /></Field>
               <Field label="منها ضريبة القيمة المضافة (ر.س)"><input name="vatAmount" inputMode="decimal" dir="ltr" className="input" placeholder="من الفاتورة الضريبية" /></Field>
               <Field label="الرقم الضريبي للمورد"><input name="supplierVat" inputMode="numeric" dir="ltr" className="input" placeholder="يُؤخذ من بيانات المورد إن تُرك فارغاً" /></Field>
+              <CostCenterField centers={centers} hint={purchase ? "— مركز إدارة مقدّم الطلب —" : "— غير محدد —"} />
               <Field label="ملاحظات"><input name="notes" className="input" /></Field>
               <Field label="صورة الفاتورة (PDF أو صورة)" wide><FilePicker name="file" accept="application/pdf,image/*" label="إرفاق الفاتورة" /></Field>
             </FieldGrid>

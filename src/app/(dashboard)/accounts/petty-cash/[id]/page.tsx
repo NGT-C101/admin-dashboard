@@ -16,6 +16,7 @@ import { formatDate, formatSAR } from "@/lib/format";
 import { METHOD_LABELS } from "@/lib/invoices";
 import { isLocked, lockedThrough } from "@/lib/period-lock";
 import { fundBalances, fundSums, sar } from "@/lib/petty";
+import { activeCenters } from "@/lib/cost-centers";
 import { dateKey, riyadhToday } from "@/lib/time";
 import { addPettyMove, approveAllPetty, deletePettyMove, saveFund } from "../../petty-actions";
 
@@ -35,9 +36,10 @@ export default async function PettyFundPage({ params }: { params: Promise<{ id: 
     },
   });
   if (!fund) notFound();
-  const [sums, lock, users] = await Promise.all([
+  const [sums, lock, users, centers] = await Promise.all([
     fundSums(db, [fund.id]), lockedThrough(),
     manage ? db.user.findMany({ where: { active: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }) : [],
+    activeCenters(),
   ]);
   const b = fundBalances(Number(fund.limit), sums.get(fund.id)!);
   const pending = fund.spends.filter((s) => s.status === "PENDING");
@@ -105,7 +107,7 @@ export default async function PettyFundPage({ params }: { params: Promise<{ id: 
 
       {(edit || fund.custodianId === user.id) && fund.active && (
         <Collapsible label="تسجيل مصروف نيابة عن الأمين">
-          <SpendForm fundId={fund.id} cashLabel={formatSAR(sar(b.cash))} />
+          <SpendForm fundId={fund.id} cashLabel={formatSAR(sar(b.cash))} centers={centers} />
         </Collapsible>
       )}
 

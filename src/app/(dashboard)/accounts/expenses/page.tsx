@@ -13,6 +13,7 @@ import { formatDate, formatSAR, txNumber } from "@/lib/format";
 import { currentMonthKey, dateKey, monthBounds, riyadhToday } from "@/lib/time";
 import { createExpense } from "../expense-actions";
 import ExpenseFields from "./ExpenseFields";
+import { activeCenters } from "@/lib/cost-centers";
 
 type SP = { month?: string; category?: string; q?: string; assetId?: string };
 
@@ -27,7 +28,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
     { description: { contains: sp.q, mode: "insensitive" } }, { payee: { contains: sp.q, mode: "insensitive" } },
     { supplier: { name: { contains: sp.q, mode: "insensitive" } } }, { invoiceRef: { contains: sp.q, mode: "insensitive" } },
   ] });
-  const [rows, suppliers, cats, assets] = await Promise.all([
+  const [rows, suppliers, cats, assets, centers] = await Promise.all([
     db.expense.findMany({
       where: { AND: and }, orderBy: [{ date: "desc" }, { number: "desc" }], take: 500,
       include: { supplier: { select: { name: true } }, transaction: { select: { id: true, number: true } }, asset: { select: { id: true, number: true, name: true } }, _count: { select: { receipts: true } } },
@@ -35,6 +36,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
     db.supplier.findMany({ where: { active: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
     db.expense.findMany({ distinct: ["category"], select: { category: true } }),
     db.asset.findMany({ where: { status: { notIn: ["RETIRED", "LOST"] } }, select: { id: true, number: true, name: true, warrantyEnd: true, supplier: true }, orderBy: { number: "asc" } }),
+    activeCenters(),
   ]);
   // «تسجيل مصروف صيانة» من صفحة الأصل: النموذج مفتوح ومعبّأ
   const forAsset = sp.assetId ? assets.find((a) => a.id === sp.assetId) : undefined;
@@ -60,7 +62,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
               </div>
             )}
             <ActionForm action={createExpense} submitLabel="حفظ المصروف">
-              <ExpenseFields suppliers={suppliers} assets={assetOptions} draft={forAsset
+              <ExpenseFields suppliers={suppliers} assets={assetOptions} centers={centers} draft={forAsset
                 ? { date: dateKey(riyadhToday()), category: "صيانة", description: `صيانة ${forAsset.name}`, assetId: forAsset.id }
                 : { date: dateKey(riyadhToday()) }} />
             </ActionForm>

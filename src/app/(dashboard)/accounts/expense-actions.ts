@@ -12,6 +12,7 @@ import { validVat } from "@/lib/invoices";
 import { MAX_FILE_BYTES, deleteStoredFile, detectType, saveFile } from "@/lib/storage";
 import { parseDateKey, riyadhToday } from "@/lib/time";
 import { txRefWhere } from "@/lib/tx-number";
+import { centerForTransaction } from "@/lib/cost-centers";
 
 const money = (label: string) => z.string().trim().regex(/^\d+(\.\d{1,2})?$/, `${label} يجب أن يكون رقماً (مثال: 1500 أو 1500.50)`);
 const schema = z.object({
@@ -27,6 +28,7 @@ const schema = z.object({
   method: z.enum(["BANK_TRANSFER", "CASH", "CARD", "CHEQUE", "OTHER"]),
   transactionNo: optionalText,
   assetId: optionalText,
+  costCenterId: optionalText,
   notes: optionalText,
 });
 
@@ -61,10 +63,13 @@ async function validate(fd: FormData) {
   }
   if (d.assetId && !(await db.asset.findUnique({ where: { id: d.assetId }, select: { id: true } }))) return { error: "الأصل غير موجود" };
   if (d.supplierId && !(await db.supplier.findUnique({ where: { id: d.supplierId }, select: { id: true } }))) return { error: "المورد غير موجود" };
+  if (d.costCenterId && !(await db.costCenter.findUnique({ where: { id: d.costCenterId }, select: { id: true } }))) return { error: "مركز التكلفة غير موجود" };
+  // مصروف على معاملة بلا مركز: يُنسب لمركز الإدارة المنفّذة لخدمتها
+  const costCenterId = d.costCenterId ?? (await centerForTransaction(transactionId));
   return {
     data: {
       date, category: d.category, description: d.description, payee: d.payee, supplierId: d.supplierId, amount, vatAmount: vat,
-      supplierVat: d.supplierVat, invoiceRef: d.invoiceRef, method: d.method, transactionId, assetId: d.assetId, notes: d.notes,
+      supplierVat: d.supplierVat, invoiceRef: d.invoiceRef, method: d.method, transactionId, assetId: d.assetId, costCenterId, notes: d.notes,
     },
   };
 }

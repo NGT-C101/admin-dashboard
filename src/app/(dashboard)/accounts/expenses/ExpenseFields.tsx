@@ -4,16 +4,17 @@ import FilePicker from "@/components/ui/FilePicker";
 import { Field, FieldGrid } from "@/components/ui/Field";
 import { EXPENSE_CATEGORIES } from "@/lib/expenses";
 import { METHOD_LABELS } from "@/lib/invoices";
+import CostCenterField, { type CenterOption } from "@/components/CostCenterField";
 
 export type ExpenseDraft = {
   id?: string; date: string; category?: string; description?: string; payee?: string | null; supplierId?: string | null;
   amount?: string; vatAmount?: string; supplierVat?: string | null; invoiceRef?: string | null; method?: string; transactionNo?: string; notes?: string | null;
-  assetId?: string | null;
+  assetId?: string | null; costCenterId?: string | null;
 };
 
 export type AssetOption = { id: string; label: string };
 
-export default function ExpenseFields({ draft, suppliers, assets = [] }: { draft: ExpenseDraft; suppliers: { id: string; name: string }[]; assets?: AssetOption[] }) {
+export default function ExpenseFields({ draft, suppliers, assets = [], centers = [] }: { draft: ExpenseDraft; suppliers: { id: string; name: string }[]; assets?: AssetOption[]; centers?: CenterOption[] }) {
   return (
     <FieldGrid>
       {draft.id && <input type="hidden" name="id" value={draft.id} />}
@@ -39,6 +40,7 @@ export default function ExpenseFields({ draft, suppliers, assets = [] }: { draft
           {Object.entries(METHOD_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
         </select>
       </Field>
+      <CostCenterField centers={centers} defaultValue={draft.costCenterId} hint="— غير محدد (أو مركز إدارة المعاملة) —" />
       <Field label="على معاملة (رقمها، اختياري)"><input name="transactionNo" dir="ltr" defaultValue={draft.transactionNo ?? ""} className="input" placeholder="NGT2026-00012" /></Field>
       {assets.length > 0 && (
         <Field label="صيانة أو إصلاح أصل (اختياري)">

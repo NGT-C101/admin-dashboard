@@ -9,6 +9,8 @@ import PageHeader from "@/components/ui/PageHeader";
 import { can, requireSection } from "@/lib/auth";
 import { EVERY_MONTHS } from "@/lib/budget";
 import { db } from "@/lib/db";
+import CostCenterField, { type CenterOption } from "@/components/CostCenterField";
+import { activeCenters } from "@/lib/cost-centers";
 import { EXPENSE_CATEGORIES, expenseNumber } from "@/lib/expenses";
 import { formatDate, formatSAR } from "@/lib/format";
 import { METHOD_LABELS } from "@/lib/invoices";
@@ -23,7 +25,7 @@ const load = () => db.recurringExpense.findMany({
   include: { supplier: { select: { name: true } }, expenses: { select: { id: true, number: true, date: true, amount: true }, orderBy: { date: "desc" }, take: 3 } },
 });
 
-function RecFields({ r, suppliers }: { r?: Rec; suppliers: { id: string; name: string }[] }) {
+function RecFields({ r, suppliers, centers }: { r?: Rec; suppliers: { id: string; name: string }[]; centers: CenterOption[] }) {
   return (
     <FieldGrid>
       {r && <input type="hidden" name="id" value={r.id} />}
@@ -53,6 +55,7 @@ function RecFields({ r, suppliers }: { r?: Rec; suppliers: { id: string; name: s
         </select>
       </Field>
       <Field label="موعد الاستحقاق القادم *"><DateField name="nextDue" defaultValue={r ? dateKey(r.nextDue) : dateKey(riyadhToday())} required /></Field>
+      <CostCenterField centers={centers} defaultValue={r?.costCenterId} />
       <Field label="ملاحظات" wide><input name="notes" defaultValue={r?.notes ?? ""} className="input" /></Field>
     </FieldGrid>
   );
@@ -63,8 +66,9 @@ export default async function RecurringExpensesPage() {
   const user = await requireSection("accounts");
   const edit = can(user, "accounts", "EDIT"), manage = can(user, "accounts", "MANAGE");
   const today = riyadhToday();
-  const [rows, suppliers] = await Promise.all([
+  const [rows, centers, suppliers] = await Promise.all([
     load(),
+    activeCenters(),
     db.supplier.findMany({ where: { active: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
   ]);
   const active = rows.filter((r) => r.active);
@@ -85,7 +89,7 @@ export default async function RecurringExpensesPage() {
       {edit && (
         <Collapsible label="إضافة مصروف متكرر">
           <ActionForm action={createRecurring} submitLabel="حفظ">
-            <RecFields suppliers={suppliers} />
+            <RecFields suppliers={suppliers} centers={centers} />
           </ActionForm>
         </Collapsible>
       )}
@@ -131,7 +135,7 @@ export default async function RecurringExpensesPage() {
                 )}
                 {edit && (
                   <Collapsible label="تعديل">
-                    <ActionForm action={updateRecurring} submitLabel="حفظ التعديلات" resetOnSuccess={false}><RecFields r={r} suppliers={suppliers} /></ActionForm>
+                    <ActionForm action={updateRecurring} submitLabel="حفظ التعديلات" resetOnSuccess={false}><RecFields r={r} suppliers={suppliers} centers={centers} /></ActionForm>
                   </Collapsible>
                 )}
               </div>

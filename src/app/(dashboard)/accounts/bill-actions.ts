@@ -59,6 +59,8 @@ export async function createBill(_p: FormState, fd: FormData): Promise<FormState
   const category = str(fd, "category", 60), description = str(fd, "description");
   if (category.length < 2) return { error: "يرجى اختيار فئة المصروف" };
   if (description.length < 3) return { error: "يرجى كتابة وصف الفاتورة" };
+  const ccId = str(fd, "costCenterId", 40) || null;
+  if (ccId && !(await db.costCenter.findFirst({ where: { id: ccId, active: true }, select: { id: true } }))) return { error: "مركز التكلفة غير موجود" };
   const dup = await db.supplierBill.findFirst({ where: { supplierId: supplier.id, supplierRef: { equals: supplierRef, mode: "insensitive" }, status: "OPEN" }, select: { number: true } });
   if (dup) return { error: `فاتورة المورد رقم ${supplierRef} مسجّلة مسبقاً (${billNumber(dup.number)})` };
 
@@ -79,7 +81,7 @@ export async function createBill(_p: FormState, fd: FormData): Promise<FormState
     id = await db.$transaction(async (tx) => {
       const bill = await tx.supplierBill.create({
         data: {
-          supplierId: supplier.id, supplierRef, billDate, dueDate, category, description, amount, vatAmount: vat, supplierVat, purchaseId,
+          supplierId: supplier.id, supplierRef, billDate, dueDate, category, description, amount, vatAmount: vat, supplierVat, purchaseId, costCenterId: ccId,
           notes: str(fd, "notes") || null, createdById: user.id,
           ...(f.upload && key ? { documents: { create: { type: "OTHER", fileName: f.upload.name, mimeType: f.upload.mime, size: f.upload.buf.length, storageKey: key, uploadedById: user.id } } } : {}),
         },
@@ -88,7 +90,7 @@ export async function createBill(_p: FormState, fd: FormData): Promise<FormState
       if (!purchaseId) {
         const e = await tx.expense.create({
           data: {
-            date: billDate, category, description, supplierId: supplier.id, amount, vatAmount: vat, supplierVat, invoiceRef: supplierRef, method: "OTHER",
+            date: billDate, category, description, supplierId: supplier.id, amount, vatAmount: vat, supplierVat, invoiceRef: supplierRef, method: "OTHER", costCenterId: ccId,
             notes: `فاتورة مورد آجلة ${billNumber(bill.number)} — تُسدَّد من صفحة الفاتورة`, createdById: user.id,
           },
           select: { id: true },

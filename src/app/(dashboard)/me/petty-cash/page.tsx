@@ -8,6 +8,7 @@ import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { formatSAR } from "@/lib/format";
 import { fundBalances, fundSums, sar } from "@/lib/petty";
+import { activeCenters } from "@/lib/cost-centers";
 
 export const metadata = { title: "عهدتي النقدية" };
 
@@ -21,7 +22,7 @@ export default async function MyPettyCashPage() {
     },
   });
   if (!funds.length) redirect("/me");
-  const sums = await fundSums(db, funds.map((f) => f.id));
+  const [sums, centers] = await Promise.all([fundSums(db, funds.map((f) => f.id)), activeCenters()]);
 
   return (
     <div className="space-y-6">
@@ -39,7 +40,7 @@ export default async function MyPettyCashPage() {
             </section>
             {f.active && (
               <Collapsible label="تسجيل مصروف جديد" defaultOpen={b.pendingCount === 0}>
-                <SpendForm fundId={f.id} cashLabel={formatSAR(sar(b.cash))} />
+                <SpendForm fundId={f.id} cashLabel={formatSAR(sar(b.cash))} centers={centers} />
               </Collapsible>
             )}
             <section className="card">

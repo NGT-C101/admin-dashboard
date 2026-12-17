@@ -8,6 +8,7 @@ import DateField from "@/components/ui/DateField";
 import { Field, FieldGrid } from "@/components/ui/Field";
 import FilePicker from "@/components/ui/FilePicker";
 import LockedChip from "@/components/ui/LockedChip";
+import CostCenterField, { type CenterOption } from "@/components/CostCenterField";
 import { EXPENSE_CATEGORIES } from "@/lib/expenses";
 import { formatDate, formatSAR } from "@/lib/format";
 import { SPEND_STATUS_LABELS, SPEND_STATUS_STYLES, pettyNumber, sar, type fundBalances } from "@/lib/petty";
@@ -92,7 +93,7 @@ export function SpendRow({ s, userId, review, manage, lock }: { s: SpendRowData;
 }
 
 /** نموذج تسجيل مصروف من العهدة بإيصاله */
-export function SpendForm({ fundId, cashLabel }: { fundId: string; cashLabel: string }) {
+export function SpendForm({ fundId, cashLabel, centers = [] }: { fundId: string; cashLabel: string; centers?: CenterOption[] }) {
   return (
     <ActionForm action={submitPettySpend} submitLabel="تسجيل المصروف وإرساله للاعتماد">
       <input type="hidden" name="fundId" value={fundId} />
@@ -108,6 +109,7 @@ export function SpendForm({ fundId, cashLabel }: { fundId: string; cashLabel: st
         <Field label="المبلغ شامل الضريبة (ر.س) *"><input name="amount" required inputMode="decimal" dir="ltr" className="input" /></Field>
         <Field label="منها ضريبة القيمة المضافة (ر.س)"><input name="vatAmount" inputMode="decimal" dir="ltr" className="input" placeholder="فقط إن كانت فاتورة ضريبية" /></Field>
         <Field label="الرقم الضريبي للمورد"><input name="supplierVat" inputMode="numeric" dir="ltr" className="input" /></Field>
+        <CostCenterField centers={centers} />
         <Field label="صورة الإيصال أو الفاتورة *" wide><FilePicker name="receipt" accept="application/pdf,image/*" label="إرفاق الإيصال" /></Field>
       </FieldGrid>
     </ActionForm>

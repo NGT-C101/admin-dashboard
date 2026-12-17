@@ -1010,18 +1010,19 @@ model OrgSection {
 }
 
 model OrgUnit {
-  id        String        @id @default(cuid())
-  name      String
-  section   OrgSection    @relation(fields: [sectionId], references: [id], onDelete: Cascade)
-  sectionId String
-  manager   Employee?     @relation("OrgUnitManager", fields: [managerId], references: [id], onDelete: SetNull)
-  managerId String?
-  order     Int           @default(0)
-  members   Employee[]    @relation("OrgUnitMembers")
-  services  ServiceType[] @relation("ServiceOrgUnit")
-  handoffs  TxHandoff[]
-  targets   UnitTarget[]
-  createdAt DateTime      @default(now())
+  id         String        @id @default(cuid())
+  name       String
+  section    OrgSection    @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  sectionId  String
+  manager    Employee?     @relation("OrgUnitManager", fields: [managerId], references: [id], onDelete: SetNull)
+  managerId  String?
+  order      Int           @default(0)
+  members    Employee[]    @relation("OrgUnitMembers")
+  services   ServiceType[] @relation("ServiceOrgUnit")
+  handoffs   TxHandoff[]
+  targets    UnitTarget[]
+  costCenter CostCenter?
+  createdAt  DateTime      @default(now())
 
   @@unique([sectionId, name])
 }
@@ -1545,6 +1546,8 @@ model PurchaseRequest {
   assets        Asset[]
   events        PurchaseEvent[]
   bill          SupplierBill?
+  costCenter    CostCenter?     @relation(fields: [costCenterId], references: [id], onDelete: SetNull)
+  costCenterId  String? // مركز التكلفة
   createdAt     DateTime        @default(now())
   updatedAt     DateTime        @updatedAt
 
@@ -3627,6 +3630,8 @@ model Expense {
   createdById   String
   createdAt     DateTime          @default(now())
   updatedAt     DateTime          @updatedAt
+  costCenter    CostCenter?       @relation(fields: [costCenterId], references: [id])
+  costCenterId  String?
 
   @@index([date])
   @@index([category])
@@ -3740,25 +3745,27 @@ model BankLine {
 
 // مصروف متكرر (إيجار، اشتراكات، تأمين…): تذكير قبل موعده وتسجيله بضغطة
 model RecurringExpense {
-  id          String        @id @default(cuid())
-  title       String // الوصف الذي يُنسخ إلى المصروف
-  category    String
-  supplier    Supplier?     @relation(fields: [supplierId], references: [id], onDelete: SetNull)
-  supplierId  String?
-  payee       String?
-  amount      Decimal       @db.Decimal(12, 2) // شامل الضريبة
-  vatAmount   Decimal       @default(0) @db.Decimal(12, 2)
-  supplierVat String?
-  method      PaymentMethod @default(BANK_TRANSFER)
-  everyMonths Int           @default(1) // 1 شهري، 3 ربعي، 6 نصف سنوي، 12 سنوي
-  nextDue     DateTime      @db.Date
-  active      Boolean       @default(true)
-  notes       String?
-  expenses    Expense[]
-  createdBy   User          @relation("RecurringExpenseCreator", fields: [createdById], references: [id])
-  createdById String
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
+  id           String        @id @default(cuid())
+  title        String // الوصف الذي يُنسخ إلى المصروف
+  category     String
+  supplier     Supplier?     @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  supplierId   String?
+  payee        String?
+  amount       Decimal       @db.Decimal(12, 2) // شامل الضريبة
+  vatAmount    Decimal       @default(0) @db.Decimal(12, 2)
+  supplierVat  String?
+  method       PaymentMethod @default(BANK_TRANSFER)
+  everyMonths  Int           @default(1) // 1 شهري، 3 ربعي، 6 نصف سنوي، 12 سنوي
+  nextDue      DateTime      @db.Date
+  active       Boolean       @default(true)
+  notes        String?
+  expenses     Expense[]
+  costCenter   CostCenter?   @relation(fields: [costCenterId], references: [id], onDelete: SetNull)
+  costCenterId String?
+  createdBy    User          @relation("RecurringExpenseCreator", fields: [createdById], references: [id])
+  createdById  String
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
 
   @@index([active, nextDue])
 }
@@ -4255,6 +4262,8 @@ model PettySpend {
   status       PettySpendStatus @default(PENDING)
   rejectReason String?
   receipts     Document[]
+  costCenter   CostCenter?      @relation(fields: [costCenterId], references: [id], onDelete: SetNull)
+  costCenterId String?
   expense      Expense?         @relation(fields: [expenseId], references: [id], onDelete: SetNull)
   expenseId    String?          @unique
   createdBy    User             @relation("PettySpendBy", fields: [createdById], references: [id])
@@ -4296,6 +4305,8 @@ model SupplierBill {
   purchaseId   String?               @unique // فاتورة طلب شراء مستلم (لا يُنشأ لها مصروف — المشتريات تُحسب من طلبها)
   documents    Document[]
   payments     SupplierBillPayment[]
+  costCenter   CostCenter?           @relation(fields: [costCenterId], references: [id], onDelete: SetNull)
+  costCenterId String?
   createdBy    User                  @relation("BillCreator", fields: [createdById], references: [id])
   createdById  String
   createdAt    DateTime              @default(now())
@@ -4320,4 +4331,24 @@ model SupplierBillPayment {
 
   @@index([billId])
   @@index([paidOn])
+}
+
+// مراكز التكلفة: تُنسب لها المصروفات (ومنها فواتير الموردين والعهد والمتكررة)، ورواتب أعضاء الإدارة المرتبطة، ومشترياتها
+model CostCenter {
+  id               String             @id @default(cuid())
+  code             String             @unique // مثال: CC-10
+  name             String
+  orgUnit          OrgUnit?           @relation(fields: [orgUnitId], references: [id], onDelete: SetNull)
+  orgUnitId        String?            @unique // الإدارة المرتبطة: رواتب أعضائها ومشترياتهم ومعاملات خدماتها تُنسب للمركز
+  shared           Boolean            @default(false) // مركز مشترك (إيجار، أنظمة…) يُوزَّع على المراكز الأخرى في التقرير
+  monthlyBudget    Decimal?           @db.Decimal(12, 2)
+  active           Boolean            @default(true)
+  note             String?
+  expenses         Expense[]
+  bills            SupplierBill[]
+  pettySpends      PettySpend[]
+  recurring        RecurringExpense[]
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+  purchaseRequests PurchaseRequest[]
 }

@@ -13,6 +13,7 @@ import { dayKeyOf, firstOpenDay, isLocked } from "../../src/lib/period-lock";
 import { DEFAULT_REFERRAL_POLICY, parseReferralPolicy, rewardFor } from "../../src/lib/referrals";
 import { fundBalances, pettyNumber } from "../../src/lib/petty";
 import { agingBucket, billBalance, billNumber, billState } from "../../src/lib/bills";
+import { allocateShared, budgetUse, monthsIn } from "../../src/lib/cost-alloc";
 
 const D = (s: string) => new Date(`${s}T00:00:00Z`);
 
@@ -309,5 +310,31 @@ describe("فواتير الموردين", () => {
     assert.equal(agingBucket(D("2026-11-16"), today), 2);
     assert.equal(agingBucket(D("2026-09-18"), today), 3);
     assert.equal(agingBucket(D("2026-09-17"), today), 4);
+  });
+});
+
+describe("مراكز التكلفة", () => {
+  test("توزيع المشتركة حسب عدد الموظفين مع ثبات المجموع", () => {
+    const m = allocateShared([
+      { id: "rent", shared: true, total: 1000, weight: 0 },
+      { id: "a", shared: false, total: 500, weight: 2 },
+      { id: "b", shared: false, total: 300, weight: 1 },
+    ]);
+    assert.equal(m.get("rent"), -1000);
+    assert.equal(m.get("a"), 666.67); // يأخذ فرق التقريب
+    assert.equal(m.get("b"), 333.33);
+    assert.ok(Math.abs([...m.values()].reduce((s, v) => s + v, 0)) < 0.005);
+  });
+  test("بالتساوي عند غياب الأوزان، ولا توزيع بلا مستفيدين", () => {
+    const m = allocateShared([{ id: "s", shared: true, total: 90, weight: 5 }, { id: "x", shared: false, total: 0, weight: 0 }, { id: "y", shared: false, total: 0, weight: 0 }, { id: "z", shared: false, total: 0, weight: 0 }]);
+    assert.deepEqual([m.get("x"), m.get("y"), m.get("z")], [30, 30, 30]);
+    assert.equal(allocateShared([{ id: "s", shared: true, total: 90, weight: 0 }]).get("s"), 0);
+  });
+  test("الموازنة والأشهر", () => {
+    assert.deepEqual(budgetUse(800, 1000), { pct: 80, level: "warn" });
+    assert.deepEqual(budgetUse(1001, 1000), { pct: 100, level: "over" });
+    assert.deepEqual(budgetUse(10, null), { pct: null, level: "none" });
+    assert.equal(monthsIn(D("2026-01-01"), D("2027-01-01")), 12);
+    assert.equal(monthsIn(D("2026-04-01"), D("2026-07-01")), 3);
   });
 });

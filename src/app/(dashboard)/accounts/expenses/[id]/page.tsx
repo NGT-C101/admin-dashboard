@@ -18,10 +18,11 @@ import { assetNumber } from "@/lib/assets";
 export default async function ExpensePage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireSection("accounts");
   const { id } = await params;
-  const [e, suppliers, assets] = await Promise.all([
+  const [e, suppliers, assets, centers] = await Promise.all([
     db.expense.findUnique({ where: { id }, include: { receipts: { orderBy: { createdAt: "asc" } }, transaction: { select: { id: true, number: true } }, createdBy: { select: { name: true } }, bill: { select: { id: true, number: true } }, pettySpend: { select: { fundId: true } } } }),
     db.supplier.findMany({ where: { active: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
     db.asset.findMany({ where: { OR: [{ status: { notIn: ["RETIRED", "LOST"] } }, { expenses: { some: { id } } }] }, select: { id: true, number: true, name: true }, orderBy: { number: "asc" } }),
+    db.costCenter.findMany({ where: { OR: [{ active: true }, { expenses: { some: { id } } }] }, select: { id: true, code: true, name: true }, orderBy: { code: "asc" } }),
   ]);
   if (!e) notFound();
   const locked = isLocked(await lockedThrough(), e.date);
@@ -45,10 +46,10 @@ export default async function ExpensePage({ params }: { params: Promise<{ id: st
       <div className="card p-5">
         {edit ? (
           <ActionForm action={updateExpense} submitLabel="حفظ التعديلات" resetOnSuccess={false}>
-            <ExpenseFields suppliers={suppliers} assets={assets.map((a) => ({ id: a.id, label: `${assetNumber(a.number)} — ${a.name}` }))} draft={{
+            <ExpenseFields suppliers={suppliers} centers={centers} assets={assets.map((a) => ({ id: a.id, label: `${assetNumber(a.number)} — ${a.name}` }))} draft={{
               id: e.id, date: dateInputValue(e.date), category: e.category, description: e.description, payee: e.payee, supplierId: e.supplierId,
               amount: String(e.amount), vatAmount: Number(e.vatAmount) ? String(e.vatAmount) : "", supplierVat: e.supplierVat, invoiceRef: e.invoiceRef,
-              method: e.method, transactionNo: e.transaction ? txNumber(e.transaction.number) : "", notes: e.notes, assetId: e.assetId,
+              method: e.method, transactionNo: e.transaction ? txNumber(e.transaction.number) : "", notes: e.notes, assetId: e.assetId, costCenterId: e.costCenterId,
             }} />
           </ActionForm>
         ) : <p className="text-sm">{e.description}</p>}

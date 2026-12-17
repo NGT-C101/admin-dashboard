@@ -105,6 +105,8 @@ export async function submitPettySpend(_p: FormState, fd: FormData): Promise<For
   const category = str(fd, "category", 60), description = str(fd, "description");
   if (category.length < 2) return { error: "يرجى اختيار فئة المصروف" };
   if (description.length < 3) return { error: "يرجى كتابة وصف المصروف" };
+  const ccId = str(fd, "costCenterId", 40) || null;
+  if (ccId && !(await db.costCenter.findFirst({ where: { id: ccId, active: true }, select: { id: true } }))) return { error: "مركز التكلفة غير موجود" };
   const cash = await cashOf(fund.id, Number(fund.limit));
   if (Math.round(amount * 100) > cash) return { error: `المبلغ أكبر من النقدية المتبقية في العهدة (${(cash / 100).toFixed(2)} ر.س) — اطلب التعويض من الحسابات` };
   const file = fd.get("receipt");
@@ -118,7 +120,7 @@ export async function submitPettySpend(_p: FormState, fd: FormData): Promise<For
   try {
     const s = await db.pettySpend.create({
       data: {
-        fundId: fund.id, date, amount, vatAmount: vat, supplierVat, category, description, payee: str(fd, "payee", 120) || null, createdById: user.id,
+        fundId: fund.id, date, amount, vatAmount: vat, supplierVat, category, description, payee: str(fd, "payee", 120) || null, costCenterId: ccId, createdById: user.id,
         receipts: { create: { type: "OTHER", fileName: file.name.slice(0, 200) || `receipt.${kind.ext}`, mimeType: kind.mime, size: buf.length, storageKey: key, uploadedById: user.id } },
       },
       select: { number: true },
@@ -154,7 +156,7 @@ async function approveOne(id: string, userId: string) {
     const e = await tx.expense.create({
       data: {
         date: on.date, category: s.category, description: s.description, payee: s.payee, amount: s.amount, vatAmount: s.vatAmount, supplierVat: s.supplierVat,
-        invoiceRef: pettyNumber(s.number), method: "CASH", createdById: s.createdById, notes: `من العهدة النقدية «${s.fund.name}»${shiftNote(on.shiftedFrom)}`,
+        invoiceRef: pettyNumber(s.number), method: "CASH", costCenterId: s.costCenterId, createdById: s.createdById, notes: `من العهدة النقدية «${s.fund.name}»${shiftNote(on.shiftedFrom)}`,
       },
       select: { id: true },
     });

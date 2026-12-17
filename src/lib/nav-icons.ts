@@ -44,7 +44,7 @@ const SUB_ICONS: Record<string, LucideIcon> = {
   "accounts/invoices": ReceiptText, "accounts/payments": CreditCard, "accounts/collections": Coins,
   "accounts/bank": Landmark, "accounts/proofs": FileCheck, "accounts/gov-fees": Undo2,
   "accounts/cashflow": Activity, "accounts/expenses": TrendingDown, "accounts/reports": ChartColumn, "accounts/client-profitability": PiggyBank, "accounts/unit-profitability": Network,
-  "accounts/ledger": BookOpen, "accounts/period-lock": Lock, "accounts/petty-cash": Wallet, "accounts/bills": ScrollText,
+  "accounts/ledger": BookOpen, "accounts/period-lock": Lock, "accounts/petty-cash": Wallet, "accounts/bills": ScrollText, "accounts/cost-centers": ChartPie,
   // العلاقات العامة
   "pr/overview": LayoutDashboard, "pr/surveys": SmilePlus, "pr/partnerships": Link2,
   "pr/events": PartyPopper, "pr/campaigns": Rocket, "pr/media": Newspaper,
