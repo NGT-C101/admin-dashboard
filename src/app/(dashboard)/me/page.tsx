@@ -25,6 +25,7 @@ import { requireUser } from "@/lib/auth";
 import { probationOpen, stepsLabel, taskState } from "@/lib/onboarding";
 import { myTasksWhere } from "@/lib/onboarding-server";
 import { dayPlan, rosterMap } from "@/lib/shift-server";
+import { myVehicles } from "@/lib/fleet-server";
 import { db } from "@/lib/db";
 import { LEAVE_TYPE_LABELS } from "@/lib/leave";
 import { DAY_MS, currentMonthKey, dateKey, monthLabel, riyadhToday } from "@/lib/time";
@@ -60,7 +61,7 @@ export default async function MyServicesPage() {
     db.pettyFund.findMany({ where: { custodianId: user.id, active: true }, select: { id: true } }),
   ]);
   // تقييم 360: تقييم ذاتي مطلوب، آراء مطلوبة مني، بنود تطوير مفتوحة
-  const [openCycles, peerAsks, openDevs, myInterviews, onbTasks, probReports, myRoster, swapAsks] = await Promise.all([
+  const [openCycles, peerAsks, openDevs, myInterviews, onbTasks, probReports, myRoster, swapAsks, myCars] = await Promise.all([
     db.reviewCycle.findMany({ where: { status: "OPEN" }, select: { period: true } }),
     db.peerFeedback.count({ where: { raterId: user.id, status: "REQUESTED" } }),
     db.devAction.count({ where: { doneAt: null, review: { employeeId: e.id, status: { not: "DRAFT" } } } }),
@@ -72,6 +73,7 @@ export default async function MyServicesPage() {
     }),
     rosterMap([e.id], riyadhToday(), new Date(riyadhToday().getTime() + 13 * DAY_MS)),
     db.shiftSwap.count({ where: { peerId: e.id, status: "PENDING_PEER" } }),
+    myVehicles(user),
   ]);
   const todayPlan = dayPlan(myRoster.get(`${e.id}|${dateKey(riyadhToday())}`));
   const probTodo = probReports.filter((r) => probationOpen(r.probationEnd, r.probationReviews[0] ?? null)).length;
@@ -129,6 +131,12 @@ export default async function MyServicesPage() {
       {myInterviews > 0 && (
         <Link href="/employees/recruitment" prefetch={false} className="card flex items-center justify-between gap-3 p-4 ring-2 ring-gold-400 hover:ring-gold-500">
           <span><b className="text-navy-900">مقابلات التوظيف</b> <span className="text-sm text-neutral-600">— {myInterviews} {myInterviews === 1 ? "مقابلة مسندة" : "مقابلات مسندة"} إليك</span></span>
+          <span className="text-sm text-navy-700">فتح</span>
+        </Link>
+      )}
+      {myCars.length > 0 && (
+        <Link href="/me/vehicle" prefetch={false} className="card flex items-center justify-between gap-3 p-4 hover:ring-2 hover:ring-gold-400">
+          <span><b className="text-navy-900">سيارتي</b> <span className="text-sm text-neutral-600">— {myCars.map((c) => c.plate).join("، ")} · تسجيل المشاوير والوقود</span></span>
           <span className="text-sm text-navy-700">فتح</span>
         </Link>
       )}

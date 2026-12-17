@@ -697,6 +697,13 @@ export async function runDailyReminders(opts: { force?: boolean; now?: Date } = 
     } catch (e) {
       console.error("shift alerts failed", e);
     }
+    // أسطول السيارات: الوثائق والصيانة والمخالفات المفتوحة
+    try {
+      const n = await (await import("./fleet-run")).fleetAlerts(today, once);
+      if (n) console.log(`🚗 تذكيرات الأسطول: ${n}`);
+    } catch (e) {
+      console.error("fleet alerts failed", e);
+    }
     // الإسناد بين الإدارات: المتأخر عن موعده والمعلّق في الوارد دون استلام
     try {
       const n = await (await import("./handoffs")).handoffAlerts(today, once);

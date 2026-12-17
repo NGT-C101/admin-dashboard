@@ -18,6 +18,7 @@ import { avgScores, distribution, dueStage, peerSummary, selfGap } from "../../s
 import { avgDaysToHire, funnel, interviewSummary, normalizeMobile } from "../../src/lib/recruitment";
 import { extensionError, maxProbationEnd, probationOpen, taskState } from "../../src/lib/onboarding";
 import { coverage, expandDates, shiftError, weekStart } from "../../src/lib/shifts";
+import { costPerKm, docState, fuelEconomy, normalizePlate, serviceDue, tripError } from "../../src/lib/fleet";
 
 const D = (s: string) => new Date(`${s}T00:00:00Z`);
 
@@ -450,5 +451,35 @@ describe("الورديات", () => {
     assert.equal(c.at(days[1], "e"), 1);
     assert.equal(c.short.length, 1);
     assert.equal(c.short[0].have, 1);
+  });
+});
+
+describe("أسطول السيارات", () => {
+  const today = D("2026-12-17");
+  test("حالة الوثيقة", () => {
+    assert.equal(docState(null, today), "missing");
+    assert.equal(docState(D("2026-12-16"), today), "expired");
+    assert.equal(docState(D("2027-01-10"), today), "soon");
+    assert.equal(docState(D("2027-03-01"), today), "ok");
+  });
+  test("موعد الصيانة: الكيلومترات أو الأشهر أيهما أسبق", () => {
+    const base = { serviceEveryKm: 5000, serviceEveryMonths: 6, lastServiceKm: 40000, lastServiceDate: D("2026-08-01") };
+    const a = serviceDue({ ...base, odometer: 45200 }, today);
+    assert.equal(a.dueKm, 45000); assert.equal(a.overdue, true);
+    const b = serviceDue({ ...base, odometer: 44700 }, today);
+    assert.equal(b.overdue, false); assert.equal(b.soon, true); // 300 كم متبقية
+    const c = serviceDue({ ...base, odometer: 41000, lastServiceDate: D("2026-06-01") }, today);
+    assert.equal(c.dueDate!.toISOString().slice(0, 10), "2026-12-01"); assert.equal(c.overdue, true); // تجاوز الأشهر
+    assert.equal(serviceDue({ odometer: 1, serviceEveryKm: null, serviceEveryMonths: null, lastServiceKm: null, lastServiceDate: null }, today).unknown, true);
+  });
+  test("الاستهلاك والتكلفة والمشوار واللوحة", () => {
+    assert.equal(fuelEconomy([{ odometer: 1000, liters: 40 }, { odometer: 1500, liters: 50 }, { odometer: 2000, liters: 50 }]), 10);
+    assert.equal(fuelEconomy([{ odometer: 1000, liters: 40 }]), null);
+    assert.equal(costPerKm(500, 1000), 0.5);
+    assert.equal(costPerKm(500, 0), null);
+    assert.equal(tripError(100, 150), null);
+    assert.ok(tripError(150, 100));
+    assert.ok(tripError(0, 5000));
+    assert.equal(normalizePlate("  أ ب   ج 1234 "), "أ ب ج 1234");
   });
 });

@@ -101,6 +101,7 @@ export const SECTIONS: Section[] = [
       { slug: "correspondence", title: "الصادر والوارد" },
       { slug: "archive", title: "الأرشيف والمستندات" },
       { slug: "assets", title: "الأصول والعُهد" },
+      { slug: "fleet", title: "أسطول السيارات" },
       { slug: "procurement", title: "المشتريات والموردين" },
     ],
   },

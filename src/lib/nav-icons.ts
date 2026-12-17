@@ -3,7 +3,7 @@
 import {
   CalendarCheck2,
   Activity, Archive, ArrowLeftRight, Award, BriefcaseBusiness, BadgeCheck, Banknote, BellRing, BookOpen, Boxes, Building2,
-  CalendarCheck, CalendarClock, CalendarDays, CalendarRange, ChartColumn, ChartLine, ChartPie, Circle,
+  CalendarCheck, CalendarClock, CarFront, CalendarDays, CalendarRange, ChartColumn, ChartLine, ChartPie, Circle,
   ClipboardCheck, ClipboardPen, Coins, Contact, CreditCard, Crown, DatabaseZap, FileChartColumn, FileCheck,
   FileSignature, Fingerprint, Funnel, Gavel, Gift, Globe, GraduationCap, HandCoins, HardHat, Hourglass, IdCard,
   Kanban, Landmark, Layers, Lock, LibraryBig, LayoutDashboard, LayoutTemplate, Lightbulb, Link2, ListChecks, ListTodo, Mail, Mails, MessageSquareReply,
@@ -38,7 +38,7 @@ const SUB_ICONS: Record<string, LucideIcon> = {
   "requests/auto-assign": Shuffle, "requests/backups": ArrowLeftRight, "requests/recurring": Repeat,
   "requests/gov-notes": NotebookPen, "requests/replies": MessageSquareReply, "requests/services": Route,
   // الشؤون الإدارية
-  "admin-affairs/correspondence": Mails, "admin-affairs/archive": Archive, "admin-affairs/assets": Boxes,
+  "admin-affairs/correspondence": Mails, "admin-affairs/archive": Archive, "admin-affairs/assets": Boxes, "admin-affairs/fleet": CarFront,
   "admin-affairs/procurement": ShoppingCart,
   // الحسابات
   "accounts/invoices": ReceiptText, "accounts/payments": CreditCard, "accounts/collections": Coins,

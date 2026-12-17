@@ -28,6 +28,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     ? can(user, "employees", "VIEW") || doc.candidate.job.hiringManagerId === user.id || doc.candidate.interviews.some((i) => i.interviewerId === user.id)
     : doc.pettySpend // إيصال العهدة النقدية: للحسابات ولأمين العهدة
     ? can(user, "accounts", "VIEW") || doc.pettySpend.fund.custodianId === user.id
+    : doc.vehicleLogId // إيصال وقود/صيانة سيارة: للشؤون الإدارية والحسابات ولمن سجّله
+    ? can(user, "admin-affairs", "VIEW") || can(user, "accounts", "VIEW") || doc.uploadedById === user.id
     : doc.supplierBillId // فاتورة المورد: للحسابات
     ? can(user, "accounts", "VIEW")
     : doc.expenseId || doc.paymentProofId
