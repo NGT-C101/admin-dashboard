@@ -1,6 +1,6 @@
 // بوابة العميل: الفواتير والمستحقات والأقساط والرسوم الحكومية، وإرسال إثبات التحويل
 import Link from "next/link";
-import { CheckCircle2, Clock, FileText, XCircle } from "lucide-react";
+import { CheckCircle2, Clock, CreditCard, FileText, XCircle } from "lucide-react";
 import { portalClient } from "@/lib/client-portal";
 import ActionForm from "@/components/ui/ActionForm";
 import DateField from "@/components/ui/DateField";
@@ -14,6 +14,8 @@ import { KIND_LABELS, balanceOf, invoiceNumber, num } from "@/lib/invoices";
 import { proofNumber } from "@/lib/portal";
 import { DAY_MS, dateKey, riyadhToday } from "@/lib/time";
 import { submitProof } from "@/app/account/actions";
+import { portalPayOnline } from "@/app/portal/pay-actions";
+import { onlinePayEnabled } from "@/lib/online-pay";
 
 export async function generateMetadata() { return { title: (await portalT()).t.titles.invoices }; }
 
@@ -23,8 +25,10 @@ const PROOF_STATE = {
   REJECTED: { cls: "bg-rose-50 text-rose-700", Icon: XCircle },
 } as const;
 
-export default async function PortalInvoices({ params }: { params: Promise<{ token: string }> }) {
+export default async function PortalInvoices({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ pay?: string }> }) {
   const { token } = await params;
+  const payErr = (await searchParams).pay === "err";
+  const canPay = onlinePayEnabled();
   const client = await portalClient(token);
   if (!client) return null;
   const { t: T, f } = await portalT();
@@ -74,9 +78,12 @@ export default async function PortalInvoices({ params }: { params: Promise<{ tok
         </div>
       </div>
 
+      {payErr && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{t.payErr}</p>}
+
       {open.length > 0 && (
         <section className="space-y-2">
           <h2 className="font-bold">{t.open}</h2>
+          {canPay && <p className="flex items-start gap-2 text-xs text-neutral-600"><CreditCard size={14} className="mt-0.5 shrink-0" aria-hidden /> {t.payNote}</p>}
           {open.map((i) => (
             <div key={i.id} className="rounded-xl border border-neutral-200 p-3 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -92,6 +99,13 @@ export default async function PortalInvoices({ params }: { params: Promise<{ tok
                 </span>
                 {downloadable(i) && <Link href={`/account/${token}/invoice/${i.id}`} className="flex items-center gap-1 font-semibold text-[#0d1a3d] hover:underline"><FileText size={14} /> {t.view}</Link>}
               </div>
+              {canPay && (
+                <form action={portalPayOnline} className="mt-2 flex justify-end">
+                  <input type="hidden" name="portal" value={token} />
+                  <input type="hidden" name="invoiceId" value={i.id} />
+                  <button className="flex items-center gap-1.5 rounded-lg bg-[#0d1a3d] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1a2b5c]"><CreditCard size={14} aria-hidden /> {t.payNow} {formatSAR(i.bal)}</button>
+                </form>
+              )}
             </div>
           ))}
         </section>

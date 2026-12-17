@@ -27,6 +27,8 @@ services:
       UPLOAD_DIR: /app/uploads
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-} # اختياري: «اسأل فوزي» (المساعد الذكي) — بدونه تختفي بطاقته
       VAULT_KEY: ${VAULT_KEY:-} # مفتاح تشفير «بطاقات العميل» — على الخادم فقط، واحتفظ بنسخة منه خارج الخادم
+      MOYASAR_SECRET_KEY: ${MOYASAR_SECRET_KEY:-} # اختياري: الدفع الإلكتروني من بوابة العميل (ميسّر) — بدونه يختفي زر «ادفع الآن»
+      MOYASAR_WEBHOOK_SECRET: ${MOYASAR_WEBHOOK_SECRET:-} # اختياري: الرمز السري لإشعارات ميسّر (Webhook)
     volumes:
       - ./uploads:/app/uploads # المستندات المرفوعة (بتتحفظ على السيرفر)
 

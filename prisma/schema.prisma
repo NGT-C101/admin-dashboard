@@ -268,6 +268,7 @@ model Client {
   bankLines        BankLine[]
   credentials      ClientCredential[]
   bookings         ClientBooking[]
+  onlinePayments   OnlinePayment[]
 }
 
 // رسائل بوابة العميل: من العميل لفريقنا والرد عليه (تظهر في البوابة وملف العميل)
@@ -3453,6 +3454,7 @@ model Invoice {
   collectionNotes CollectionNote[]
   installments    InvoiceInstallment[]
   paymentProofs   PaymentProof[]
+  onlinePayments  OnlinePayment[]
 
   @@unique([kind, number])
   @@index([zatcaStatus])
@@ -3479,21 +3481,22 @@ model InvoiceItem {
 
 // دفعة من العميل على فاتورة (يمكن السداد على دفعات)
 model InvoicePayment {
-  id           String        @id @default(cuid())
-  invoice      Invoice       @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  id           String         @id @default(cuid())
+  invoice      Invoice        @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
   invoiceId    String
-  amount       Decimal       @db.Decimal(12, 2)
-  paidOn       DateTime      @db.Date
-  method       PaymentMethod @default(BANK_TRANSFER)
+  amount       Decimal        @db.Decimal(12, 2)
+  paidOn       DateTime       @db.Date
+  method       PaymentMethod  @default(BANK_TRANSFER)
   reference    String? // رقم الحوالة / الإيصال
   notes        String?
-  receivedBy   User          @relation(fields: [receivedById], references: [id])
+  receivedBy   User           @relation(fields: [receivedById], references: [id])
   receivedById String
-  bankLine     BankLine?     @relation(fields: [bankLineId], references: [id], onDelete: SetNull)
+  bankLine     BankLine?      @relation(fields: [bankLineId], references: [id], onDelete: SetNull)
   bankLineId   String? // الإيداع البنكي الذي طوبق مع هذه الدفعة
-  proof        PaymentProof? @relation(fields: [proofId], references: [id], onDelete: SetNull)
+  proof        PaymentProof?  @relation(fields: [proofId], references: [id], onDelete: SetNull)
   proofId      String? // إثبات التحويل المرفوع من العميل
-  createdAt    DateTime      @default(now())
+  online       OnlinePayment?
+  createdAt    DateTime       @default(now())
 
   @@index([invoiceId])
   @@index([paidOn])
@@ -3965,4 +3968,35 @@ model UnitTarget {
 
   @@unique([unitId, month, metric])
   @@index([month])
+}
+
+// ======================= الدفع الإلكتروني من بوابة العميل =======================
+enum OnlinePayStatus {
+  INITIATED // أُنشئ رابط الدفع وبانتظار العميل
+  PAID // تأكد الدفع من بوابة الدفع وسُجّلت الدفعة على الفاتورة
+  FAILED // رُفض أو أُلغي
+  EXPIRED // انتهت صلاحية الرابط دون دفع
+}
+
+model OnlinePayment {
+  id          String          @id @default(cuid())
+  provider    String          @default("moyasar")
+  providerId  String?         @unique // رقم فاتورة الدفع لدى المزوّد
+  invoice     Invoice         @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  invoiceId   String
+  client      Client          @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  clientId    String
+  amount      Decimal         @db.Decimal(12, 2)
+  status      OnlinePayStatus @default(INITIATED)
+  url         String? // رابط صفحة الدفع لدى المزوّد
+  providerRef String? // رقم عملية الدفع لدى المزوّد
+  payment     InvoicePayment? @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  paymentId   String?         @unique
+  note        String? // سبب الفشل أو ملاحظة المراجعة (بلا بيانات بطاقة)
+  createdAt   DateTime        @default(now())
+  paidAt      DateTime?
+  checkedAt   DateTime?
+
+  @@index([invoiceId])
+  @@index([status, createdAt])
 }

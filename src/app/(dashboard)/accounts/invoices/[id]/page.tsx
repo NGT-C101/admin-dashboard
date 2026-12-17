@@ -23,6 +23,12 @@ import InvoiceFields from "../InvoiceFields";
 import { createPlan, deletePlan, moveInstallment } from "../../installment-actions";
 import { EVERY_LABELS, INST_LABELS, INST_STYLES, allocate, planNet, planStatus, planSum } from "@/lib/installments";
 
+const ONLINE_LABELS = { INITIATED: "بانتظار العميل", PAID: "مدفوعة", FAILED: "لم تكتمل", EXPIRED: "انتهت" } as const;
+const ONLINE_TONE = {
+  INITIATED: "bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-200", PAID: "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-200",
+  FAILED: "bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-200", EXPIRED: "bg-neutral-100 text-neutral-600 dark:bg-white/10 dark:text-neutral-300",
+} as const;
+
 export default async function InvoicePage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireSection("accounts");
   const { id } = await params;
@@ -37,7 +43,8 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
       original: { select: { id: true, number: true, kind: true } },
       creditNotes: { select: { id: true, number: true, kind: true, total: true, reason: true, issueDate: true }, orderBy: { number: "asc" } },
       items: { orderBy: { order: "asc" } },
-      payments: { include: { receivedBy: { select: { name: true } }, bankLine: { select: { id: true } } }, orderBy: { paidOn: "asc" } },
+      payments: { include: { receivedBy: { select: { name: true } }, bankLine: { select: { id: true } }, online: { select: { id: true } } }, orderBy: { paidOn: "asc" } },
+      onlinePayments: { orderBy: { createdAt: "desc" }, take: 10, select: { id: true, amount: true, status: true, note: true, createdAt: true, paidAt: true } },
       installments: { orderBy: { seq: "asc" } },
       createdBy: { select: { name: true } }, issuedBy: { select: { name: true } },
     },
@@ -185,12 +192,25 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
                     <td className="whitespace-nowrap font-semibold">{formatSAR(p.amount)}</td>
                     <td>{METHOD_LABELS[p.method]}</td>
                     <td>{p.reference ?? "—"}{p.notes && <div className="text-xs text-neutral-500">{p.notes}</div>}{p.bankLine && <div className="text-xs text-emerald-700">مطابقة من كشف البنك</div>}</td>
-                    <td>{p.receivedBy.name}</td>
+                    <td>{p.online ? <span className="text-xs text-emerald-700">العميل إلكترونياً</span> : p.receivedBy.name}</td>
                     <td>{manage && <ConfirmForm action={deletePayment} fields={{ paymentId: p.id }} confirm="حذف هذه الدفعة؟ سيزيد المتبقي على الفاتورة." label="حذف" className="text-xs text-rose-700 hover:underline" />}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
+          )}
+          {inv.onlinePayments.length > 0 && (
+            <div className="space-y-1 text-sm">
+              <h3 className="text-xs font-semibold text-neutral-500">محاولات الدفع الإلكتروني من البوابة</h3>
+              {inv.onlinePayments.map((o) => (
+                <div key={o.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-neutral-50 px-3 py-1.5 dark:bg-white/5">
+                  <span className="tabular-nums">{formatDateTime(o.createdAt)}</span>
+                  <b className="tabular-nums">{formatSAR(o.amount)}</b>
+                  <span className={`rounded-full px-2 py-0.5 text-xs ${ONLINE_TONE[o.status]}`}>{ONLINE_LABELS[o.status]}</span>
+                  {o.note && <span className="text-xs text-amber-800 dark:text-amber-300">{o.note}</span>}
+                </div>
+              ))}
+            </div>
           )}
           {edit && bal > 0 && (
             <ActionForm action={addPayment} submitLabel="تسجيل الدفعة">

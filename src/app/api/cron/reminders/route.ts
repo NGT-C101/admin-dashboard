@@ -3,6 +3,7 @@ import { validCronKey } from "@/lib/cron-key";
 import { publishDue } from "@/lib/announcements";
 import { runAbsenceAlerts, runDailyReminders } from "@/lib/reminders";
 import { runClientPushSweep, runClientReportPush } from "@/lib/client-push";
+import { runOnlinePaySweep } from "@/lib/online-pay";
 
 export const dynamic = "force-dynamic";
 
@@ -15,5 +16,7 @@ export async function POST(req: Request) {
   // إشعارات تطبيق العملاء (مجمّعة كل نبضة)
   const clientPush = await runClientPushSweep().catch((e) => { console.error("client push failed", e); return null; });
   const clientReport = await runClientReportPush().catch((e) => { console.error("client report push failed", e); return null; });
-  return Response.json({ ...(await runDailyReminders({ force })), published, absent, clientPush, clientReport });
+  // الدفع الإلكتروني: التحقق من الروابط المعلّقة لو فات إشعار المزوّد
+  const onlinePay = await runOnlinePaySweep().catch((e) => { console.error("online pay sweep failed", e); return null; });
+  return Response.json({ ...(await runDailyReminders({ force })), published, absent, clientPush, clientReport, onlinePay });
 }

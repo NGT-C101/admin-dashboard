@@ -103,6 +103,16 @@ const ar = {
     payer: "اسم المحوِّل", payerPh: "كما يظهر في البنك", ref: "رقم العملية / المرجع", proofFile: "صورة الحوالة أو الإيصال (PDF أو صورة) *", note: "ملاحظة",
     prevProofs: "إثباتاتكم السابقة", history: "فواتير وإشعارات آخر 12 شهراً", paid: "مسددة",
     proofState: { PENDING: "قيد المراجعة", ACCEPTED: "تم التسجيل", REJECTED: "لم يُعتمد" },
+    payNow: "ادفع الآن", payNote: "ادفع إلكترونياً بأمان عبر بوابة دفع معتمدة: مدى، فيزا، ماستركارد، Apple Pay. لا نطّلع على بيانات بطاقتكم.",
+    payErr: "تعذّر فتح صفحة الدفع حالياً. يُرجى المحاولة بعد قليل أو السداد بالتحويل البنكي.",
+    payTitle: "نتيجة الدفع", payBack: "العودة إلى الفواتير",
+    payState: {
+      PAID: "تم استلام دفعتكم بنجاح وسُجّلت على الفاتورة. شكراً لكم.",
+      INITIATED: "لم يتأكد الدفع بعد. إن أتممتم الدفع فسيُسجَّل تلقائياً خلال دقائق.",
+      FAILED: "لم تكتمل عملية الدفع ولم يُخصم أي مبلغ. يمكنكم المحاولة مرة أخرى.",
+      EXPIRED: "انتهت صلاحية رابط الدفع. يمكنكم البدء من جديد من صفحة الفواتير.",
+      REVIEW: "عملية الدفع قيد المراجعة لدى فريقنا، وسنتواصل معكم قريباً. لا حاجة لإعادة الدفع.",
+    },
   },
   lic: {
     title: "التراخيص والوثائق", intro: "حالة السجلات والتراخيص والشهادات النظامية لمنشآتكم كما هي مسجلة لدينا. نتابع مواعيد تجديدها ونتواصل معكم قبل انتهائها.",
@@ -196,6 +206,16 @@ const en: Dict = {
     payer: "Payer name", payerPh: "As shown by the bank", ref: "Transaction / reference number", proofFile: "Transfer receipt (PDF or image) *", note: "Note",
     prevProofs: "Your previous submissions", history: "Invoices and notes — last 12 months", paid: "Paid",
     proofState: { PENDING: "Under review", ACCEPTED: "Recorded", REJECTED: "Not accepted" },
+    payNow: "Pay now", payNote: "Pay securely online through a licensed payment gateway: mada, Visa, Mastercard, Apple Pay. We never see your card details.",
+    payErr: "The payment page could not be opened right now. Please try again shortly or pay by bank transfer.",
+    payTitle: "Payment result", payBack: "Back to invoices",
+    payState: {
+      PAID: "Your payment was received and recorded on the invoice. Thank you.",
+      INITIATED: "The payment is not confirmed yet. If you completed it, it will be recorded automatically within minutes.",
+      FAILED: "The payment was not completed and no amount was charged. You may try again.",
+      EXPIRED: "The payment link has expired. You can start again from the invoices page.",
+      REVIEW: "This payment is being reviewed by our team and we will contact you shortly. Please do not pay again.",
+    },
   },
   lic: {
     title: "Licenses & Documents", intro: "The status of your companies' registrations, licenses and certificates as recorded with us. We track their renewal dates and contact you before they expire.",
