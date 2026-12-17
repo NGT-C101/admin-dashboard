@@ -1,6 +1,8 @@
 import Link from "next/link";
 import QRCode from "qrcode";
-import { MonitorSmartphone, ShieldAlert, ShieldCheck } from "lucide-react";
+import { CalendarDays, MonitorSmartphone, ShieldAlert, ShieldCheck } from "lucide-react";
+import { headers } from "next/headers";
+import CopyLink from "@/components/pr/CopyLink";
 import ActionForm from "@/components/ui/ActionForm";
 import { Field } from "@/components/ui/Field";
 import PageHeader from "@/components/ui/PageHeader";
@@ -13,14 +15,14 @@ import CodesForm from "@/components/security/CodesForm";
 import { cancelTwoFactorSetup, confirmTwoFactor, disableTwoFactor, endDeviceSession, regenerateRecovery, startTwoFactor } from "./security-actions";
 import { PERM_LEVEL_LABELS, serviceText } from "@/lib/hr";
 import { DEPARTMENT_LABELS } from "@/lib/nav";
-import { changePassword, logoutOtherDevices } from "./actions";
+import { changePassword, logoutOtherDevices, setCalendarLink } from "./actions";
 import MySignatureCard from "@/components/signature/MySignatureCard";
 
 export default async function AccountPage({ searchParams }: { searchParams: Promise<{ setup2fa?: string }> }) {
   const user = await requireUser({ allowPasswordChange: true });
   const { setup2fa } = await searchParams;
   const [sec, policy, sessions] = await Promise.all([
-    db.user.findUnique({ where: { id: user.id }, select: { totpSecret: true, totpEnabledAt: true, recoveryCodes: true } }),
+    db.user.findUnique({ where: { id: user.id }, select: { totpSecret: true, totpEnabledAt: true, recoveryCodes: true, calendarToken: true } }),
     getTwoFactorPolicy(),
     activeSessions(user.id),
   ]);
@@ -32,6 +34,9 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
     ? await db.employee.findUnique({ where: { id: user.employeeId }, include: { manager: { select: { fullName: true } } } })
     : null;
   const perms = Object.entries(user.perms);
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost";
+  const calUrl = sec?.calendarToken ? `${h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https")}://${host}/cal/${sec.calendarToken}` : null;
 
   return (
     <div className="space-y-6 max-w-2xl">
@@ -179,6 +184,36 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           )}
           {!(sessions.length === 1 && sessions[0].id === user.sid) && (
             <ActionForm action={logoutOtherDevices} submitLabel="تسجيل الخروج من كل الأجهزة الأخرى" confirm="سيتم تسجيل الخروج من كل الأجهزة الأخرى. متابعة؟">{null}</ActionForm>
+          )}
+        </section>
+      )}
+      {!user.mustChangePassword && (
+        <section id="calendar" className="card p-5 space-y-3" aria-labelledby="cal-h">
+          <h2 id="cal-h" className="flex items-center gap-2 font-semibold"><CalendarDays size={18} aria-hidden="true" /> تقويمي على الجوال</h2>
+          <p className="text-sm text-neutral-600">
+            اشترك برابط خاص بك في تقويم الجوال (آيفون، جوجل، أوتلوك) لتظهر مواعيدك تلقائياً: المتابعات والاجتماعات ومواعيد العملاء المحجوزة،
+            ومواعيد إنجاز معاملاتك، وبنود المحاضر، والشكاوى والصفقات المسندة إليك، وإجازاتك والعطلات الرسمية. يتحدث التقويم كل ساعة تقريباً.
+          </p>
+          <p className="text-xs text-neutral-500">حفاظاً على سرية بيانات العملاء تظهر العناوين عامة (مثل «اجتماع مع عميل») دون أسماء أو مبالغ، والتفاصيل تُفتح من رابط الموعد داخل المنصة. الرابط سري: لا تشاركه، وجدّده إن شككت في تسرّبه.</p>
+          {calUrl ? (
+            <div className="space-y-3">
+              <CopyLink url={calUrl} />
+              <div className="flex flex-wrap items-center gap-3 text-sm">
+                <a href={calUrl.replace(/^https?:/, "webcal:")} className="btn-primary !py-1.5">إضافة إلى تقويم الآيفون</a>
+                <a href={`https://calendar.google.com/calendar/r?cid=${encodeURIComponent(calUrl.replace(/^https?:/, "webcal:"))}`} target="_blank" rel="noopener noreferrer" className="btn-secondary !py-1.5">إضافة إلى تقويم جوجل</a>
+              </div>
+              <ul className="list-disc space-y-1 ps-5 text-xs text-neutral-500">
+                <li>آيفون: اضغط «إضافة إلى تقويم الآيفون» من الجوال ثم «اشتراك».</li>
+                <li>جوجل: من الكمبيوتر اضغط الزر، أو في تقويم جوجل اختر «إضافة تقويم ← من عنوان URL» والصق الرابط. يظهر بعدها على أندرويد تلقائياً.</li>
+                <li>أوتلوك: «إضافة تقويم ← الاشتراك من الويب» والصق الرابط.</li>
+              </ul>
+              <div className="flex flex-wrap gap-2">
+                <ActionForm action={setCalendarLink} submitLabel="تجديد الرابط" confirm="سيتوقف الرابط الحالي وتحتاج إلى إضافة الرابط الجديد في تقويمك. متابعة؟" tone="success" className="space-y-2"><input type="hidden" name="op" value="renew" /></ActionForm>
+                <ActionForm action={setCalendarLink} submitLabel="إيقاف الرابط" confirm="إيقاف رابط التقويم؟" tone="danger" className="space-y-2"><input type="hidden" name="op" value="stop" /></ActionForm>
+              </div>
+            </div>
+          ) : (
+            <ActionForm action={setCalendarLink} submitLabel="إنشاء رابط التقويم" resetOnSuccess={false}><input type="hidden" name="op" value="new" /></ActionForm>
           )}
         </section>
       )}

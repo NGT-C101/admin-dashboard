@@ -116,6 +116,7 @@ model User {
   // التحقق بخطوتين (تطبيق مصادقة): السر مشفّر بمفتاح الخادم، ويُعدّ مفعّلاً بعد تأكيد أول رمز
   totpSecret           String?
   totpEnabledAt        DateTime?
+  calendarToken        String?                @unique // رابط تقويم الموظف (iCal) للاشتراك من تقويم الجوال
   totpLastStep         Int? // آخر خطوة زمنية استُخدمت (منع إعادة استخدام الرمز نفسه)
   recoveryCodes        String[]               @default([]) // بصمات الرموز الاحتياطية غير المستخدمة
   sessions             UserSession[]

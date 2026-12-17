@@ -42,7 +42,7 @@ import { packageUsage } from "@/lib/client-service";
 import { countAr, COMPLAINT_SEVERITY_LABELS, COMPLAINT_SEVERITY_STYLES, COMPLAINT_STATUS_LABELS, COMPLAINT_STATUS_STYLES, complaintCode } from "@/lib/client-service-labels";
 import { deletePrice, savePrice } from "../../price-actions";
 import RenewalList from "@/components/clients/RenewalList";
-import { renewalPlan } from "@/lib/renewals";
+import { remindable, renewalPlan } from "@/lib/renewals";
 import { renewalQuote, renewalTransactions } from "../../renewal-actions";
 import OnboardingCard from "@/components/clients/OnboardingCard";
 import { QUALITY_FIELDS, clientCheck } from "@/lib/client-quality";
@@ -196,6 +196,7 @@ export default async function ClientPage({ params, searchParams }: {
               <div className="flex flex-wrap gap-2 border-t border-neutral-100 pt-4">
                 <button formAction={renewalQuote} className="btn-primary">عرض سعر تجديد للبنود المختارة</button>
                 <button formAction={renewalTransactions} className="btn-secondary">فتح معاملات التجديد للبنود المختارة</button>
+                {remindable(items).length > 0 && <a href={`/clients/messages/send?kind=renewals&c=${id}`} target="_blank" rel="noopener" className="btn-secondary">تذكير العميل واتساب ({remindable(items).length})</a>}
               </div>
             )}
           </form>

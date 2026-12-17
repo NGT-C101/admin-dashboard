@@ -77,3 +77,39 @@ export async function serviceIdsFor(items: RenewalItem[]) {
   for (const i of items) { const k = i.services.join("|"); if (k && !m.has(k)) m.set(k, await findServiceId(i.services)); }
   return (i: RenewalItem) => m.get(i.services.join("|")) ?? null;
 }
+
+// ===================== تذكير العميل بالتجديدات عبر واتساب =====================
+export const RENEWAL_REMIND_DAYS = 90; // البنود التي تنتهي خلال 90 يوماً (أو انتهت خلال آخر 90 يوماً)
+export const RENEWAL_REMIND_PREFIX = "تذكير بالتجديدات عبر واتساب";
+
+/** البنود التي تستحق التذكير: لم تُفتح لها معاملة أو عرض، وتنتهي قريباً أو انتهت */
+export function remindable(items: RenewalItem[], now = new Date()) {
+  const lim = now.getTime() + RENEWAL_REMIND_DAYS * DAY_MS;
+  return items.filter((i) => !i.openTx && i.due.getTime() < lim);
+}
+
+/** نص رسالة واتساب الجاهزة (فصحى) — تُرسل من جوال الموظف، ولا تمر على أي خدمة خارجية */
+export function renewalReminderText(d: { clientName: string; items: RenewalItem[]; sender: string; portal?: string | null; now?: Date }) {
+  const now = d.now ?? new Date();
+  const fmt = new Intl.DateTimeFormat("ar-SA-u-nu-latn-ca-gregory", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  const days = (x: Date) => Math.round((x.getTime() - riyadhToday(now).getTime()) / DAY_MS);
+  const span = (n: number) => (n === 1 ? "يوم واحد" : n === 2 ? "يومين" : n <= 10 ? `${n} أيام` : `${n} يوماً`);
+  const lines = d.items.slice(0, 15).map((i) => {
+    const n = days(i.due);
+    return `• ${i.title}: ${n < 0 ? `انتهى في ${fmt.format(i.due)}` : n === 0 ? "ينتهي اليوم" : `ينتهي في ${fmt.format(i.due)} (بعد ${span(n)})`}`;
+  });
+  const more = d.items.length > 15 ? `\n• وبنود أخرى (${d.items.length - 15}) نوضحها لكم عند التواصل.` : "";
+  return [
+    "السلام عليكم ورحمة الله وبركاته،",
+    `السادة / ${d.clientName} المحترمين،`,
+    "",
+    "نود تذكيركم بمواعيد انتهاء الوثائق والتراخيص التالية لدى منشآتكم:",
+    lines.join("\n") + more,
+    "",
+    "يسعدنا تولّي إجراءات التجديد نيابةً عنكم قبل موعد الانتهاء، تفادياً للغرامات وتوقف الخدمات الحكومية.",
+    d.portal ? `للموافقة يكفي الرد على هذه الرسالة، أو طلب الخدمة من بوابتكم:\n${d.portal}` : "للموافقة يكفي الرد على هذه الرسالة، وسنتواصل معكم لإتمام الإجراءات.",
+    "",
+    "مع خالص التحية،",
+    d.sender,
+  ].join("\n");
+}

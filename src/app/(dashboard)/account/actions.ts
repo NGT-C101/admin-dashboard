@@ -50,3 +50,20 @@ export async function logoutOtherDevices(): Promise<FormState> {
   await audit({ action: "REVOKE", model: "User", recordId: me.id, note: "تسجيل الخروج من الأجهزة الأخرى" });
   return { success: "تم تسجيل الخروج من كل الأجهزة الأخرى ✅" };
 }
+
+// رابط تقويمي (iCal): إنشاء أو تجديد (يوقف الرابط القديم) أو إيقاف
+export async function setCalendarLink(_prev: FormState, fd: FormData): Promise<FormState> {
+  const me = await requireUser();
+  const op = String(fd.get("op") ?? "");
+  const { newCalendarToken } = await import("@/lib/staff-calendar");
+  if (op === "stop") {
+    await db.user.update({ where: { id: me.id }, data: { calendarToken: null } });
+    await audit({ action: "REVOKE", model: "User", recordId: me.id, note: "إيقاف رابط التقويم" });
+    revalidatePath("/account");
+    return { success: "أُوقف رابط التقويم، ولن تتحدث مواعيدك في تقويم الجوال بعد الآن." };
+  }
+  await db.user.update({ where: { id: me.id }, data: { calendarToken: newCalendarToken() } });
+  await audit({ action: "UPDATE", model: "User", recordId: me.id, note: op === "renew" ? "تجديد رابط التقويم" : "إنشاء رابط التقويم" });
+  revalidatePath("/account");
+  return { success: op === "renew" ? "تم تجديد الرابط وأُوقف الرابط السابق — أضِف الرابط الجديد في تقويمك." : "تم إنشاء رابط التقويم." };
+}

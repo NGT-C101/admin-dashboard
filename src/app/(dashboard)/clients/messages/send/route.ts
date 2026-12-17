@@ -4,6 +4,10 @@ import { can, getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { docReadiness, docsRequestText, messageVars, pickCompany, waText } from "@/lib/client-service";
 import { renderTemplate } from "@/lib/client-service-labels";
+import { BRAND } from "@/lib/brand";
+import { getCompanyProfile } from "@/lib/company";
+import { portalUrl } from "@/lib/portal";
+import { RENEWAL_REMIND_PREFIX, remindable, renewalPlan, renewalReminderText } from "@/lib/renewals";
 
 export async function GET(req: Request) {
   const user = await getCurrentUser();
@@ -14,7 +18,7 @@ export async function GET(req: Request) {
   const client = await db.client.findUnique({
     where: { id: u.get("c") ?? "" },
     select: {
-      id: true, number: true, name: true, phone: true, phone2: true, city: true, accountManager: { select: { name: true } },
+      id: true, number: true, name: true, phone: true, phone2: true, city: true, portalToken: true, accountManager: { select: { name: true } },
       companies: { select: { id: true, name: true, crNumber: true, crExpiry: true, nitaqat: true }, orderBy: { createdAt: "asc" } },
     },
   });
@@ -23,7 +27,14 @@ export async function GET(req: Request) {
   const co = pickCompany(client, { cr: u.get("cr") ?? undefined, nitaqat: u.get("nq") ?? undefined }, u.get("co"));
 
   let body: string, summary: string;
-  if (u.get("kind") === "docs") {
+  if (u.get("kind") === "renewals") {
+    // تذكير العميل بكل ما يقترب انتهاؤه ولم تُفتح له معاملة (رسالة واحدة مجمّعة)
+    const items = remindable(await renewalPlan({ clientId: client.id, pastDays: 90, months: 4 }));
+    if (!items.length) return NextResponse.redirect(new URL(`/clients/directory/${client.id}?tab=renewals`, req.url));
+    const profile = await getCompanyProfile();
+    body = renewalReminderText({ clientName: client.name, items, sender: profile.legalName || BRAND.company, portal: client.portalToken ? await portalUrl(client.portalToken) : null });
+    summary = `${RENEWAL_REMIND_PREFIX}: ${items.map((i) => i.title).join("، ")}`;
+  } else if (u.get("kind") === "docs") {
     // طلب المستندات الناقصة لخدمة
     if (!co) return back();
     const svc = await db.serviceType.findUnique({ where: { id: u.get("s") ?? "" }, select: { name: true, requiredDocs: true } });
