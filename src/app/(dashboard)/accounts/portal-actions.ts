@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { can, requireSection, requireUser } from "@/lib/auth";
 import { type AllocMode, afterAllocation, applyAllocation, planAllocation, planError } from "@/lib/allocate";
 import { db } from "@/lib/db";
+import { lockError, openDate, shiftNote } from "@/lib/period-lock";
 import type { FormState } from "@/lib/forms";
 import { newPortalToken, proofNumber, twinBankLine } from "@/lib/portal";
 
@@ -46,13 +47,14 @@ export async function acceptProof(_prev: FormState, fd: FormData): Promise<FormS
   const plan = linked ? null : await planAllocation(proof.clientId, Math.round(amount * 100), mode, proof.invoiceId);
   const err = plan && planError(plan, "التحويل");
   if (err) return { error: err };
+  const on = await openDate(proof.paidOn); // تحويل بتاريخ داخل فترة مقفلة يُسجَّل في أول يوم مفتوح
   const ok = await db.$transaction(async (tx) => {
     const claim = await tx.paymentProof.updateMany({
       where: { id: proof.id, status: "PENDING" },
       data: { status: "ACCEPTED", amount, reviewedById: user.id, reviewedAt: new Date() },
     });
     if (claim.count !== 1) return false;
-    if (plan) await applyAllocation(tx, plan, { paidOn: proof.paidOn, reference: proof.reference, notes: `إثبات تحويل من العميل ${proofNumber(proof.number)}`, userId: user.id, proofId: proof.id });
+    if (plan) await applyAllocation(tx, plan, { paidOn: on.date, reference: proof.reference, notes: `إثبات تحويل من العميل ${proofNumber(proof.number)}${shiftNote(on.shiftedFrom)}`, userId: user.id, proofId: proof.id });
     return true;
   });
   if (!ok) return { error: "سبقت مراجعة هذا الإثبات" };
@@ -77,9 +79,10 @@ export async function rejectProof(_prev: FormState, fd: FormData): Promise<FormS
 /** التراجع عن القبول (للمدير): حذف الدفعات المسجلة منه وإلغاء استرداد الرسوم، ويعود بانتظار المراجعة */
 export async function reopenProof(fd: FormData) {
   await requireSection("accounts", "MANAGE");
-  const proof = await db.paymentProof.findUnique({ where: { id: String(fd.get("id") ?? "") }, include: { payments: { select: { invoiceId: true, bankLineId: true } }, govFees: { select: { bankLineId: true } } } });
+  const proof = await db.paymentProof.findUnique({ where: { id: String(fd.get("id") ?? "") }, include: { payments: { select: { invoiceId: true, bankLineId: true, paidOn: true } }, govFees: { select: { bankLineId: true, reimbursedAt: true } } } });
   if (!proof || proof.status === "PENDING") return;
   if ([...proof.payments, ...proof.govFees].some((p) => p.bankLineId)) return; // مرتبط بإيداع من كشف البنك: يُلغى من هناك أولاً
+  if (await lockError(...proof.payments.map((p) => p.paidOn), ...proof.govFees.map((f) => f.reimbursedAt))) return; // داخل فترة مقفلة
   const { recalcInvoice } = await import("@/lib/invoice-data");
   await db.$transaction(async (tx) => {
     await tx.invoicePayment.deleteMany({ where: { proofId: proof.id } });

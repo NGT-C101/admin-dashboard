@@ -6,7 +6,7 @@ import {
   CalendarCheck, CalendarClock, CalendarDays, CalendarRange, ChartColumn, ChartLine, ChartPie, Circle,
   ClipboardCheck, ClipboardPen, Coins, Contact, CreditCard, Crown, DatabaseZap, FileChartColumn, FileCheck,
   FileSignature, Fingerprint, Funnel, Gavel, Gift, Globe, GraduationCap, HandCoins, HardHat, Hourglass, IdCard,
-  Kanban, Landmark, Layers, LibraryBig, LayoutDashboard, LayoutTemplate, Lightbulb, Link2, ListTodo, Mail, Mails, MessageSquareReply,
+  Kanban, Landmark, Layers, Lock, LibraryBig, LayoutDashboard, LayoutTemplate, Lightbulb, Link2, ListTodo, Mail, Mails, MessageSquareReply,
   MessageSquareWarning, MessagesSquare, Network, Newspaper, NotebookPen, PackageCheck, PartyPopper, PiggyBank, Plane,
   RadioTower, Receipt, ReceiptText, RefreshCw, Repeat, Rocket, Route, Settings2, ShieldAlert, ShieldCheck,
   ShoppingCart, Shuffle, Signature, SmilePlus, Sun, Target, TrendingDown, TrendingUp, Undo2, Workflow,
@@ -44,7 +44,7 @@ const SUB_ICONS: Record<string, LucideIcon> = {
   "accounts/invoices": ReceiptText, "accounts/payments": CreditCard, "accounts/collections": Coins,
   "accounts/bank": Landmark, "accounts/proofs": FileCheck, "accounts/gov-fees": Undo2,
   "accounts/cashflow": Activity, "accounts/expenses": TrendingDown, "accounts/reports": ChartColumn, "accounts/client-profitability": PiggyBank, "accounts/unit-profitability": Network,
-  "accounts/ledger": BookOpen,
+  "accounts/ledger": BookOpen, "accounts/period-lock": Lock,
   // العلاقات العامة
   "pr/overview": LayoutDashboard, "pr/surveys": SmilePlus, "pr/partnerships": Link2,
   "pr/events": PartyPopper, "pr/campaigns": Rocket, "pr/media": Newspaper,

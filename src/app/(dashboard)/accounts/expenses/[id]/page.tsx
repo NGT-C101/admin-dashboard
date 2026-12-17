@@ -5,6 +5,8 @@ import ActionForm from "@/components/ui/ActionForm";
 import ConfirmForm from "@/components/ui/ConfirmForm";
 import PageHeader from "@/components/ui/PageHeader";
 import { can, requireSection } from "@/lib/auth";
+import LockedChip from "@/components/ui/LockedChip";
+import { isLocked, lockedThrough } from "@/lib/period-lock";
 import { db } from "@/lib/db";
 import { expenseNumber } from "@/lib/expenses";
 import { dateInputValue, formatDateTime, txNumber } from "@/lib/format";
@@ -21,7 +23,8 @@ export default async function ExpensePage({ params }: { params: Promise<{ id: st
     db.asset.findMany({ where: { OR: [{ status: { notIn: ["RETIRED", "LOST"] } }, { expenses: { some: { id } } }] }, select: { id: true, number: true, name: true }, orderBy: { number: "asc" } }),
   ]);
   if (!e) notFound();
-  const edit = can(user, "accounts", "EDIT");
+  const locked = isLocked(await lockedThrough(), e.date);
+  const edit = can(user, "accounts", "EDIT") && !locked;
   return (
     <div className="max-w-4xl space-y-6">
       <PageHeader title={`مصروف ${expenseNumber(e.number)}`} crumbs={[{ label: "المصروفات", href: "/accounts/expenses" }, { label: expenseNumber(e.number) }]} />
@@ -48,7 +51,8 @@ export default async function ExpensePage({ params }: { params: Promise<{ id: st
           </ActionForm>
         ) : <p className="text-sm">{e.description}</p>}
       </div>
-      {can(user, "accounts", "MANAGE") && <ConfirmForm action={deleteExpense} fields={{ id: e.id }} confirm="حذف هذا المصروف نهائياً؟" label="حذف المصروف" />}
+      {locked && <p className="flex items-center gap-2 text-sm text-neutral-600"><LockedChip /> المصروف مؤرخ داخل فترة محاسبية مقفلة — لا يُعدَّل ولا يُحذف. للتصحيح سجّل مصروفاً أو قيد تسوية بتاريخ مفتوح.</p>}
+      {can(user, "accounts", "MANAGE") && !locked && <ConfirmForm action={deleteExpense} fields={{ id: e.id }} confirm="حذف هذا المصروف نهائياً؟" label="حذف المصروف" />}
     </div>
   );
 }

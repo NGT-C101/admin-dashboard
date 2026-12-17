@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { can, requireSection } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { lockError } from "@/lib/period-lock";
 import { formatSAR, txNumber } from "@/lib/format";
 import { type FormState, firstError } from "@/lib/forms";
 import { notify } from "@/lib/notifications";
@@ -55,6 +56,8 @@ export async function addPayment(_prev: FormState, fd: FormData): Promise<FormSt
     upload = { buf, name: file.name.slice(0, 200) || `receipt.${kind.ext}`, ext: kind.ext, mime: kind.mime };
   }
   const { amount, sadadNo, paidAt, payer, note } = parsed.data;
+  const locked = payer === "OFFICE" ? await lockError(paidAt) : null; // الرسوم التي دفعها المكتب تدخل القيود
+  if (locked) return { error: locked };
   const key = upload ? await saveFile(upload.buf, upload.ext) : null;
   try {
     await db.$transaction([
@@ -80,6 +83,7 @@ export async function toggleReimbursed(fd: FormData) {
   const user = await requireSection("requests", "EDIT");
   const p = await db.txPayment.findUnique({ where: { id: String(fd.get("id")) }, include: { transaction: { include: { participants: { select: { userId: true } } } } } });
   if (!p || !canSeeTx(user, p.transaction) || p.payer !== "OFFICE") return;
+  if (p.reimbursedAt && (await lockError(p.reimbursedAt))) return; // استرداد مسجل داخل فترة مقفلة
   await db.txPayment.update({ where: { id: p.id }, data: p.reimbursedAt ? { reimbursedAt: null, bankLineId: null } : { reimbursedAt: new Date() } });
   refresh(p.transactionId);
 }
@@ -88,6 +92,7 @@ export async function deletePayment(fd: FormData) {
   const user = await requireSection("requests", "MANAGE");
   const p = await db.txPayment.findUnique({ where: { id: String(fd.get("id")) }, include: { receipts: { select: { storageKey: true } } } });
   if (!p) return;
+  if (p.payer === "OFFICE" && (await lockError(p.paidAt, p.reimbursedAt))) return; // داخل فترة مقفلة
   await db.$transaction([
     db.txPayment.delete({ where: { id: p.id } }),
     db.transactionEvent.create({ data: { transactionId: p.transactionId, userId: user.id, note: `حُذف سجل سداد رسوم بمبلغ ${formatSAR(p.amount)}` } }),

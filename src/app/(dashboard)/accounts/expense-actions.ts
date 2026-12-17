@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireSection } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { lockError } from "@/lib/period-lock";
 import { type FormState, firstError, optionalText } from "@/lib/forms";
 import { validVat } from "@/lib/invoices";
 import { MAX_FILE_BYTES, deleteStoredFile, detectType, saveFile } from "@/lib/storage";
@@ -49,6 +50,8 @@ async function validate(fd: FormData) {
   if (vat > amount * 0.15 / 1.15 + 0.05) return { error: "مبلغ الضريبة أكبر من 15% من المبلغ قبل الضريبة" };
   const date = parseDateKey(d.date);
   if (date > riyadhToday()) return { error: "تاريخ المصروف لا يكون في المستقبل" };
+  const locked = await lockError(date);
+  if (locked) return { error: locked };
   let transactionId: string | null = null;
   if (d.transactionNo) {
     const w = txRefWhere(d.transactionNo);
@@ -101,7 +104,10 @@ export async function createExpense(_prev: FormState, fd: FormData): Promise<For
 export async function updateExpense(_prev: FormState, fd: FormData): Promise<FormState> {
   const user = await requireSection("accounts", "EDIT");
   const id = String(fd.get("id"));
-  if (!(await db.expense.findUnique({ where: { id }, select: { id: true } }))) return { error: "المصروف غير موجود" };
+  const cur = await db.expense.findUnique({ where: { id }, select: { id: true, date: true } });
+  if (!cur) return { error: "المصروف غير موجود" };
+  const locked = await lockError(cur.date);
+  if (locked) return { error: locked };
   const v = await validate(fd);
   if ("error" in v) return { error: v.error };
   const r = await readReceipt(fd);
@@ -126,7 +132,7 @@ export async function updateExpense(_prev: FormState, fd: FormData): Promise<For
 export async function deleteExpense(fd: FormData) {
   await requireSection("accounts", "MANAGE");
   const e = await db.expense.findUnique({ where: { id: String(fd.get("id")) }, include: { receipts: { select: { storageKey: true } } } });
-  if (!e) return;
+  if (!e || (await lockError(e.date))) return; // مصروف داخل فترة مقفلة لا يُحذف
   await db.expense.delete({ where: { id: e.id } });
   await Promise.all(e.receipts.map((r) => deleteStoredFile(r.storageKey).catch(() => {})));
   refresh();

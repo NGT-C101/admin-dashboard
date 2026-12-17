@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { can, requireSection } from "@/lib/auth";
 import { parseStatement } from "@/lib/bank";
 import { db } from "@/lib/db";
+import { lockError, openDate, shiftNote } from "@/lib/period-lock";
 import type { FormState } from "@/lib/forms";
 import { type AllocMode, afterAllocation, applyAllocation, planAllocation, planError } from "@/lib/allocate";
 import { recalcInvoice } from "@/lib/invoice-data";
@@ -72,6 +73,7 @@ export async function matchBankLine(_prev: FormState, fd: FormData): Promise<For
   const plan = await planAllocation(clientId, Math.round(Number(line.amount) * 100), kind as AllocMode, first);
   const err = planError(plan, "الإيداع");
   if (err) return { error: `${err} — طابقه يدوياً أو تجاهله` };
+  const on = await openDate(line.date); // إيداع داخل فترة مقفلة يُسجَّل في أول يوم مفتوح
 
   try {
     await db.$transaction(async (tx) => {
@@ -80,7 +82,7 @@ export async function matchBankLine(_prev: FormState, fd: FormData): Promise<For
         data: { status: "MATCHED", clientId, matchedById: user.id, matchedAt: new Date() },
       });
       if (claimed.count !== 1) throw new Error("taken");
-      await applyAllocation(tx, plan, { paidOn: line.date, reference: line.reference, notes: "مطابقة من كشف البنك", userId: user.id, bankLineId: line.id });
+      await applyAllocation(tx, plan, { paidOn: on.date, reference: line.reference, notes: `مطابقة من كشف البنك${shiftNote(on.shiftedFrom)}`, userId: user.id, bankLineId: line.id });
     });
   } catch (e) {
     if (e instanceof Error && e.message === "taken") return { error: "سبقت مطابقة هذا الإيداع" };
@@ -107,9 +109,12 @@ export async function ignoreBankLine(_prev: FormState, fd: FormData): Promise<Fo
 /** إعادة الإيداع إلى «غير مطابق»: يحذف دفعات المطابقة (للمدير) أو يلغي التجاهل */
 export async function reopenBankLine(fd: FormData) {
   const user = await requireSection("accounts", "EDIT");
-  const line = await db.bankLine.findUnique({ where: { id: String(fd.get("lineId") ?? "") }, include: { payments: { select: { id: true, invoiceId: true } } } });
+  const line = await db.bankLine.findUnique({ where: { id: String(fd.get("lineId") ?? "") }, include: { payments: { select: { id: true, invoiceId: true, paidOn: true } } } });
   if (!line || line.status === "OPEN") return;
   if (line.status === "MATCHED" && !can(user, "accounts", "MANAGE")) return;
+  // دفعات أو استردادات مسجلة داخل فترة مقفلة لا تُحذف
+  const fees = await db.txPayment.findMany({ where: { bankLineId: line.id }, select: { reimbursedAt: true } });
+  if (await lockError(...line.payments.map((p) => p.paidOn), ...fees.map((f) => f.reimbursedAt))) return;
   await db.$transaction(async (tx) => {
     // دفعات إثبات التحويل تبقى (يُفك ربطها فقط)، والمسجلة من الإيداع تُحذف
     await tx.invoicePayment.updateMany({ where: { bankLineId: line.id, proofId: { not: null } }, data: { bankLineId: null } });

@@ -5,6 +5,8 @@ import ConfirmForm from "@/components/ui/ConfirmForm";
 import { MonthField } from "@/components/ui/DateField";
 import PageHeader from "@/components/ui/PageHeader";
 import { can, requireSection } from "@/lib/auth";
+import LockedChip from "@/components/ui/LockedChip";
+import { isLocked, lockedThrough } from "@/lib/period-lock";
 import { db } from "@/lib/db";
 import { formatDate } from "@/lib/format";
 import { SOURCE_LABELS, jvNumber, sourceHref, syncLedger } from "@/lib/ledger";
@@ -23,6 +25,7 @@ export default async function JournalPage({ searchParams }: { searchParams: Prom
   const user = await requireSection("accounts");
   const manage = can(user, "accounts", "MANAGE");
   const sp = await searchParams;
+  const lock = await lockedThrough();
   await syncLedger();
   const source = sp.source && sp.source in SOURCE_LABELS ? (sp.source as JournalSource) : undefined;
   const month = /^\d{4}-\d{2}$/.test(sp.month ?? "") ? sp.month! : "";
@@ -82,7 +85,7 @@ export default async function JournalPage({ searchParams }: { searchParams: Prom
                   {e.createdBy && <span className="text-xs text-neutral-500"> · {e.createdBy.name}</span>}
                 </div>
                 <div className="flex items-center gap-3"><b dir="ltr">{amt(total, false)}</b>
-                  {manage && e.source === "MANUAL" && <ConfirmForm action={deleteManualEntry} fields={{ id: e.id }} confirm={`حذف القيد ${jvNumber(e.number)}؟`} label="حذف" className="text-xs text-rose-700 hover:underline" />}
+                  {isLocked(lock, e.date) ? <LockedChip /> : manage && e.source === "MANUAL" && <ConfirmForm action={deleteManualEntry} fields={{ id: e.id }} confirm={`حذف القيد ${jvNumber(e.number)}؟`} label="حذف" className="text-xs text-rose-700 hover:underline" />}
                 </div>
               </div>
               <table className="table text-sm">

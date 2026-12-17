@@ -6,6 +6,8 @@ import ConfirmForm from "@/components/ui/ConfirmForm";
 import PageHeader from "@/components/ui/PageHeader";
 import { planAllocation, planError } from "@/lib/allocate";
 import { can, requireSection } from "@/lib/auth";
+import LockedChip from "@/components/ui/LockedChip";
+import { isLocked, lockedThrough } from "@/lib/period-lock";
 import { db } from "@/lib/db";
 import { formatDate, formatDateTime, formatSAR } from "@/lib/format";
 import { invoiceNumber } from "@/lib/invoices";
@@ -20,6 +22,7 @@ type Tab = (typeof TABS)[number][0];
 // إثباتات التحويل المرسلة من العملاء عبر رابط «حساب العميل»
 export default async function ProofsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const user = await requireSection("accounts");
+  const lock = await lockedThrough();
   const sp = await searchParams;
   const tab: Tab = TABS.some(([k]) => k === sp.tab) ? (sp.tab as Tab) : "PENDING";
   const edit = can(user, "accounts", "EDIT"), manage = can(user, "accounts", "MANAGE");
@@ -29,8 +32,8 @@ export default async function ProofsPage({ searchParams }: { searchParams: Promi
       include: {
         client: { select: { id: true, name: true } }, invoice: { select: { id: true, number: true } }, reviewedBy: { select: { name: true } },
         documents: { select: { id: true, fileName: true } },
-        payments: { select: { id: true, amount: true, bankLineId: true, invoice: { select: { id: true, number: true } } } },
-        govFees: { select: { id: true, amount: true, bankLineId: true } },
+        payments: { select: { id: true, amount: true, bankLineId: true, paidOn: true, invoice: { select: { id: true, number: true } } } },
+        govFees: { select: { id: true, amount: true, bankLineId: true, reimbursedAt: true } },
       },
     }),
     db.paymentProof.groupBy({ by: ["status"], _count: true }),
@@ -116,7 +119,7 @@ export default async function ProofsPage({ searchParams }: { searchParams: Promi
                   </>}
                   {linkedToBank && <span className="text-xs text-emerald-700"> · مربوط بإيداع من كشف البنك</span>}
                 </span>
-                {manage && !linkedToBank && <ConfirmForm action={reopenProof} fields={{ id: r.id }} confirm="التراجع عن القبول؟ تُحذف الدفعات المسجلة منه ويعود بانتظار المراجعة." label="تراجع عن القبول" className="text-xs text-rose-700 hover:underline" />}
+                {isLocked(lock, ...r.payments.map((p) => p.paidOn), ...r.govFees.map((f) => f.reimbursedAt)) ? <LockedChip /> : manage && !linkedToBank && <ConfirmForm action={reopenProof} fields={{ id: r.id }} confirm="التراجع عن القبول؟ تُحذف الدفعات المسجلة منه ويعود بانتظار المراجعة." label="تراجع عن القبول" className="text-xs text-rose-700 hover:underline" />}
               </div>
             )}
             {r.status === "REJECTED" && <p className="text-sm text-rose-700">السبب: {r.rejectReason}</p>}

@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireSection } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { lockError } from "@/lib/period-lock";
 import { type FormState, firstError, optionalText } from "@/lib/forms";
 import { buyerSnapshot, getInvoiceSettings, isUniqueClash, nextInvoiceNumber, recalcInvoice, saveInvoiceSettings, sellerSnapshot } from "@/lib/invoice-data";
 import { balanceOf, invoiceNumber, num, validVat } from "@/lib/invoices";
@@ -110,6 +111,8 @@ async function issueDraft(id: string, userId: string): Promise<FormState> {
   if (buyer.vat && !validVat(buyer.vat)) return { error: `الرقم الضريبي للشركة «${buyer.name}» غير صحيح — صحّحه من ملف الشركة` };
   const today = riyadhToday();
   if (inv.dueDate && inv.dueDate < today) return { error: "تاريخ الاستحقاق في الماضي — عدّله قبل الإصدار" };
+  const locked = await lockError(today);
+  if (locked) return { error: locked };
   const ready = await zatcaReadiness(inv.companyId);
   if (ready.problems.length) return { error: `لا يمكن الإصدار قبل استكمال متطلبات «فاتورة»: ${ready.problems.join(" — ")}` };
 
@@ -193,6 +196,8 @@ export async function addPayment(_prev: FormState, fd: FormData): Promise<FormSt
   if (amount > bal + 0.001) return { error: `المبلغ أكبر من المتبقي على الفاتورة (${bal.toFixed(2)} ر.س)` };
   const paidOn = parseDateKey(p.paidOn);
   if (paidOn > riyadhToday()) return { error: "تاريخ الدفع لا يكون في المستقبل" };
+  const locked = await lockError(paidOn);
+  if (locked) return { error: locked };
   await db.$transaction(async (tx) => {
     await tx.invoicePayment.create({ data: { invoiceId: inv.id, amount, paidOn, method: p.method, reference: p.reference, notes: p.notes, receivedById: user.id } });
     await recalcInvoice(tx, inv.id);
@@ -211,7 +216,7 @@ export async function addPayment(_prev: FormState, fd: FormData): Promise<FormSt
 export async function deletePayment(fd: FormData) {
   await requireSection("accounts", "MANAGE");
   const pay = await db.invoicePayment.findUnique({ where: { id: String(fd.get("paymentId")) } });
-  if (!pay) return;
+  if (!pay || (await lockError(pay.paidOn))) return; // دفعة داخل فترة مقفلة لا تُحذف
   await db.$transaction(async (tx) => {
     await tx.invoicePayment.delete({ where: { id: pay.id } });
     await recalcInvoice(tx, pay.invoiceId);

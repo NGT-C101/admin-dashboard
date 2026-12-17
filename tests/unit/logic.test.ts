@@ -9,6 +9,7 @@ import { monthElapsed, targetState } from "../../src/lib/unit-targets";
 import { newCalendarToken, toIcs, validCalendarToken } from "../../src/lib/staff-calendar";
 import { directKey } from "../../src/lib/chat";
 import { validPortalToken, newPortalToken } from "../../src/lib/portal";
+import { dayKeyOf, firstOpenDay, isLocked } from "../../src/lib/period-lock";
 import { DEFAULT_REFERRAL_POLICY, parseReferralPolicy, rewardFor } from "../../src/lib/referrals";
 
 const D = (s: string) => new Date(`${s}T00:00:00Z`);
@@ -244,5 +245,23 @@ describe("برنامج الإحالة", () => {
     const pct = { ...fixed, kind: "PERCENT" as const, value: 10, maxReward: 300 };
     assert.equal(rewardFor(pct, 2000)?.amount, 200);
     assert.equal(rewardFor(pct, 9000)?.amount, 300);
+  });
+});
+
+describe("إقفال الفترات", () => {
+  const lock = new Date("2026-11-30T00:00:00Z");
+  test("التواريخ داخل الفترة وخارجها", () => {
+    assert.equal(isLocked(null, new Date("2020-01-01T00:00:00Z")), false);
+    assert.equal(isLocked(lock, new Date("2026-11-30T00:00:00Z")), true);
+    assert.equal(isLocked(lock, new Date("2026-12-01T00:00:00Z")), false);
+    assert.equal(isLocked(lock, null, undefined, new Date("2026-12-05T00:00:00Z")), false);
+    assert.equal(isLocked(lock, new Date("2026-12-05T00:00:00Z"), new Date("2026-10-01T00:00:00Z")), true);
+  });
+  test("الأوقات الكاملة تُقرأ بتوقيت السعودية", () => {
+    // 22:30 UTC يوم 30 نوفمبر = 1:30 فجر 1 ديسمبر في الرياض
+    assert.equal(dayKeyOf(new Date("2026-11-30T22:30:00Z")), "2026-12-01");
+    assert.equal(isLocked(lock, new Date("2026-11-30T22:30:00Z")), false);
+    assert.equal(isLocked(lock, new Date("2026-11-30T20:00:00Z")), true);
+    assert.equal(firstOpenDay(lock).toISOString().slice(0, 10), "2026-12-01");
   });
 });

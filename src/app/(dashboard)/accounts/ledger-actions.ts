@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import type { AccountType } from "@prisma/client";
 import { requireSection } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { lockError } from "@/lib/period-lock";
 import type { FormState } from "@/lib/forms";
 import { type AccountRow, jvNumber, syncLedger, validateManual } from "@/lib/ledger";
 import { parseDateKey, riyadhToday } from "@/lib/time";
@@ -58,6 +59,8 @@ export async function createManualEntry(_prev: FormState, fd: FormData): Promise
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: "اختر تاريخ القيد" };
   const d = parseDateKey(date);
   if (d > riyadhToday()) return { error: "تاريخ القيد لا يكون في المستقبل" };
+  const locked = await lockError(d);
+  if (locked) return { error: locked };
   const memo = String(fd.get("memo") ?? "").trim();
   if (memo.length < 3) return { error: "اكتب بيان القيد" };
   const ids = fd.getAll("accountId").map(String), debits = fd.getAll("debit").map(toNum), credits = fd.getAll("credit").map(toNum), notes = fd.getAll("note").map(String);
@@ -75,7 +78,9 @@ export async function createManualEntry(_prev: FormState, fd: FormData): Promise
 
 export async function deleteManualEntry(fd: FormData) {
   await requireSection("accounts", "MANAGE");
-  await db.journalEntry.deleteMany({ where: { id: String(fd.get("id") ?? ""), source: "MANUAL" } });
+  const e = await db.journalEntry.findFirst({ where: { id: String(fd.get("id") ?? ""), source: "MANUAL" }, select: { id: true, date: true } });
+  if (!e || (await lockError(e.date))) return; // قيد داخل فترة مقفلة لا يُحذف
+  await db.journalEntry.delete({ where: { id: e.id } });
   refresh();
 }
 

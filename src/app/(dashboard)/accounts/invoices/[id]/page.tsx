@@ -9,6 +9,8 @@ import DateField from "@/components/ui/DateField";
 import { Field, FieldGrid } from "@/components/ui/Field";
 import PageHeader from "@/components/ui/PageHeader";
 import { can, requireSection } from "@/lib/auth";
+import LockedChip from "@/components/ui/LockedChip";
+import { isLocked, lockedThrough } from "@/lib/period-lock";
 import { whatsappLink } from "@/lib/clients";
 import { getCompanyProfile } from "@/lib/company";
 import { db } from "@/lib/db";
@@ -31,6 +33,7 @@ const ONLINE_TONE = {
 
 export default async function InvoicePage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireSection("accounts");
+  const lock = await lockedThrough();
   const { id } = await params;
   const inv = await db.invoice.findUnique({
     where: { id },
@@ -193,7 +196,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
                     <td>{METHOD_LABELS[p.method]}</td>
                     <td>{p.reference ?? "—"}{p.notes && <div className="text-xs text-neutral-500">{p.notes}</div>}{p.bankLine && <div className="text-xs text-emerald-700">مطابقة من كشف البنك</div>}</td>
                     <td>{p.online ? <span className="text-xs text-emerald-700">العميل إلكترونياً</span> : p.receivedBy.name}</td>
-                    <td>{manage && <ConfirmForm action={deletePayment} fields={{ paymentId: p.id }} confirm="حذف هذه الدفعة؟ سيزيد المتبقي على الفاتورة." label="حذف" className="text-xs text-rose-700 hover:underline" />}</td>
+                    <td>{isLocked(lock, p.paidOn) ? <LockedChip /> : manage && <ConfirmForm action={deletePayment} fields={{ paymentId: p.id }} confirm="حذف هذه الدفعة؟ سيزيد المتبقي على الفاتورة." label="حذف" className="text-xs text-rose-700 hover:underline" />}</td>
                   </tr>
                 ))}
               </tbody>

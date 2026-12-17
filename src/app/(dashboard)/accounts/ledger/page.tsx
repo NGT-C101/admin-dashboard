@@ -51,7 +51,7 @@ export default async function TrialBalancePage({ searchParams }: { searchParams:
           {can(user, "accounts", "EDIT") && <form action={resyncLedger}><button className="btn-secondary"><RefreshCw size={16} /> تحديث القيود</button></form>}
         </>} />
       <LedgerTabs active="/accounts/ledger" query={query} />
-      <p className="text-sm text-neutral-600">القيود تُولَّد تلقائياً من الفواتير والدفعات والرسوم الحكومية والمصروفات ومسيرات الرواتب والسلف والمشتريات، وتُحدَّث عند تعديل المستند. يضيف المدير القيود اليدوية (الافتتاحية، رأس المال، الرسوم البنكية، سداد التأمينات…) من «دفتر اليومية».{(sync.created || sync.updated || sync.removed) ? <span className="text-emerald-700"> — حُدِّث الآن: {sync.created} جديد، {sync.updated} معدَّل، {sync.removed} محذوف.</span> : null}</p>
+      <p className="text-sm text-neutral-600">القيود تُولَّد تلقائياً من الفواتير والدفعات والرسوم الحكومية والمصروفات ومسيرات الرواتب والسلف والمشتريات، وتُحدَّث عند تعديل المستند. يضيف المدير القيود اليدوية (الافتتاحية، رأس المال، الرسوم البنكية، سداد التأمينات…) من «دفتر اليومية».{(sync.created || sync.updated || sync.removed) ? <span className="text-emerald-700"> — حُدِّث الآن: {sync.created} جديد، {sync.updated} معدَّل، {sync.removed} محذوف.</span> : null}{sync.frozen ? <span className="text-amber-700"> — {sync.frozen} مستند تغيّر بعد إقفال فترته ولم يُعدَّل قيده (<Link href="/accounts/period-lock" prefetch={false} className="link">إقفال الفترات</Link>).</span> : null}</p>
 
       <form className="card flex flex-wrap items-end gap-3 p-4 text-sm print:hidden">
         <label className="space-y-1"><span className="block text-xs text-neutral-500">من</span><DateField name="from" defaultValue={dateKey(from)} /></label>

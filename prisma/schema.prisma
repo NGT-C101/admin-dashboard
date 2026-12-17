@@ -202,6 +202,8 @@ model User {
   handoffsClosed         TxHandoff[]            @relation("HandoffCloser")
   referralLeadsHandled   ReferralLead[]         @relation("ReferralLeadHandler")
   referralRewardsDecided ReferralReward[]       @relation("ReferralRewardDecider")
+  periodLocks            PeriodLock[]           @relation("PeriodLocker")
+  periodReleases         PeriodLock[]           @relation("PeriodReleaser")
 }
 
 // ======================= العملاء والشركات =======================
@@ -4153,4 +4155,23 @@ model ReferralReward {
 
   @@index([referrerId])
   @@index([status])
+}
+
+// ======================= إقفال الفترات المحاسبية =======================
+
+// إقفال حتى تاريخ: يمنع إضافة أو تعديل أو حذف المستندات المالية المؤرخة داخله، وتُجمَّد قيودها.
+// الإقفال الساري = أبعد تاريخ بين الإقفالات غير المفتوحة. الفتح الاستثنائي يُسجَّل بسببه ومن قام به.
+model PeriodLock {
+  id           String    @id @default(cuid())
+  through      DateTime  @db.Date
+  note         String?
+  lockedBy     User      @relation("PeriodLocker", fields: [lockedById], references: [id])
+  lockedById   String
+  createdAt    DateTime  @default(now())
+  releasedAt   DateTime?
+  releasedBy   User?     @relation("PeriodReleaser", fields: [releasedById], references: [id])
+  releasedById String?
+  releaseNote  String?
+
+  @@index([releasedAt, through])
 }

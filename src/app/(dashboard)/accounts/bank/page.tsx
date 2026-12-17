@@ -4,6 +4,8 @@ import Collapsible from "@/components/ui/Collapsible";
 import ConfirmForm from "@/components/ui/ConfirmForm";
 import PageHeader from "@/components/ui/PageHeader";
 import { can, requireSection } from "@/lib/auth";
+import LockedChip from "@/components/ui/LockedChip";
+import { isLocked, lockedThrough } from "@/lib/period-lock";
 import { govDueByClient, learnedPayers, openInvoices, suggest, type GovDue } from "@/lib/bank";
 import { db } from "@/lib/db";
 import { formatDate, formatDateTime, formatSAR } from "@/lib/format";
@@ -20,6 +22,7 @@ type Tab = (typeof TABS)[number][0];
 // مطابقة كشف البنك: كل إيداع يُربط بفاتورة فيُسجَّل دفعة، مع اقتراح الفاتورة الأنسب
 export default async function BankPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const user = await requireSection("accounts");
+  const lock = await lockedThrough();
   const sp = await searchParams;
   const tab: Tab = TABS.some(([k]) => k === sp.tab) ? (sp.tab as Tab) : "OPEN";
   const edit = can(user, "accounts", "EDIT"), manage = can(user, "accounts", "MANAGE");
@@ -30,8 +33,8 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
       where: { status: tab }, orderBy: [{ date: tab === "OPEN" ? "asc" : "desc" }, { createdAt: "asc" }], take: 200,
       include: {
         client: { select: { id: true, name: true } }, matchedBy: { select: { name: true } },
-        payments: { select: { id: true, amount: true, invoice: { select: { id: true, number: true } } } },
-        govFees: { select: { id: true, amount: true } },
+        payments: { select: { id: true, amount: true, paidOn: true, invoice: { select: { id: true, number: true } } } },
+        govFees: { select: { id: true, amount: true, reimbursedAt: true } },
       },
     }),
     db.bankLine.groupBy({ by: ["status"], _count: true }),
@@ -109,7 +112,7 @@ export default async function BankPage({ searchParams }: { searchParams: Promise
                       {l.payments.map((p, k) => <span key={p.id}>{k > 0 && "، "}<Link href={`/accounts/invoices/${p.invoice.id}`} className="link" dir="ltr">{invoiceNumber("INVOICE", p.invoice.number)}</Link> {formatSAR(p.amount)}</span>)}
                       <div className="text-xs text-neutral-500">{l.matchedBy?.name} · {l.matchedAt && formatDateTime(l.matchedAt)}</div>
                     </div>
-                    {manage && <ConfirmForm action={reopenBankLine} fields={{ lineId: l.id }} confirm="إلغاء المطابقة؟ ستُحذف الدفعات المسجلة منها ويُلغى استرداد الرسوم المرتبطة." label="إلغاء المطابقة" className="text-xs text-rose-700 hover:underline" />}
+                    {isLocked(lock, ...l.payments.map((p) => p.paidOn), ...l.govFees.map((f) => f.reimbursedAt)) ? <LockedChip /> : manage && <ConfirmForm action={reopenBankLine} fields={{ lineId: l.id }} confirm="إلغاء المطابقة؟ ستُحذف الدفعات المسجلة منها ويُلغى استرداد الرسوم المرتبطة." label="إلغاء المطابقة" className="text-xs text-rose-700 hover:underline" />}
                   </div>
                 )}
 

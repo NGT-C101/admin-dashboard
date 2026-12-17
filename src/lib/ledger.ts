@@ -174,7 +174,7 @@ export async function plannedEntries(): Promise<PlannedEntry[]> {
 
 const hashOf = (e: PlannedEntry) => createHash("sha256").update(JSON.stringify([e.date.toISOString().slice(0, 10), e.memo, e.lines])).digest("hex").slice(0, 32);
 
-let syncing: Promise<{ created: number; updated: number; removed: number }> | null = null;
+let syncing: Promise<{ created: number; updated: number; removed: number; frozen: number }> | null = null;
 
 /** مزامنة القيود الآلية مع المستندات (آمنة للتكرار، وتعمل مرة واحدة في الوقت نفسه) */
 export function syncLedger() {
@@ -183,18 +183,27 @@ export function syncLedger() {
 }
 
 async function doSync() {
+  const { lockedThrough, isLocked, firstOpenDay } = await import("./period-lock");
+  const lock = await lockedThrough();
+  // الفترة المقفلة: قيدها لا يُعدَّل ولا يُحذف، والمستند الجديد المؤرخ داخلها يُقيَّد في أول يوم مفتوح بعدها
+  const defer = (e: PlannedEntry): PlannedEntry => (lock && isLocked(lock, e.date)
+    ? { ...e, date: firstOpenDay(lock), memo: `${e.memo} (مؤجل من ${e.date.toISOString().slice(0, 10)} — فترة مقفلة)`.slice(0, 300) }
+    : e);
   const planned = await plannedEntries();
   const cats = [...new Set(planned.flatMap((e) => e.lines.map((l) => l.key)).filter((k) => k.startsWith("exp:")).map((k) => k.slice(4)))];
   const accounts = await ensureAccounts(cats);
-  const existing = await baseDb.journalEntry.findMany({ where: { source: { not: "MANUAL" } }, select: { id: true, source: true, sourceId: true, hash: true } });
+  const existing = await baseDb.journalEntry.findMany({ where: { source: { not: "MANUAL" } }, select: { id: true, source: true, sourceId: true, hash: true, date: true } });
   const have = new Map(existing.map((e) => [`${e.source}:${e.sourceId}`, e]));
-  let created = 0, updated = 0, removed = 0;
+  let created = 0, updated = 0, removed = 0, frozen = 0;
   const seen = new Set<string>();
-  for (const e of planned) {
-    const k = `${e.source}:${e.sourceId}`;
+  for (const orig of planned) {
+    const k = `${orig.source}:${orig.sourceId}`;
     seen.add(k);
-    const h = hashOf(e);
     const cur = have.get(k);
+    // قيد في فترة مقفلة يبقى كما هو؛ ويُحصى إن تغيّر مستنده بعد الإقفال
+    if (cur && isLocked(lock, cur.date)) { if (cur.hash !== hashOf(orig)) frozen++; continue; }
+    const e = defer(orig);
+    const h = hashOf(e);
     if (cur?.hash === h) continue;
     const lines = e.lines.map((l) => ({ accountId: accounts.get(l.key)!, debit: l.c > 0 ? l.c / 100 : 0, credit: l.c < 0 ? -l.c / 100 : 0, note: l.note, clientId: l.clientId ?? undefined }));
     await baseDb.$transaction(async (tx) => {
@@ -208,9 +217,11 @@ async function doSync() {
     if (cur) updated++;
     else created++;
   }
-  const gone = existing.filter((e) => !seen.has(`${e.source}:${e.sourceId}`)).map((e) => e.id);
+  const goneAll = existing.filter((e) => !seen.has(`${e.source}:${e.sourceId}`));
+  const gone = goneAll.filter((e) => !isLocked(lock, e.date)).map((e) => e.id);
+  frozen += goneAll.length - gone.length;
   if (gone.length) removed = (await baseDb.journalEntry.deleteMany({ where: { id: { in: gone } } })).count;
-  return { created, updated, removed };
+  return { created, updated, removed, frozen };
 }
 
 export type AccountRow = { id: string; code: string; name: string; type: AccountType; key: string | null; parentId: string | null; isGroup: boolean; active: boolean };

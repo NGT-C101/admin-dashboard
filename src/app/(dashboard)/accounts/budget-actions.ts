@@ -6,6 +6,7 @@ import { z } from "zod";
 import { requireSection } from "@/lib/auth";
 import { saveBudgets, type BudgetLine } from "@/lib/budget";
 import { db } from "@/lib/db";
+import { openDate } from "@/lib/period-lock";
 import { type FormState, firstError, optionalText } from "@/lib/forms";
 import { addMonths } from "@/lib/installments";
 import { validVat } from "@/lib/invoices";
@@ -112,6 +113,7 @@ export async function recordRecurring(_prev: FormState, fd: FormData): Promise<F
   const today = riyadhToday();
   const ref = String(fd.get("invoiceRef") ?? "").trim().slice(0, 100) || null;
   const next = addMonths(r.nextDue, r.everyMonths);
+  const on = await openDate(r.nextDue <= today ? r.nextDue : today); // دورة داخل فترة مقفلة تُسجَّل في أول يوم مفتوح
   // الحجز المتفائل على الموعد الحالي يمنع تسجيل الدورة مرتين
   const done = await db.$transaction(async (tx) => {
     const claim = await tx.recurringExpense.updateMany({ where: { id: r.id, nextDue: r.nextDue, active: true }, data: { nextDue: next } });
@@ -120,7 +122,7 @@ export async function recordRecurring(_prev: FormState, fd: FormData): Promise<F
       const sameAmount = Math.abs(amount - Number(r.amount)) < 0.005;
       await tx.expense.create({
         data: {
-          date: r.nextDue <= today ? r.nextDue : today, category: r.category, description: r.title, payee: r.payee, supplierId: r.supplierId,
+          date: on.date, category: r.category, description: r.title, payee: r.payee, supplierId: r.supplierId,
           amount, vatAmount: sameAmount ? r.vatAmount : 0, supplierVat: sameAmount ? r.supplierVat : null, invoiceRef: ref,
           method: r.method, notes: r.notes, recurringId: r.id, createdById: user.id,
         },
