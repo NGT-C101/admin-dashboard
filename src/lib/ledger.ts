@@ -5,6 +5,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import type { AccountType, JournalSource, PaymentMethod, Prisma } from "@prisma/client";
 import { baseDb } from "@/lib/db";
+import { billNumber } from "@/lib/bills";
 import { expenseNumber } from "@/lib/expenses";
 import { invoiceNumber } from "@/lib/invoices";
 import { txNumber } from "./format";
@@ -14,7 +15,7 @@ export const TYPE_LABELS: Record<AccountType, string> = { ASSET: "أصول", LIA
 export const DEBIT_NATURE: Record<AccountType, boolean> = { ASSET: true, EXPENSE: true, LIABILITY: false, EQUITY: false, REVENUE: false };
 export const SOURCE_LABELS: Record<JournalSource, string> = {
   MANUAL: "قيد يدوي", INVOICE: "فاتورة / إشعار", PAYMENT: "دفعة عميل", GOV_FEE: "رسوم حكومية عن العميل", GOV_REFUND: "استرداد رسوم حكومية",
-  EXPENSE: "مصروف", PAYROLL: "اعتماد مسير", PAYROLL_PAID: "صرف مسير", ADVANCE: "سلفة موظف", ADVANCE_REPAY: "سداد سلفة", PURCHASE: "مشتريات", PETTY_FUND: "عهدة نقدية",
+  EXPENSE: "مصروف", PAYROLL: "اعتماد مسير", PAYROLL_PAID: "صرف مسير", ADVANCE: "سلفة موظف", ADVANCE_REPAY: "سداد سلفة", PURCHASE: "مشتريات", PETTY_FUND: "عهدة نقدية", BILL_PAYMENT: "سداد فاتورة مورد",
 };
 export const jvNumber = (n: number) => `JV-${String(n).padStart(4, "0")}`;
 
@@ -89,16 +90,17 @@ export async function ensureAccounts(expenseCats: string[] = []) {
 /** القيود المتوقعة من المستندات الحالية */
 export async function plannedEntries(): Promise<PlannedEntry[]> {
   const out: PlannedEntry[] = [];
-  const [invoices, payments, fees, expenses, runs, advances, repays, purchases, pettyMoves] = await Promise.all([
+  const [invoices, payments, fees, expenses, runs, advances, repays, purchases, pettyMoves, billPays] = await Promise.all([
     baseDb.invoice.findMany({ where: { status: { not: "DRAFT" }, number: { not: null } }, select: { id: true, kind: true, number: true, issueDate: true, issuedAt: true, subtotal: true, vatAmount: true, total: true, clientId: true, client: { select: { name: true } } } }),
     baseDb.invoicePayment.findMany({ select: { id: true, amount: true, paidOn: true, method: true, reference: true, invoice: { select: { kind: true, number: true, clientId: true, client: { select: { name: true } } } } } }),
     baseDb.txPayment.findMany({ where: { payer: "OFFICE" }, select: { id: true, amount: true, paidAt: true, reimbursedAt: true, sadadNo: true, transaction: { select: { number: true, company: { select: { clientId: true, client: { select: { name: true } } } } } } } }),
-    baseDb.expense.findMany({ select: { id: true, number: true, date: true, category: true, description: true, amount: true, vatAmount: true, method: true, pettySpend: { select: { id: true } } } }),
+    baseDb.expense.findMany({ select: { id: true, number: true, date: true, category: true, description: true, amount: true, vatAmount: true, method: true, pettySpend: { select: { id: true } }, bill: { select: { status: true } } } }),
     baseDb.payrollRun.findMany({ where: { status: { in: ["APPROVED", "PAID"] } }, select: { id: true, month: true, status: true, approvedAt: true, paidAt: true, slips: { select: { net: true, gosiDeduction: true, advanceDeduction: true } } } }),
     baseDb.salaryAdvance.findMany({ where: { status: { in: ["ACTIVE", "SETTLED"] } }, select: { id: true, number: true, amount: true, approvedAt: true, createdAt: true, employee: { select: { fullName: true } }, repayments: { where: { kind: "OPENING" }, select: { amount: true } } } }),
     baseDb.advanceRepayment.findMany({ where: { kind: { in: ["CASH", "SETTLEMENT"] } }, select: { id: true, amount: true, kind: true, createdAt: true, advance: { select: { number: true, employee: { select: { fullName: true } } } } } }),
-    baseDb.purchaseRequest.findMany({ where: { status: "RECEIVED", totalActual: { not: null } }, select: { id: true, number: true, title: true, totalActual: true, receivedAt: true, updatedAt: true } }),
+    baseDb.purchaseRequest.findMany({ where: { status: "RECEIVED", totalActual: { not: null } }, select: { id: true, number: true, title: true, totalActual: true, receivedAt: true, updatedAt: true, bill: { select: { status: true } } } }),
     baseDb.pettyMove.findMany({ select: { id: true, kind: true, amount: true, date: true, method: true, reference: true, fund: { select: { name: true } } } }),
+    baseDb.supplierBillPayment.findMany({ where: { bill: { status: "OPEN" } }, select: { id: true, amount: true, paidOn: true, method: true, reference: true, bill: { select: { number: true, supplier: { select: { name: true } } } } } }),
   ]);
 
   for (const i of invoices) {
@@ -132,7 +134,7 @@ export async function plannedEntries(): Promise<PlannedEntry[]> {
     const a = cents(e.amount), v = cents(e.vatAmount);
     out.push({
       source: "EXPENSE", sourceId: e.id, date: e.date, memo: `${expenseNumber(e.number)} — ${e.description}`,
-      lines: [{ key: `exp:${e.category}`, c: a - v }, { key: "vatin", c: v }, { key: e.pettySpend ? "petty" : methodAccount(e.method), c: -a }], // مصروف العهدة يُخصم من حسابها
+      lines: [{ key: `exp:${e.category}`, c: a - v }, { key: "vatin", c: v }, { key: e.bill?.status === "OPEN" ? "ap" : e.pettySpend ? "petty" : methodAccount(e.method), c: -a }], // فاتورة المورد الآجلة دائنة لذمم الموردين، ومصروف العهدة من حسابها
     });
   }
   for (const r of runs) {
@@ -166,7 +168,14 @@ export async function plannedEntries(): Promise<PlannedEntry[]> {
     const amt = cents(p.totalActual);
     out.push({
       source: "PURCHASE", sourceId: p.id, date: p.receivedAt ?? riyadhDay(p.updatedAt), memo: `مشتريات PUR-${String(p.number).padStart(4, "0")} — ${p.title}`,
-      lines: [{ key: "pur", c: amt }, { key: "bank", c: -amt }],
+      lines: [{ key: "pur", c: amt }, { key: p.bill?.status === "OPEN" ? "ap" : "bank", c: -amt }], // مشتريات بفاتورة آجلة تُسدَّد من ذمم الموردين
+    });
+  }
+  for (const b of billPays) {
+    const amt = cents(b.amount);
+    out.push({
+      source: "BILL_PAYMENT", sourceId: b.id, date: b.paidOn, memo: `سداد ${billNumber(b.bill.number)} — ${b.bill.supplier.name}${b.reference ? ` (${b.reference})` : ""}`,
+      lines: [{ key: "ap", c: amt }, { key: methodAccount(b.method), c: -amt }],
     });
   }
   for (const m of pettyMoves) {
@@ -298,6 +307,7 @@ export function sourceHref(source: JournalSource, sourceId: string | null): stri
     case "EXPENSE": return `/accounts/expenses/${sourceId}`;
     case "PAYROLL": case "PAYROLL_PAID": return `/employees/payroll/${sourceId}`;
     case "PURCHASE": return `/admin-affairs/procurement/${sourceId}`;
+    case "BILL_PAYMENT": return "/accounts/bills";
     case "PETTY_FUND": return "/accounts/petty-cash";
     case "PAYMENT": case "GOV_FEE": case "GOV_REFUND": case "ADVANCE": case "ADVANCE_REPAY": return null;
     default: return null;

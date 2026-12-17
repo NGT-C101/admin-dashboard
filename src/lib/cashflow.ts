@@ -33,12 +33,12 @@ export async function cashflow(today: Date, includeLate: boolean) {
   const zero = () => Array(MONTHS).fill(0) as number[];
   const lines = {
     late: zero(), invoices: zero(), installments: zero(), drafts: zero(), contracts: zero(), govFees: zero(),
-    payroll: zero(), recurring: zero(), expenses: zero(), purchases: zero(), vat: zero(),
+    payroll: zero(), recurring: zero(), expenses: zero(), bills: zero(), purchases: zero(), vat: zero(),
   };
   const add = (arr: number[], d: Date, v: number) => { const i = idx(d); if (i >= 0) arr[i] += v; };
 
   const settings = await getInvoiceSettings();
-  const [open, drafts, contracts, runs, recentExp, monthExp, approvedPurch, recurring, govFees] = await Promise.all([
+  const [open, drafts, contracts, runs, recentExp, monthExp, approvedPurch, recurring, govFees, bills] = await Promise.all([
     db.invoice.findMany({
       where: { kind: "INVOICE", status: "ISSUED" },
       select: { id: true, total: true, paid: true, credited: true, debited: true, dueDate: true, issueDate: true, installments: { select: { id: true, seq: true, dueOn: true, amount: true } } },
@@ -50,11 +50,13 @@ export async function cashflow(today: Date, includeLate: boolean) {
     }),
     db.payrollRun.findMany({ where: { status: { in: ["APPROVED", "PAID"] } }, orderBy: { month: "desc" }, take: 3, select: { month: true, status: true, slips: { select: { gross: true } } } }),
     // المتكررة لها سطر خاص بمواعيدها، فتُستبعد من المتوسط
-    db.expense.aggregate({ where: { recurringId: null, date: { gte: new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() - 3, 1)), lt: start } }, _sum: { amount: true } }),
-    db.expense.aggregate({ where: { recurringId: null, date: { gte: start, lte: today } }, _sum: { amount: true } }),
+    db.expense.aggregate({ where: { recurringId: null, bill: { is: null }, date: { gte: new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() - 3, 1)), lt: start } }, _sum: { amount: true } }),
+    db.expense.aggregate({ where: { recurringId: null, bill: { is: null }, date: { gte: start, lte: today } }, _sum: { amount: true } }),
     db.purchaseRequest.findMany({ where: { status: "APPROVED" }, select: { neededBy: true, quotes: { where: { selected: true }, select: { amount: true } }, items: { select: { quantity: true, estUnitPrice: true } } } }),
     db.recurringExpense.findMany({ where: { active: true, nextDue: { lt: end } }, select: { amount: true, nextDue: true, everyMonths: true } }),
     db.txPayment.aggregate({ where: { payer: "OFFICE", reimbursedAt: null }, _sum: { amount: true } }),
+    // فواتير الموردين الآجلة لها سطر بمواعيد استحقاقها، فتُستبعد من متوسط المصروفات
+    db.supplierBill.findMany({ where: { status: "OPEN" }, select: { amount: true, paid: true, dueDate: true } }),
   ]);
 
   // 1) الفواتير الصادرة: المتبقي في تاريخ الاستحقاق، أو كل قسط في موعده؛ وما فات موعده «متأخرات»
@@ -108,6 +110,8 @@ export async function cashflow(today: Date, includeLate: boolean) {
   for (const r of recurring) {
     for (let d = r.nextDue; d < end; d = addMonths(d, r.everyMonths)) add(lines.recurring, d < start ? start : d, num(r.amount));
   }
+  // فواتير الموردين غير المسددة: في تاريخ استحقاقها (المتأخر منها في الشهر الحالي)
+  for (const b of bills) { const bal = num(b.amount) - num(b.paid); if (bal > 0.004) add(lines.bills, b.dueDate < start ? start : b.dueDate, bal); }
   // 6) طلبات الشراء المعتمدة ولم تُستلم: عرض المورد المختار أو التقدير
   for (const p of approvedPurch) {
     const v = p.quotes[0] ? num(p.quotes[0].amount) : p.items.reduce((s, x) => s + x.quantity * num(x.estUnitPrice), 0) * vatF;
@@ -136,6 +140,7 @@ export async function cashflow(today: Date, includeLate: boolean) {
     { key: "payroll", label: "الرواتب (حسب آخر مسير)", values: round(lines.payroll) },
     { key: "recurring", label: "المصروفات المتكررة (إيجار، اشتراكات…)", values: round(lines.recurring) },
     { key: "expenses", label: "مصروفات أخرى (متوسط 3 أشهر)", values: round(lines.expenses) },
+    { key: "bills", label: "فواتير موردين آجلة (حسب الاستحقاق)", values: round(lines.bills) },
     { key: "purchases", label: "طلبات شراء معتمدة لم تُستلم", values: round(lines.purchases) },
     { key: "vat", label: "ضريبة القيمة المضافة المستحقة (ربعياً)", values: round(lines.vat) },
   ];

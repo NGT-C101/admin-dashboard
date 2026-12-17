@@ -13,6 +13,7 @@ import { formatDate, formatDateTime, formatSAR } from "@/lib/format";
 import {
   PURCHASE_STATUS_LABELS, PURCHASE_STATUS_STYLES, SECTION, canApprovePurchase, canManagerDecide, canViewPurchase, estimateTotal, purchaseNumber,
 } from "@/lib/purchases";
+import { billBalance, billNumber } from "@/lib/bills";
 import { dateKey, riyadhToday } from "@/lib/time";
 import { purchaseBudgetCheck } from "@/lib/dept-budget";
 import { addQuote, approvalDecision, cancelPurchase, managerDecision, receivePurchase } from "../actions";
@@ -43,6 +44,7 @@ export default async function PurchasePage({ params }: { params: Promise<{ id: s
       documents: { orderBy: { createdAt: "asc" }, include: { uploadedBy: { select: { name: true } } } },
       assets: { select: { id: true, number: true, name: true }, orderBy: { number: "asc" } },
       events: { orderBy: { createdAt: "desc" }, include: { user: { select: { name: true } } } },
+      bill: { select: { id: true, number: true, status: true, amount: true, paid: true } },
     },
   });
   if (!p || !(await canViewPurchase(db, user, p))) notFound();
@@ -204,6 +206,11 @@ export default async function PurchasePage({ params }: { params: Promise<{ id: s
               </ActionForm>
             ) : <p className="text-sm text-violet-700">معتمد، وبانتظار الشراء من الشؤون الإدارية.</p>)}
             {p.status === "RECEIVED" && <p className="text-sm text-emerald-700">اكتمل الطلب: تم الشراء والاستلام{p.assets.length > 0 && ` وأُضيف ${p.assets.length} أصل لسجل الأصول`}.</p>}
+            {p.status === "RECEIVED" && can(user, "accounts") && (p.bill?.status === "OPEN" ? (
+              <p className="text-sm">فاتورة المورد الآجلة: <Link prefetch={false} href={`/accounts/bills/${p.bill.id}`} className="link" dir="ltr">{billNumber(p.bill.number)}</Link> — المتبقي {formatSAR(billBalance(p.bill))}</p>
+            ) : can(user, "accounts", "EDIT") && p.totalActual ? (
+              <Link prefetch={false} href={`/accounts/bills/new?purchase=${p.id}`} className="btn-secondary !py-1.5">الشراء آجل؟ سجّل فاتورة المورد</Link>
+            ) : null)}
             {(p.status === "REJECTED" || p.status === "CANCELLED") && <p className="text-sm text-neutral-600">الطلب {p.status === "REJECTED" ? "مرفوض" : "ملغى"} ولا يتطلب إجراءً.</p>}
             {mayCancel && (
               <details className="border-t border-neutral-100 pt-3">

@@ -12,6 +12,7 @@ import { validPortalToken, newPortalToken } from "../../src/lib/portal";
 import { dayKeyOf, firstOpenDay, isLocked } from "../../src/lib/period-lock";
 import { DEFAULT_REFERRAL_POLICY, parseReferralPolicy, rewardFor } from "../../src/lib/referrals";
 import { fundBalances, pettyNumber } from "../../src/lib/petty";
+import { agingBucket, billBalance, billNumber, billState } from "../../src/lib/bills";
 
 const D = (s: string) => new Date(`${s}T00:00:00Z`);
 
@@ -285,5 +286,28 @@ describe("العهدة النقدية", () => {
     const over = fundBalances(500, { funded: 80000, returned: 0, approved: 0, pending: 0, pendingCount: 0 });
     assert.equal(over.replenish, 0);
     assert.equal(pettyNumber(7), "PC-0007");
+  });
+});
+
+describe("فواتير الموردين", () => {
+  const today = D("2026-12-17");
+  const bill = (amount: number, paid: number, due: string, status: "OPEN" | "CANCELLED" = "OPEN") => ({ amount, paid, dueDate: D(due), status });
+  test("الحالة والرصيد", () => {
+    assert.equal(billState(bill(1150, 0, "2026-12-20"), today), "open");
+    assert.equal(billState(bill(1150, 500, "2026-12-20"), today), "partial");
+    assert.equal(billState(bill(1150, 500, "2026-12-16"), today), "overdue");
+    assert.equal(billState(bill(1150, 1150, "2026-12-01"), today), "paid");
+    assert.equal(billState(bill(1150, 0, "2026-12-01", "CANCELLED"), today), "cancelled");
+    assert.equal(billState(bill(1150, 0, "2026-12-17"), today), "open"); // يوم الاستحقاق نفسه ليس تأخيراً
+    assert.equal(billBalance({ amount: 100.1, paid: 0.2 }), 99.9);
+    assert.equal(billNumber(42), "BILL-0042");
+  });
+  test("شرائح أعمار الذمم", () => {
+    assert.equal(agingBucket(D("2026-12-17"), today), 0);
+    assert.equal(agingBucket(D("2026-12-16"), today), 1);
+    assert.equal(agingBucket(D("2026-11-17"), today), 1);
+    assert.equal(agingBucket(D("2026-11-16"), today), 2);
+    assert.equal(agingBucket(D("2026-09-18"), today), 3);
+    assert.equal(agingBucket(D("2026-09-17"), today), 4);
   });
 });

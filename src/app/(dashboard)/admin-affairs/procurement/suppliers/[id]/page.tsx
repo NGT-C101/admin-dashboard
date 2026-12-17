@@ -8,6 +8,8 @@ import { can, requireSection } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { formatDate, formatSAR } from "@/lib/format";
 import { formatIban } from "@/lib/hr";
+import { billBalance } from "@/lib/bills";
+import { riyadhToday } from "@/lib/time";
 import { PURCHASE_STATUS_LABELS, PURCHASE_STATUS_STYLES, SECTION, purchaseNumber } from "@/lib/purchases";
 import { saveSupplier } from "../../actions";
 import SupplierFields from "../../supplier-fields";
@@ -20,9 +22,12 @@ export default async function SupplierPage({ params }: { params: Promise<{ id: s
     include: {
       purchases: { orderBy: { number: "desc" }, select: { id: true, number: true, title: true, status: true, totalActual: true, receivedAt: true } },
       quotes: { orderBy: { createdAt: "desc" }, include: { purchase: { select: { id: true, number: true, title: true } } } },
+      bills: { where: { status: "OPEN" }, select: { amount: true, paid: true, dueDate: true } },
     },
   });
   if (!s) notFound();
+  const payable = s.bills.reduce((t, b) => t + billBalance(b), 0);
+  const overdue = s.bills.filter((b) => b.dueDate < riyadhToday()).reduce((t, b) => t + billBalance(b), 0);
   const total = s.purchases.filter((p) => p.status === "RECEIVED").reduce((t, p) => t + Number(p.totalActual ?? 0), 0);
 
   return (
@@ -36,6 +41,7 @@ export default async function SupplierPage({ params }: { params: Promise<{ id: s
             ["البريد", s.email && <span key="e" dir="ltr">{s.email}</span>], ["المدينة", s.city], ["السجل / الرقم الموحد", s.crNumber && <span key="c" dir="ltr">{s.crNumber}</span>],
             ["الرقم الضريبي", s.vatNumber && <span key="v" dir="ltr">{s.vatNumber}</span>], ["الآيبان", s.iban && <span key="i" dir="ltr" className="font-mono text-sm">{formatIban(s.iban)}</span>],
             ["إجمالي المشتريات", <span key="t" className="tabular-nums">{formatSAR(total)}</span>],
+            ...(can(user, "accounts") && s.bills.length ? [["المستحق له (فواتير آجلة)", <Link key="ap" prefetch={false} href={`/accounts/bills?tab=open&supplier=${s.id}`} className="link tabular-nums">{formatSAR(payable)}{overdue > 0 ? ` — متأخر ${formatSAR(overdue)}` : ""}</Link>] as [string, React.ReactNode]] : []),
           ] as [string, React.ReactNode][]).map(([k, v]) => (
             <div key={k}><dt className="text-xs text-neutral-500">{k}</dt><dd className="break-words font-medium">{v || "—"}</dd></div>
           ))}

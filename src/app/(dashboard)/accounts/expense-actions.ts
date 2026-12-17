@@ -104,9 +104,10 @@ export async function createExpense(_prev: FormState, fd: FormData): Promise<For
 export async function updateExpense(_prev: FormState, fd: FormData): Promise<FormState> {
   const user = await requireSection("accounts", "EDIT");
   const id = String(fd.get("id"));
-  const cur = await db.expense.findUnique({ where: { id }, select: { id: true, date: true, pettySpend: { select: { id: true } } } });
+  const cur = await db.expense.findUnique({ where: { id }, select: { id: true, date: true, pettySpend: { select: { id: true } }, bill: { select: { id: true } } } });
   if (!cur) return { error: "المصروف غير موجود" };
   if (cur.pettySpend) return { error: "هذا المصروف من العهدة النقدية — يُعدَّل بالتراجع عن اعتماده من صفحة العهدة" };
+  if (cur.bill) return { error: "هذا المصروف من فاتورة مورد آجلة — يُصحَّح بإلغاء الفاتورة وإعادة تسجيلها" };
   const locked = await lockError(cur.date);
   if (locked) return { error: locked };
   const v = await validate(fd);
@@ -132,8 +133,8 @@ export async function updateExpense(_prev: FormState, fd: FormData): Promise<For
 
 export async function deleteExpense(fd: FormData) {
   await requireSection("accounts", "MANAGE");
-  const e = await db.expense.findUnique({ where: { id: String(fd.get("id")) }, include: { receipts: { select: { storageKey: true } }, pettySpend: { select: { id: true } } } });
-  if (!e || e.pettySpend || (await lockError(e.date))) return; // مصروف العهدة يُلغى من صفحة العهدة // مصروف داخل فترة مقفلة لا يُحذف
+  const e = await db.expense.findUnique({ where: { id: String(fd.get("id")) }, include: { receipts: { select: { storageKey: true } }, pettySpend: { select: { id: true } }, bill: { select: { id: true } } } });
+  if (!e || e.pettySpend || e.bill || (await lockError(e.date))) return; // مصروف العهدة يُلغى من صفحة العهدة // مصروف داخل فترة مقفلة لا يُحذف
   await db.expense.delete({ where: { id: e.id } });
   await Promise.all(e.receipts.map((r) => deleteStoredFile(r.storageKey).catch(() => {})));
   refresh();

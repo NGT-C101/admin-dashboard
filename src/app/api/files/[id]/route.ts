@@ -25,6 +25,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     ? seesHandoff(user, await orgScope(user.employeeId), doc.handoff, doc.handoff.transaction)
     : doc.pettySpend // إيصال العهدة النقدية: للحسابات ولأمين العهدة
     ? can(user, "accounts", "VIEW") || doc.pettySpend.fund.custodianId === user.id
+    : doc.supplierBillId // فاتورة المورد: للحسابات
+    ? can(user, "accounts", "VIEW")
     : doc.expenseId || doc.paymentProofId
     ? can(user, "accounts", "VIEW")
     : doc.employeeId
