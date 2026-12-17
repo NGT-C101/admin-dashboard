@@ -10,6 +10,8 @@ export const CLIENT_PUSH_TEXT = {
   done: { text: "اكتملت إحدى معاملاتكم", path: "/transactions" },
   invoice: { text: "فاتورة جديدة في بوابتكم", path: "/invoices" },
   update: { text: "تحديث على إحدى معاملاتكم", path: "/transactions" },
+  booking: { text: "تحديث على موعدكم", path: "/booking" },
+  report: { text: "تقريركم الشهري جاهز", path: "/report" },
 } as const;
 type Ev = keyof typeof CLIENT_PUSH_TEXT;
 const RANK: Ev[] = ["waiting", "message", "done", "invoice", "update"]; // الأهم أولاً
@@ -20,6 +22,13 @@ const CURSOR = "client_push_cursor";
 export async function pushClientReply(clientId: string) {
   if (isQuietHours()) return;
   const t = CLIENT_PUSH_TEXT.message;
+  await sendClientPush(clientId, t.text, t.path);
+}
+
+/** تأكيد موعد العميل أو الاعتذار عنه: إشعار فوري عام (يظهر التفصيل داخل البوابة) */
+export async function pushClientBooking(clientId: string) {
+  if (isQuietHours()) return;
+  const t = CLIENT_PUSH_TEXT.booking;
   await sendClientPush(clientId, t.text, t.path);
 }
 
@@ -63,4 +72,21 @@ export async function runClientPushSweep(now = new Date()): Promise<{ held?: boo
     sent += (await sendClientPush(clientId, t.text, t.path).catch(() => ({ sent: 0 }))).sent;
   }
   return { clients: best.size, sent };
+}
+
+const REPORT_KEY = "client_report_push";
+/** أول الشهر صباحاً: «تقريركم الشهري جاهز» مرة واحدة لكل شهر لمن فعّل الإشعارات */
+export async function runClientReportPush(now = new Date()): Promise<{ month?: string; sent: number }> {
+  if (isQuietHours(now)) return { sent: 0 };
+  const r = new Date(now.getTime() + 3 * 3600_000); // توقيت السعودية
+  if (r.getUTCDate() > 3 || r.getUTCHours() < 10) return { sent: 0 }; // من العاشرة صباح أول الشهر (يتدارك ثلاثة أيام إن تعطل المؤقت)
+  const month = r.toISOString().slice(0, 7);
+  const meta = await db.appMeta.findUnique({ where: { key: REPORT_KEY } });
+  if (meta?.value === month) return { month, sent: 0 };
+  await db.appMeta.upsert({ where: { key: REPORT_KEY }, update: { value: month }, create: { key: REPORT_KEY, value: month } });
+  const subs = await db.clientPushSubscription.findMany({ where: { client: { portalToken: { not: null }, archivedAt: null } }, select: { clientId: true }, distinct: ["clientId"] });
+  const t = CLIENT_PUSH_TEXT.report;
+  let sent = 0;
+  for (const { clientId } of subs) sent += (await sendClientPush(clientId, t.text, t.path).catch(() => ({ sent: 0 }))).sent;
+  return { month, sent };
 }

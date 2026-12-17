@@ -3,7 +3,7 @@
 // البيانات المُدخلة (أسماء المنشآت، عناوين المعاملات، أسماء المراحل والخدمات، الرسائل) تظهر كما كُتبت.
 import "server-only";
 import { cookies } from "next/headers";
-import type { DocType, IntakeStatus, InvoiceKind } from "@prisma/client";
+import type { BookingKind, BookingStatus, DocType, IntakeStatus, InvoiceKind } from "@prisma/client";
 
 export type Lang = "ar" | "en";
 export const LANG_COOKIE = "ngt_portal_lang";
@@ -18,11 +18,17 @@ const EN = {
   money: new Intl.NumberFormat("en-US", { style: "currency", currency: "SAR", currencyDisplay: "code", maximumFractionDigits: 2 }),
   date: new Intl.DateTimeFormat("en-GB", { year: "numeric", month: "short", day: "numeric", timeZone: TZ }),
   dateTime: new Intl.DateTimeFormat("en-GB", { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", hour12: true, timeZone: TZ }),
+  day: new Intl.DateTimeFormat("en-GB", { weekday: "long", month: "long", day: "numeric", timeZone: TZ }),
+  time: new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: TZ }),
+  month: new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }),
 };
 const AR = {
   money: new Intl.NumberFormat("ar-SA-u-nu-latn-ca-gregory", { style: "currency", currency: "SAR", maximumFractionDigits: 2 }),
   date: new Intl.DateTimeFormat("ar-SA-u-nu-latn-ca-gregory", { year: "numeric", month: "short", day: "numeric", timeZone: TZ }),
   dateTime: new Intl.DateTimeFormat("ar-SA-u-nu-latn-ca-gregory", { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: TZ }),
+  day: new Intl.DateTimeFormat("ar-SA-u-nu-latn-ca-gregory", { weekday: "long", month: "long", day: "numeric", timeZone: TZ }),
+  time: new Intl.DateTimeFormat("ar-SA-u-nu-latn-ca-gregory", { hour: "numeric", minute: "2-digit", timeZone: TZ }),
+  month: new Intl.DateTimeFormat("ar-SA-u-nu-latn-ca-gregory", { month: "long", year: "numeric", timeZone: "UTC" }),
 };
 type Num = number | string | { toString(): string } | null | undefined;
 
@@ -32,6 +38,9 @@ function fmt(lang: Lang) {
     sar: (v: Num) => (v === null || v === undefined || v === "" ? "—" : F.money.format(Number(v.toString()))),
     date: (d?: Date | null) => (d ? F.date.format(d) : "—"),
     dateTime: (d: Date) => F.dateTime.format(d),
+    day: (d: Date) => F.day.format(d), // يوم الأسبوع والتاريخ
+    time: (d: Date) => F.time.format(d),
+    month: (key: string) => F.month.format(new Date(`${key}-01T00:00:00Z`)), // YYYY-MM
   };
 }
 
@@ -57,8 +66,8 @@ const ar = {
   switchTo: "English",
   footer: "هذه البوابة خاصة بمنشأتكم، يرجى عدم مشاركة رابطها مع غير المختصين",
   badLink: "الرابط غير صالح أو أُوقف. يسعدنا تواصلكم معنا مباشرة.",
-  nav: { home: "الرئيسية", transactions: "المعاملات", invoices: "الفواتير والمستحقات", licenses: "التراخيص والوثائق", request: "اطلب خدمة", messages: "تواصل معنا", aria: "أقسام البوابة" },
-  titles: { transactions: "المعاملات", invoices: "الفواتير والمستحقات", licenses: "التراخيص والوثائق", request: "اطلب خدمة", messages: "تواصل معنا", tx: "تفاصيل المعاملة" },
+  nav: { home: "الرئيسية", transactions: "المعاملات", invoices: "الفواتير والمستحقات", licenses: "التراخيص والوثائق", request: "اطلب خدمة", booking: "حجز موعد", report: "التقرير الشهري", messages: "تواصل معنا", aria: "أقسام البوابة" },
+  titles: { transactions: "المعاملات", invoices: "الفواتير والمستحقات", licenses: "التراخيص والوثائق", request: "اطلب خدمة", messages: "تواصل معنا", tx: "تفاصيل المعاملة", booking: "حجز موعد", report: "التقرير الشهري" },
   app: {
     installTitle: "ثبّتوا البوابة كتطبيق على الجوال", installIos: ["اضغطوا زر المشاركة", "في سفاري، ثم «إضافة إلى الشاشة الرئيسية»."], installAndroid: "فتح أسرع بأيقونة على الشاشة الرئيسية، مع إشعارات بالتحديثات.",
     install: "تثبيت", close: "إغلاق", share: "مشاركة", enable: "فعّلوا الإشعارات على هذا الجهاز", enabling: "جارٍ التفعيل…", on: "الإشعارات مفعّلة على هذا الجهاز", off: "إيقاف",
@@ -114,6 +123,27 @@ const ar = {
     title: "تواصل معنا", intro: (who: string | null) => (who ? `أرسلوا استفساركم أو طلبكم وسيرد عليكم مسؤول حسابكم ${who} هنا.` : "أرسلوا استفساركم أو طلبكم وسيرد عليكم فريقنا هنا."),
     urgent: "للأمور العاجلة:", list: "الرسائل", you: "أنتم", team: "فريقنا", new: "رسالة جديدة", send: "إرسال", sender: "اسم المرسل *", body: "الرسالة *", noPasswords: "لا ترسلوا كلمات مرور أو بيانات دخول عبر الرسائل.",
   },
+  book: {
+    title: "حجز موعد", intro: "احجزوا موعداً مع فريقنا: زيارة لمكتبنا أو اجتماع مرئي أو مكالمة هاتفية. يؤكد فريقنا الموعد ويظهر هنا، ويصلكم إشعار إن فعّلتموه.",
+    newH: "طلب موعد جديد", kind: "نوع الموعد *", kinds: { OFFICE: "زيارة مكتبنا", VIDEO: "اجتماع مرئي", CALL: "مكالمة هاتفية" } as Record<BookingKind, string>,
+    slot: "الموعد *", pick: "اختاروا اليوم والوقت", full: "محجوز", none: "لا توجد مواعيد متاحة حالياً — يسعدنا تواصلكم عبر «تواصل معنا».",
+    topic: "موضوع الموعد *", topicPh: "ما الذي تودون مناقشته؟", contact: "اسم الحاضر *", phone: "رقم الجوال للتواصل", send: "طلب الموعد",
+    duration: (n: number) => `مدة الموعد نحو ${n} دقيقة، والأوقات بتوقيت السعودية.`, limit: (n: number) => `يمكن أن يكون لديكم ${n === 2 ? "موعدان قائمان" : `${n} مواعيد قائمة`} كحد أقصى.`,
+    mine: "مواعيدكم", upcoming: "القادمة", past: "السابقة", noMine: "لا توجد مواعيد بعد.", note: "من فريقنا:", with: "مع",
+    cancel: "إلغاء الموعد", cancelQ: "إلغاء هذا الموعد؟",
+    status: { REQUESTED: "بانتظار تأكيد فريقنا", CONFIRMED: "مؤكد", DECLINED: "تعذّر الموعد", CANCELLED: "ملغى", DONE: "تم" } as Record<BookingStatus, string>,
+    homeNext: (d: string) => `موعدكم القادم: ${d}`,
+  },
+  rep: {
+    title: "التقرير الشهري", intro: "ملخص ما أنجزناه لمنشآتكم خلال الشهر، ويمكن طباعته أو حفظه PDF.", month: "الشهر", show: "عرض", print: "طباعة / حفظ PDF",
+    kOpened: "معاملات بدأت", kDone: "معاملات اكتملت", kOpen: "جارية حالياً", kWaiting: "بانتظار إجراء منكم",
+    done: "المعاملات المكتملة خلال الشهر", opened: "المعاملات التي بدأت خلال الشهر", noneTx: "لا يوجد.",
+    finance: "الملخص المالي للشهر", issued: "فواتير صدرت", paid: "مدفوعات استُلمت", balance: "الرصيد المستحق حالياً",
+    lic: "تراخيص تنتهي خلال 60 يوماً", noLic: "لا توجد تراخيص قريبة الانتهاء.", expired: "منتهٍ",
+    cols: { no: "الرقم", title: "المعاملة", company: "المنشأة", date: "التاريخ", doc: "الترخيص", expiry: "ينتهي في" },
+    generated: (d: string) => `أُعدّ هذا التقرير في ${d}`, forClient: "تقرير شهري لعميلنا", partial: "الشهر الحالي لم يكتمل بعد — الأرقام حتى اليوم.",
+    homeLink: "تقريركم الشهري",
+  },
   docs: null as Record<DocType, string> | null, // null = التسميات العربية الأصلية
   licTitle: (key: string, title: string) => { void key; return title; },
   invKind: null as Record<InvoiceKind, string> | null,
@@ -129,8 +159,8 @@ const en: Dict = {
   switchTo: "العربية",
   footer: "This portal is private to your company. Please do not share its link with unauthorized persons.",
   badLink: "This link is invalid or has been deactivated. Please contact us directly.",
-  nav: { home: "Home", transactions: "Transactions", invoices: "Invoices & Dues", licenses: "Licenses & Documents", request: "Request a Service", messages: "Contact Us", aria: "Portal sections" },
-  titles: { transactions: "Transactions", invoices: "Invoices & Dues", licenses: "Licenses & Documents", request: "Request a Service", messages: "Contact Us", tx: "Transaction Details" },
+  nav: { home: "Home", transactions: "Transactions", invoices: "Invoices & Dues", licenses: "Licenses & Documents", request: "Request a Service", booking: "Book a Meeting", report: "Monthly Report", messages: "Contact Us", aria: "Portal sections" },
+  titles: { transactions: "Transactions", invoices: "Invoices & Dues", licenses: "Licenses & Documents", request: "Request a Service", messages: "Contact Us", tx: "Transaction Details", booking: "Book a Meeting", report: "Monthly Report" },
   app: {
     installTitle: "Install the portal as an app on your phone", installIos: ["Tap the Share button", "in Safari, then “Add to Home Screen”."], installAndroid: "Faster access from your home screen, with update notifications.",
     install: "Install", close: "Close", share: "Share", enable: "Enable notifications on this device", enabling: "Enabling…", on: "Notifications are on for this device", off: "Turn off",
@@ -185,6 +215,27 @@ const en: Dict = {
   msg: {
     title: "Contact Us", intro: (who: string | null) => (who ? `Send your inquiry or request and your account manager ${who} will reply here.` : "Send your inquiry or request and our team will reply here."),
     urgent: "For urgent matters:", list: "Messages", you: "You", team: "Our team", new: "New message", send: "Send", sender: "Sender name *", body: "Message *", noPasswords: "Do not send passwords or login details in messages.",
+  },
+  book: {
+    title: "Book a Meeting", intro: "Book a meeting with our team: a visit to our office, a video meeting or a phone call. Our team will confirm it here, and you will be notified if notifications are on.",
+    newH: "Request a new meeting", kind: "Meeting type *", kinds: { OFFICE: "Visit our office", VIDEO: "Video meeting", CALL: "Phone call" },
+    slot: "Date & time *", pick: "Choose a day and time", full: "booked", none: "No slots are available right now — please reach us via “Contact Us”.",
+    topic: "Topic *", topicPh: "What would you like to discuss?", contact: "Attendee name *", phone: "Mobile number", send: "Request meeting",
+    duration: (n: number) => `Meetings last about ${n} minutes. Times are in Saudi Arabia time (GMT+3).`, limit: (n: number) => `You can have up to ${n} upcoming meetings.`,
+    mine: "Your meetings", upcoming: "Upcoming", past: "Past", noMine: "No meetings yet.", note: "From our team:", with: "with",
+    cancel: "Cancel meeting", cancelQ: "Cancel this meeting?",
+    status: { REQUESTED: "Awaiting our confirmation", CONFIRMED: "Confirmed", DECLINED: "Not available", CANCELLED: "Cancelled", DONE: "Held" },
+    homeNext: (d: string) => `Your next meeting: ${d}`,
+  },
+  rep: {
+    title: "Monthly Report", intro: "A summary of what we accomplished for your companies during the month. You can print it or save it as PDF.", month: "Month", show: "Show", print: "Print / Save PDF",
+    kOpened: "Transactions started", kDone: "Transactions completed", kOpen: "Currently in progress", kWaiting: "Awaiting your action",
+    done: "Completed during the month", opened: "Started during the month", noneTx: "None.",
+    finance: "Financial summary for the month", issued: "Invoices issued", paid: "Payments received", balance: "Current balance due",
+    lic: "Licenses expiring within 60 days", noLic: "No licenses are close to expiry.", expired: "Expired",
+    cols: { no: "No.", title: "Transaction", company: "Company", date: "Date", doc: "License", expiry: "Expires" },
+    generated: (d: string) => `Generated on ${d}`, forClient: "Monthly report for", partial: "The current month is not over yet — figures are up to today.",
+    homeLink: "Your monthly report",
   },
   docs: DOCS_EN,
   licTitle: (key: string, title: string) => LICENSES_EN[key] ?? title,
@@ -241,6 +292,20 @@ const MSG_EN: Record<string, string> = {
   "يرجى كتابة المبلغ المحوَّل بالأرقام (مثال: 1500)": "Please enter the transferred amount in numbers (e.g. 1500)",
   "تم استلام إثبات التحويل، وسيظهر في حسابكم بعد مراجعته من فريق الحسابات. شكراً لكم.": "Transfer proof received. It will appear in your account after review by our accounts team. Thank you.",
 };
+Object.assign(MSG_EN, {
+  "يرجى اختيار نوع الموعد": "Please choose the meeting type",
+  "يرجى اختيار الموعد": "Please choose a date and time",
+  "هذا الموعد لم يعد متاحاً — يرجى اختيار موعد آخر": "This slot is no longer available — please choose another",
+  "يرجى كتابة موضوع الموعد": "Please describe the meeting topic",
+  "يرجى كتابة اسم الحاضر": "Please enter the attendee name",
+  "رقم الجوال غير صحيح": "Invalid mobile number",
+  "تم بلوغ الحد اليومي لطلبات المواعيد. يرجى التواصل معنا.": "Daily limit for meeting requests reached. Please contact us.",
+  "لديكم مواعيد قائمة بالحد الأقصى — يمكن إلغاء أحدها أو انتظار انعقاده": "You already have the maximum number of upcoming meetings — cancel one or wait until it takes place",
+  "تم استلام طلب الموعد، وسيؤكده فريقنا ويصلكم الرد هنا.": "Meeting request received. Our team will confirm it here.",
+  "الموعد غير موجود": "Meeting not found",
+  "لا يمكن إلغاء هذا الموعد": "This meeting cannot be cancelled",
+  "تم إلغاء الموعد.": "The meeting has been cancelled.",
+});
 const MSG_EN_RE: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^الحد الأقصى (\d+) مرفقات/, (m) => `Maximum ${m[1]} attachments`],
   [/^الملف «(.+)» غير مدعوم/, (m) => `The file “${m[1]}” is not accepted (PDF or images only)`],

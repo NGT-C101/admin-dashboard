@@ -2,7 +2,7 @@
 import { validCronKey } from "@/lib/cron-key";
 import { publishDue } from "@/lib/announcements";
 import { runAbsenceAlerts, runDailyReminders } from "@/lib/reminders";
-import { runClientPushSweep } from "@/lib/client-push";
+import { runClientPushSweep, runClientReportPush } from "@/lib/client-push";
 
 export const dynamic = "force-dynamic";
 
@@ -14,5 +14,6 @@ export async function POST(req: Request) {
   const absent = await runAbsenceAlerts().catch((e) => { console.error("absence alerts failed", e); return 0; });
   // إشعارات تطبيق العملاء (مجمّعة كل نبضة)
   const clientPush = await runClientPushSweep().catch((e) => { console.error("client push failed", e); return null; });
-  return Response.json({ ...(await runDailyReminders({ force })), published, absent, clientPush });
+  const clientReport = await runClientReportPush().catch((e) => { console.error("client report push failed", e); return null; });
+  return Response.json({ ...(await runDailyReminders({ force })), published, absent, clientPush, clientReport });
 }

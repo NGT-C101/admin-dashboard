@@ -1,6 +1,6 @@
 // بوابة العميل — الرئيسية: ما يحتاج تصرفاً منكم، وملخص المعاملات والمستحقات والتراخيص، وآخر المستجدات
 import Link from "next/link";
-import { ArrowLeft, CheckCircle2, FileSignature, FileText, FileUp, Hourglass, Layers, MessageSquare, ShieldAlert, Wallet } from "lucide-react";
+import { ArrowLeft, CalendarClock, CheckCircle2, FileChartColumn, FileSignature, FileText, FileUp, Hourglass, Layers, MessageSquare, ShieldAlert, Wallet } from "lucide-react";
 import { missingDocs } from "@/components/portal/ClientTxView";
 import { portalClient, portalHref, portalTxWhere } from "@/lib/client-portal";
 import { db } from "@/lib/db";
@@ -23,7 +23,7 @@ export default async function PortalHome({ params }: { params: Promise<{ token: 
   const docLabel = (d: keyof typeof DOC_TYPE_LABELS) => (T.docs ?? DOC_TYPE_LABELS)[d];
   const today = riyadhToday();
   const txW = portalTxWhere(client.id);
-  const [open, approvals, invoices, fees, cos, events, unread] = await Promise.all([
+  const [open, approvals, invoices, fees, cos, events, unread, nextMeet] = await Promise.all([
     db.transaction.findMany({
       where: { ...txW, stage: { kind: "OPEN" } }, orderBy: { createdAt: "desc" }, take: 50,
       select: { id: true, number: true, title: true, waitingSince: true, waitingReason: true, company: { select: { id: true, name: true } }, serviceType: { select: { requiredDocs: true } } },
@@ -37,6 +37,7 @@ export default async function PortalHome({ params }: { params: Promise<{ token: 
     }),
     db.transactionEvent.findMany({ where: { external: true, note: { not: null }, byClient: false, transaction: txW }, orderBy: { createdAt: "desc" }, take: 6, select: { id: true, note: true, createdAt: true, transaction: { select: { id: true, number: true, title: true } } } }),
     db.clientMessage.count({ where: { clientId: client.id, byClient: false, readAt: null } }),
+    db.clientBooking.findFirst({ where: { clientId: client.id, status: "CONFIRMED", startsAt: { gte: new Date() } }, orderBy: { startsAt: "asc" }, select: { startsAt: true } }),
   ]);
 
   // المستحقات والمتأخر (بنفس منطق صفحة الفواتير)
@@ -82,6 +83,17 @@ export default async function PortalHome({ params }: { params: Promise<{ token: 
             <div className="mt-1 text-xl font-bold text-[#0d1a3d]">{k.value}</div>
           </Link>
         ))}
+      </div>
+
+      <div className="flex flex-wrap gap-2 text-sm">
+        {nextMeet && (
+          <Link href={portalHref(token, "/booking")} className="flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-2 font-medium text-emerald-900 ring-1 ring-emerald-200 hover:brightness-95">
+            <CalendarClock size={16} aria-hidden="true" /> {T.book.homeNext(`${f.day(nextMeet.startsAt)} · ${f.time(nextMeet.startsAt)}`)}
+          </Link>
+        )}
+        <Link href={portalHref(token, "/report")} className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-[#0d1a3d] ring-1 ring-neutral-200 hover:ring-[#d4a548]">
+          <FileChartColumn size={16} aria-hidden="true" /> {T.rep.homeLink}
+        </Link>
       </div>
 
       <section aria-labelledby="todo-h" className="space-y-2">

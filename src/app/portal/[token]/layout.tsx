@@ -34,8 +34,8 @@ export default async function PortalLayout({ children, params }: { children: Rea
   const unread = client ? await db.clientMessage.count({ where: { clientId: client.id, byClient: false, readAt: null } }) : 0;
 
   return (
-    <main lang={lang} dir={t.dir} className="min-h-screen bg-[#e8ecf4] px-3 py-6 text-ink sm:py-10">
-      <div className="mx-auto w-full max-w-4xl overflow-hidden rounded-3xl bg-white shadow-xl">
+    <main lang={lang} dir={t.dir} className="min-h-screen bg-[#e8ecf4] px-3 py-6 text-ink sm:py-10 print:bg-white print:p-0">
+      <div className="mx-auto w-full max-w-4xl overflow-hidden rounded-3xl bg-white shadow-xl print:max-w-none print:rounded-none print:shadow-none">
         <header className="space-y-4 bg-[#0d1a3d] px-5 pb-3 pt-4 text-[#e7cf95]">
           <div className="flex items-center justify-between gap-3">
             <div>
@@ -43,12 +43,11 @@ export default async function PortalLayout({ children, params }: { children: Rea
               <p className="text-xs text-white/80">{client ? client.name : lang === "en" ? BRAND.short : BRAND.company}</p>
             </div>
             <div className="flex items-center gap-3">
-              {client && <PortalLang token={token} label={t.switchTo} to={lang === "en" ? "ar" : "en"} />}
+              {client && <span className="print:hidden"><PortalLang token={token} label={t.switchTo} to={lang === "en" ? "ar" : "en"} /></span>}
               <Image src={BRAND.logoOnDark} alt={BRAND.short} width={80} height={44} className="h-9 w-auto" />
             </div>
           </div>
-          {client && <PortalNav token={token} unread={unread} labels={t.nav} />}
-          {client && <PortalApp token={token} t={t.app} />}
+          {client && <div className="space-y-4 print:hidden"><PortalNav token={token} unread={unread} labels={t.nav} /><PortalApp token={token} t={t.app} /></div>}
         </header>
         {client ? children : (
           <p className="flex items-center gap-2 p-6 font-bold text-red-700"><XCircle size={22} aria-hidden="true" /> {t.badLink}</p>

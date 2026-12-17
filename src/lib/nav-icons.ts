@@ -1,6 +1,7 @@
 // أيقونة لكل صفحة فرعية في القائمة الجانبية (القائمة المصغّرة بالأيقونات)
 // المفتاح: "القسم/الصفحة" كما في lib/nav — أي صفحة بلا أيقونة هنا تأخذ أيقونة افتراضية
 import {
+  CalendarCheck2,
   Activity, Archive, ArrowLeftRight, Award, BadgeCheck, Banknote, BellRing, BookOpen, Boxes, Building2,
   CalendarCheck, CalendarClock, CalendarDays, CalendarRange, ChartColumn, ChartLine, ChartPie, Circle,
   ClipboardCheck, ClipboardPen, Coins, Contact, CreditCard, Crown, DatabaseZap, FileChartColumn, FileCheck,
@@ -26,7 +27,7 @@ const SUB_ICONS: Record<string, LucideIcon> = {
   "clients/directory": Contact, "clients/companies": Building2, "clients/pipeline": Funnel,
   "clients/opportunities": Lightbulb, "clients/renewals": RefreshCw, "clients/compliance": ShieldCheck,
   "clients/workers": HardHat, "clients/contracts": FileSignature, "clients/communications": MessagesSquare,
-  "clients/calendar": CalendarClock, "clients/messages": Mail, "clients/complaints": MessageSquareWarning,
+  "clients/calendar": CalendarClock, "clients/bookings": CalendarCheck2, "clients/messages": Mail, "clients/complaints": MessageSquareWarning,
   "clients/alerts": BellRing, "clients/analytics": ChartPie, "clients/data-quality": DatabaseZap,
   // المعاملات
   "requests/today": Sun, "requests/tower": RadioTower, "requests/risk": ShieldAlert,

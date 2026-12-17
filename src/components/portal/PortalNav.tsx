@@ -4,15 +4,17 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
-import { FileText, Home, Layers, MessageSquare, Send, ShieldCheck } from "lucide-react";
+import { CalendarClock, FileChartColumn, FileText, Home, Layers, MessageSquare, Send, ShieldCheck } from "lucide-react";
 
-type Labels = { home: string; transactions: string; invoices: string; licenses: string; request: string; messages: string; aria: string };
+type Labels = { home: string; transactions: string; invoices: string; licenses: string; request: string; booking: string; report: string; messages: string; aria: string };
 const TABS = [
   { path: "", key: "home", Icon: Home },
   { path: "/transactions", key: "transactions", Icon: Layers },
   { path: "/invoices", key: "invoices", Icon: FileText },
   { path: "/licenses", key: "licenses", Icon: ShieldCheck },
   { path: "/request", key: "request", Icon: Send },
+  { path: "/booking", key: "booking", Icon: CalendarClock },
+  { path: "/report", key: "report", Icon: FileChartColumn },
   { path: "/messages", key: "messages", Icon: MessageSquare },
 ] as const;
 

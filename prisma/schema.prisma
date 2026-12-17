@@ -120,6 +120,7 @@ model User {
   recoveryCodes        String[]               @default([]) // بصمات الرموز الاحتياطية غير المستخدمة
   sessions             UserSession[]
   clientMessages       ClientMessage[]        @relation("ClientMessageUser")
+  clientBookings       ClientBooking[]        @relation("BookingHandler")
   auditLogs            AuditLog[]
   advancesRequested    SalaryAdvance[]        @relation("AdvanceRequester")
   advancesManaged      SalaryAdvance[]        @relation("AdvanceManager")
@@ -260,6 +261,7 @@ model Client {
   collectionNotes  CollectionNote[]
   bankLines        BankLine[]
   credentials      ClientCredential[]
+  bookings         ClientBooking[]
 }
 
 // رسائل بوابة العميل: من العميل لفريقنا والرد عليه (تظهر في البوابة وملف العميل)
@@ -277,6 +279,44 @@ model ClientMessage {
 
   @@index([clientId, createdAt])
   @@index([byClient, readAt])
+}
+
+// حجز موعد من بوابة العميل (زيارة المكتب، اتصال مرئي، مكالمة) — يؤكده الفريق أو يعتذر
+enum BookingKind {
+  OFFICE // زيارة مكتبنا
+  VIDEO // اجتماع مرئي
+  CALL // مكالمة هاتفية
+}
+
+enum BookingStatus {
+  REQUESTED // بانتظار تأكيد الفريق
+  CONFIRMED
+  DECLINED // اعتذر الفريق (مع السبب)
+  CANCELLED // ألغاه العميل أو الفريق
+  DONE // تم الموعد
+}
+
+model ClientBooking {
+  id            String        @id @default(cuid())
+  client        Client        @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  clientId      String
+  kind          BookingKind
+  startsAt      DateTime // بداية الموعد (مدة الموعد ثابتة)
+  topic         String // موضوع الموعد كما كتبه العميل
+  contactName   String
+  phone         String?
+  status        BookingStatus @default(REQUESTED)
+  staffNote     String? // يظهر للعميل: رابط الاجتماع أو المكان أو سبب الاعتذار
+  handledBy     User?         @relation("BookingHandler", fields: [handledById], references: [id], onDelete: SetNull)
+  handledById   String? // الموظف المسؤول عن الموعد
+  handledAt     DateTime?
+  interaction   Interaction?  @relation(fields: [interactionId], references: [id], onDelete: SetNull)
+  interactionId String?       @unique // يُسجَّل في سجل التواصل عند التأكيد فيظهر في تقويم المتابعات
+  createdAt     DateTime      @default(now())
+
+  @@index([startsAt])
+  @@index([clientId, status])
+  @@index([status])
 }
 
 // شركة يملكها العميل
@@ -657,6 +697,7 @@ model Interaction {
   createdById  String
   createdAt    DateTime        @default(now())
   survey       Survey?
+  booking      ClientBooking?
 
   attendees String? // حضور الاجتماع أو الزيارة
   minutes   String? // محضر الاجتماع: ما نوقش وما اتُّفق عليه

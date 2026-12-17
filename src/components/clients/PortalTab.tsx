@@ -1,5 +1,6 @@
 // تبويب «البوابة والرسائل»: رابط بوابة العميل (إنشاء/تجديد/إيقاف/واتساب) وآخر زيارة، ومحادثة العميل مع الرد عليه
-import { Globe, MessageCircle, MessagesSquare } from "lucide-react";
+import Link from "next/link";
+import { CalendarClock, Globe, MessageCircle, MessagesSquare } from "lucide-react";
 import { Glass, SectionHead } from "@/components/clients/v2/ui";
 import CopyLink from "@/components/pr/CopyLink";
 import ActionForm from "@/components/ui/ActionForm";
@@ -11,13 +12,16 @@ import { getCompanyProfile } from "@/lib/company";
 import { db } from "@/lib/db";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { portalUrl, portalWhatsapp } from "@/lib/portal";
+import { BOOKING_KIND_LABELS, BOOKING_STATUS_LABELS, BOOKING_STATUS_TONE } from "@/lib/booking";
+import { riyadhHM } from "@/lib/time";
 
 export default async function PortalTab({ clientId, user }: { clientId: string; user: CurrentUser }) {
-  const [client, messages, profile, appDevices] = await Promise.all([
+  const [client, messages, profile, appDevices, bookings] = await Promise.all([
     db.client.findUniqueOrThrow({ where: { id: clientId }, select: { id: true, name: true, phone: true, portalToken: true, portalSince: true, portalSeenAt: true } }),
     db.clientMessage.findMany({ where: { clientId }, orderBy: { createdAt: "desc" }, take: 100, include: { user: { select: { name: true } } } }),
     getCompanyProfile(),
     db.clientPushSubscription.count({ where: { clientId } }),
+    db.clientBooking.findMany({ where: { clientId }, orderBy: { startsAt: "desc" }, take: 5, select: { id: true, kind: true, startsAt: true, topic: true, status: true, handledBy: { select: { name: true } } } }),
   ]);
   const edit = can(user, "clients", "EDIT") || can(user, "accounts", "EDIT");
   const reply = can(user, "clients", "EDIT");
@@ -44,12 +48,27 @@ export default async function PortalTab({ clientId, user }: { clientId: string; 
               {client.portalSeenAt ? <>آخر زيارة للعميل: {formatDateTime(client.portalSeenAt)}</> : "لم يزر العميل البوابة بعد"}
               {" · "}{appDevices ? `إشعارات تطبيق العملاء مفعّلة على ${appDevices} ${appDevices === 1 ? "جهاز" : appDevices === 2 ? "جهازين" : "أجهزة"}` : "لم يفعّل العميل إشعارات التطبيق"}
             </p>
+            <p className="text-xs"><a href={`${url}/report`} target="_blank" rel="noopener noreferrer" className="link">معاينة التقرير الشهري للعميل</a></p>
             <p className="text-xs text-[var(--cl-sub)]">يمكن للعميل تثبيت البوابة كتطبيق على جواله وتفعيل الإشعارات منها؛ يصله تنبيه عام (دون أسماء أو مبالغ) عند تحديث معاملة أو صدور فاتورة أو رد الفريق. تجديد الرابط أو إيقافه يوقف إشعارات أجهزته.</p>
           </div>
         ) : edit ? (
           <ConfirmForm action={setPortalLink} fields={{ clientId, op: "new" }} confirm="إنشاء رابط بوابة لهذا العميل؟" label="إنشاء رابط البوابة" className="btn-primary" />
         ) : <p className="text-sm text-[var(--cl-sub)]">لا يوجد رابط بوابة لهذا العميل.</p>}
       </Glass>
+
+      {bookings.length > 0 && (
+        <Glass className="space-y-3 p-5">
+          <SectionHead icon={CalendarClock} title="مواعيد العميل" sub="المحجوزة من البوابة — تُؤكَّد من صفحة «مواعيد العملاء»" actions={<Link href="/clients/bookings" className="text-xs text-sky-700 hover:underline">مواعيد العملاء</Link>} />
+          <ul className="divide-y divide-neutral-100 text-sm">
+            {bookings.map((b) => (
+              <li key={b.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <span className="min-w-0">{BOOKING_KIND_LABELS[b.kind]} · {formatDate(b.startsAt)} <span dir="ltr">{riyadhHM(b.startsAt)}</span> — <span className="text-[var(--cl-sub)]">{b.topic}</span>{b.handledBy && <span className="text-[var(--cl-sub)]"> · {b.handledBy.name}</span>}</span>
+                <span className={`rounded-full px-2 py-0.5 text-xs ring-1 ${BOOKING_STATUS_TONE[b.status]}`}>{BOOKING_STATUS_LABELS[b.status]}</span>
+              </li>
+            ))}
+          </ul>
+        </Glass>
+      )}
 
       <Glass className="space-y-4 p-5">
         <SectionHead icon={MessagesSquare} title="رسائل العميل" sub={unread ? `${unread} رسالة لم تُقرأ` : "رسائل العميل عبر البوابة وردود الفريق"}
