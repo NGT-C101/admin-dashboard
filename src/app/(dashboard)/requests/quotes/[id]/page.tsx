@@ -12,6 +12,8 @@ import { dateInputValue, formatDate, formatDateTime, formatSAR, txNumber } from 
 import { QUOTE_STATUS_LABELS, QUOTE_STATUS_STYLES, isEditable, quoteNumber, quoteView } from "@/lib/quotes";
 import { changeQuoteStatus, convertQuoteToTransaction, deleteQuote, duplicateQuote, updateQuote } from "../../quote-actions";
 import QuoteFields from "../QuoteFields";
+import SignatureRecord from "@/components/portal/SignatureRecord";
+import { quoteHash } from "@/lib/portal-sign";
 import { loadQuoteOptions } from "../options";
 
 export default async function QuotePage({ params }: { params: Promise<{ id: string }> }) {
@@ -20,7 +22,8 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
   const q = await db.quote.findUnique({
     where: { id },
     include: {
-      client: { select: { id: true, name: true, companies: { select: { id: true, name: true }, orderBy: { name: "asc" } } } },
+      signatures: { orderBy: { createdAt: "desc" }, take: 5 },
+      client: { select: { id: true, name: true, portalToken: true, companies: { select: { id: true, name: true }, orderBy: { name: "asc" } } } },
       company: { select: { id: true, name: true } },
       items: { orderBy: { order: "asc" }, include: { serviceType: { select: { name: true } } } },
       renewalOf: { select: { id: true, title: true } },
@@ -83,12 +86,27 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
         </dl>
       </div>
 
+      {(q.signatures.length > 0 || q.status === "SENT") && (
+        <section className="card space-y-3 p-5">
+          <h2 className="text-lg font-bold">اعتماد العميل من البوابة</h2>
+          {q.status === "SENT" && v !== "EXPIRED" && (
+            <p className={`rounded-xl p-3 text-sm ${q.client.portalToken ? "bg-sky-50 text-sky-900" : "bg-amber-50 text-amber-800"}`}>
+              {q.client.portalToken ? "العرض ظاهر للعميل في «العروض والعقود» ببوابته، ويمكنه اعتماده بالتوقيع أو الاعتذار عنه، ويصلك إشعار بقراره." : "رابط بوابة العميل غير مفعّل — فعّله من ملف العميل ليعتمد العرض إلكترونياً، أو سجّل قراره يدوياً."}
+            </p>
+          )}
+          {q.signatures.map((x, i) => (
+            <SignatureRecord key={x.id} s={x} staff when={formatDateTime(x.createdAt)} changed={i === 0 && x.decision === "SIGNED" && x.docHash !== quoteHash(q)}
+              l={{ signedBy: (n, d) => `اعتمده ${n} من البوابة في ${d}`, declinedBy: (n, d) => `اعتذر ${n} من البوابة في ${d}`, ref: "بصمة العرض" }} />
+          ))}
+        </section>
+      )}
+
       {edit && (
         <div className="card p-5 space-y-4">
           <h2 className="text-lg font-bold">الإجراءات</h2>
           {v === "EXPIRED" && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">انتهت صلاحية هذا العرض. يمكنك تعديل تاريخ الصلاحية أو إنشاء نسخة جديدة منه.</p>}
           <div className="flex flex-wrap items-start gap-3">
-            {q.status === "DRAFT" && statusForm("send", "تسجيل الإرسال للعميل")}
+            {q.status === "DRAFT" && statusForm("send", "إرسال للعميل (يظهر في بوابته)")}
             {isEditable(q.status) && statusForm("accept", "قبول العميل للعرض")}
             {isEditable(q.status) && statusForm("cancel", "إلغاء العرض")}
             <ActionForm action={duplicateQuote} submitLabel="نسخ كعرض جديد" resetOnSuccess={false}><input type="hidden" name="id" value={q.id} /></ActionForm>

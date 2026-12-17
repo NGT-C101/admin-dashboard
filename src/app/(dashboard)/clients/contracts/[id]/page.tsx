@@ -16,12 +16,15 @@ import PageHeader from "@/components/ui/PageHeader";
 import { can, requireSection } from "@/lib/auth";
 import { CONTRACT_STATE_LABELS, CONTRACT_STATE_STYLES, CONTRACT_TYPE_LABELS, contractState, daysText, daysUntil } from "@/lib/clients";
 import { db } from "@/lib/db";
-import { formatDate, formatSAR } from "@/lib/format";
+import { formatDate, formatDateTime, formatSAR } from "@/lib/format";
 import { renewContract, toggleCancelContract, updateContract } from "../../contract-actions";
 import ContractFields, { loadContractClients } from "../fields";
 import PackageMeter from "@/components/clients/PackageMeter";
 import { packageUsage } from "@/lib/client-service";
 import { renewContractQuote } from "../../renewal-actions";
+import SignatureRecord from "@/components/portal/SignatureRecord";
+import { contractHash } from "@/lib/portal-sign";
+import { cancelContractSign, requestContractSign } from "../../contract-sign-actions";
 import { QUOTE_STATUS_LABELS, QUOTE_STATUS_STYLES, quoteNumber, quoteView } from "@/lib/quotes";
 
 export default async function ContractPage({ params }: { params: Promise<{ id: string }> }) {
@@ -33,6 +36,7 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
       client: true, company: true, createdBy: { select: { name: true } },
       renewalQuotes: { orderBy: { createdAt: "desc" }, select: { id: true, number: true, status: true, validUntil: true, total: true, createdAt: true } },
       documents: { orderBy: { createdAt: "desc" }, include: { uploadedBy: { select: { name: true } } } },
+      signatures: { orderBy: { createdAt: "desc" }, take: 5 },
     },
   });
   if (!c) notFound();
@@ -49,6 +53,9 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
   const extraServices = (vars.services ?? []).filter((s) => !tplServices.includes(s));
   const st = contractState(c);
   const left = c.endDate ? daysUntil(c.endDate) : null;
+  const hash = contractHash(c);
+  const lastSigned = c.signatures.find((x) => x.decision === "SIGNED");
+  const changedAfterSign = !!(c.clientSignedAt && lastSigned && lastSigned.docHash !== hash);
 
   const info: [string, React.ReactNode][] = [
     ["العميل", <Link key="c" href={`/clients/directory/${c.client.id}`} className="link">{c.client.name}</Link>],
@@ -189,6 +196,32 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
           <ContractFields contract={c} clients={clients} />
         </ActionForm>
       </Collapsible>}
+      {content && (
+        <section className="card space-y-3 p-5" aria-labelledby="sign-h">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="sign-h" className="font-semibold">توقيع العميل الإلكتروني</h2>
+            {c.clientSignedAt ? <Badge className="bg-emerald-50 text-emerald-700 ring-emerald-200">وقّعه العميل {formatDate(c.clientSignedAt)}</Badge>
+              : c.signRequestedAt ? <Badge className="bg-amber-50 text-amber-800 ring-amber-200">بانتظار توقيع العميل منذ {formatDate(c.signRequestedAt)}</Badge>
+              : <Badge className="bg-neutral-100 text-neutral-600 ring-neutral-200">لم يُطلب</Badge>}
+          </div>
+          {c.signatures.map((x) => (
+            <SignatureRecord key={x.id} s={x} staff when={formatDateTime(x.createdAt)} changed={x.id === lastSigned?.id && changedAfterSign}
+              l={{ signedBy: (n, d) => `وقّعه ${n} من البوابة في ${d}`, declinedBy: (n, d) => `اعتذر ${n} عن التوقيع في ${d}`, ref: "بصمة النص" }} />
+          ))}
+          {canEdit && !c.cancelledAt && (!c.clientSignedAt || changedAfterSign) && (
+            <div className="flex flex-wrap items-center gap-2">
+              {c.signRequestedAt && !c.clientSignedAt ? (
+                <form action={cancelContractSign}><input type="hidden" name="id" value={c.id} /><button className="btn-secondary !py-1.5">سحب طلب التوقيع</button></form>
+              ) : (
+                <ActionForm action={requestContractSign} submitLabel={changedAfterSign ? "طلب توقيع النص المعدَّل" : "إرسال للعميل للتوقيع عبر البوابة"} resetOnSuccess={false}>
+                  <input type="hidden" name="id" value={c.id} />
+                  <p className="text-xs text-neutral-500">{c.approvedAt ? "يظهر العقد للعميل في «العروض والعقود» ببوابته، ويوقّعه بالاسم والتوقيع المرسوم، ويُحفظ وقت التوقيع وبصمة النص." : "اعتمد نص العقد أولاً، ثم أرسله للعميل للتوقيع."}</p>
+                </ActionForm>
+              )}
+            </div>
+          )}
+        </section>
+      )}
       <DocumentsSection ownerType="contract" ownerId={c.id} documents={c.documents} userId={user.id} canUpload={can(user, "clients", "EDIT")} canManage={can(user, "clients", "MANAGE")} />
     </div>
   );

@@ -2,7 +2,9 @@
 import Link from "next/link";
 import { ArrowLeft, CalendarClock, CheckCircle2, FileChartColumn, FileSignature, FileText, FileUp, Hourglass, Layers, MessageSquare, ShieldAlert, Wallet } from "lucide-react";
 import { missingDocs } from "@/components/portal/ClientTxView";
-import { portalClient, portalHref, portalTxWhere } from "@/lib/client-portal";
+import { portalClient, portalHref, portalPendingSign, portalTxWhere } from "@/lib/client-portal";
+import { quoteNumber } from "@/lib/quotes";
+import { contractNumber } from "@/components/ContractsTable";
 import { db } from "@/lib/db";
 import { DOC_TYPE_LABELS } from "@/lib/documents";
 import { txNumber } from "@/lib/format";
@@ -53,7 +55,10 @@ export default async function PortalHome({ params }: { params: Promise<{ token: 
   const expiring = wallets.flatMap(({ co, w }) => w.cards.filter((c) => c.state === "expired" || c.state === "soon").map((c) => ({ co: co.name, ...c })));
   const missing = (await Promise.all(open.map(async (t) => ({ t, docs: await missingDocs(t) })))).filter((x) => x.docs.length);
 
+  const sign = await portalPendingSign(client.id, today);
   const todos: Todo[] = [
+    ...sign.quotes.map((q) => ({ key: `q${q.id}`, Icon: FileSignature, tone: "bg-amber-50 text-amber-900 ring-amber-200", title: t.sign(q.title), sub: `${quoteNumber(q.number)} · ${T.agr.validUntil} ${f.date(q.validUntil)}`, href: portalHref(token, `/agreements/q/${q.id}`) })),
+    ...sign.contracts.map((c) => ({ key: `c${c.id}`, Icon: FileSignature, tone: "bg-amber-50 text-amber-900 ring-amber-200", title: t.sign(c.title), sub: contractNumber(c.number), href: portalHref(token, `/agreements/c/${c.id}`) })),
     ...approvals.map((a) => ({ key: `a${a.id}`, Icon: FileSignature, tone: "bg-amber-50 text-amber-900 ring-amber-200", title: `${t.approval(a.title)}${a.amount != null ? ` — ${f.sar(a.amount)}` : ""}`, sub: txNumber(a.transaction.number), href: portalHref(token, `/tx/${a.transactionId}`) })),
     ...open.filter((x) => x.waitingSince).map((x) => ({ key: `w${x.id}`, Icon: Hourglass, tone: "bg-sky-50 text-sky-900 ring-sky-200", title: t.waiting(x.title), sub: x.waitingReason ?? txNumber(x.number), href: portalHref(token, `/tx/${x.id}`) })),
     ...missing.filter((x) => !x.t.waitingSince).map(({ t: x, docs }) => ({ key: `m${x.id}`, Icon: FileUp, tone: "bg-sky-50 text-sky-900 ring-sky-200", title: t.docs(x.title), sub: docs.map(docLabel).join(T.dir === "rtl" ? "، " : ", "), href: portalHref(token, `/tx/${x.id}`) })),

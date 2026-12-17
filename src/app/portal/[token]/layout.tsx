@@ -4,7 +4,8 @@ import Image from "next/image";
 import { XCircle } from "lucide-react";
 import PortalNav from "@/components/portal/PortalNav";
 import { BRAND } from "@/lib/brand";
-import { portalClient } from "@/lib/client-portal";
+import { portalClient, portalPendingSign } from "@/lib/client-portal";
+import { riyadhToday } from "@/lib/time";
 import { db } from "@/lib/db";
 import { validPortalToken } from "@/lib/portal";
 import PortalApp from "@/components/portal/PortalApp";
@@ -32,6 +33,7 @@ export default async function PortalLayout({ children, params }: { children: Rea
   const client = await portalClient(token);
   const { lang, t } = await portalT();
   const unread = client ? await db.clientMessage.count({ where: { clientId: client.id, byClient: false, readAt: null } }) : 0;
+  const pending = client ? (await portalPendingSign(client.id, riyadhToday())).count : 0;
 
   return (
     <main lang={lang} dir={t.dir} className="min-h-screen bg-[#e8ecf4] px-3 py-6 text-ink sm:py-10 print:bg-white print:p-0">
@@ -47,7 +49,7 @@ export default async function PortalLayout({ children, params }: { children: Rea
               <Image src={BRAND.logoOnDark} alt={BRAND.short} width={80} height={44} className="h-9 w-auto" />
             </div>
           </div>
-          {client && <div className="space-y-4 print:hidden"><PortalNav token={token} unread={unread} labels={t.nav} /><PortalApp token={token} t={t.app} /></div>}
+          {client && <div className="space-y-4 print:hidden"><PortalNav token={token} unread={unread} pending={pending} labels={t.nav} /><PortalApp token={token} t={t.app} /></div>}
         </header>
         {client ? children : (
           <p className="flex items-center gap-2 p-6 font-bold text-red-700"><XCircle size={22} aria-hidden="true" /> {t.badLink}</p>

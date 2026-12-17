@@ -258,6 +258,7 @@ model Client {
   referredBy       Client?                  @relation("ClientReferral", fields: [referredById], references: [id], onDelete: SetNull)
   referredById     String? // العميل الذي أحال هذا العميل
   referrals        Client[]                 @relation("ClientReferral")
+  portalSignatures PortalSignature[]
   prices           ClientPrice[]
   complaints       ClientComplaint[]
   lostReason       String? // سبب توقف العميل أو خسارته
@@ -680,35 +681,38 @@ enum ContractType {
 }
 
 model Contract {
-  id           String            @id @default(cuid())
-  number       Int               @unique @default(autoincrement())
-  client       Client            @relation(fields: [clientId], references: [id])
-  clientId     String
-  company      Company?          @relation(fields: [companyId], references: [id])
-  companyId    String?
-  title        String
-  type         ContractType      @default(ONE_TIME)
-  value        Decimal?          @db.Decimal(12, 2) // القيمة (للباقة: القيمة الشهرية)
-  monthlyQuota Int? // الباقة: عدد المعاملات المشمولة شهرياً
-  startDate    DateTime
-  endDate      DateTime?
-  autoRenew    Boolean           @default(false)
-  terms        String? // الشروط وطريقة الدفع
-  cancelledAt  DateTime?
-  documents    Document[]
-  createdBy    User              @relation(fields: [createdById], references: [id])
-  createdById  String
+  id              String            @id @default(cuid())
+  number          Int               @unique @default(autoincrement())
+  client          Client            @relation(fields: [clientId], references: [id])
+  clientId        String
+  company         Company?          @relation(fields: [companyId], references: [id])
+  companyId       String?
+  title           String
+  type            ContractType      @default(ONE_TIME)
+  value           Decimal?          @db.Decimal(12, 2) // القيمة (للباقة: القيمة الشهرية)
+  monthlyQuota    Int? // الباقة: عدد المعاملات المشمولة شهرياً
+  startDate       DateTime
+  endDate         DateTime?
+  autoRenew       Boolean           @default(false)
+  terms           String? // الشروط وطريقة الدفع
+  cancelledAt     DateTime?
+  documents       Document[]
+  createdBy       User              @relation(fields: [createdById], references: [id])
+  createdById     String
   // نص العقد من قالب: نسخة من القالب وقت الإنشاء (قابلة للتعديل لهذا العقد) + البيانات المتغيرة
-  template     ContractTemplate? @relation(fields: [templateId], references: [id])
-  templateId   String?
-  content      Json? // { title, preamble, clauses: [{title, body}] }
-  vars         Json? // ممثل الطرف الثاني وهويته وصفته وجواله، المهل، الخدمات المختارة
-  approvedAt   DateTime? // اعتماد العقد: يظهر توقيع الطرف الأول وختمه في المطبوع
-  approvedById String?
-  createdAt    DateTime          @default(now())
-  updatedAt    DateTime          @updatedAt
+  template        ContractTemplate? @relation(fields: [templateId], references: [id])
+  templateId      String?
+  content         Json? // { title, preamble, clauses: [{title, body}] }
+  vars            Json? // ممثل الطرف الثاني وهويته وصفته وجواله، المهل، الخدمات المختارة
+  approvedAt      DateTime? // اعتماد العقد: يظهر توقيع الطرف الأول وختمه في المطبوع
+  approvedById    String?
+  signRequestedAt DateTime? // طُلب توقيع العميل عبر البوابة
+  clientSignedAt  DateTime? // وقّعه العميل إلكترونياً من البوابة
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
 
-  renewalQuotes Quote[]   @relation("ContractRenewalQuotes")
+  signatures    PortalSignature[]
+  renewalQuotes Quote[]           @relation("ContractRenewalQuotes")
   invoices      Invoice[]
 
   @@index([clientId])
@@ -1154,10 +1158,41 @@ model Quote {
   renewalOf   Contract? @relation("ContractRenewalQuotes", fields: [renewalOfId], references: [id], onDelete: SetNull)
   renewalOfId String? // عرض تجديد لعقد
 
-  invoices Invoice[]
+  invoices   Invoice[]
+  signatures PortalSignature[]
 
   @@index([clientId])
   @@index([status])
+}
+
+enum SignDecision {
+  SIGNED // اعتمد / وقّع
+  DECLINED // اعتذر
+}
+
+// قرار العميل الإلكتروني من البوابة على عرض سعر أو عقد: الاسم والصفة والتوقيع المرسوم،
+// مع بصمة نص المستند وقت القرار (لكشف أي تعديل لاحق) والوقت وعنوان IP
+model PortalSignature {
+  id          String       @id @default(cuid())
+  client      Client       @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  clientId    String
+  quote       Quote?       @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  quoteId     String?
+  contract    Contract?    @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  contractId  String?
+  decision    SignDecision
+  signerName  String
+  signerTitle String?
+  note        String?
+  image       String? // صورة التوقيع PNG (data URL)
+  docHash     String // SHA-256 لمحتوى المستند وقت القرار
+  ip          String?
+  userAgent   String?
+  createdAt   DateTime     @default(now())
+
+  @@index([quoteId])
+  @@index([contractId])
+  @@index([clientId])
 }
 
 model QuoteItem {

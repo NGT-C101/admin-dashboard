@@ -12,6 +12,7 @@ export const CLIENT_PUSH_TEXT = {
   update: { text: "تحديث على إحدى معاملاتكم", path: "/transactions" },
   booking: { text: "تحديث على موعدكم", path: "/booking" },
   report: { text: "تقريركم الشهري جاهز", path: "/report" },
+  sign: { text: "مستند بانتظار اعتمادكم", path: "/agreements" },
 } as const;
 type Ev = keyof typeof CLIENT_PUSH_TEXT;
 const RANK: Ev[] = ["waiting", "message", "done", "invoice", "update"]; // الأهم أولاً
@@ -23,6 +24,13 @@ export async function pushClientReply(clientId: string) {
   if (isQuietHours()) return;
   const t = CLIENT_PUSH_TEXT.message;
   await sendClientPush(clientId, t.text, t.path);
+}
+
+/** عرض سعر أُرسل أو عقد طُلب توقيعه: إشعار فوري عام (بلا عنوان ولا مبلغ) */
+export async function pushClientSign(clientId: string) {
+  if (isQuietHours()) return;
+  const t = CLIENT_PUSH_TEXT.sign;
+  await sendClientPush(clientId, t.text, t.path).catch(() => {});
 }
 
 /** تأكيد موعد العميل أو الاعتذار عنه: إشعار فوري عام (يظهر التفصيل داخل البوابة) */

@@ -197,3 +197,31 @@ describe("client SLA tiers", () => {
     assert.equal(monthRange(undefined), null);
   });
 });
+
+import { contractHash, quoteHash, shortHash, validSignatureImage } from "../../src/lib/portal-sign";
+
+describe("portal signatures", () => {
+  const png = (bytes: number) => {
+    const b = Buffer.alloc(bytes, 7);
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(b);
+    return "data:image/png;base64," + b.toString("base64");
+  };
+  test("accepts a real-sized PNG data URL only", () => {
+    assert.ok(validSignatureImage(png(2000)));
+    assert.equal(validSignatureImage(png(100)), null); // صغيرة جداً = فارغة
+    assert.equal(validSignatureImage(png(200_000)), null); // أكبر من الحد
+    assert.equal(validSignatureImage("data:image/svg+xml;base64,PHN2Zz4="), null);
+    assert.equal(validSignatureImage("data:image/png;base64," + Buffer.alloc(2000, 1).toString("base64")), null); // ليست PNG
+    assert.equal(validSignatureImage("javascript:alert(1)"), null);
+    assert.equal(validSignatureImage(42), null);
+  });
+  test("document fingerprint changes when the text or amounts change", () => {
+    const q = { number: 1, title: "عرض", validUntil: new Date("2026-12-31"), subtotal: 100, vatAmount: 15, total: 115, govFees: null, paymentTerms: null, notes: null, items: [{ description: "خدمة", quantity: 1, unitPrice: 100 }] };
+    assert.equal(quoteHash(q), quoteHash({ ...q }));
+    assert.notEqual(quoteHash(q), quoteHash({ ...q, total: 116 }));
+    assert.notEqual(quoteHash(q), quoteHash({ ...q, items: [{ description: "خدمة أخرى", quantity: 1, unitPrice: 100 }] }));
+    const c = { number: 1, title: "عقد", value: 1000, startDate: new Date("2026-01-01"), endDate: null, terms: null, content: { clauses: [{ title: "أ", body: "ب" }] }, vars: null };
+    assert.notEqual(contractHash(c), contractHash({ ...c, content: { clauses: [{ title: "أ", body: "ج" }] } }));
+    assert.equal(shortHash(contractHash(c)).length, 12);
+  });
+});

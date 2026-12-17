@@ -6,16 +6,20 @@ import { requireSection } from "@/lib/auth";
 import { BRAND } from "@/lib/brand";
 import { getCompanyProfile } from "@/lib/company";
 import { db } from "@/lib/db";
+import { formatDateTime } from "@/lib/format";
+import { contractHash, shortHash } from "@/lib/portal-sign";
 
 // العقد المطبوع (A4): ترويسة المنشأة، العلامة المائية، النص، والتوقيعات (توقيع الطرف الأول وختمه بعد الاعتماد)
 export default async function ContractPrintPage({ params }: { params: Promise<{ id: string }> }) {
   await requireSection("clients", "EDIT");
   const { id } = await params;
-  const c = await db.contract.findUnique({ where: { id }, include: { client: true, company: true } });
+  const c = await db.contract.findUnique({ where: { id }, include: { client: true, company: true, signatures: { where: { decision: "SIGNED" }, orderBy: { createdAt: "desc" }, take: 1 } } });
   if (!c?.content) notFound();
   const p = await getCompanyProfile();
   const v = contractValues(c, p);
   const approved = !!c.approvedAt;
+  // توقيع العميل من البوابة يظهر فقط إن لم يُعدَّل النص بعده
+  const clientSig = c.clientSignedAt && c.signatures[0]?.docHash === contractHash(c) ? c.signatures[0] : null;
   const missing = [!p.contractName && "اسم المنشأة في العقود", !p.crNumber && "السجل التجاري", !p.repName && "اسم ممثل المنشأة", !p.phone && "الجوال"].filter(Boolean);
 
   return (
@@ -72,7 +76,17 @@ export default async function ContractPrintPage({ params }: { params: Promise<{ 
           <div className="space-y-3">
             <p className="font-bold">الطرف الثاني</p>
             <p className="font-bold">{v["الطرف_الثاني"]}</p>
-            <div className="flex items-end gap-3"><span>التوقيع/</span><span className="inline-block w-40 border-b border-dotted border-ink" /></div>
+            <div className="flex items-end gap-3">
+              <span>التوقيع/</span>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {clientSig?.image ? <img src={clientSig.image} alt="توقيع الطرف الثاني" className="h-14 w-auto" /> : <span className="inline-block w-40 border-b border-dotted border-ink" />}
+            </div>
+            {clientSig && (
+              <p className="text-xs leading-6 text-neutral-600">
+                وُقّع إلكترونياً عبر بوابة العميل بواسطة {clientSig.signerName}{clientSig.signerTitle && ` (${clientSig.signerTitle})`} في {formatDateTime(clientSig.createdAt)}
+                <br />بصمة النص: <span dir="ltr" className="font-mono">{shortHash(clientSig.docHash)}</span>
+              </p>
+            )}
           </div>
         </section>
           </td></tr></tbody>

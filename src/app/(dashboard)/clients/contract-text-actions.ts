@@ -100,7 +100,7 @@ export async function toggleApproveContract(fd: FormData) {
   const c = await db.contract.findUnique({ where: { id: String(fd.get("id")) } });
   if (!c?.content) return;
   const approve = !c.approvedAt;
-  await db.contract.update({ where: { id: c.id }, data: approve ? { approvedAt: new Date(), approvedById: user.id } : { approvedAt: null, approvedById: null } });
+  await db.contract.update({ where: { id: c.id }, data: approve ? { approvedAt: new Date(), approvedById: user.id } : { approvedAt: null, approvedById: null, ...(c.clientSignedAt ? {} : { signRequestedAt: null }) } }); // لا يُوقَّع نص قيد التعديل
   await audit({ action: "UPDATE", model: "Contract", recordId: c.id, note: approve ? "اعتماد نص العقد" : "إلغاء اعتماد نص العقد" });
   reval(c.id);
 }

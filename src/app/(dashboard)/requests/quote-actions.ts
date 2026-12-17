@@ -16,6 +16,8 @@ import { DAY_MS, riyadhToday } from "@/lib/time";
 import { parseItems } from "@/lib/line-items";
 import { nextTxNumber } from "@/lib/tx-number";
 import { overdueNewWorkAlert } from "@/lib/client-overdue";
+import { afterQuoteAccepted } from "@/lib/quote-accept";
+import { pushClientSign } from "@/lib/client-push";
 import { applyServiceHandoffs } from "@/lib/handoffs";
 
 const headSchema = z.object({
@@ -97,14 +99,10 @@ export async function changeQuoteStatus(_prev: FormState, fd: FormData): Promise
   const now = new Date();
   if (op === "send" && q.status === "DRAFT") {
     await db.quote.update({ where: { id }, data: { status: "SENT", sentAt: now } });
+    await pushClientSign(q.clientId); // إشعار عام لأجهزة العميل: مستند بانتظار اعتماده
   } else if (op === "accept" && open) {
     await db.quote.update({ where: { id }, data: { status: "ACCEPTED", decidedAt: now } });
-    await winDealsOf(id, user.id);
-    if (q.renewalOfId) {
-      const { applyRenewalAccepted } = await import("@/lib/renewal-quotes");
-      await applyRenewalAccepted(id);
-      revalidatePath(`/clients/contracts/${q.renewalOfId}`);
-    }
+    await afterQuoteAccepted(id, user.id);
   } else if (op === "reject" && open) {
     const reason = String(fd.get("rejectReason") ?? "").trim();
     await db.quote.update({ where: { id }, data: { status: "REJECTED", decidedAt: now, rejectReason: reason || null } });
@@ -200,17 +198,4 @@ export async function deleteQuote(_prev: FormState, fd: FormData): Promise<FormS
   if (q.status !== "DRAFT") return { error: "يمكن حذف المسودات فقط؛ استخدم الإلغاء للعروض المرسلة" };
   await db.quote.delete({ where: { id } });
   redirect("/requests/quotes");
-}
-
-// قبول العرض = كسب الصفقات المفتوحة المرتبطة به (وتفعيل العميل المحتمل)
-async function winDealsOf(quoteId: string, userId: string) {
-  const deals = await db.deal.findMany({ where: { quoteId, stage: { in: ["NEW", "CONTACTED", "PROPOSAL", "NEGOTIATION"] } } });
-  for (const d of deals) {
-    await db.$transaction([
-      db.deal.update({ where: { id: d.id }, data: { stage: "WON", stageChangedAt: new Date(), closedAt: new Date() } }),
-      db.dealStageLog.create({ data: { dealId: d.id, from: d.stage, to: "WON", byId: userId } }),
-      db.client.updateMany({ where: { id: d.clientId, status: "LEAD" }, data: { status: "ACTIVE" } }),
-    ]);
-  }
-  if (deals.length) revalidatePath("/clients/pipeline");
 }
