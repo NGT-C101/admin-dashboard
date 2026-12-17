@@ -28,7 +28,8 @@ export default async function ExecutivePage({ searchParams }: { searchParams: Pr
 
   return (
     <div className="space-y-6">
-      <PageHeader title="لوحة الإدارة التنفيذية" crumbs={[{ label: "الرئيسية", href: "/" }, { label: "الإدارة التنفيذية" }]} />
+      <PageHeader title="لوحة الإدارة التنفيذية" crumbs={[{ label: "الرئيسية", href: "/" }, { label: "الإدارة التنفيذية" }]}
+        actions={<><Link href={`/executive/targets?month=${month}`} prefetch={false} className="btn-secondary">مستهدفات الإدارات</Link><Link href="/reports" prefetch={false} className="btn-secondary">منشئ التقارير</Link></>} />
       <form className="card flex flex-wrap items-end gap-3 p-4 text-sm print:hidden">
         <label className="space-y-1"><span className="block text-xs text-neutral-500">الشهر</span><MonthField name="month" defaultValue={month} /></label>
         <button className="btn-primary">عرض</button>

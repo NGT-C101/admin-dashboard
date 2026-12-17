@@ -125,6 +125,8 @@ model User {
   chatRoomsCreated     ChatRoom[]             @relation("ChatRoomCreator")
   chatMemberships      ChatMember[]
   chatMessages         ChatMessage[]
+  savedReports         SavedReport[]
+  unitTargets          UnitTarget[]
   auditLogs            AuditLog[]
   advancesRequested    SalaryAdvance[]        @relation("AdvanceRequester")
   advancesManaged      SalaryAdvance[]        @relation("AdvanceManager")
@@ -955,6 +957,7 @@ model OrgUnit {
   members   Employee[]    @relation("OrgUnitMembers")
   services  ServiceType[] @relation("ServiceOrgUnit")
   handoffs  TxHandoff[]
+  targets   UnitTarget[]
   createdAt DateTime      @default(now())
 
   @@unique([sectionId, name])
@@ -3924,4 +3927,42 @@ model ChatMessage {
   deletedAt DateTime? // حذفها صاحبها: تظهر «حُذفت هذه الرسالة»
 
   @@index([roomId, createdAt])
+}
+
+// ======================= منشئ التقارير =======================
+// تقرير محفوظ: المصدر وإعداداته (الأعمدة والتصفية والتجميع) — يُعاد تشغيله بصلاحيات من يفتحه
+model SavedReport {
+  id          String   @id @default(cuid())
+  name        String
+  source      String // transactions | invoices | payments | clients | interactions
+  config      Json // معاملات الرابط كما هي
+  createdBy   User     @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  createdById String
+  shared      Boolean  @default(false) // ظاهر لكل من له صلاحية المصدر
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([createdById])
+}
+
+// ======================= مستهدفات الإدارات الشهرية =======================
+enum UnitMetric {
+  TX_OPENED // معاملات جديدة لخدمات الإدارة
+  TX_DONE // معاملات مكتملة
+  REVENUE // إيرادات الخدمات (قبل الضريبة)
+}
+
+model UnitTarget {
+  id        String     @id @default(cuid())
+  unit      OrgUnit    @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  unitId    String
+  month     String // YYYY-MM
+  metric    UnitMetric
+  target    Decimal    @db.Decimal(14, 2)
+  setBy     User?      @relation(fields: [setById], references: [id], onDelete: SetNull)
+  setById   String?
+  updatedAt DateTime   @updatedAt
+
+  @@unique([unitId, month, metric])
+  @@index([month])
 }
