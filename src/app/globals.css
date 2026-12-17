@@ -921,3 +921,23 @@ a.nx-chip:hover, button.nx-chip:hover { border-color: var(--nx-gold); color: var
 }
 @media (min-width: 1024px) { .m-tabbar { display: none; } }
 @media print { .m-tabbar { display: none; } }
+
+/* ========== بطاقة «ثبّت التطبيق» على الجوال (فوق الشريط السفلي) ========== */
+.install-card {
+  position: fixed;
+  inset-inline: 12px;
+  bottom: calc(146px + env(safe-area-inset-bottom)); /* فوق زر «اسأل فوزي» والشريط السفلي */
+  z-index: 55;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 18px;
+  background: rgba(11, 21, 48, 0.96);
+  border: 1px solid rgba(233, 196, 106, 0.35);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(12px);
+}
+@media (min-width: 1024px) { .install-card { display: none; } }
+/* داخل التطبيق المثبّت: لا يظهر شريط التمرير الأفقي المرن عند السحب */
+@media (display-mode: standalone) { html, body { overscroll-behavior-y: none; } }

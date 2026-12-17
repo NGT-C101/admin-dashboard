@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 // الخطوط محفوظة داخل المنصة (حزم @fontsource) بدل تنزيلها من Google أثناء البناء،
 // حتى لا يتعطل تحديث السيرفر إذا تعذّر الوصول إلى Google Fonts
 // خط موحّد للمنصة كلها (العناوين والبيانات والأرقام): IBM Plex Sans Arabic
@@ -18,6 +18,16 @@ export const metadata: Metadata = {
   title: BRAND.name,
   description: `${BRAND.company} — ${BRAND.slogan}`,
   robots: { index: false, follow: false },
+  applicationName: BRAND.short,
+  // تطبيق الجوال على آيفون: فتح بشاشة كاملة بعد «إضافة إلى الشاشة الرئيسية»
+  appleWebApp: { capable: true, title: BRAND.short, statusBarStyle: "black" },
+  formatDetection: { telephone: false },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#0b1530",
+  width: "device-width",
+  initialScale: 1,
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

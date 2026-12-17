@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1530">
+<title>لا يوجد اتصال — NGT</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box;
+         background: radial-gradient(420px 260px at 50% 0%, rgba(212,165,72,.18), transparent 70%), linear-gradient(#121f42, #09101f);
+         color: #f3f5fa; font-family: "IBM Plex Sans Arabic", system-ui, sans-serif; text-align: center; }
+  .box { max-width: 380px; }
+  img { width: 84px; height: 84px; border-radius: 22px; box-shadow: 0 12px 30px rgba(0,0,0,.45); }
+  h1 { font-size: 22px; margin: 22px 0 8px; }
+  p { color: #b9c2d4; line-height: 1.8; margin: 0 0 22px; }
+  button { border: 0; border-radius: 14px; padding: 12px 26px; font: inherit; font-weight: 700; color: #0b1530; cursor: pointer;
+           background: linear-gradient(#f4dc9b, #d4a548); }
+</style>
+</head>
+<body>
+  <div class="box">
+    <img src="/app/icon-192.png" alt="NGT">
+    <h1>لا يوجد اتصال بالإنترنت</h1>
+    <p>تعذّر الوصول إلى المنصة. تحقّق من اتصالك ثم أعد المحاولة.</p>
+    <button type="button" onclick="location.reload()">إعادة المحاولة</button>
+  </div>
+  <script>addEventListener("online", function () { location.reload(); });</script>
+</body>
+</html>

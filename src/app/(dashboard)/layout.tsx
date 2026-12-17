@@ -7,6 +7,7 @@ import Sidebar from "@/components/Sidebar";
 import FawziChat from "@/components/FawziChat";
 import MobileTabBar, { type TabItem } from "@/components/MobileTabBar";
 import NavProgress from "@/components/NavProgress";
+import InstallApp from "@/components/InstallApp";
 import { Suspense } from "react";
 import { fawziOn } from "@/lib/fawzi-settings";
 import { canAccess, requireUser } from "@/lib/auth";
@@ -87,6 +88,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       </div>
       <Suspense fallback={null}><NavProgress /></Suspense>
       <MobileTabBar items={tabs} />
+      <InstallApp />
       {fawzi && (
         <FawziChat userId={user.id} firstName={user.name.split(" ")[0]} slugs={[...sections.map((s) => s.slug), "account"]} />
       )}

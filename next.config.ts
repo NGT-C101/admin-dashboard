@@ -5,6 +5,10 @@ const nextConfig: NextConfig = {
   experimental: {
     serverActions: { bodySizeLimit: "11mb" }, // رفع مستندات لحد 10 ميجا
   },
+  // عامل الخدمة لتطبيق الجوال: يُجلب دائماً من الخادم حتى تصل تحديثاته فوراً
+  async headers() {
+    return [{ source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }, { key: "Content-Type", value: "application/javascript; charset=utf-8" }] }];
+  },
 };
 
 export default nextConfig;
