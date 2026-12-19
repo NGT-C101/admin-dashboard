@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { stripe } from "@/lib/status-stripe";
 import type { Prisma } from "@prisma/client";
-import { Check, X } from "lucide-react";
+import { AlertTriangle, Check, X } from "lucide-react";
 import ActionForm from "@/components/ui/ActionForm";
 import Badge from "@/components/ui/Badge";
 import { cancelRequest, decideRequest } from "@/app/(dashboard)/employees/leave-actions";
@@ -17,7 +17,9 @@ export const REQUEST_INCLUDE = {
 } satisfies Prisma.LeaveRequestInclude;
 export type RequestRow = Prisma.LeaveRequestGetPayload<{ include: typeof REQUEST_INCLUDE }>;
 
-export default function RequestsTable({ rows, user, showEmployee = true }: { rows: RequestRow[]; user: CurrentUser; showEmployee?: boolean }) {
+export type CoverageWarn = Map<string, { day: Date; shift: { name: string }; have: number; need: number }[]>;
+
+export default function RequestsTable({ rows, user, showEmployee = true, coverage }: { rows: RequestRow[]; user: CurrentUser; showEmployee?: boolean; coverage?: CoverageWarn }) {
   if (rows.length === 0) return <div className="card p-8 text-center text-neutral-500">لا توجد طلبات</div>;
   return (
     <div className="space-y-3">
@@ -41,6 +43,12 @@ export default function RequestsTable({ rows, user, showEmployee = true }: { row
                     : <>{formatDate(r.startDate)} ← {formatDate(r.endDate)} · <b>{daysText(r.days)}</b> عمل</>}
                 </div>
                 {r.reason && <p className="text-sm text-neutral-600">{r.reason}</p>}
+                {decidable && coverage?.get(r.id) && (
+                  <p className="flex items-start gap-1.5 rounded-lg bg-amber-50 px-2 py-1 text-xs text-amber-900 ring-1 ring-amber-200">
+                    <AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
+                    <span>تنقص التغطية إن اعتُمدت: {coverage.get(r.id)!.slice(0, 4).map((x) => `${x.shift.name} ${formatDate(x.day)} (${x.have} من ${x.need})`).join("، ")}{coverage.get(r.id)!.length > 4 && "…"}</span>
+                  </p>
+                )}
                 {r.decidedBy && (
                   <p className="text-xs text-neutral-500">
                     {r.status === "APPROVED" ? "اعتمده" : "رفضه"} {r.decidedBy.name} · {formatDateTime(r.decidedAt!)}{r.decisionNote && ` — ${r.decisionNote}`}
@@ -54,6 +62,7 @@ export default function RequestsTable({ rows, user, showEmployee = true }: { row
                     <label className="flex items-center gap-1 text-sm"><input type="radio" name="decision" value="approve" defaultChecked className="accent-emerald-600" /><Check size={14} className="text-emerald-600" /> اعتماد</label>
                     <label className="flex items-center gap-1 text-sm"><input type="radio" name="decision" value="reject" className="accent-rose-600" /><X size={14} className="text-rose-600" /> رفض</label>
                     <input name="note" placeholder="ملاحظة (اختياري)" className="input w-44 !py-1.5" />
+                    {coverage?.get(r.id) && <label className="flex items-center gap-1 text-xs text-amber-900"><input type="checkbox" name="ackCoverage" /> أعتمد رغم نقص التغطية</label>}
                   </ActionForm>
                 )}
                 {cancellable && (

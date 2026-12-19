@@ -19,7 +19,8 @@ import { allocateShared, budgetUse, monthsIn } from "../../src/lib/cost-alloc";
 import { avgScores, distribution, dueStage, peerSummary, selfGap } from "../../src/lib/perf360";
 import { avgDaysToHire, funnel, interviewSummary, normalizeMobile } from "../../src/lib/recruitment";
 import { extensionError, maxProbationEnd, probationOpen, taskState } from "../../src/lib/onboarding";
-import { coverage, expandDates, shiftError, weekStart } from "../../src/lib/shifts";
+import { coverage, expandDates, leaveDaySet, leaveShortfall, shiftError, weekStart } from "../../src/lib/shifts";
+import { splitClientUploads, uploadTypeFor } from "../../src/lib/license-wallet";
 import { bucketOf, checklistFromText, groupItems, nextDue, parseChecklist, taskNumber } from "../../src/lib/tasks";
 import { accuracyPct, addMonthKey, contractPeriodIn, dealMonth, parseSettings, recencyAverage, renewalMonths, renewalRateFrom, scenarios, seasonFactor, targetGap } from "../../src/lib/forecast";
 import { costPerKm, docState, fuelEconomy, normalizePlate, serviceDue, tripError } from "../../src/lib/fleet";
@@ -787,5 +788,47 @@ describe("قائمة الفحص قبل التقديم", () => {
     assert.deepEqual(extraNotes(["عقد الإيجار"], [{ reason: "عقد الايجار" }, { reason: "خطاب التفويض" }]), [{ reason: "خطاب التفويض" }]);
     assert.equal(notesRate(3, 12), 2.5);
     assert.equal(notesRate(1, 0), null);
+  });
+});
+
+describe("الورديات مع الإجازات", () => {
+  const shifts = [{ id: "m", name: "صباحية", minStaff: 2 }];
+  const a = [
+    { employeeId: "e1", date: D("2026-12-20"), shiftId: "m" },
+    { employeeId: "e2", date: D("2026-12-20"), shiftId: "m" },
+    { employeeId: "e3", date: D("2026-12-20"), shiftId: "m" },
+    { employeeId: "e1", date: D("2026-12-21"), shiftId: "m" },
+    { employeeId: "e2", date: D("2026-12-21"), shiftId: "m" },
+  ];
+  test("أيام الإجازة داخل الفترة فقط", () => {
+    const s = leaveDaySet([{ employeeId: "e3", startDate: D("2026-12-18"), endDate: D("2026-12-20") }], D("2026-12-20"), D("2026-12-26"));
+    assert.deepEqual([...s], ["e3|2026-12-20"]);
+  });
+  test("نقص التغطية إن غاب الموظف", () => {
+    const short = leaveShortfall("e1", [D("2026-12-20"), D("2026-12-21")], a, shifts, new Set());
+    assert.equal(short.length, 1); // يوم 21 يبقى e2 فقط من 2
+    assert.equal(short[0].have, 1);
+    // e3 في إجازة يوم 20 أيضاً: يصبح يوم 20 ناقصاً كذلك
+    assert.equal(leaveShortfall("e1", [D("2026-12-20"), D("2026-12-21")], a, shifts, new Set(["e3|2026-12-20"])).length, 2);
+  });
+});
+
+describe("وثائق العميل بانتظار المراجعة", () => {
+  const today = D("2026-12-19");
+  const doc = (id: string, type: "ZAKAT_CERT" | "CR", title: string | null, at: string) => ({ id, type, title, fileName: "x.pdf", mimeType: "application/pdf", createdAt: new Date(at) });
+  test("المرفوعة من العميل ولم يُحدَّث بندها معلّقة", () => {
+    const rec = { kind: "ZAKAT", updatedAt: new Date("2026-12-01T00:00:00Z") } as never;
+    const r = splitClientUploads({ updatedAt: new Date("2026-12-01T00:00:00Z") }, [rec], [doc("a", "ZAKAT_CERT", "مرفوع من العميل عبر البوابة", "2026-12-10T00:00:00Z"), doc("b", "ZAKAT_CERT", null, "2026-11-01T00:00:00Z")], today);
+    assert.deepEqual(r.pending.map((d) => d.id), ["a"]);
+    assert.deepEqual(r.verified.map((d) => d.id), ["b"]);
+  });
+  test("تُعتبر مراجَعة بعد تحديث البند", () => {
+    const rec = { kind: "ZAKAT", updatedAt: new Date("2026-12-12T00:00:00Z") } as never;
+    const r = splitClientUploads({ updatedAt: new Date("2026-12-01T00:00:00Z") }, [rec], [doc("a", "ZAKAT_CERT", "مرفوع من العميل عبر البوابة", "2026-12-10T00:00:00Z")], today);
+    assert.equal(r.pending.length, 0);
+  });
+  test("نوع الرفع لكل بطاقة", () => {
+    assert.equal(uploadTypeFor("MUNICIPAL"), "BALADY_LICENSE");
+    assert.equal(uploadTypeFor("GOSI"), "OTHER_LICENSE");
   });
 });

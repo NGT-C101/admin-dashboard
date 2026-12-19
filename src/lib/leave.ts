@@ -67,9 +67,8 @@ export function workingDays(start: Date, end: Date, holidays: Set<string>) {
 
 // رصيد الإجازة السنوية للسنة الحالية
 // 21 يوماً، و30 يوماً لمن أكمل 5 سنوات (المادة 109 من نظام العمل)، بالتناسب لسنة الالتحاق
-export async function annualBalance(e: { id: string; hireDate: Date; leaveCarryover: number }) {
-  const today = riyadhToday();
-  const year = today.getUTCFullYear();
+export async function annualBalance(e: { id: string; hireDate: Date; leaveCarryover: number; leaveCarryoverYear?: number | null }, forYear?: number) {
+  const year = forYear ?? riyadhToday().getUTCFullYear();
   const yStart = new Date(Date.UTC(year, 0, 1)), yEnd = new Date(Date.UTC(year, 11, 31));
   const entitlement = serviceParts(e.hireDate).totalYears >= 5 ? 30 : 21;
   const from = e.hireDate > yStart ? e.hireDate : yStart;
@@ -80,9 +79,12 @@ export async function annualBalance(e: { id: string; hireDate: Date; leaveCarryo
     db.leaveRequest.aggregate({ where: { ...where, status: "APPROVED" }, _sum: { days: true } }),
     db.leaveRequest.aggregate({ where: { ...where, status: "PENDING" }, _sum: { days: true } }),
   ]);
-  const total = accrued + e.leaveCarryover;
+  // المرحّل يخص سنة بعينها بعد إغلاق السنة السابقة؛ القيم القديمة بلا سنة تُحتسب كما كانت
+  const carry = e.leaveCarryoverYear == null || e.leaveCarryoverYear === year ? e.leaveCarryover : 0;
+  if (e.hireDate > yEnd) return { year, entitlement, accrued: 0, carryover: 0, total: 0, used: 0, pending: 0, remaining: 0 };
+  const total = accrued + carry;
   const usedDays = used._sum.days ?? 0;
-  return { year, entitlement, accrued, carryover: e.leaveCarryover, total, used: usedDays, pending: pending._sum.days ?? 0, remaining: total - usedDays };
+  return { year, entitlement, accrued, carryover: carry, total, used: usedDays, pending: pending._sum.days ?? 0, remaining: total - usedDays };
 }
 
 // مين يقدر يوافق: المدير المباشر (لو عنده حساب)، أو صاحب الإدارة الكاملة على الموظفين — ومش على طلبه هو
@@ -104,3 +106,6 @@ export async function leaveApprovers(emp: { managerId: string | null; userId: st
   if (mgr?.userId && mgr.userId !== emp.userId) return [mgr.userId];
   return (await sectionUsers("employees", "MANAGE")).filter((id) => id !== emp.userId);
 }
+
+// اقتراح ترحيل رصيد سنة منتهية: المتبقي منها (بحد أقصى يحدده المسؤول)، ولا يُرحَّل رصيد سالب
+export const suggestCarryover = (remaining: number, cap: number) => Math.max(0, Math.min(Math.floor(remaining), cap));

@@ -77,3 +77,34 @@ export function planText(p: DayPlan, def: { start: string; end: string }) {
   if (p.kind === "shift") return `${p.name} ${p.start}–${p.end}`;
   return `الدوام العام ${def.start}–${def.end}`;
 }
+
+// أيام الإجازات المعتمدة لكل موظف (مفتاح: الموظف|اليوم) — لاستبعادها من التغطية
+export function leaveDaySet(leaves: { employeeId: string; startDate: Date; endDate: Date }[], from: Date, to: Date) {
+  const set = new Set<string>();
+  for (const l of leaves) {
+    const a = Math.max(l.startDate.getTime(), from.getTime()), b = Math.min(l.endDate.getTime(), to.getTime());
+    for (let t = a; t <= b; t += DAY_MS) set.add(`${l.employeeId}|${dateKey(new Date(t))}`);
+  }
+  return set;
+}
+
+// أثر غياب موظف (إجازة) على تغطية ورديات أيامه: الورديات التي ستنزل عن الحد الأدنى
+export function leaveShortfall(
+  employeeId: string,
+  days: Date[],
+  assignments: { employeeId: string; date: Date; shiftId: string | null }[],
+  shifts: { id: string; name: string; minStaff: number }[],
+  away: Set<string>,
+) {
+  const keys = new Set(days.map(dateKey));
+  const out: { day: Date; shift: { id: string; name: string }; have: number; need: number }[] = [];
+  for (const a of assignments) {
+    if (a.employeeId !== employeeId || !a.shiftId || !keys.has(dateKey(a.date))) continue;
+    const s = shifts.find((x) => x.id === a.shiftId);
+    if (!s || s.minStaff <= 0) continue;
+    const k = dateKey(a.date);
+    const have = assignments.filter((o) => o.shiftId === s.id && dateKey(o.date) === k && o.employeeId !== employeeId && !away.has(`${o.employeeId}|${k}`)).length;
+    if (have < s.minStaff) out.push({ day: a.date, shift: { id: s.id, name: s.name }, have, need: s.minStaff });
+  }
+  return out.sort((x, y) => x.day.getTime() - y.day.getTime());
+}

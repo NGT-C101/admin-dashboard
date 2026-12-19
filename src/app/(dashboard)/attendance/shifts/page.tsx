@@ -14,7 +14,7 @@ import { can, requireSection } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { formatDate } from "@/lib/format";
 import { getScheduleSettings } from "@/lib/schedule";
-import { REST_CLS, SWAP_LABELS, WEEKDAYS, coverage, shiftCls, weekDays, weekStart } from "@/lib/shifts";
+import { REST_CLS, SWAP_LABELS, WEEKDAYS, coverage, leaveDaySet, shiftCls, weekDays, weekStart } from "@/lib/shifts";
 import { DAY_MS, dateKey, parseDateKey, riyadhToday } from "@/lib/time";
 import { bulkAssign, copyWeek, decideSwap } from "../shift-actions";
 
@@ -41,14 +41,19 @@ export default async function ShiftsPage({ searchParams }: { searchParams: Promi
   ]);
   const units = [...new Set(allEmps.map((e) => e.orgDepartment).filter((u): u is string => !!u))];
   const emps = unit ? allEmps.filter((e) => e.orgDepartment === unit) : allEmps;
-  const assigns = await db.shiftAssignment.findMany({
-    where: { employeeId: { in: emps.map((e) => e.id) }, date: { gte: start, lte: end } },
-    select: { employeeId: true, date: true, shiftId: true, shift: { select: { code: true, name: true, color: true, active: true } } },
-  });
+  const [assigns, leaves] = await Promise.all([
+    db.shiftAssignment.findMany({
+      where: { employeeId: { in: emps.map((e) => e.id) }, date: { gte: start, lte: end } },
+      select: { employeeId: true, date: true, shiftId: true, shift: { select: { code: true, name: true, color: true, active: true } } },
+    }),
+    db.leaveRequest.findMany({ where: { employeeId: { in: emps.map((e) => e.id) }, kind: "LEAVE", status: "APPROVED", startDate: { lte: end }, endDate: { gte: start } }, select: { employeeId: true, startDate: true, endDate: true } }),
+  ]);
+  // الموظف في إجازة معتمدة لا يُحتسب في تغطية ورديته ذلك اليوم
+  const away = leaveDaySet(leaves, start, end);
   const at = new Map(assigns.map((a) => [`${a.employeeId}|${dateKey(a.date)}`, a]));
   // التغطية تُحسب للأيام التي وُضع لها جدول فقط (قبل بدء العمل بالورديات لا يُعدّ نقصاً)
   const planned = new Set(assigns.map((a) => dateKey(a.date)));
-  const cov = coverage(assigns, shifts, days.filter((d) => planned.has(dateKey(d))));
+  const cov = coverage(assigns.filter((a) => !away.has(`${a.employeeId}|${dateKey(a.date)}`)), shifts, days.filter((d) => planned.has(dateKey(d))));
   const mySwaps = swaps.filter((s) => canDecideAtt(user, s.requester) && s.peerId !== user.employeeId);
   const options = shifts.map((s) => ({ id: s.id, code: s.code, name: s.name, cls: shiftCls(s.color) }));
   const q = (w: Date) => `/attendance/shifts?${new URLSearchParams({ week: dateKey(w), ...(unit ? { unit } : {}) })}`;
@@ -110,8 +115,10 @@ export default async function ShiftsPage({ searchParams }: { searchParams: Promi
                   const a = at.get(`${e.id}|${dateKey(d)}`);
                   const value = a ? (a.shiftId ?? "REST") : "";
                   const past = d < today;
+                  const off = away.has(`${e.id}|${dateKey(d)}`);
                   return (
                     <td key={dateKey(d)} className={`w-24 p-1 ${d.getTime() === today.getTime() ? "bg-gold-50/40" : ""}`}>
+                      {off && <span className="mb-0.5 block rounded bg-sky-50 text-center text-[10px] font-semibold text-sky-800 ring-1 ring-sky-200" title="إجازة معتمدة — لا تُحتسب في التغطية">إجازة</span>}
                       {canEdit && !past ? (
                         <ShiftCell employeeId={e.id} day={dateKey(d)} value={a?.shift && !a.shift.active ? "" : value} options={options} restCls={REST_CLS} label={`${e.fullName} — ${WEEKDAYS[d.getUTCDay()]} ${formatDate(d)}`} />
                       ) : (

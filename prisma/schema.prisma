@@ -949,6 +949,7 @@ model Employee {
   gosiRegistered     Boolean             @default(false)
   notes              String?
   leaveCarryover     Int                 @default(0) // رصيد إجازة سنوية مرحّل (أيام)
+  leaveCarryoverYear Int? // السنة التي يُحتسب فيها المرحّل (يُضبط عند إغلاق سنة الإجازات؛ فارغ = يُحتسب دائماً كما كان)
   position           Position? // المنصب القيادي اللي بيشغله
   incentives         IncentiveAward[]
   payslips           Payslip[]

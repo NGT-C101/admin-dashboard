@@ -18,8 +18,19 @@ export default async function PayrollPage() {
     db.payrollRun.findMany({ orderBy: { month: "desc" }, include: { _count: { select: { slips: true } } } }),
     getPayrollSettings(),
   ]);
-  const sums = await db.payslip.groupBy({ by: ["runId"], _sum: { net: true, gross: true } });
+  const sums = await db.payslip.groupBy({
+    by: ["runId"],
+    _sum: { net: true, gross: true, totalDeductions: true, gosiDeduction: true, absenceDeduction: true, lateDeduction: true, advanceDeduction: true, penaltyDeduction: true, otherDeduction: true },
+  });
   const sumOf = (id: string) => sums.find((x) => x.runId === id)?._sum;
+  const v = (x: unknown) => Number(String(x ?? 0));
+  // تفصيل الاستقطاعات (البنود غير الصفرية فقط)
+  const breakdown = (id: string) => {
+    const t = sumOf(id);
+    if (!t) return [];
+    return ([["التأمينات", t.gosiDeduction], ["الغياب", t.absenceDeduction], ["التأخير", t.lateDeduction], ["السلف", t.advanceDeduction], ["الجزاءات", t.penaltyDeduction], ["أخرى", t.otherDeduction]] as const)
+      .filter(([, x]) => v(x) > 0).map(([l, x]) => `${l} ${formatSAR(v(x))}`);
+  };
 
   return (
     <div className="space-y-6">
@@ -34,19 +45,37 @@ export default async function PayrollPage() {
 
       <div className="card overflow-x-auto">
         <table className="table">
-          <thead><tr><th>الشهر</th><th>الحالة</th><th>عدد الموظفين</th><th>إجمالي المستحقات</th><th>صافي الرواتب</th><th>الاعتماد</th></tr></thead>
+          <thead><tr><th>الشهر</th><th>الحالة</th><th>عدد الموظفين</th><th>إجمالي المستحقات</th><th>الاستقطاعات</th><th>صافي الرواتب</th><th>عن الشهر السابق</th><th>الاعتماد</th></tr></thead>
           <tbody>
-            {runs.map((r) => (
+            {runs.map((r, i) => {
+              const before = runs[i + 1];
+              const diff = before ? v(sumOf(r.id)?.net) - v(sumOf(before.id)?.net) : null;
+              const pct = before && v(sumOf(before.id)?.net) ? (diff! / v(sumOf(before.id)?.net)) * 100 : null;
+              const heads = before ? r._count.slips - before._count.slips : 0;
+              return (
               <tr key={r.id}>
                 <td><Link href={`/employees/payroll/${r.id}`} className="link">{monthLabel(r.month)}</Link></td>
                 <td><Badge className={PAYROLL_STATUS_STYLES[r.status]}>{PAYROLL_STATUS_LABELS[r.status]}</Badge></td>
                 <td>{r._count.slips}</td>
                 <td>{formatSAR(sumOf(r.id)?.gross ?? 0)}</td>
+                <td>
+                  <span className="text-rose-700">{formatSAR(sumOf(r.id)?.totalDeductions ?? 0)}</span>
+                  {breakdown(r.id).length > 0 && <span className="block text-[11px] text-neutral-500">{breakdown(r.id).join(" · ")}</span>}
+                </td>
                 <td className="font-bold text-brand-800">{formatSAR(sumOf(r.id)?.net ?? 0)}</td>
+                <td className="text-xs">
+                  {diff == null ? <span className="text-neutral-400">—</span> : Math.abs(diff) < 0.01 ? <span className="text-neutral-500">بلا تغيير</span> : (
+                    <span className={pct != null && Math.abs(pct) >= 10 ? "font-bold text-amber-700" : "text-neutral-600"}>
+                      {diff > 0 ? "▲" : "▼"} {formatSAR(Math.abs(diff))}{pct != null && ` (${Math.round(pct * 10) / 10}%)`}
+                    </span>
+                  )}
+                  {heads !== 0 && <span className="block text-[11px] text-neutral-500">{heads > 0 ? `+${heads}` : heads} موظف</span>}
+                </td>
                 <td className="text-xs text-neutral-500">{r.approvedAt ? formatDate(r.approvedAt) : "—"}</td>
               </tr>
-            ))}
-            {runs.length === 0 && <tr><td colSpan={6} className="text-center text-neutral-500 py-8">لا توجد مسيرات رواتب بعد</td></tr>}
+              );
+            })}
+            {runs.length === 0 && <tr><td colSpan={8} className="text-center text-neutral-500 py-8">لا توجد مسيرات رواتب بعد</td></tr>}
           </tbody>
         </table>
       </div>

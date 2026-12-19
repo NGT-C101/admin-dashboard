@@ -65,7 +65,9 @@ export async function computeSlip(e: Employee, month: string, s: PayrollSettings
   const unpaidDays = unpaid.reduce((n, l) => n + workingDays(l.startDate > from ? l.startDate : from, l.endDate < to ? l.endDate : to, hol), 0);
   const absenceDays = sum.absent + unpaidDays;
   const absenceDeduction = s.deductAbsence ? r2(absenceDays * dailyWage) : 0;
-  const workMinutes = Math.max(60, hmToMinutes(schedule.end) - hmToMinutes(schedule.start));
+  // طول يوم العمل لتقييم دقيقة التأخير وساعة الإضافي: متوسط ورديات الموظف في الشهر إن وُزّع على ورديات، وإلا الدوام العام
+  const shiftDays = await db.shiftAssignment.findMany({ where: { employeeId: e.id, date: { gte: from, lte: to }, shiftId: { not: null } }, select: { shift: { select: { start: true, end: true } } } });
+  const workMinutes = dayMinutes(shiftDays.map((d) => d.shift!), schedule);
   const lateDeduction = s.deductLate ? r2(sum.lateMinutes * (dailyWage / workMinutes)) : 0;
   // العمل الإضافي المعتمد (المادة 107): أجر الساعة الفعلي + 50% من أجر الساعة الأساسي
   const overtimeMinutes = sum.overtimeMinutes;
@@ -82,6 +84,13 @@ export async function computeSlip(e: Employee, month: string, s: PayrollSettings
     absenceDays, absenceDeduction, lateMinutes: sum.lateMinutes, lateDeduction, gosiDeduction, overtimeMinutes, overtime,
     bankName: e.bankName, iban: e.iban,
   };
+}
+
+// متوسط طول يوم العمل بالدقائق (من ورديات الأيام، وإلا الدوام العام) — بحد أدنى ساعة
+export function dayMinutes(shifts: { start: string; end: string }[], schedule: { start: string; end: string }) {
+  const len = (x: { start: string; end: string }) => hmToMinutes(x.end) - hmToMinutes(x.start);
+  const avg = shifts.length ? shifts.reduce((n, x) => n + len(x), 0) / shifts.length : len(schedule);
+  return Math.max(60, Math.round(avg));
 }
 
 // المجاميع بعد إضافة المدخلات اليدوية

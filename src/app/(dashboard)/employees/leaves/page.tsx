@@ -13,9 +13,10 @@ import { can, requireUser } from "@/lib/auth";
 import { arIn, arLookup } from "@/lib/ar-search";
 import { db } from "@/lib/db";
 import { formatDate } from "@/lib/format";
-import { LEAVE_TYPE_LABELS, LEAVE_TYPE_STYLES, REQUEST_STATUS_LABELS, annualBalance, pendingForWhere } from "@/lib/leave";
+import { LEAVE_TYPE_LABELS, LEAVE_TYPE_STYLES, REQUEST_STATUS_LABELS, annualBalance, canDecide, pendingForWhere, suggestCarryover } from "@/lib/leave";
+import { leaveCoverageImpact } from "@/lib/shift-server";
 import { DAY_MS, dateKey, riyadhToday } from "@/lib/time";
-import { updateCarryover } from "../leave-actions";
+import { closeLeaveYear, updateCarryover } from "../leave-actions";
 
 type SP = { tab?: string; status?: string; type?: string; q?: string };
 
@@ -67,6 +68,8 @@ export default async function LeavesPage({ searchParams }: { searchParams: Promi
       select: { id: true, fullName: true, user: { select: { txBackup: { select: { name: true, active: true } }, _count: { select: { assignedTransactions: { where: { stage: { kind: "OPEN" } } } } } } } },
     }) : [];
     const withTx = impact.filter((e) => (e.user?._count.assignedTransactions ?? 0) > 0);
+    // أثر الإجازات على تغطية الورديات (لما يبت فيه المستخدم فقط)
+    const coverageWarn = await leaveCoverageImpact(rows.filter((r) => r.kind === "LEAVE" && canDecide(user, r)));
     return (
       <div className="space-y-4">
         {withTx.length > 0 && (
@@ -88,7 +91,7 @@ export default async function LeavesPage({ searchParams }: { searchParams: Promi
             </ul>
           </section>
         )}
-        <RequestsTable rows={rows} user={user} />
+        <RequestsTable rows={rows} user={user} coverage={coverageWarn} />
       </div>
     );
   }
@@ -153,14 +156,34 @@ export default async function LeavesPage({ searchParams }: { searchParams: Promi
 
   async function Balances() {
     const emps = await db.employee.findMany({ where: { status: { not: "TERMINATED" } }, orderBy: { fullName: "asc" } });
-    const rows = await Promise.all(emps.map(async (e) => ({ e, b: await annualBalance(e) })));
     const canManage = can(user, "employees", "MANAGE");
+    const thisYear = riyadhToday().getUTCFullYear(), prevYear = thisYear - 1;
+    // السنة السابقة لم تُغلق بعد لمن التحق قبل نهايتها: نعرض المتبقي منها والمقترح ترحيله
+    const open = (e: (typeof emps)[number]) => e.leaveCarryoverYear !== thisYear && e.hireDate <= new Date(Date.UTC(prevYear, 11, 31));
+    const rows = await Promise.all(emps.map(async (e) => ({ e, b: await annualBalance(e), prev: open(e) ? await annualBalance(e, prevYear) : null })));
+    const pendingClose = rows.filter((r) => r.prev);
+    const CAP = 21;
     return (
+      <div className="space-y-4">
+      {canManage && pendingClose.length > 0 && (
+        <section className="card space-y-2 p-4">
+          <h2 className="font-bold">إغلاق سنة الإجازات {prevYear}</h2>
+          <p className="text-sm text-neutral-600">
+            يُرحَّل المتبقي من رصيد {prevYear} لكل موظف إلى {thisYear} بحد أقصى تحدده (الحد الشائع 21 يوماً باتفاق مع الموظف)، ولا يُرحَّل الرصيد السالب.
+            المقترح لكل موظف في عمود «متبقٍ من {prevYear}» أدناه، ويمكنك تعديل أي رصيد يدوياً بعد الإغلاق.
+          </p>
+          <ActionForm action={closeLeaveYear} submitLabel={`إغلاق ${prevYear} وترحيل الأرصدة`} resetOnSuccess={false} className="flex flex-wrap items-end gap-2">
+            <input type="hidden" name="year" value={prevYear} />
+            <label className="text-sm"><span className="mb-1 block">الحد الأقصى للترحيل (يوم)</span><input name="cap" type="number" min={0} max={365} defaultValue={CAP} className="input w-28" /></label>
+            <span className="text-xs text-neutral-500">عدد الموظفين {pendingClose.length} · إجمالي المقترح بحد {CAP}: {pendingClose.reduce((s, r) => s + suggestCarryover(r.prev!.remaining, CAP), 0)} يوماً</span>
+          </ActionForm>
+        </section>
+      )}
       <div className="card overflow-x-auto">
         <table className="table">
-          <thead><tr><th>الموظف</th><th>الاستحقاق</th><th>المستحق هذا العام</th><th>المرحّل</th><th>المستخدم</th><th>بانتظار الموافقة</th><th>المتبقي</th></tr></thead>
+          <thead><tr><th>الموظف</th><th>الاستحقاق</th><th>المستحق هذا العام</th><th>المرحّل</th><th>المستخدم</th><th>بانتظار الموافقة</th><th>المتبقي</th>{pendingClose.length > 0 && <th>متبقٍ من {prevYear}</th>}</tr></thead>
           <tbody>
-            {rows.map(({ e, b }) => (
+            {rows.map(({ e, b, prev }) => (
               <tr key={e.id}>
                 <td><Link href={`/employees/profiles/${e.id}`} className="link">{e.fullName}</Link></td>
                 <td>{b.entitlement}</td><td>{b.accrued}</td>
@@ -174,10 +197,12 @@ export default async function LeavesPage({ searchParams }: { searchParams: Promi
                 </td>
                 <td>{b.used}</td><td>{b.pending}</td>
                 <td className={`font-bold ${b.remaining < 0 ? "text-rose-600" : "text-brand-800"}`}>{b.remaining}</td>
+                {pendingClose.length > 0 && <td>{prev ? <>{prev.remaining} <span className="text-xs text-neutral-500">← يُرحَّل {suggestCarryover(prev.remaining, CAP)}</span></> : <span className="text-xs text-neutral-400">مُغلقة</span>}</td>}
               </tr>
             ))}
           </tbody>
         </table>
+      </div>
       </div>
     );
   }

@@ -2,8 +2,8 @@ import "server-only";
 // الورديات على الخادم: جدول موظفين في فترة، والدوام الساري لموظف في يوم
 import { db } from "./db";
 import type { ScheduleSettings, WorkSchedule } from "./schedule";
-import type { DayPlan } from "./shifts";
-import { dateKey } from "./time";
+import { type DayPlan, leaveDaySet, leaveShortfall } from "./shifts";
+import { DAY_MS, dateKey } from "./time";
 
 export type RosterEntry = { shiftId: string | null; shift: { name: string; code: string; start: string; end: string; grace: number | null; color: string } | null };
 
@@ -26,4 +26,26 @@ export function dayPlan(entry: RosterEntry | undefined): DayPlan {
   if (!entry) return { kind: "default" };
   if (!entry.shift) return { kind: "rest" };
   return { kind: "shift", name: entry.shift.name, code: entry.shift.code, start: entry.shift.start, end: entry.shift.end, color: entry.shift.color };
+}
+
+// أثر طلبات إجازة معلّقة على تغطية الورديات: لكل طلب، الورديات التي ستنزل عن حدها الأدنى إن اعتُمد
+export async function leaveCoverageImpact(reqs: { id: string; employeeId: string; startDate: Date; endDate: Date }[]) {
+  const out = new Map<string, ReturnType<typeof leaveShortfall>>();
+  if (!reqs.length) return out;
+  const from = new Date(Math.min(...reqs.map((r) => r.startDate.getTime())));
+  const to = new Date(Math.max(...reqs.map((r) => r.endDate.getTime())));
+  const shifts = await db.shift.findMany({ where: { active: true, minStaff: { gt: 0 } }, select: { id: true, name: true, minStaff: true } });
+  if (!shifts.length) return out;
+  const [assigns, approved] = await Promise.all([
+    db.shiftAssignment.findMany({ where: { date: { gte: from, lte: to }, shiftId: { in: shifts.map((s) => s.id) } }, select: { employeeId: true, date: true, shiftId: true } }),
+    db.leaveRequest.findMany({ where: { kind: "LEAVE", status: "APPROVED", startDate: { lte: to }, endDate: { gte: from } }, select: { employeeId: true, startDate: true, endDate: true } }),
+  ]);
+  const away = leaveDaySet(approved, from, to);
+  for (const r of reqs) {
+    const days: Date[] = [];
+    for (let t = r.startDate.getTime(); t <= r.endDate.getTime(); t += DAY_MS) days.push(new Date(t));
+    const short = leaveShortfall(r.employeeId, days, assigns, shifts, away);
+    if (short.length) out.set(r.id, short);
+  }
+  return out;
 }

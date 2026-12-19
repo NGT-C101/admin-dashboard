@@ -5,8 +5,10 @@ import { z } from "zod";
 import { can, requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { type FormState, firstError, optionalText } from "@/lib/forms";
-import { LEAVE_TYPE_LABELS, annualBalance, canDecide, holidaySet, leaveApprovers, workingDays } from "@/lib/leave";
-import { hmToMinutes, parseDateKey } from "@/lib/time";
+import { LEAVE_TYPE_LABELS, annualBalance, canDecide, holidaySet, leaveApprovers, suggestCarryover, workingDays } from "@/lib/leave";
+import { audit } from "@/lib/audit";
+import { leaveCoverageImpact } from "@/lib/shift-server";
+import { hmToMinutes, parseDateKey, riyadhToday } from "@/lib/time";
 import { daysText } from "@/lib/clients";
 import { formatDate } from "@/lib/format";
 import { notify } from "@/lib/notifications";
@@ -114,6 +116,14 @@ export async function decideRequest(_prev: FormState, formData: FormData): Promi
     const b = await annualBalance(req.employee);
     if (req.days > b.remaining) return { error: `لا يكفي الرصيد: المتبقي ${daysText(b.remaining)}` };
   }
+  // اعتماد إجازة تُنقص وردية عن حدها الأدنى يحتاج تأكيداً صريحاً
+  if (approve && req.kind === "LEAVE" && formData.get("ackCoverage") !== "on") {
+    const short = (await leaveCoverageImpact([req])).get(req.id);
+    if (short?.length) {
+      const list = short.slice(0, 3).map((x) => `${x.shift.name} ${formatDate(x.day)} (${x.have} من ${x.need})`).join("، ");
+      return { error: `اعتماد الإجازة يُنقص تغطية الورديات: ${list}${short.length > 3 ? ` و${short.length - 3} غيرها` : ""}. أشّر «أعتمد رغم نقص التغطية» للمتابعة.` };
+    }
+  }
   await db.leaveRequest.update({
     where: { id: req.id },
     data: { status: approve ? "APPROVED" : "REJECTED", decidedById: user.id, decidedAt: new Date(), decisionNote: String(formData.get("note") ?? "").trim() || null },
@@ -134,7 +144,31 @@ export async function updateCarryover(_prev: FormState, formData: FormData): Pro
   const id = String(formData.get("id"));
   const n = Number(formData.get("leaveCarryover"));
   if (!Number.isInteger(n) || n < 0 || n > 365) return { error: "يرجى إدخال عدد أيام صحيح" };
-  await db.employee.update({ where: { id }, data: { leaveCarryover: n } });
+  // التعديل اليدوي يخص السنة الحالية إن كانت السنة قد أُغلقت من قبل
+  const cur = await db.employee.findUnique({ where: { id }, select: { leaveCarryoverYear: true } });
+  await db.employee.update({ where: { id }, data: { leaveCarryover: n, ...(cur?.leaveCarryoverYear != null && { leaveCarryoverYear: riyadhToday().getUTCFullYear() }) } });
   revalidateAll(id);
   return { success: "تم حفظ الرصيد المرحّل" };
+}
+
+// إغلاق سنة الإجازات: ترحيل المتبقي من السنة المنتهية لكل موظف إلى السنة الحالية (بحد أقصى)
+export async function closeLeaveYear(_prev: FormState, formData: FormData): Promise<FormState> {
+  const user = await requireUser();
+  if (!can(user, "employees", "MANAGE")) return { error: "ليست لديك الصلاحية" };
+  const thisYear = riyadhToday().getUTCFullYear();
+  const year = Number(formData.get("year"));
+  const cap = Number(formData.get("cap"));
+  if (year !== thisYear - 1) return { error: "يمكن إغلاق السنة السابقة فقط" };
+  if (!Number.isInteger(cap) || cap < 0 || cap > 365) return { error: "يرجى إدخال حد أقصى صحيح للترحيل" };
+  const emps = await db.employee.findMany({
+    where: { status: { not: "TERMINATED" }, hireDate: { lte: new Date(Date.UTC(year, 11, 31)) }, OR: [{ leaveCarryoverYear: null }, { leaveCarryoverYear: { lt: thisYear } }] },
+    select: { id: true, hireDate: true, leaveCarryover: true, leaveCarryoverYear: true },
+  });
+  if (!emps.length) return { error: `سنة ${year} مغلقة بالفعل لكل الموظفين` };
+  const plan = await Promise.all(emps.map(async (e) => ({ id: e.id, days: suggestCarryover((await annualBalance(e, year)).remaining, cap) })));
+  await db.$transaction(plan.map((p) => db.employee.update({ where: { id: p.id }, data: { leaveCarryover: p.days, leaveCarryoverYear: thisYear } })));
+  const total = plan.reduce((s, p) => s + p.days, 0);
+  await audit({ action: "LEAVE_YEAR_CLOSED", userId: user.id, userName: user.name, model: "Employee", note: `إغلاق سنة الإجازات ${year}: عدد الموظفين ${plan.length}، والمرحّل ${total} يوماً (الحد ${cap})` });
+  revalidatePath("/employees/leaves");
+  return { success: `أُغلقت سنة ${year}: رُحّل ${daysText(total)} إلى ${thisYear} (عدد الموظفين ${plan.length})` };
 }
