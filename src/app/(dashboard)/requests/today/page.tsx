@@ -1,17 +1,20 @@
 import Link from "next/link";
-import { Inbox, ShieldAlert, AlarmClock, Clock, FileSignature, ClipboardCheck, FileUp, Hourglass, ListChecks, Timer, TriangleAlert, Undo2, UserCheck, Building2, CalendarClock, ArrowLeft, CalendarDays, CheckCircle2, Flag, ChevronDown, LayoutGrid, UserX, CalendarOff, Fingerprint, ShoppingCart, Mail, IdCard, Receipt, Star, RefreshCw, Network } from "lucide-react";
+import { Inbox, ShieldAlert, AlarmClock, Clock, FileSignature, ClipboardCheck, FileUp, Hourglass, ListChecks, Timer, TriangleAlert, Undo2, UserCheck, Building2, CalendarClock, ArrowLeft, CalendarDays, CheckCircle2, Flag, ChevronDown, LayoutGrid, UserX, CalendarOff, Fingerprint, ShoppingCart, Mail, IdCard, Receipt, Star, RefreshCw, Network, Check, X, ListTodo, Stamp, Trophy } from "lucide-react";
 import { can, requireSection } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { formatDate, formatDateLong, formatDateTime, txNumber } from "@/lib/format";
 import { DAY_MS, riyadhToday } from "@/lib/time";
-import { awaitingAcceptanceWhere, decidableExtensionsWhere, isManagerOf, visibleTxWhere } from "@/lib/transactions";
+import { awaitingAcceptanceWhere, decidableExtensionsWhere, visibleTxWhere } from "@/lib/transactions";
 import { daysAr, daysSince, overdueWhere, stuckLevel } from "@/lib/tx-workflow";
 import { RISK_SELECT, durationStats, riskInput, statsFor, txRisk } from "@/lib/tx-insights";
 import { otherToday, type OtherSec } from "@/lib/today-other";
+import { quickExtension, quickStep, quickTask } from "./actions";
 
 export const metadata = { title: "يومي" };
 
-type Row = { id: string; number: number; title: string; sub?: string; note?: string; tone?: string; due?: Date | null; also?: string[] };
+// act: زر سريع ينفّذ الإجراء دون مغادرة الصفحة (إنجاز الخطوة التالية، أو البت في التأجيل)
+type Act = { kind: "step"; id: string; label: string } | { kind: "ext"; id: string };
+type Row = { id: string; number: number; title: string; sub?: string; note?: string; tone?: string; due?: Date | null; also?: string[]; act?: Act };
 type Icon = React.ComponentType<{ size?: number; className?: string; "aria-hidden"?: boolean | "true" }>;
 type Sec = { key: string; title: string; icon: Icon; rows: Row[]; tone: string; hint?: string; more?: string; all?: number };
 const sel = { id: true, number: true, title: true, dueDate: true, company: { select: { name: true } } } as const;
@@ -32,6 +35,7 @@ function Section({ title, icon: Icon, rows, tone, hint, more, all = rows.length 
               {r.also?.map((a) => <span key={a} className="td-also">{a}</span>)}
               {r.due && <span className="td-due">الموعد {formatDate(r.due)}</span>}
             </Link>
+            {r.act && <QuickAct act={r.act} />}
           </li>
         ))}
       </ul>
@@ -40,8 +44,25 @@ function Section({ title, icon: Icon, rows, tone, hint, more, all = rows.length 
   );
 }
 
+function QuickAct({ act }: { act: Act }) {
+  if (act.kind === "step") return (
+    <form action={quickStep} className="td-acts">
+      <input type="hidden" name="id" value={act.id} />
+      <button className="td-act is-ok" aria-label={`تمت الخطوة: ${act.label}`}><Check size={14} aria-hidden="true" /> تمت الخطوة</button>
+    </form>
+  );
+  return (
+    <div className="td-acts">
+      <form action={quickExtension}><input type="hidden" name="id" value={act.id} /><input type="hidden" name="decision" value="APPROVED" />
+        <button className="td-act is-ok"><Check size={14} aria-hidden="true" /> موافقة</button></form>
+      <form action={quickExtension}><input type="hidden" name="id" value={act.id} /><input type="hidden" name="decision" value="REJECTED" />
+        <button className="td-act is-bad"><X size={14} aria-hidden="true" /> رفض</button></form>
+    </div>
+  );
+}
+
 // قسم من الأقسام الأخرى: كل بند يفتح صفحته في قسمه
-const OTHER_ICONS: Record<string, Icon> = { handoffs: Network, absent: UserX, renewals: RefreshCw, surveys: Star, leaves: CalendarOff, att: Fingerprint, purchases: ShoppingCart, letters: Mail, iqama: IdCard, invoices: Receipt };
+const OTHER_ICONS: Record<string, Icon> = { tasks: ListTodo, approvals: Stamp, handoffs: Network, absent: UserX, renewals: RefreshCw, surveys: Star, leaves: CalendarOff, att: Fingerprint, purchases: ShoppingCart, letters: Mail, iqama: IdCard, invoices: Receipt };
 function OtherSection({ sec }: { sec: OtherSec }) {
   const I = OTHER_ICONS[sec.key] ?? LayoutGrid;
   return (
@@ -55,6 +76,12 @@ function OtherSection({ sec }: { sec: OtherSec }) {
               <span className="td-row-main">{r.num && <span className="td-num" dir="auto">{r.num}</span>} <span className="td-row-title">{r.title}</span></span>
               {r.sub && <span className={`td-row-detail ${r.tone ? "td-row-detail-tone " + r.tone : "td-muted"}`}>{r.sub}</span>}
             </Link>
+            {r.taskId && (
+              <form action={quickTask} className="td-acts">
+                <input type="hidden" name="id" value={r.taskId} />
+                <button className="td-act is-ok" aria-label={`إنجاز المهمة: ${r.title}`}><Check size={14} aria-hidden="true" /> أُنجزت</button>
+              </form>
+            )}
           </li>
         ))}
       </ul>
@@ -79,9 +106,9 @@ export default async function TodayPage() {
     db.txExternal.findMany({ where: { status: "OPEN", dueDate: { lte: today }, transaction: mine }, select: { party: true, task: true, dueDate: true, transaction: { select: sel } }, orderBy: { dueDate: "asc" } }),
     db.txReview.findMany({ where: { approved: null, requestedById: { not: user.id }, transaction: scope }, select: { note: true, requestedBy: { select: { name: true } }, transaction: { select: { ...sel, assigneeId: true } } } }),
     db.txReview.findMany({ where: { approved: false, transaction: { AND: [mine, open] } }, orderBy: { decidedAt: "desc" }, select: { transactionId: true, decisionNote: true, reviewer: { select: { name: true } }, transaction: { select: { ...sel, reviews: { orderBy: { createdAt: "desc" }, take: 1, select: { approved: true } } } } } }),
-    db.extensionRequest.findMany({ where: decidableExtensionsWhere(user), select: { requestedDue: true, requestedBy: { select: { name: true } }, transaction: { select: sel } } }),
+    db.extensionRequest.findMany({ where: decidableExtensionsWhere(user), select: { id: true, requestedDue: true, requestedBy: { select: { name: true } }, transaction: { select: sel } } }),
     db.transactionEvent.findMany({ where: { byClient: true, createdAt: { gte: new Date(Date.now() - 3 * DAY_MS) }, transaction: { AND: [scope, { OR: [{ assigneeId: user.id }, { participants: { some: { userId: user.id } } }] }] } }, orderBy: { createdAt: "desc" }, select: { note: true, createdAt: true, transaction: { select: sel } } }),
-    db.transaction.findMany({ where: { AND: [mine, open, { acceptedAt: { not: null }, steps: { some: { doneAt: null } } }] }, select: { ...sel, steps: { where: { doneAt: null }, orderBy: { order: "asc" }, take: 1, select: { title: true } }, _count: { select: { steps: true } } }, orderBy: { dueDate: { sort: "asc", nulls: "last" } } }),
+    db.transaction.findMany({ where: { AND: [mine, open, { acceptedAt: { not: null }, steps: { some: { doneAt: null } } }] }, select: { ...sel, steps: { where: { doneAt: null }, orderBy: { order: "asc" }, take: 1, select: { id: true, title: true } }, _count: { select: { steps: true } } }, orderBy: { dueDate: { sort: "asc", nulls: "last" } } }),
     // موافقات العميل: قرارات آخر 3 أيام، أو طلبات معلّقة منذ أكثر من 3 أيام
     db.txApproval.findMany({
       where: { transaction: mine, OR: [{ status: { in: ["APPROVED", "REJECTED"] }, decidedAt: { gte: new Date(Date.now() - 3 * DAY_MS) } }, { status: "PENDING", createdAt: { lt: new Date(Date.now() - 3 * DAY_MS) } }] },
@@ -91,13 +118,29 @@ export default async function TodayPage() {
   ]);
   // المراجعات: لمن يدير المسؤول أو لصاحب الإدارة الكاملة
   const manage = can(user, "requests", "MANAGE");
-  const reviews = [];
-  for (const r of reviewsRaw) if (manage || (await isManagerOf(db, user, r.transaction.assigneeId))) reviews.push(r);
+  const dayStart = new Date(today.getTime() - 3 * 3600_000); // منتصف ليل الرياض
+  // ما يلي مستقل عن بعضه: يُجلب معاً
+  const [team, intakes, myOpen, others, done] = await Promise.all([
+    // المراجعات: لمن يدير المسؤول (مرؤوسوه دفعة واحدة بدل استعلام لكل مراجعة) أو لصاحب الإدارة الكاملة
+    manage || !user.employeeId || !reviewsRaw.length ? Promise.resolve([] as { userId: string | null }[])
+      : db.employee.findMany({ where: { managerId: user.employeeId }, select: { userId: true } }),
+    // طلبات خدمة إلكترونية جديدة من عملائي (أو من الكل لصاحب الإدارة الكاملة)
+    can(user, "requests", "EDIT") ? db.txIntake.count({ where: { status: "NEW", ...(manage ? {} : { client: { accountManagerId: user.id } }) } }) : Promise.resolve(0),
+    // خطر التأخير العالي في معاملاتي (قبل تجاوز الموعد)
+    db.transaction.findMany({ where: { AND: [mine, open] }, select: { ...sel, ...RISK_SELECT }, take: 300 }),
+    otherToday(user, today),
+    // ما أنجزته اليوم
+    Promise.all([
+      db.txStep.count({ where: { doneById: user.id, doneAt: { gte: dayStart } } }),
+      db.task.count({ where: { doneById: user.id, status: "DONE", doneAt: { gte: dayStart } } }),
+      db.txReview.count({ where: { reviewerId: user.id, decidedAt: { gte: dayStart } } }),
+      db.extensionRequest.count({ where: { decidedById: user.id, decidedAt: { gte: dayStart } } }),
+      db.transactionEvent.count({ where: { userId: user.id, createdAt: { gte: dayStart }, stage: { kind: "DONE" } } }),
+    ]),
+  ]);
+  const mgd = new Set(team.map((e) => e.userId));
+  const reviews = reviewsRaw.filter((r) => manage || (!!r.transaction.assigneeId && r.transaction.assigneeId !== user.id && mgd.has(r.transaction.assigneeId)));
   const stuck = stuckRaw.filter((t) => stuckLevel(t) > 0);
-  // طلبات خدمة إلكترونية جديدة من عملائي (أو من الكل لصاحب الإدارة الكاملة)
-  const intakes = can(user, "requests", "EDIT") ? await db.txIntake.count({ where: { status: "NEW", ...(manage ? {} : { client: { accountManagerId: user.id } }) } }) : 0;
-  // خطر التأخير العالي في معاملاتي (قبل تجاوز الموعد)
-  const myOpen = await db.transaction.findMany({ where: { AND: [mine, open] }, select: { ...sel, ...RISK_SELECT } });
   const durStats = await durationStats(db, myOpen.map((t) => t.serviceTypeId));
   const risky = myOpen.map((t) => ({ t, r: txRisk(riskInput(t), statsFor(durStats, t)) })).filter((x) => x.r.level === "high" && !x.r.overdue).sort((a, b) => b.r.score - a.r.score);
   const tx = (t: { id: string; number: number; title: string; dueDate: Date | null; company: { name: string } }, sub?: string, tone?: string): Row => ({ id: t.id, number: t.number, title: t.title, sub: sub ? `${t.company.name} · ${sub}` : t.company.name, note: sub, tone, due: t.dueDate });
@@ -112,18 +155,24 @@ export default async function TodayPage() {
     overdue: { key: "overdue", title: "متأخرة عن موعدها", icon: TriangleAlert, tone: "is-bad", rows: overdue.map((t) => tx(t, `متأخرة ${daysAr(Math.max(1, daysSince(t.dueDate!, today.getTime())))}`, "is-bad")), more: "/requests/all?status=overdue&assignee=me" },
     soon: { key: "soon", title: "موعدها اليوم أو غداً", icon: AlarmClock, tone: "is-warn", rows: soon.map((t) => tx(t, `الموعد ${formatDate(t.dueDate)}`)) },
     reviews: { key: "reviews", title: "بانتظار مراجعتي قبل التسليم", icon: ClipboardCheck, tone: "is-info", rows: reviews.map((r) => tx(r.transaction, `طلبها ${r.requestedBy.name}${r.note ? ` — ${r.note}` : ""}`)), more: "/requests/all?status=review" },
-    extensions: { key: "extensions", title: "طلبات تأجيل بانتظار قراري", icon: CalendarClock, tone: "is-warn", rows: extensions.map((e) => tx(e.transaction, `${e.requestedBy.name} يطلب التأجيل إلى ${formatDate(e.requestedDue)}`)), more: "/requests/all?status=extension" },
+    extensions: { key: "extensions", title: "طلبات تأجيل بانتظار قراري", icon: CalendarClock, tone: "is-warn", rows: extensions.map((e) => ({ ...tx(e.transaction, `${e.requestedBy.name} يطلب التأجيل إلى ${formatDate(e.requestedDue)}`), act: { kind: "ext" as const, id: e.id } })), more: "/requests/all?status=extension" },
     approvals: { key: "approvals", title: "موافقات العميل", icon: FileSignature, tone: "is-info", hint: "ردود العملاء الأخيرة، والطلبات المعلّقة منذ أكثر من 3 أيام", more: "/requests/all?status=approval&assignee=me",
       rows: approvals.map((a) => tx(a.transaction, a.status === "PENDING" ? `«${a.title}» بانتظار العميل منذ ${daysAr(daysSince(a.createdAt))} — ذكّره` : `${a.status === "APPROVED" ? "✅ وافق" : "❌ لم يوافق"} ${a.clientName ?? ""} على «${a.title}»`, a.status === "REJECTED" ? "is-bad" : a.status === "APPROVED" ? "is-ok" : undefined)) },
     uploads: { key: "uploads", title: "رفع العميل مستندات", icon: FileUp, tone: "is-ok", hint: "آخر 3 أيام — راجعها وتحقق من صلاحيتها", rows: uniq(uploads.map((u) => tx(u.transaction, u.note?.split("\n")[0] ?? ""))) },
     stuck: { key: "stuck", title: "متعثرة في مرحلتها", icon: Timer, tone: "is-warn", rows: stuck.map((t) => tx(t, `في «${t.stage.name}» منذ ${daysAr(daysSince(t.stageChangedAt))} (الحد ${daysAr(t.stage.maxDays!)})`, "is-warn")), more: "/requests/all?status=stuck&assignee=me" },
     externals: { key: "externals", title: "ردود جهات خارجية مستحقة", icon: Building2, tone: "is-info", rows: externals.map((x) => tx(x.transaction, `${x.party}: ${x.task} — ${formatDate(x.dueDate)}`)) },
     waiting: { key: "waiting", title: "بانتظار العميل منذ أكثر من 3 أيام", icon: Hourglass, tone: "is-info", hint: "تابع العميل أو ذكّره من صفحة المعاملة", rows: waiting.map((t) => tx(t, `${daysAr(daysSince(t.waitingSince!))}${t.waitingReason ? ` — ${t.waitingReason}` : ""}`)), more: "/requests/all?status=waiting&assignee=me" },
-    steps: { key: "steps", title: "الخطوة التالية في معاملاتي", icon: ListChecks, tone: "is-info", rows: steps.map((t) => tx(t, `التالي: ${t.steps[0]?.title}`)) },
+    steps: { key: "steps", title: "الخطوة التالية في معاملاتي", icon: ListChecks, tone: "is-info", rows: steps.map((t) => ({ ...tx(t, `التالي: ${t.steps[0]?.title}`), act: t.steps[0] ? { kind: "step" as const, id: t.steps[0].id, label: t.steps[0].title } : undefined })) },
   };
-  const others = await otherToday(user, today);
   const othersCount = others.reduce((n, x) => n + x.all, 0);
   const total = Object.values(S).reduce((s, x) => s + x.rows.length, 0) + othersCount;
+  const [dSteps, dTasks, dReviews, dExt, dTx] = done;
+  const doneN = dSteps + dTasks + dReviews + dExt + dTx;
+  const doneParts = [
+    dTx && `${dTx} ${dTx === 1 ? "معاملة منجزة" : "معاملات منجزة"}`, dSteps && `${dSteps} ${dSteps === 1 ? "خطوة" : "خطوات"}`,
+    dTasks && `${dTasks} ${dTasks === 1 ? "مهمة" : "مهام"}`, dReviews && `${dReviews} ${dReviews === 1 ? "مراجعة" : "مراجعات"}`, dExt && `${dExt} ${dExt === 1 ? "قرار تأجيل" : "قرارات تأجيل"}`,
+  ].filter(Boolean);
+  const pct = doneN + total ? Math.round((doneN / (doneN + total)) * 100) : 0;
 
   // «ابدأ هنا»: أول بند في أقسام العاجل بترتيبها في الصفحة (نفس ما كانت الصفحة تعدّه «يحتاج تصرفاً عاجلاً»)
   const URGENT = ["accept", "returned", "overdue", "soon"] as const;
@@ -150,7 +199,7 @@ export default async function TodayPage() {
       if (k === from && i === 0) { kept.set(r.id, r); return; }
       if (start && r.id === start.id) { if (k !== "steps") startAlso.push(line); return; }
       const prev = kept.get(r.id);
-      if (prev) { prev.also = [...(prev.also ?? []), line]; return; }
+      if (prev) { prev.also = [...(prev.also ?? []), line]; if (r.act && !prev.act) prev.act = r.act; return; }
       const row = { ...r }; kept.set(r.id, row); rows.push(row);
     });
     return { ...S[k], rows, all: S[k].rows.length };
@@ -172,6 +221,14 @@ export default async function TodayPage() {
         </div>
         <Link href="/requests/tracking?mine=1" className="td-head-link">لوحة معاملاتي <ArrowLeft size={15} aria-hidden="true" /></Link>
       </header>
+
+      {doneN > 0 && (
+        <section className="td-done" aria-label="ما أنجزته اليوم">
+          <p className="td-done-t"><Trophy size={16} aria-hidden="true" /> أنجزت اليوم: {doneParts.join(" · ")}</p>
+          <div className="td-done-bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="نسبة إنجاز اليوم"><span style={{ width: `${pct}%` }} /></div>
+          <p className="td-muted td-hint">{total ? `${pct}% من عمل اليوم — باقي ${total} ${total === 1 ? "بند" : "بنود"}` : "أنجزت كل ما هو مطلوب منك اليوم"}</p>
+        </section>
+      )}
 
       {(timer || intakes > 0) && (
         <div className="td-notes">

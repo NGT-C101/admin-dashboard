@@ -589,3 +589,16 @@ a.ngs-person:hover { background: #fbf1d9; }
 .td .td-also::before { content: "• "; }
 .td .td-also { font-size: 12px; color: var(--td-muted) !important; overflow-wrap: anywhere; }
 .td .td-also::before { content: "• "; }
+
+/* «يومي»: الأزرار السريعة وشريط إنجاز اليوم */
+.td-rows > li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; }
+.td-rows > li > .td-row { flex: 1 1 16rem; }
+.td .td-acts { display: flex; gap: 0.35rem; flex-shrink: 0; }
+.td .td-act { display: inline-flex; align-items: center; gap: 0.25rem; border-radius: 999px; padding: 0.3rem 0.7rem; font-size: 12.5px; font-weight: 700; border: 1px solid var(--td-line); background: transparent; }
+.td .td-act.is-ok { color: var(--td-ok) !important; }
+.td .td-act.is-bad { color: var(--td-bad) !important; }
+.td .td-act:hover { background: var(--td-hover); }
+.td .td-done { border-radius: 16px; padding: 0.8rem 1rem; background: var(--td-ok-bg); }
+.td .td-done-t { display: flex; align-items: center; gap: 0.4rem; font-weight: 700; color: var(--td-ok) !important; font-size: 14px; }
+.td .td-done-bar { margin-top: 0.5rem; height: 8px; border-radius: 999px; background: var(--td-line); overflow: hidden; }
+.td .td-done-bar > span { display: block; height: 100%; border-radius: 999px; background: var(--td-ok); }
