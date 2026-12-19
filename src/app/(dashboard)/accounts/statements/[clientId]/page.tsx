@@ -12,6 +12,7 @@ import { can, requireSection } from "@/lib/auth";
 import { COLLECTION_LABELS, COLLECTION_STYLES, collectionBoard, PROMISE_LABELS, PROMISE_STYLES, reminderText } from "@/lib/collections";
 import { addCollectionNote, deleteCollectionNote } from "../../collection-actions";
 import { setPortalLink } from "../../portal-actions";
+import { receiveClientPayment } from "../../receive-actions";
 import CopyLink from "@/components/pr/CopyLink";
 import ConfirmForm from "@/components/ui/ConfirmForm";
 import { portalUrl, portalWhatsapp } from "@/lib/portal";
@@ -185,6 +186,32 @@ export default async function StatementPage({ params, searchParams }: { params: 
           </div>
         ) : edit ? <ConfirmForm action={setPortalLink} fields={{ clientId: client.id, op: "new" }} confirm="إنشاء رابط بوابة لهذا العميل؟" label="إنشاء الرابط" className="btn-primary" /> : <p className="text-sm text-neutral-500">لا يوجد رابط.</p>}
       </section>
+
+      {edit && openInv.length > 0 && (
+        <section id="receive" className="card mx-auto max-w-4xl space-y-3 p-5 print:hidden">
+          <h2 className="font-semibold">استلام دفعة من العميل</h2>
+          <p className="text-xs text-neutral-600">مبلغ واحد يُوزَّع تلقائياً على الفواتير الأقدم استحقاقاً أولاً ثم الرسوم الحكومية بانتظار الاسترداد — بدل تسجيله فاتورةً فاتورة. ترتيب التوزيع الآن: {openInv.slice().sort((a, b) => (a.dueDate?.getTime() ?? Infinity) - (b.dueDate?.getTime() ?? Infinity)).slice(0, 6).map((i) => `${invoiceNumber(i.kind, i.number)} (${formatSAR(balanceOf(i))})`).join(" ← ")}{openInv.length > 6 ? " ← …" : ""}</p>
+          <ActionForm action={receiveClientPayment} submitLabel="تسجيل الدفعة وتوزيعها">
+            <input type="hidden" name="clientId" value={client.id} />
+            <FieldGrid>
+              <Field label="المبلغ (ريال)"><input name="amount" required inputMode="decimal" dir="ltr" className="input" placeholder="0.00" /></Field>
+              <Field label="تاريخ الدفع"><DateField name="paidOn" defaultValue={dateKey(today)} /></Field>
+              <Field label="طريقة الدفع">
+                <select name="method" className="input" defaultValue="BANK_TRANSFER">
+                  {Object.entries(METHOD_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                </select>
+              </Field>
+              <Field label="المرجع (اختياري)"><input name="reference" maxLength={100} dir="auto" className="input" placeholder="رقم الحوالة أو الإيصال" /></Field>
+              <Field label="الأولوية">
+                <select name="mode" className="input" defaultValue="client">
+                  <option value="client">الفواتير أولاً ثم الرسوم الحكومية</option>
+                  <option value="gov">الرسوم الحكومية أولاً ثم الفواتير</option>
+                </select>
+              </Field>
+            </FieldGrid>
+          </ActionForm>
+        </section>
+      )}
 
       <section id="collection" className="card mx-auto max-w-4xl space-y-4 p-5 print:hidden">
         <div className="flex flex-wrap items-center justify-between gap-2">

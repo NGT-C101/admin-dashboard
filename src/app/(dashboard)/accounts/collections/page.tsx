@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 
 type SP = { f?: string; mine?: string };
 const FILTERS = [
-  ["overdue", "المتأخرون"], ["today", "وعود اليوم"], ["broken", "وعود لم تُوفَ"], ["nocontact", "بلا تواصل منذ 7 أيام"], ["dispute", "اعتراضات"], ["all", "كل المستحقات"],
+  ["overdue", "المتأخرون"], ["dueToday", "يستحق اليوم"], ["dueWeek", "يستحق خلال 7 أيام"], ["today", "وعود اليوم"], ["broken", "وعود لم تُوفَ"], ["nocontact", "بلا تواصل منذ 7 أيام"], ["dispute", "اعتراضات"], ["all", "كل المستحقات"],
 ] as const;
 
 // متابعة التحصيل: قائمة يومية بمن يجب التواصل معه بشأن مستحقاته
@@ -27,8 +27,16 @@ export default async function CollectionsPage({ searchParams }: { searchParams: 
   const edit = can(user, "accounts", "EDIT");
   const week = 7 * 86400000;
   const stale = (r: (typeof all)[number]) => !r.last || today.getTime() - r.last.at.getTime() > week;
+  // ما يحين موعده قريباً (فاتورة أو قسط) — للتذكير قبل أن يتأخر
+  const nextDue = (r: (typeof all)[number]) => {
+    const ds = r.invoices.map((i) => (i.plan ? i.plan.next?.dueOn ?? null : i.dueDate)).filter((d): d is Date => !!d && d >= today);
+    return ds.length ? new Date(Math.min(...ds.map((d) => d.getTime()))) : null;
+  };
+  const dueWithin = (r: (typeof all)[number], days: number) => { const d = nextDue(r); return !!d && d.getTime() <= today.getTime() + days * 86400000; };
   const pick: Record<string, (r: (typeof all)[number]) => boolean> = {
     overdue: (r) => r.overdue > 0,
+    dueToday: (r) => dueWithin(r, 0),
+    dueWeek: (r) => dueWithin(r, 7),
     today: (r) => r.promise?.state === "TODAY",
     broken: (r) => r.promise?.state === "BROKEN",
     nocontact: (r) => r.overdue > 0 && stale(r) && r.promise?.state !== "UPCOMING",
@@ -46,9 +54,10 @@ export default async function CollectionsPage({ searchParams }: { searchParams: 
       <PageHeader title="متابعة التحصيل" crumbs={[{ label: "الحسابات" }, { label: "متابعة التحصيل" }]}
         actions={<Link href="/accounts/payments" className="btn-secondary">أعمار الديون</Link>} />
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <div className="card p-4"><div className="text-xs text-neutral-500">المتأخر سداده</div><div className="mt-1 text-lg font-bold sm:text-2xl text-rose-700">{formatSAR(sum(all, "overdue"))}</div><div className="text-xs text-neutral-500">{count("overdue")} عميل</div></div>
         <div className="card p-4"><div className="text-xs text-neutral-500">إجمالي المستحقات</div><div className="mt-1 text-lg font-bold sm:text-2xl">{formatSAR(sum(all, "due"))}</div><div className="text-xs text-neutral-500">{all.length} عميل</div></div>
+        <div className="card p-4"><div className="text-xs text-neutral-500">يستحق خلال 7 أيام</div><div className="mt-1 text-lg font-bold sm:text-2xl text-amber-700">{count("dueWeek")}</div><div className="text-xs text-neutral-500">عميل — ذكّرهم قبل التأخر</div></div>
         <div className="card p-4"><div className="text-xs text-neutral-500">وعود سداد اليوم</div><div className="mt-1 text-lg font-bold sm:text-2xl text-amber-700">{count("today")}</div></div>
         <div className="card p-4"><div className="text-xs text-neutral-500">وعود لم تُوفَ</div><div className="mt-1 text-lg font-bold sm:text-2xl text-rose-700">{count("broken")}</div></div>
       </div>
@@ -80,7 +89,7 @@ export default async function CollectionsPage({ searchParams }: { searchParams: 
                   </td>
                   <td className="whitespace-nowrap font-semibold text-rose-700">{r.overdue > 0 ? formatSAR(r.overdue) : "—"}</td>
                   <td className="whitespace-nowrap">{formatSAR(r.due)}</td>
-                  <td className="whitespace-nowrap">{r.oldestDays > 0 ? `${r.oldestDays} يوماً` : "—"}</td>
+                  <td className="whitespace-nowrap">{r.oldestDays > 0 ? `${r.oldestDays} يوماً` : nextDue(r) ? <span className="text-amber-700">يستحق {formatDate(nextDue(r)!)}</span> : "—"}</td>
                   <td className="text-sm">
                     {r.last ? <>{COLLECTION_LABELS[r.last.kind]}<div className="text-xs text-neutral-500">{formatDateTime(r.last.at)} — {r.last.by}</div></> : <span className="text-amber-700">لم يُتواصل بعد</span>}
                   </td>

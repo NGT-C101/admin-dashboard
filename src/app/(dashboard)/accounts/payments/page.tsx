@@ -70,14 +70,17 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
                 {rows.length === 0 && <tr><td colSpan={9} className="py-8 text-center text-neutral-500">لا توجد مستحقات على العملاء</td></tr>}
                 {rows.map((r) => (
                   <tr key={r.id} className="hover:bg-neutral-50">
-                    <td className="font-semibold">{r.name}</td>
+                    <td className="font-semibold"><Link href={`/accounts/statements/${r.id}`} className="link">{r.name}</Link></td>
                     <td>{r.count}</td>
                     {AGING_BUCKETS.map((b) => <td key={b.key} className={`whitespace-nowrap ${r.buckets[b.key] && b.key !== "current" ? "text-rose-700" : ""}`}>{r.buckets[b.key] ? formatSAR(r.buckets[b.key]) : "—"}</td>)}
                     <td className="whitespace-nowrap font-bold">{formatSAR(r.total)}</td>
-                    <td><Link href={`/accounts/statements/${r.id}`} className="link text-xs">كشف الحساب</Link></td>
+                    <td className="whitespace-nowrap">{r.total - r.buckets.current > 0.004 ? <Link href="/accounts/collections?f=overdue" className="link text-xs">متابعة التحصيل</Link> : <Link href={`/accounts/invoices?client=${r.id}`} className="link text-xs">الفواتير</Link>}</td>
                   </tr>
                 ))}
               </tbody>
+              {rows.length > 1 && (
+                <tfoot><tr className="font-bold"><td>الإجمالي</td><td>{rows.reduce((s, r) => s + r.count, 0)}</td>{AGING_BUCKETS.map((b) => <td key={b.key} className="whitespace-nowrap">{sum(b.key) ? formatSAR(sum(b.key)) : "—"}</td>)}<td className="whitespace-nowrap">{formatSAR(grand)}</td><td></td></tr></tfoot>
+              )}
             </table>
           </div>
         </>

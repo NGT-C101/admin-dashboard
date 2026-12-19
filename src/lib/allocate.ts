@@ -1,6 +1,6 @@
 // توزيع مبلغ مستلم من العميل على فواتيره المستحقة ورسومه الحكومية (مطابقة البنك وإثباتات التحويل)
 import "server-only";
-import type { Prisma } from "@prisma/client";
+import type { PaymentMethod, Prisma } from "@prisma/client";
 import { db } from "./db";
 import { formatSAR } from "./format";
 import { recalcInvoice } from "./invoice-data";
@@ -55,12 +55,12 @@ export function planError(p: Plan, what: string) {
 /** يُنشئ الدفعات ويعيد حساب الفواتير ويسجل استرداد الرسوم — داخل معاملة قاعدة البيانات */
 export async function applyAllocation(
   tx: Prisma.TransactionClient, p: Plan,
-  pay: { paidOn: Date; reference: string | null; notes: string; userId: string; bankLineId?: string; proofId?: string },
+  pay: { paidOn: Date; reference: string | null; notes: string; userId: string; bankLineId?: string; proofId?: string; method?: PaymentMethod },
 ) {
   for (const a of p.alloc) {
     await tx.invoicePayment.create({
       data: {
-        invoiceId: a.inv.id, amount: a.cents / 100, paidOn: pay.paidOn, method: "BANK_TRANSFER", reference: pay.reference,
+        invoiceId: a.inv.id, amount: a.cents / 100, paidOn: pay.paidOn, method: pay.method ?? "BANK_TRANSFER", reference: pay.reference,
         notes: pay.notes, receivedById: pay.userId, bankLineId: pay.bankLineId ?? null, proofId: pay.proofId ?? null,
       },
     });

@@ -14,7 +14,7 @@ import { VIEW_LABELS, VIEW_STYLES, balanceOf, invoiceNumber, invoiceView } from 
 import { stripe } from "@/lib/status-stripe";
 import { currentMonthKey, monthBounds, riyadhToday } from "@/lib/time";
 
-type SP = { q?: string; status?: string };
+type SP = { q?: string; status?: string; client?: string };
 const TABS: [string, string][] = [
   ["open", "غير مسددة"], ["overdue", "متأخرة السداد"], ["ready", "جاهزة للفوترة"], ["draft", "المسودات"],
   ["paid", "المدفوعة"], ["credit", "الإشعارات"], ["all", "الكل"],
@@ -36,9 +36,12 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
 
   // «غير مسددة»: المتبقي > 0 يُحسب في الذاكرة (الإجمالي − المدفوع − المخصوم)
   const issuedInv: Prisma.InvoiceWhereInput = { kind: "INVOICE", status: "ISSUED" };
+  // تصفية بعميل واحد (من الضغط على اسمه في الجدول)
+  const clientF = sp.client && /^[a-z0-9]{20,40}$/.test(sp.client) ? sp.client : null;
   const where: Prisma.InvoiceWhereInput = {
     AND: [
       ...search,
+      ...(clientF ? [{ clientId: clientF }] : []),
       status === "draft" ? { status: "DRAFT" } :
       status === "credit" ? { kind: { in: ["CREDIT_NOTE", "DEBIT_NOTE"] } } :
       status === "all" ? {} :
@@ -48,8 +51,9 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
   const { start, end } = monthBounds(currentMonthKey());
   const [rows, open, collected, issuedMonth, ready] = await Promise.all([
     status === "ready" ? Promise.resolve([]) : db.invoice.findMany({
-      where, orderBy: [{ status: "asc" }, { number: "desc" }, { createdAt: "desc" }], take: 400,
-      include: { client: { select: { name: true } }, company: { select: { name: true } }, transaction: { select: { id: true, number: true } } },
+      // غير المسددة والمتأخرة: الأقدم استحقاقاً أولاً (الأولى بالتحصيل)
+      where, orderBy: status === "open" || status === "overdue" ? [{ dueDate: { sort: "asc", nulls: "last" } }, { number: "asc" }] : [{ status: "asc" }, { number: "desc" }, { createdAt: "desc" }], take: 400,
+      include: { client: { select: { id: true, name: true } }, company: { select: { name: true } }, transaction: { select: { id: true, number: true } } },
     }),
     db.invoice.findMany({ where: issuedInv, select: { total: true, paid: true, credited: true, debited: true, dueDate: true } }),
     db.invoicePayment.aggregate({ where: { paidOn: { gte: start, lt: end } }, _sum: { amount: true }, _count: { _all: true } }),
@@ -65,6 +69,11 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
   const late = unpaid.filter((i) => i.dueDate && i.dueDate < today);
   const list = status === "open" || status === "overdue" ? rows.filter((i) => balanceOf(i) > 0) : status === "paid" ? rows.filter((i) => balanceOf(i) <= 0) : rows;
   const edit = can(user, "accounts", "EDIT");
+  const sign = (k: string) => (k === "CREDIT_NOTE" ? -1 : 1);
+  const totalSum = list.reduce((s, i) => s + sign(i.kind) * Number(i.total), 0);
+  const balSum = list.reduce((s, i) => s + (i.kind === "INVOICE" && i.status === "ISSUED" ? Math.max(0, balanceOf(i)) : 0), 0);
+  const qs = (o: Record<string, string | undefined>) => `/accounts/invoices?${new URLSearchParams(Object.entries({ status, q: sp.q, client: clientF ?? undefined, ...o }).filter((e): e is [string, string] => !!e[1])).toString()}`;
+  const clientName = clientF ? (list[0]?.clientId === clientF ? list[0].client.name : (await db.client.findUnique({ where: { id: clientF }, select: { name: true } }))?.name) : null;
 
   const kpis = [
     { label: "مستحقات غير محصلة", value: formatSAR(due), note: `${unpaid.length} فاتورة` },
@@ -97,7 +106,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
 
       <nav className="flex flex-wrap gap-2" aria-label="تصفية الفواتير">
         {TABS.map(([k, label]) => (
-          <Link key={k} href={`/accounts/invoices?status=${k}${sp.q ? `&q=${encodeURIComponent(sp.q)}` : ""}`}
+          <Link key={k} href={qs({ status: k })}
             className={`rounded-full px-3 py-1.5 text-sm ring-1 ${status === k ? "bg-navy-800 text-white ring-navy-800" : "ring-neutral-200 hover:bg-neutral-50"}`}
             aria-current={status === k ? "page" : undefined}>
             {label}{k === "ready" && ready.length ? ` (${ready.length})` : k === "overdue" && late.length ? ` (${late.length})` : ""}
@@ -107,7 +116,15 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
 
       <SearchBox placeholder="رقم الفاتورة أو المعاملة، العميل، الشركة" defaultValue={sp.q}>
         <input type="hidden" name="status" value={status} />
+        {clientF && <input type="hidden" name="client" value={clientF} />}
       </SearchBox>
+      {clientF && (
+        <p className="flex flex-wrap items-center gap-2 text-sm">
+          فواتير العميل <b>{clientName ?? "—"}</b> فقط
+          <Link href={qs({ client: "" })} className="link text-xs">إلغاء التصفية</Link>
+          <Link href={`/accounts/statements/${clientF}`} className="link text-xs">كشف الحساب</Link>
+        </p>
+      )}
 
       {status === "ready" ? (
         <div className="card overflow-x-auto">
@@ -132,6 +149,9 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
         <div className="card overflow-x-auto">
           <table className="table min-w-[900px]">
             <thead><tr><th>الرقم</th><th>العميل / الشركة</th><th>المعاملة</th><th>التاريخ</th><th>الاستحقاق</th><th>الإجمالي</th><th>المتبقي</th><th>الحالة</th></tr></thead>
+            {list.length > 1 && (
+              <tfoot><tr className="font-bold"><td colSpan={5}>الإجمالي ({list.length} {list.length <= 10 ? "فواتير" : "فاتورة"}{rows.length >= 400 ? " — أول 400" : ""})</td><td className="whitespace-nowrap">{formatSAR(totalSum)}</td><td className="whitespace-nowrap">{balSum ? formatSAR(balSum) : "—"}</td><td></td></tr></tfoot>
+            )}
             <tbody>
               {list.length === 0 && <tr><td colSpan={8} className="py-8 text-center text-neutral-500">لا توجد فواتير</td></tr>}
               {list.map((i) => {
@@ -140,10 +160,10 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
                 return (
                   <tr key={i.id} className="hover:bg-neutral-50">
                     <td dir="ltr" className="text-right font-semibold whitespace-nowrap" style={stripe(VIEW_STYLES[v])}><Link href={`/accounts/invoices/${i.id}`} className="link">{invoiceNumber(i.kind, i.number)}</Link></td>
-                    <td>{i.client.name}<div className="text-xs text-neutral-500">{i.company.name}</div></td>
+                    <td><Link href={qs({ client: i.client.id })} className="hover:underline" title="فواتير هذا العميل فقط">{i.client.name}</Link><div className="text-xs text-neutral-500">{i.company.name}</div></td>
                     <td>{i.transaction ? <Link href={`/requests/all/${i.transaction.id}`} className="link" dir="ltr">{txNumber(i.transaction.number)}</Link> : "—"}</td>
                     <td className="whitespace-nowrap">{formatDate(i.issueDate ?? i.createdAt)}</td>
-                    <td className="whitespace-nowrap">{i.kind === "INVOICE" ? formatDate(i.dueDate) : "—"}</td>
+                    <td className="whitespace-nowrap">{i.kind === "INVOICE" ? formatDate(i.dueDate) : "—"}{v === "OVERDUE" && i.dueDate && <div className="text-xs font-semibold text-rose-700">متأخرة {Math.round((today.getTime() - i.dueDate.getTime()) / 86400000)} يوماً</div>}</td>
                     <td className="whitespace-nowrap font-semibold">{i.kind === "CREDIT_NOTE" ? "−" : i.kind === "DEBIT_NOTE" ? "+" : ""}{formatSAR(i.total)}</td>
                     <td className="whitespace-nowrap">{i.kind === "INVOICE" && i.status === "ISSUED" ? (bal > 0 ? <b className={v === "OVERDUE" ? "text-rose-700" : ""}>{formatSAR(bal)}</b> : "—") : "—"}</td>
                     <td><Badge className={VIEW_STYLES[v]}>{VIEW_LABELS[v]}</Badge>{i.zatcaStatus && i.zatcaStatus !== "CLEARED" && <Badge className={`ms-1 ${ZATCA_STATUS_STYLES[i.zatcaStatus]}`}>{ZATCA_STATUS_LABELS[i.zatcaStatus]}</Badge>}</td>

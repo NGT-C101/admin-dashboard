@@ -16,6 +16,16 @@ export function parsePeriod(yearRaw: string | undefined, keyRaw: string | undefi
   return { year, key, label: `سنة ${year}`, start: d(0), end: d(12) };
 }
 
+// الفترة السابقة المقابلة للمقارنة: الشهر السابق، أو الربع السابق، أو السنة السابقة
+export function prevPeriod(p: Period): Period {
+  if (p.key.startsWith("m")) { const m = Number(p.key.slice(1)); return m === 1 ? parsePeriod(String(p.year - 1), "m12", p.start) : parsePeriod(String(p.year), `m${m - 1}`, p.start); }
+  if (p.key.startsWith("q")) { const q = Number(p.key[1]); return q === 1 ? parsePeriod(String(p.year - 1), "q4", p.start) : parsePeriod(String(p.year), `q${q - 1}`, p.start); }
+  return parsePeriod(String(p.year - 1), "year", p.start);
+}
+
+// التغيّر بالنسبة المئوية (لا يُحسب على أساس صفري)
+export const changePct = (now: number, before: number) => (before ? Math.round(((now - before) / Math.abs(before)) * 100) : null);
+
 const n = (v: unknown) => Number(v ?? 0);
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
@@ -83,10 +93,10 @@ export async function financeReport(p: Period) {
   });
 
   // أكبر العملاء والخدمات في الفترة (صافي قبل الضريبة)
-  const clients = new Map<string, { name: string; value: number; count: number }>();
+  const clients = new Map<string, { id: string; name: string; value: number; count: number }>();
   const services = new Map<string, number>();
   for (const i of pInv) {
-    const c = clients.get(i.client.id) ?? { name: i.client.name, value: 0, count: 0 };
+    const c = clients.get(i.client.id) ?? { id: i.client.id, name: i.client.name, value: 0, count: 0 };
     c.value += sign(i.kind) * n(i.subtotal); if (i.kind === "INVOICE") c.count++;
     clients.set(i.client.id, c);
     for (const it of i.items) { const k = it.serviceType?.name ?? "بنود أخرى"; services.set(k, (services.get(k) ?? 0) + sign(i.kind) * n(it.lineTotal)); }

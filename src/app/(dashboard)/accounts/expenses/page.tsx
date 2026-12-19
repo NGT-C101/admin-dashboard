@@ -28,7 +28,10 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
     { description: { contains: sp.q, mode: "insensitive" } }, { payee: { contains: sp.q, mode: "insensitive" } },
     { supplier: { name: { contains: sp.q, mode: "insensitive" } } }, { invoiceRef: { contains: sp.q, mode: "insensitive" } },
   ] });
-  const [rows, suppliers, cats, assets, centers] = await Promise.all([
+  // مقارنة بالشهر السابق (لشهر محدد دون بحث نصي)
+  const prevKey = month !== "all" && !sp.q ? (() => { const d = monthBounds(month).start; d.setUTCMonth(d.getUTCMonth() - 1); return dateKey(d).slice(0, 7); })() : null;
+  const prevB = prevKey ? monthBounds(prevKey) : null;
+  const [rows, suppliers, cats, assets, centers, prevCats] = await Promise.all([
     db.expense.findMany({
       where: { AND: and }, orderBy: [{ date: "desc" }, { number: "desc" }], take: 500,
       include: { supplier: { select: { name: true } }, transaction: { select: { id: true, number: true } }, asset: { select: { id: true, number: true, name: true } }, _count: { select: { receipts: true } } },
@@ -37,7 +40,18 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
     db.expense.findMany({ distinct: ["category"], select: { category: true } }),
     db.asset.findMany({ where: { status: { notIn: ["RETIRED", "LOST"] } }, select: { id: true, number: true, name: true, warrantyEnd: true, supplier: true }, orderBy: { number: "asc" } }),
     activeCenters(),
+    prevB ? db.expense.groupBy({ by: ["category"], where: { date: { gte: prevB.start, lt: prevB.end }, ...(sp.category ? { category: sp.category } : {}) }, _sum: { amount: true } }) : Promise.resolve([]),
   ]);
+  const prevBy = new Map(prevCats.map((c) => [c.category, Number(c._sum.amount ?? 0)]));
+  const prevTotal = [...prevBy.values()].reduce((a, b) => a + b, 0);
+  // الفرق عن الشهر السابق: الزيادة بالأحمر (مصروف) والنقص بالأخضر، والقفزة الكبيرة (+30% فأكثر) تُبرز
+  const diffNote = (now: number, before: number) => {
+    if (!prevKey) return null;
+    if (!before) return now ? <span className="text-[11px] text-rose-700">جديد هذا الشهر</span> : null;
+    const pct = Math.round(((now - before) / before) * 100);
+    if (!pct) return <span className="text-[11px] text-neutral-500">مثل الشهر السابق</span>;
+    return <span className={`text-[11px] ${pct > 0 ? "text-rose-700" : "text-emerald-700"} ${pct >= 30 ? "font-bold" : ""}`}>{pct > 0 ? "▲" : "▼"} {Math.abs(pct)}%</span>;
+  };
   // «تسجيل مصروف صيانة» من صفحة الأصل: النموذج مفتوح ومعبّأ
   const forAsset = sp.assetId ? assets.find((a) => a.id === sp.assetId) : undefined;
   const underWarranty = forAsset?.warrantyEnd && forAsset.warrantyEnd >= riyadhToday();
@@ -70,11 +84,11 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
         </div>
       )}
       <div className="grid gap-3 sm:grid-cols-3">
-        <div className="card-dark p-4"><div className="text-sm text-navy-100">إجمالي المصروفات</div><div className="stat-value text-white">{formatSAR(total)}</div><div className="text-xs font-semibold text-gold-300">{rows.length} مصروف</div></div>
+        <div className="card-dark p-4"><div className="text-sm text-navy-100">إجمالي المصروفات</div><div className="stat-value text-white">{formatSAR(total)}</div><div className="text-xs font-semibold text-gold-300">{rows.length} مصروف{prevKey && ` · الشهر السابق ${formatSAR(prevTotal)}`}{prevKey && prevTotal > 0 && ` (${total >= prevTotal ? "▲" : "▼"} ${Math.abs(Math.round(((total - prevTotal) / prevTotal) * 100))}%)`}</div></div>
         <div className="card-dark p-4"><div className="text-sm text-navy-100">ضريبة المدخلات القابلة للخصم</div><div className="stat-value text-white">{formatSAR(vat)}</div><div className="text-xs font-semibold text-gold-300">من فواتير ضريبية للموردين</div></div>
         <div className="card p-4 text-sm">
           <div className="mb-1 text-neutral-500">أعلى الفئات</div>
-          {byCat.slice(0, 4).map(([c, v]) => <div key={c} className="flex justify-between"><span>{c}</span><b>{formatSAR(v)}</b></div>)}
+          {byCat.slice(0, 4).map(([c, v]) => <div key={c} className="flex items-center justify-between gap-2"><span>{c}</span><span className="flex items-center gap-1.5">{diffNote(v, prevBy.get(c) ?? 0)}<b>{formatSAR(v)}</b></span></div>)}
           {byCat.length === 0 && <span className="text-neutral-400">—</span>}
         </div>
       </div>
