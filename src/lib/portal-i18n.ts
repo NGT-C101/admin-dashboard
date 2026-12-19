@@ -93,6 +93,10 @@ const ar = {
     sendDoc: "إرسال مستند لفريقنا", waitingFor: "المعاملة متوقفة بانتظاركم", missing: "مستندات مطلوبة لم تصلنا بعد:", docType: "نوع المستند", file: "الملف", note: "ملاحظة (اختياري)",
     fileHint: "PDF أو صورة، حتى 10 ميجابايت.", sendDocBtn: "إرسال المستند", delivery: "التسليم", delivered: (to: string, at: string) => `سُلّمت المخرجات إلى ${to} في ${at}`,
     noNews: "لا توجد مستجدات بعد، وسنوافيكم بها هنا.",
+    stWorking: "نعمل عليها", stWaiting: "بانتظاركم", stReady: "جاهزة", stDone: "مكتملة",
+    stWorkingSub: "فريقنا يعمل على معاملتكم ولا يلزمكم شيء الآن.", stWaitingSub: "نحتاج منكم إجراءً لنكمل — التفاصيل بالأسفل.", stReadySub: "معاملتكم جاهزة للتسليم.",
+    progress: "نسبة الإنجاز", stepsDone: (d: number, n: number) => `أُنجزت ${d} من ${n} خطوات`, enteredOn: "منذ", timeline: "سجل المعاملة",
+    evStart: "بدء المعاملة", evStage: (s: string) => `انتقلت إلى مرحلة «${s}»`, evApproved: (x: string) => `تمت الموافقة على «${x}»`, evRejected: (x: string) => `لم تتم الموافقة على «${x}»`,
   },
   inv: {
     title: "الفواتير والمستحقات", asOf: "كشف مختصر بتاريخ", totalDue: "إجمالي المستحق عليكم", overdue: "المتأخر عن موعده", none: "لا يوجد",
@@ -222,6 +226,10 @@ const en: Dict = {
     sendDoc: "Send a document to our team", waitingFor: "This transaction is on hold awaiting you", missing: "Required documents not yet received:", docType: "Document type", file: "File", note: "Note (optional)",
     fileHint: "PDF or image, up to 10 MB.", sendDocBtn: "Send document", delivery: "Delivery", delivered: (to: string, at: string) => `Deliverables handed to ${to} on ${at}`,
     noNews: "No updates yet — we will post them here.",
+    stWorking: "In progress", stWaiting: "Awaiting you", stReady: "Ready", stDone: "Completed",
+    stWorkingSub: "Our team is working on it — nothing is needed from you right now.", stWaitingSub: "We need an action from you to continue — see details below.", stReadySub: "Your transaction is ready for delivery.",
+    progress: "Progress", stepsDone: (d: number, n: number) => `${d} of ${n} steps completed`, enteredOn: "since", timeline: "Transaction history",
+    evStart: "Transaction started", evStage: (s: string) => `Moved to “${s}”`, evApproved: (x: string) => `“${x}” approved`, evRejected: (x: string) => `“${x}” not approved`,
   },
   inv: {
     title: "Invoices & Dues", asOf: "Summary as of", totalDue: "Total amount due", overdue: "Overdue", none: "None",

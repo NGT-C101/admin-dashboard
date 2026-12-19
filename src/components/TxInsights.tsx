@@ -1,8 +1,9 @@
 // بطاقات الذكاء في صفحة المعاملة: الموعد المتوقع ومؤشر الخطر، قائمة الفحص قبل الرفع، والمعاملات المشابهة
 import Link from "next/link";
-import { History, ListChecks, ShieldAlert, Sparkles } from "lucide-react";
+import { CheckSquare, History, ListChecks, ShieldAlert, Sparkles, Square } from "lucide-react";
 import Badge from "@/components/ui/Badge";
-import { markChecklist } from "@/app/(dashboard)/requests/insights-actions";
+import { toggleTxCheck } from "@/app/(dashboard)/requests/checklist-actions";
+import { type CheckMark, type Checks, markOf } from "@/lib/service-checklist";
 import { formatDate, formatDateTime, txNumber } from "@/lib/format";
 import { RISK_LABELS, RISK_STYLES, type Risk, type expectedFinish } from "@/lib/tx-insights";
 import { daysAr } from "@/lib/tx-workflow";
@@ -36,30 +37,48 @@ export function InsightCard({ risk, exp, due, open }: { risk: Risk | null; exp: 
 }
 
 type Item = { reason: string; count: number; rejected: number; details: string | null };
-export function ChecklistCard({ items, txId, canMark, last }: { items: Item[]; txId: string; canMark: boolean; last: { at: Date; by: string } | null }) {
-  if (!items.length) return null;
+// قائمة الفحص قبل التقديم: بنود الخدمة الثابتة + الملاحظات المتكررة من الجهة، وكل بند يُؤشَّر ويُحفظ باسم من راجعه
+function CheckRow({ txId, item, mark, canMark, hint }: { txId: string; item: string; mark: CheckMark | null; canMark: boolean; hint?: React.ReactNode }) {
+  const label = <span className={mark ? "text-neutral-500 line-through decoration-neutral-300" : ""}>{item}{hint}</span>;
+  return (
+    <li>
+      {canMark ? (
+        <form action={toggleTxCheck} className="flex items-start gap-2">
+          <input type="hidden" name="id" value={txId} /><input type="hidden" name="item" value={item} />
+          <button aria-pressed={!!mark} aria-label={mark ? `إلغاء تأشير: ${item}` : `تأشير: ${item}`} className="mt-0.5 shrink-0 text-neutral-400 hover:text-emerald-600">
+            {mark ? <CheckSquare size={18} className="text-emerald-600" aria-hidden="true" /> : <Square size={18} aria-hidden="true" />}
+          </button>
+          <div className="min-w-0 flex-1 text-start">{label}{mark && <span className="block text-[11px] text-emerald-700">راجعه {mark.by} — {formatDateTime(new Date(mark.at))}</span>}</div>
+        </form>
+      ) : (
+        <div className="flex items-start gap-2">
+          {mark ? <CheckSquare size={18} className="mt-0.5 shrink-0 text-emerald-600" aria-hidden="true" /> : <Square size={18} className="mt-0.5 shrink-0 text-neutral-400" aria-hidden="true" />}
+          <div className="min-w-0 flex-1">{label}</div>
+        </div>
+      )}
+    </li>
+  );
+}
+
+export function ChecklistCard({ curated, frequent, checks, txId, canMark, gated }: { curated: string[]; frequent: Item[]; checks: Checks; txId: string; canMark: boolean; gated: boolean }) {
+  if (!curated.length && !frequent.length) return null;
+  const done = curated.filter((i) => markOf(checks, i)).length;
   return (
     <div className="card p-4">
-      <h2 className="flex items-center gap-2 font-semibold"><ListChecks size={16} /> قبل الرفع: تأكّد من هذه البنود</h2>
-      <p className="mt-0.5 text-xs text-neutral-500">ملاحظات ورفض الجهات التي تكررت سابقاً في هذه الخدمة — تفاديها يمنع الرفض.</p>
-      <ul className="mt-2 space-y-1.5 text-sm">
-        {items.map((i) => (
-          <li key={i.reason}>
-            <label className="flex items-start gap-2">
-              <input type="checkbox" className="mt-1 size-4 shrink-0 accent-brand-600" />
-              <span>{i.reason} <span className="text-xs text-neutral-500">({i.count === 1 ? "مرة" : `${i.count} مرات`}{i.rejected ? `، منها ${i.rejected} رفض` : ""})</span>
-                {i.details && <span className="block text-xs text-neutral-500">{i.details.slice(0, 160)}</span>}</span>
-            </label>
-          </li>
-        ))}
-      </ul>
-      {last && <p className="mt-2 text-xs text-emerald-700">✓ راجعها {last.by} — {formatDateTime(last.at)}</p>}
-      {canMark && (
-        <form action={markChecklist} className="mt-2">
-          <input type="hidden" name="id" value={txId} /><input type="hidden" name="n" value={items.length} />
-          <button className="btn-secondary !py-1.5 !text-xs">راجعت القائمة قبل الرفع</button>
-        </form>
-      )}
+      <h2 className="flex items-center gap-2 font-semibold"><ListChecks size={16} /> قبل التقديم: قائمة الفحص
+        {curated.length > 0 && <span className={`ms-auto rounded-full px-2 py-0.5 text-xs font-semibold ${done === curated.length ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"}`}>{done}/{curated.length}</span>}
+      </h2>
+      {curated.length > 0 && <>
+        <p className="mt-0.5 text-xs text-neutral-500">بنود ثابتة لهذه الخدمة{gated ? " — لا تنتقل المعاملة لمرحلة التقديم قبل إكمالها" : ""}.</p>
+        <ul className="mt-2 space-y-1.5 text-sm">{curated.map((i) => <CheckRow key={i} txId={txId} item={i} mark={markOf(checks, i)} canMark={canMark} />)}</ul>
+      </>}
+      {frequent.length > 0 && <>
+        <p className={`text-xs text-neutral-500 ${curated.length ? "mt-3 border-t border-neutral-100 pt-2" : "mt-0.5"}`}>ملاحظات ورفض تكرر من الجهة سابقاً في هذه الخدمة — تفاديها يمنع الرفض.</p>
+        <ul className="mt-2 space-y-1.5 text-sm">{frequent.map((i) => (
+          <CheckRow key={i.reason} txId={txId} item={i.reason} mark={markOf(checks, i.reason)} canMark={canMark}
+            hint={<span className="text-xs text-neutral-500"> ({i.count === 1 ? "مرة" : `${i.count} مرات`}{i.rejected ? `، منها ${i.rejected} رفض` : ""})</span>} />
+        ))}</ul>
+      </>}
     </div>
   );
 }

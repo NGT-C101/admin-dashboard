@@ -482,6 +482,7 @@ model ServiceType {
   guideUpdatedAt DateTime? // آخر مراجعة للدليل
   guideChanges   ServiceGuideChange[]
   bundleItems    ServiceBundleItem[]
+  checklist      String[]             @default([]) // قائمة الفحص الثابتة قبل التقديم (غالباً من ملاحظات الجهة المتكررة)
 
   @@unique([name, govEntityId])
   @@index([govEntityId])
@@ -549,6 +550,7 @@ model Stage {
   clientNote         String? // رسالة جاهزة للعميل عند دخول المرحلة (واتساب)
   requireReview      Boolean            @default(false) // لا يُنقل إليها إلا بعد موافقة المراجع
   wipLimit           Int? // حد العمل الجاري: أقصى عدد معاملات في المرحلة
+  requireChecklist   Boolean            @default(false) // لا يُنقل إليها إلا بعد تأشير كل بنود قائمة فحص الخدمة
 }
 
 // ======================= المعاملات =======================
@@ -618,6 +620,7 @@ model Transaction {
   batchId         String? // ضمن دفعة معاملات متطابقة
   bundle          ServiceBundle?        @relation(fields: [bundleId], references: [id], onDelete: SetNull)
   bundleId        String? // معاملة أم فُتحت من باقة خدمات
+  checks          Json                  @default("{}") // تأشير بنود قائمة الفحص: { البند: { by: الاسم, at: ISO } }
   payments        TxPayment[]
   reviews         TxReview[]
   approvals       TxApproval[]

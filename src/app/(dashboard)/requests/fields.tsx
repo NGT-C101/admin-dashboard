@@ -38,8 +38,8 @@ export default function TransactionFields({ tx, options, companyId, canEditDue =
           ))}
         </select>
       </Field>
-      <Field label="عنوان المعاملة *">
-        <input name="title" required placeholder="مثال: إصدار ترخيص صناعي لمصنع الرياض" defaultValue={tx?.title ?? preset?.title} className="input" />
+      <Field label={tx ? "عنوان المعاملة *" : "عنوان المعاملة (يُترك فارغاً ليكون اسم الخدمة)"}>
+        <input name="title" required={!!tx} placeholder="مثال: إصدار ترخيص صناعي لمصنع الرياض" defaultValue={tx?.title ?? preset?.title} className="input" />
       </Field>
       <ServicePicker
         entities={options.govEntities}

@@ -1,7 +1,7 @@
 // عرض المعاملة للعميل (المرحلة، الموافقات، رفع المستندات، التسليم، المستجدات)
 // يُستخدم في «تابع معاملتك» (برمز المعاملة) وفي بوابة العميل (برمز البوابة + رقم المعاملة)
 import type { DocType, Prisma } from "@prisma/client";
-import { CheckCircle2, CircleDot, FileSignature, PackageCheck, XCircle } from "lucide-react";
+import { CheckCircle2, CircleDot, FileSignature, Flag, Hourglass, MessageSquareText, PackageCheck, Route, XCircle } from "lucide-react";
 import ActionForm from "@/components/ui/ActionForm";
 import { validDocTypesByCompany } from "@/lib/client-service";
 import { db } from "@/lib/db";
@@ -21,13 +21,14 @@ export async function loadClientTx(where: Prisma.TransactionWhereInput) {
   return db.transaction.findFirst({
     where,
     select: {
-      number: true, title: true, createdAt: true, dueDate: true, pausedDays: true, serviceTypeId: true, govEntityId: true,
+      id: true, number: true, title: true, createdAt: true, dueDate: true, pausedDays: true, serviceTypeId: true, govEntityId: true,
       company: { select: { id: true, name: true } }, govEntity: { select: { name: true } },
       serviceType: { select: { requiredDocs: true } }, waitingSince: true, waitingReason: true,
       stage: { select: { id: true, name: true, kind: true, order: true, readyForDelivery: true } },
       events: { where: { external: true, note: { not: null } }, orderBy: { createdAt: "desc" }, take: 30, select: { id: true, note: true, createdAt: true } },
       approvals: { where: { status: { not: "CANCELLED" } }, orderBy: { createdAt: "desc" }, take: 10, select: { id: true, title: true, details: true, amount: true, status: true, clientName: true, decidedAt: true } },
       deliveries: { orderBy: { deliveredAt: "desc" }, select: { id: true, deliveredAt: true, recipientName: true, items: true } },
+      steps: { select: { doneAt: true } },
     },
   });
 }
@@ -54,6 +55,38 @@ export default async function ClientTxView({ tx, keys, lang = "ar" }: { tx: Clie
   const late = tx.dueDate && !done && !cancelled && !tx.waitingSince && tx.dueDate < new Date();
   const missing = await missingDocs(tx);
   const types = docTypesFor("company");
+  // تواريخ دخول المراحل (من سجل تغيير المرحلة)
+  const moves = await db.transactionEvent.findMany({ where: { transactionId: tx.id, stageId: { not: null } }, orderBy: { createdAt: "asc" }, select: { id: true, createdAt: true, stage: { select: { id: true, name: true, kind: true } } } });
+  const enteredAt = new Map<string, Date>();
+  for (const m of moves) if (m.stage) enteredAt.set(m.stage.id, m.createdAt);
+  if (stages[0] && !enteredAt.has(stages[0].id)) enteredAt.set(stages[0].id, tx.createdAt);
+
+  // الحالة الواضحة: بانتظاركم / نعمل عليها / جاهزة / مكتملة
+  const pendingApproval = tx.approvals.some((a) => a.status === "PENDING");
+  const status = cancelled ? "cancelled" : done ? "done" : tx.stage.readyForDelivery ? "ready" : tx.waitingSince || pendingApproval || missing.length ? "waiting" : "working";
+  const banner = {
+    cancelled: { cls: "bg-rose-50 text-rose-800", Icon: XCircle, label: t.cancelled, sub: "" },
+    done: { cls: "bg-emerald-50 text-emerald-800", Icon: CheckCircle2, label: t.stDone, sub: "" },
+    ready: { cls: "bg-emerald-50 text-emerald-800", Icon: PackageCheck, label: t.stReady, sub: t.stReadySub },
+    waiting: { cls: "bg-sky-50 text-sky-900", Icon: Hourglass, label: t.stWaiting, sub: t.stWaitingSub },
+    working: { cls: "bg-amber-50 text-amber-900", Icon: Route, label: t.stWorking, sub: t.stWorkingSub },
+  }[status];
+  // نسبة الإنجاز: من خطوات العمل إن وُجدت، وإلا من موقع المرحلة
+  const stepsDone = tx.steps.filter((x) => x.doneAt).length;
+  const pct = done ? 100 : cancelled ? 0 : tx.steps.length
+    ? Math.min(95, Math.round((stepsDone / tx.steps.length) * 100))
+    : Math.min(95, Math.round((Math.max(0, current) / Math.max(1, steps.length - 1)) * 100));
+
+  // سجل زمني موحّد: البدء، تغيّر المراحل، مستجدات الفريق، قرارات الموافقة، التسليم
+  type Ev = { key: string; at: Date; text: string; sub?: string | null; kind: "start" | "stage" | "note" | "ok" | "no" | "delivery" };
+  const timeline: Ev[] = ([
+    { key: "start", at: tx.createdAt, text: t.evStart, kind: "start" as const },
+    ...moves.filter((m) => m.stage && m.stage.kind !== "CANCELLED").map((m) => ({ key: `s${m.id}`, at: m.createdAt, text: t.evStage(m.stage!.kind === "DONE" ? t.done : m.stage!.name), kind: "stage" as const })),
+    ...tx.events.map((e) => ({ key: `n${e.id}`, at: e.createdAt, text: e.note ?? "", kind: "note" as const })),
+    ...tx.approvals.filter((a) => a.decidedAt && a.status !== "PENDING").map((a) => ({ key: `a${a.id}`, at: a.decidedAt!, text: a.status === "APPROVED" ? t.evApproved(a.title) : t.evRejected(a.title), kind: a.status === "APPROVED" ? "ok" as const : "no" as const })),
+    ...tx.deliveries.map((d) => ({ key: `d${d.id}`, at: d.deliveredAt, text: t.delivered(d.recipientName, f.dateTime(d.deliveredAt)), sub: d.items, kind: "delivery" as const })),
+  ] satisfies Ev[]).sort((a, b) => b.at.getTime() - a.at.getTime());
+  const evIcon = { start: Flag, stage: Route, note: MessageSquareText, ok: CheckCircle2, no: XCircle, delivery: PackageCheck };
 
   return (
     <div className="space-y-6 p-5 sm:p-6">
@@ -67,10 +100,25 @@ export default async function ClientTxView({ tx, keys, lang = "ar" }: { tx: Clie
         </p>
       </div>
 
-      <div className={`rounded-2xl p-4 text-center ${cancelled ? "bg-rose-50 text-rose-800" : done ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-900"}`}>
-        <div className="text-xs">{t.current}</div>
-        <div className="text-lg font-bold">{cancelled ? t.cancelled : done ? `${t.done} ✅` : tx.stage.readyForDelivery ? t.ready : tx.stage.name}</div>
-        {late && <div className="mt-1 text-xs">{t.lateNote}</div>}
+      <div role="status" className={`space-y-3 rounded-2xl p-4 ${banner.cls}`}>
+        <div className="flex items-center gap-3">
+          <banner.Icon size={28} className="shrink-0" aria-hidden="true" />
+          <div className="min-w-0">
+            <div className="text-xs">{t.current}</div>
+            <div className="text-lg font-bold">{banner.label}{!done && !cancelled && <span className="text-sm font-semibold opacity-80"> · {tx.stage.name}</span>}</div>
+            {banner.sub && <p className="text-xs">{banner.sub}</p>}
+            {late && <p className="mt-1 text-xs">{t.lateNote}</p>}
+          </div>
+        </div>
+        {!cancelled && (
+          <div>
+            <div className="mb-1 flex items-center justify-between text-xs"><span>{t.progress}</span><b className="tabular-nums">{pct}%</b></div>
+            <div className="h-2 overflow-hidden rounded-full bg-white/70" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={t.progress}>
+              <div className="h-full rounded-full bg-current" style={{ width: `${pct}%` }} />
+            </div>
+            {tx.steps.length > 0 && !done && <p className="mt-1 text-[11px]">{t.stepsDone(stepsDone, tx.steps.length)}</p>}
+          </div>
+        )}
       </div>
 
       {!cancelled && (
@@ -81,6 +129,7 @@ export default async function ClientTxView({ tx, keys, lang = "ar" }: { tx: Clie
               <li key={s + i} className={`flex items-center gap-3 text-sm ${st === "next" ? "text-neutral-400" : ""}`}>
                 {st === "done" ? <CheckCircle2 size={20} className="shrink-0 text-emerald-600" /> : st === "now" ? <CircleDot size={20} className="shrink-0 text-amber-600" /> : <span className="size-5 shrink-0 rounded-full border-2 border-neutral-300" />}
                 <span className={st === "now" ? "font-bold" : ""}>{s}</span>
+                {st !== "next" && stages[i] && enteredAt.get(stages[i].id) && <span className="text-[11px] text-neutral-500">{t.enteredOn} {f.date(enteredAt.get(stages[i].id)!)}</span>}
               </li>
             );
           })}
@@ -143,30 +192,25 @@ export default async function ClientTxView({ tx, keys, lang = "ar" }: { tx: Clie
         </section>
       )}
 
-      {tx.deliveries.length > 0 && (
-        <section className="space-y-2">
-          <h2 className="font-semibold">{t.delivery}</h2>
-          {tx.deliveries.map((d) => (
-            <div key={d.id} className="flex items-start gap-2 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">
-              <PackageCheck size={18} className="mt-0.5 shrink-0" />
-              <div>{t.delivered(d.recipientName, f.dateTime(d.deliveredAt))}{d.items && <p className="mt-1 whitespace-pre-line text-xs">{d.items}</p>}</div>
-            </div>
-          ))}
-        </section>
-      )}
-
       <section className="space-y-2">
-        <h2 className="font-semibold">{T.home.news}</h2>
-        {tx.events.length === 0 ? <p className="text-sm text-neutral-500">{t.noNews}</p> : (
-          <ul className="space-y-2">
-            {tx.events.map((e) => (
-              <li key={e.id} className="rounded-xl border border-neutral-200 p-3 text-sm">
-                <div className="text-[11px] text-neutral-500">{f.dateTime(e.createdAt)}</div>
-                <p className="whitespace-pre-line">{e.note}</p>
+        <h2 className="font-semibold">{t.timeline}</h2>
+        {timeline.length <= 1 && <p className="text-sm text-neutral-500">{t.noNews}</p>}
+        <ol className="relative space-y-3 ps-7">
+          <span className="absolute inset-y-2 start-[9px] w-0.5 rounded bg-neutral-200" aria-hidden="true" />
+          {timeline.map((e) => {
+            const I = evIcon[e.kind];
+            return (
+              <li key={e.key} className="relative">
+                <span className={`absolute -start-7 top-2.5 grid size-5 place-items-center rounded-full bg-white ${e.kind === "no" ? "text-rose-600" : e.kind === "ok" || e.kind === "delivery" ? "text-emerald-600" : e.kind === "note" ? "text-[#0d1a3d]" : "text-amber-600"}`} aria-hidden="true"><I size={16} /></span>
+                <div className={`rounded-xl p-3 text-sm ${e.kind === "note" ? "border border-neutral-200" : "bg-neutral-50"}`}>
+                  <div className="text-[11px] text-neutral-500">{f.dateTime(e.at)}</div>
+                  <p className="whitespace-pre-line">{e.text}</p>
+                  {e.sub && <p className="mt-1 whitespace-pre-line text-xs text-neutral-600">{e.sub}</p>}
+                </div>
               </li>
-            ))}
-          </ul>
-        )}
+            );
+          })}
+        </ol>
       </section>
     </div>
   );

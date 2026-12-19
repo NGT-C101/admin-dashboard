@@ -38,7 +38,13 @@ const txSchema = z.object({
 
 export async function createTransaction(_prev: FormState, formData: FormData): Promise<FormState> {
   const user = await requireSection("requests", "EDIT");
-  const parsed = txSchema.safeParse(Object.fromEntries(formData));
+  const raw = Object.fromEntries(formData);
+  // عنوان فارغ مع خدمة مختارة: اسم الخدمة هو العنوان (فتح أسرع)
+  if (!String(raw.title ?? "").trim() && raw.serviceTypeId) {
+    const svc = await db.serviceType.findUnique({ where: { id: String(raw.serviceTypeId) }, select: { name: true } });
+    if (svc) raw.title = svc.name;
+  }
+  const parsed = txSchema.safeParse(raw);
   if (!parsed.success) return { error: firstError(parsed.error) };
 
   const firstStage = await db.stage.findFirst({ where: { active: true, kind: "OPEN" }, orderBy: { order: "asc" } });
@@ -172,7 +178,7 @@ export async function addTransactionEvent(_prev: FormState, formData: FormData):
   const edit = can(user, "requests", "EDIT");
   if (!edit && !isParticipant(user.id, tx)) return { error: "ليست لديك صلاحية التعليق على هذه المعاملة" };
   const stageChanged = edit && stageId !== "" && stageId !== tx.stageId;
-  const newStage = stageChanged ? await db.stage.findUnique({ where: { id: stageId }, select: { name: true, kind: true, requirePlatformRef: true, requireOutput: true, requireReview: true } }) : null;
+  const newStage = stageChanged ? await db.stage.findUnique({ where: { id: stageId }, select: { name: true, kind: true, requirePlatformRef: true, requireOutput: true, requireReview: true, requireChecklist: true } }) : null;
 
   // المرفقات: حتى 3 ملفات PDF أو صور، بإجمالي 10 ميجابايت
   const files = formData.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);

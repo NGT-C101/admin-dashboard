@@ -10,6 +10,7 @@ import OverdueBanner from "@/components/clients/OverdueBanner";
 import TxServiceHint from "@/components/TxServiceHint";
 import { txNumber } from "@/lib/format";
 import { validDocTypesByCompany } from "@/lib/client-service";
+import { DAY_MS } from "@/lib/time";
 
 export default async function NewTransactionPage({
   searchParams,
@@ -43,6 +44,19 @@ export default async function NewTransactionPage({
     }),
   ]);
 
+  // اختصاراتي: آخر تركيبات (شركة + خدمة) فتحها الموظف خلال 180 يوماً — نقرة واحدة تعبّئ النموذج
+  const mine = sp.companyId || intake || tpl ? [] : await db.transaction.findMany({
+    where: { createdById: user.id, serviceTypeId: { not: null }, createdAt: { gte: new Date(Date.now() - 180 * DAY_MS) }, company: { client: { archivedAt: null } } },
+    orderBy: { createdAt: "desc" }, take: 60,
+    select: { companyId: true, serviceTypeId: true, company: { select: { name: true, clientId: true } }, serviceType: { select: { name: true, active: true } } },
+  });
+  const shortcuts: typeof mine = [];
+  for (const m of mine) {
+    if (!m.serviceType?.active || shortcuts.some((x) => x.companyId === m.companyId && x.serviceTypeId === m.serviceTypeId)) continue;
+    shortcuts.push(m);
+    if (shortcuts.length >= 6) break;
+  }
+
   return (
     <div className="space-y-6">
       <PageHeader title="معاملة جديدة" crumbs={[{ label: "المعاملات", href: "/requests/all" }, { label: "جديدة" }]} />
@@ -51,6 +65,18 @@ export default async function NewTransactionPage({
         <p className="card border-s-4 border-gold-500 p-3 text-sm">
           تحويل طلب العميل الإلكتروني <b>{intake.client.name}</b> إلى معاملة{intake._count.documents === 1 ? " — وينتقل مرفقه إلى سجل المعاملة" : intake._count.documents > 1 ? ` — وتنتقل مرفقاته (${intake._count.documents}) إلى سجل المعاملة` : ""}، ويصله رابط المتابعة في صفحة طلباته.
         </p>
+      )}
+      {shortcuts.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-navy-100">اختصاراتي:</span>
+          {shortcuts.map((m) => (
+            <Link key={`${m.companyId}-${m.serviceTypeId}`} prefetch={false}
+              href={`/requests/all/new?${new URLSearchParams({ clientId: m.company.clientId, companyId: m.companyId, serviceId: m.serviceTypeId! })}`}
+              className="max-w-full truncate rounded-full border border-white/20 px-3 py-1.5 text-navy-100 hover:bg-white/10">
+              {m.serviceType!.name} · {m.company.name}
+            </Link>
+          ))}
+        </div>
       )}
       {templates.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 text-sm">

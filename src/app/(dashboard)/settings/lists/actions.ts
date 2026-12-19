@@ -32,6 +32,7 @@ const schema = z.object({
   requirePlatformRef: z.string().optional().transform((v) => v === "on"),
   requireOutput: z.string().optional().transform((v) => v === "on"),
   requireReview: z.string().optional().transform((v) => v === "on"),
+  requireChecklist: z.string().optional().transform((v) => v === "on"),
   clientNote: z.string().trim().max(500, "رسالة العميل أطول من المسموح").optional().transform((v) => v || null),
 });
 
@@ -39,9 +40,9 @@ export async function saveListItem(_prev: FormState, formData: FormData): Promis
   await requireAdmin();
   const parsed = schema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: firstError(parsed.error) };
-  const { list, id, kind, govEntityId, readyForDelivery, color, maxDays, wipLimit, requirePlatformRef, requireOutput, requireReview, clientNote, ...data } = parsed.data;
+  const { list, id, kind, govEntityId, readyForDelivery, color, maxDays, wipLimit, requirePlatformRef, requireOutput, requireReview, requireChecklist, clientNote, ...data } = parsed.data;
   const full =
-    list === "stage" ? { ...data, kind: kind ?? "OPEN", readyForDelivery, color, maxDays, wipLimit, requirePlatformRef, requireOutput, requireReview, clientNote }
+    list === "stage" ? { ...data, kind: kind ?? "OPEN", readyForDelivery, color, maxDays, wipLimit, requirePlatformRef, requireOutput, requireReview, requireChecklist, clientNote }
     : list === "serviceType" ? { ...data, govEntityId }
     : data;
 

@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { saveListItem } from "./actions";
 
 type Item = { id: string; name: string; order: number; active: boolean; kind?: string; govEntityId?: string | null; readyForDelivery?: boolean; color?: string | null;
-  maxDays?: number | null; wipLimit?: number | null; requirePlatformRef?: boolean; requireOutput?: boolean; requireReview?: boolean; clientNote?: string | null };
+  maxDays?: number | null; wipLimit?: number | null; requirePlatformRef?: boolean; requireOutput?: boolean; requireReview?: boolean; requireChecklist?: boolean; clientNote?: string | null };
 type ListKey = "serviceType" | "govEntity" | "stage";
 type Entity = { id: string; name: string };
 
@@ -64,6 +64,12 @@ function ItemFields({ list, item, nextOrder, entities, entityId }: {
         <select name="requireReview" defaultValue={item?.requireReview ? "on" : "off"} className="input w-auto" aria-label="شرط المراجعة" title="لا يُسمح بالانتقال لهذه المرحلة قبل موافقة المراجع (المدير المباشر أو الإدارة)">
           <option value="off">بلا مراجعة</option>
           <option value="on">تتطلب موافقة المراجعة</option>
+        </select>
+      )}
+      {list === "stage" && (item?.kind ?? "OPEN") !== "CANCELLED" && (
+        <select name="requireChecklist" defaultValue={item?.requireChecklist ? "on" : "off"} className="input w-auto" aria-label="شرط قائمة الفحص" title="لا يُسمح بالانتقال لهذه المرحلة قبل تأشير كل بنود قائمة فحص الخدمة (تُضبط من مكتبة الإجراءات)">
+          <option value="off">بلا شرط قائمة الفحص</option>
+          <option value="on">تتطلب إكمال قائمة الفحص</option>
         </select>
       )}
       {list === "stage" && (item?.kind ?? "OPEN") !== "CANCELLED" && (

@@ -1,7 +1,7 @@
 // دليل خدمة واحدة: كل ما يحتاجه الموظف قبل التقديم في صفحة واحدة
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BellRing, ExternalLink, Layers, Plus } from "lucide-react";
+import { BellRing, ClipboardCheck, ExternalLink, Layers, Plus } from "lucide-react";
 import ActionForm from "@/components/ui/ActionForm";
 import Collapsible from "@/components/ui/Collapsible";
 import ConfirmForm from "@/components/ui/ConfirmForm";
@@ -20,6 +20,8 @@ import { servicePath } from "@/lib/tx-path";
 import { GOV_NOTE_KIND_LABELS } from "@/lib/tx-workflow";
 import ServicePerformance from "@/components/services/ServicePerformance";
 import { serviceProfile } from "@/lib/service-insights-server";
+import { promoteNote, saveServiceChecklist } from "../../checklist-actions";
+import { CHECK_MAX_ITEMS, normItem, notesRate } from "@/lib/service-checklist";
 import { addGuideChange, deleteGuideChange, saveServiceGuide } from "../../library-actions";
 
 export const metadata = { title: "دليل الخدمة" };
@@ -38,11 +40,19 @@ export default async function ServiceGuidePage({ params }: { params: Promise<{ i
   const edit = can(user, "requests", "EDIT"), manage = can(user, "requests", "MANAGE");
   const vis = visibleTxWhere(user);
   const yearAgo = new Date(Date.now() - 365 * DAY_MS);
-  const [done, openN, notes] = await Promise.all([
+  const q90 = new Date(Date.now() - 90 * DAY_MS), q180 = new Date(Date.now() - 180 * DAY_MS);
+  const svcTx = { AND: [vis, { serviceTypeId: id }] };
+  const [done, openN, notes, nNow, nPrev, tNow, tPrev] = await Promise.all([
     db.transaction.findMany({ where: { AND: [vis, { serviceTypeId: id, stage: { kind: "DONE" } }] }, orderBy: { stageChangedAt: "desc" }, take: 50, select: { createdAt: true, stageChangedAt: true, pausedDays: true } }),
     db.transaction.count({ where: { AND: [vis, { serviceTypeId: id, stage: { kind: "OPEN" } }] } }),
     db.txGovNote.findMany({ where: { createdAt: { gte: yearAgo }, transaction: { AND: [vis, { serviceTypeId: id }] } }, select: { reason: true, kind: true } }),
+    db.txGovNote.count({ where: { createdAt: { gte: q90 }, transaction: svcTx } }),
+    db.txGovNote.count({ where: { createdAt: { gte: q180, lt: q90 }, transaction: svcTx } }),
+    db.transaction.count({ where: { AND: [svcTx, { createdAt: { gte: q90 } }] } }),
+    db.transaction.count({ where: { AND: [svcTx, { createdAt: { gte: q180, lt: q90 } }] } }),
   ]);
+  const rateNow = notesRate(nNow, tNow), ratePrev = notesRate(nPrev, tPrev);
+  const inList = new Set(s.checklist.map(normItem));
   const days = done.map((t) => Math.round(doneDays(t))).sort((a, b) => a - b);
   const median = days.length ? days[Math.floor(days.length / 2)] : null;
   const reasons = new Map<string, { n: number; kind: keyof typeof GOV_NOTE_KIND_LABELS }>();
@@ -169,10 +179,38 @@ export default async function ServiceGuidePage({ params }: { params: Promise<{ i
                     <span className="mt-0.5 shrink-0 rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-800">{GOV_NOTE_KIND_LABELS[x.kind]}</span>
                     <span className="flex-1 text-neutral-800">{r}</span>
                     <b className="tabular-nums text-neutral-600">×{x.n}</b>
+                    {manage && (inList.has(normItem(r))
+                      ? <span className="shrink-0 text-[11px] text-emerald-700">في القائمة</span>
+                      : s.checklist.length < CHECK_MAX_ITEMS && <ConfirmForm action={promoteNote} fields={{ id: s.id, reason: r }} confirm={`إضافة «${r}» لقائمة الفحص قبل التقديم؟`} label="+ أضف للقائمة" className="shrink-0 text-[11px] text-navy-700 hover:underline" />)}
                   </li>
                 ))}
               </ul>
             ) : <p className="text-sm text-neutral-500">لا ملاحظات مسجلة على هذه الخدمة.</p>}
+          </section>
+
+          <section className="card space-y-3 p-5">
+            <h2 className="flex items-center gap-2 font-display text-base font-bold text-navy-900"><ClipboardCheck size={18} aria-hidden="true" /> قائمة الفحص قبل التقديم</h2>
+            {s.checklist.length ? (
+              <ol className="list-decimal space-y-1 ps-5 text-sm text-neutral-800">
+                {s.checklist.map((c) => <li key={c}>{c}</li>)}
+              </ol>
+            ) : <p className="text-sm text-neutral-500">لا بنود بعد{manage ? " — أضفها من ملاحظات الجهة المتكررة أعلاه أو من «تعديل القائمة»." : "."}</p>}
+            <p className="text-xs text-neutral-600">
+              ملاحظات الجهة لكل 10 معاملات: آخر 90 يوماً <b className="tabular-nums">{rateNow ?? "—"}</b> · الـ90 يوماً السابقة <b className="tabular-nums">{ratePrev ?? "—"}</b>
+              {rateNow != null && ratePrev != null && rateNow !== ratePrev && (
+                <span className={rateNow < ratePrev ? "text-emerald-700" : "text-rose-700"}> ({rateNow < ratePrev ? "تحسّن" : "زيادة"})</span>
+              )}
+            </p>
+            {manage && (
+              <Collapsible label="تعديل القائمة">
+                <ActionForm action={saveServiceChecklist} submitLabel="حفظ القائمة">
+                  <input type="hidden" name="id" value={s.id} />
+                  <Field label={`بند في كل سطر (حتى ${CHECK_MAX_ITEMS} بنداً)`} wide>
+                    <textarea name="items" rows={6} defaultValue={s.checklist.join("\n")} placeholder={"مثال:\nالتأكد من سريان السجل التجاري\nمطابقة الاسم في العقد مع الهوية"} className="input" />
+                  </Field>
+                </ActionForm>
+              </Collapsible>
+            )}
           </section>
 
           {manage && (

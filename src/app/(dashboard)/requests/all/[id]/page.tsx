@@ -1,3 +1,4 @@
+import { extraNotes, readChecks } from "@/lib/service-checklist";
 import Link from "next/link";
 import ClientAlertBanner from "@/components/clients/ClientAlertBanner";
 import RequiredDocsCard from "@/components/clients/RequiredDocsCard";
@@ -6,7 +7,7 @@ import { trackUrl, trackWhatsapp } from "@/lib/track";
 import { ConfidentialBadge } from "@/components/ui/TxFlags";
 import { notFound } from "next/navigation";
 import type { TxEventType } from "@prisma/client";
-import { LibraryBig, MessageCircle, Paperclip, Printer, QrCode, Receipt, ListTodo } from "lucide-react";
+import { CopyPlus, LibraryBig, MessageCircle, Paperclip, Printer, QrCode, Receipt, ListTodo } from "lucide-react";
 import { recentChangeSince } from "@/lib/gov-library";
 import ActionForm from "@/components/ui/ActionForm";
 import Badge from "@/components/ui/Badge";
@@ -42,7 +43,7 @@ import { formatDate, formatDateTime, formatSAR, txNumber } from "@/lib/format";
 import {
   PRIORITY_LABELS, awaitingAcceptance, canAssign, canSeeTx, externalCommentWhatsapp, isManagerOf, isParticipant, visibleTxWhere,
 } from "@/lib/transactions";
-import { CHECKLIST_NOTE, doneDays, durationStats, expectedFinish, govChecklist, statsFor, txRisk } from "@/lib/tx-insights";
+import { doneDays, durationStats, expectedFinish, govChecklist, statsFor, txRisk } from "@/lib/tx-insights";
 import { ChecklistCard, InsightCard, SimilarCard } from "@/components/TxInsights";
 import { addTransactionEvent, updateTransaction } from "../../actions";
 import { GovNotesCard, StuckBadge, WaitingBadge, WaitingCard } from "@/components/TxWorkflow";
@@ -181,7 +182,6 @@ export default async function TransactionPage({ params, searchParams }: { params
   const st = durStats ? statsFor(durStats, tx) : null;
   const exp = open ? expectedFinish(tx, st) : null;
   const risk = open ? txRisk({ ...tx, openGovNotes: tx.govNotes.filter((n) => !n.resolvedAt).length, lastActivity: tx.events[0]?.createdAt ?? null }, st) : null;
-  const lastCheck = tx.events.find((e) => e.note?.startsWith(CHECKLIST_NOTE));
   const pendingReview = tx.reviews.find((x) => x.approved === null);
   const reviewRequired = stages.some((s) => s.requireReview && s.active);
   const inStage = daysSince(tx.stageChangedAt);
@@ -258,6 +258,7 @@ export default async function TransactionPage({ params, searchParams }: { params
           <Link href={`/requests/all/${tx.id}/cover`} className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-sm hover:bg-white/10"><QrCode size={15} aria-hidden="true" /> غلاف الملف</Link>
           <Link href={`/tasks?new=1&tx=${encodeURIComponent(txNumber(tx.number))}`} prefetch={false} className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-sm hover:bg-white/10"><ListTodo size={15} aria-hidden="true" /> مهمة جديدة</Link>
           {tx.serviceTypeId && <Link href={`/requests/library/${tx.serviceTypeId}`} prefetch={false} className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-sm hover:bg-white/10"><LibraryBig size={15} aria-hidden="true" /> دليل الإجراء</Link>}
+          {edit && <Link href={`/requests/all/new?${new URLSearchParams({ clientId: tx.company.client.id, companyId: tx.company.id, ...(tx.serviceTypeId ? { serviceId: tx.serviceTypeId } : {}), title: tx.title })}`} prefetch={false} className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-sm hover:bg-white/10"><CopyPlus size={15} aria-hidden="true" /> معاملة مشابهة</Link>}
         </>}
       />
       {open && guideChange && (
@@ -436,7 +437,7 @@ export default async function TransactionPage({ params, searchParams }: { params
             {phases && <TxPhasesCard data={phases} />}
           </div>
           <div className="space-y-6">
-            {open && <ChecklistCard items={checklist} txId={tx.id} canMark={canComment} last={lastCheck ? { at: lastCheck.createdAt, by: lastCheck.user.name } : null} />}
+            {open && <ChecklistCard curated={tx.serviceType?.checklist ?? []} frequent={extraNotes(tx.serviceType?.checklist ?? [], checklist)} checks={readChecks(tx.checks)} txId={tx.id} canMark={canComment} gated={stages.some((s) => s.active && s.requireChecklist)} />}
             <ChildrenCard txId={tx.id} parent={tx.parent} subs={tx.children} services={childServices} canEdit={edit} />
             <SimilarCard service={tx.serviceType?.name ?? ""} list={similar.map((x) => ({
               id: x.id, number: x.number, title: x.title, company: x.company.name, days: doneDays(x), assignee: x.assignee?.name ?? null, outputs: x._count.documents, govNotes: x._count.govNotes,

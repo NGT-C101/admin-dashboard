@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { parseTxRef, txNumber } from "../../src/lib/format";
 import { bundleSaving, monthlyMoves, onTimePct, priceAdvice, splitPrice, stepActuals, suggestSla } from "../../src/lib/service-insights";
+import { extraNotes, missingChecks, notesRate, parseChecklist as parseSvcChecklist, readChecks, toggleCheck } from "../../src/lib/service-checklist";
 import { allocate, buildPlan, planStatus } from "../../src/lib/installments";
 import { agingKey, balanceOf, invoiceNumber, kindSign, validVat } from "../../src/lib/invoices";
 import { configQuery, parseConfig, sourceOf } from "../../src/lib/report-builder";
@@ -767,5 +768,24 @@ describe("تطوير الخدمات: المدة والتسعير والباقا�
     assert.equal(s.length, 2);
     assert.equal(s[0].median, 1); assert.equal(s[0].slow, false);
     assert.equal(s[1].median, 4); assert.equal(s[1].slow, true);
+  });
+});
+
+describe("قائمة الفحص قبل التقديم", () => {
+  test("تحليل القائمة يحذف الترقيم والتكرار", () => {
+    assert.deepEqual(parseSvcChecklist("1. صورة الهوية\n- صورة الهوية.\n\n• عقد الإيجار"), ["صورة الهوية", "عقد الإيجار"]);
+  });
+  test("التأشير والإلغاء والبنود الناقصة", () => {
+    const at = new Date("2026-12-01T08:00:00Z");
+    let c = toggleCheck({}, "صورة الهوية", "خالد", at);
+    assert.deepEqual(missingChecks(["صوره الهويه", "عقد الإيجار"], c), ["عقد الإيجار"]);
+    c = toggleCheck(c, "صورة الهوية", "خالد", at);
+    assert.equal(Object.keys(c).length, 0);
+    assert.deepEqual(readChecks({ a: { by: "x", at: "y" }, b: 1 }), { a: { by: "x", at: "y" } });
+  });
+  test("اقتراحات الملاحظات ومعدلها", () => {
+    assert.deepEqual(extraNotes(["عقد الإيجار"], [{ reason: "عقد الايجار" }, { reason: "خطاب التفويض" }]), [{ reason: "خطاب التفويض" }]);
+    assert.equal(notesRate(3, 12), 2.5);
+    assert.equal(notesRate(1, 0), null);
   });
 });

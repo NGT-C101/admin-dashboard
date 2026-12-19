@@ -7,6 +7,7 @@ import { clientTimeline } from "@/lib/client-timeline";
 import { db } from "@/lib/db";
 import { DAY_MS, riyadhToday } from "@/lib/time";
 import { visibleTxWhere } from "@/lib/transactions";
+import NowBoard from "./NowBoard";
 import { CardHead, Glass, Ico, SectionHead } from "./ui";
 
 /** الأكثر تكراراً في قائمة أسماء */
@@ -66,6 +67,8 @@ export default async function OverviewTop({ clientId, user, manager }: { clientI
           </Link>
         ))}
       </div>
+
+      <NowBoard clientId={clientId} user={user} />
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Glass className="flex flex-col gap-4 p-5">
