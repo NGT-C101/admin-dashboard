@@ -294,6 +294,8 @@ export default async function TransactionPage({ params, searchParams }: { params
           <Receipt size={16} aria-hidden="true" /> المعاملة منجزة ولم تصدر لها فاتورة — اضغط لمعاينة الفاتورة وإصدارها
         </Link>
       )}
+      {/* معاملة باقة: المعاملات الفرعية في الواجهة مباشرة */}
+      {tx.bundleId && tx.children.length > 0 && <ChildrenCard txId={tx.id} parent={tx.parent} subs={tx.children} services={childServices} canEdit={edit} />}
       {/* ثلاثة أعمدة: البيانات يميناً، التعليقات في الوسط (المساحة الأكبر)، الإجراءات يساراً */}
       <div className="grid gap-6 lg:grid-cols-[17rem_minmax(0,1fr)] xl:grid-cols-[18rem_minmax(0,1fr)_19rem] [&>*]:min-w-0">
         <aside className="space-y-6">

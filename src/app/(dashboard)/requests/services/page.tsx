@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { BarChart3 } from "lucide-react";
 import PageHeader from "@/components/ui/PageHeader";
 import { can, requireSection } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -36,7 +38,8 @@ export default async function ServicesWorkflowPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="مسارات الخدمات ومددها" crumbs={[{ label: "المعاملات", href: "/requests/all" }, { label: "مسارات الخدمات ومددها" }]} />
+      <PageHeader title="مسارات الخدمات ومددها" crumbs={[{ label: "المعاملات", href: "/requests/all" }, { label: "مسارات الخدمات ومددها" }]}
+        actions={<Link href="/requests/services/insights" prefetch={false} className="btn-secondary"><BarChart3 size={16} /> لوحة الخدمات والمدد المقترحة</Link>} />
       <p className="text-sm text-navy-100">
         القسم يجمع الخدمات في مؤشرات «برج المراقبة». المدة المعيارية تحدّد الموعد المستهدف تلقائياً عند فتح معاملة للخدمة دون موعد، ومسار التنفيذ (خطوات بوصف ومدة لكل خطوة) يُنسخ إلى المعاملة عند فتحها، ويتابع الموظف إنجازه خطوة بخطوة.
         ({set} من {services.length} خدمة لها مدة معيارية)

@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { parseTxRef, txNumber } from "../../src/lib/format";
+import { bundleSaving, monthlyMoves, onTimePct, priceAdvice, splitPrice, stepActuals, suggestSla } from "../../src/lib/service-insights";
 import { allocate, buildPlan, planStatus } from "../../src/lib/installments";
 import { agingKey, balanceOf, invoiceNumber, kindSign, validVat } from "../../src/lib/invoices";
 import { configQuery, parseConfig, sourceOf } from "../../src/lib/report-builder";
@@ -717,5 +718,54 @@ describe("قاعدة المعرفة", () => {
     assert.equal(helpfulPct(1, 1), null);
     assert.equal(helpfulPct(3, 1), 75);
     assert.ok(snippet("## عنوان\nنص طويل عن تجديد الإقامة للعامل", "الإقامة", 20).includes("الإقامة"));
+  });
+});
+
+describe("تطوير الخدمات: المدة والتسعير والباقات", () => {
+  test("المدة المقترحة = 80% من المنجز، ولا اقتراح بعينة صغيرة", () => {
+    assert.equal(suggestSla([1, 2, 3, 4], 5), null);
+    const r = suggestSla([2, 3, 3, 4, 5, 6, 8, 9, 12, 20], 5)!;
+    assert.equal(r.n, 10);
+    assert.equal(r.suggested, 10); // q80 = 9.6 ← 10
+    assert.equal(r.differs, true);
+    assert.equal(r.onTime, 50);
+    assert.equal(suggestSla([5, 5, 5, 5, 6], 6)!.differs, false);
+    assert.equal(suggestSla([5, 5, 5, 5, 6], null)!.differs, true);
+    assert.equal(onTimePct([], 3), null);
+  });
+  test("تقييم السعر واقتراح سعر يحقق الهامش المستهدف", () => {
+    assert.equal(priceAdvice({ n: 2, avgFee: 1000, avgCost: 900, target: 40 }).status, "unknown");
+    const loss = priceAdvice({ n: 5, avgFee: 1000, avgCost: 1200, target: 40 });
+    assert.equal(loss.status, "loss"); assert.equal(loss.margin, -20); assert.equal(loss.suggested, 2000);
+    const thin = priceAdvice({ n: 5, avgFee: 1000, avgCost: 700, target: 40 });
+    assert.equal(thin.status, "thin"); assert.equal(thin.suggested, 1200); // 700/0.6=1166.7 ← 1200
+    const ok = priceAdvice({ n: 5, avgFee: 1000, avgCost: 300, target: 40 });
+    assert.equal(ok.status, "ok"); assert.equal(ok.suggested, null);
+  });
+  test("توزيع سعر الباقة بنسبة الأسعار المعتادة ومجموعه يساوي السعر", () => {
+    const p = splitPrice(1000, [300, 700]);
+    assert.deepEqual(p, [300, 700]);
+    const q = splitPrice(1000, [1, 1, 1]);
+    assert.equal(Math.round(q.reduce((a, b) => a + b, 0) * 100), 100000);
+    assert.deepEqual(splitPrice(900, [null, null, null]), [300, 300, 300]);
+    assert.deepEqual(splitPrice(600, [null, 1000, 500]), [200, 266.66, 133.34]);
+    assert.deepEqual(bundleSaving(900, 1000), { amount: 100, pct: 10 });
+    assert.equal(bundleSaving(900, 0), null);
+  });
+  test("الحركة الشهرية والمدة الفعلية للخطوات", () => {
+    const now = new Date("2026-12-15T10:00:00Z");
+    const m = monthlyMoves([new Date("2026-12-01T00:00:00Z"), new Date("2026-11-30T22:00:00Z")], [new Date("2026-01-10T00:00:00Z")], 12, now);
+    assert.equal(m.length, 12);
+    assert.equal(m[11].created, 2); // 22:00 UTC = 1 ديسمبر بتوقيت الرياض
+    assert.equal(m[0].done, 1);
+    const d0 = new Date("2026-01-01T00:00:00Z"), day = 86400000;
+    const s = stepActuals([{ createdAt: d0, steps: [
+      { order: 0, title: "أ", days: 1, doneAt: new Date(d0.getTime() + day) },
+      { order: 1, title: "ب", days: 1, doneAt: new Date(d0.getTime() + 5 * day) },
+      { order: 2, title: "ج", days: 1, doneAt: null },
+    ] }]);
+    assert.equal(s.length, 2);
+    assert.equal(s[0].median, 1); assert.equal(s[0].slow, false);
+    assert.equal(s[1].median, 4); assert.equal(s[1].slow, true);
   });
 });

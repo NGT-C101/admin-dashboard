@@ -18,6 +18,8 @@ import { visibleTxWhere } from "@/lib/transactions";
 import { doneDays } from "@/lib/tx-insights";
 import { servicePath } from "@/lib/tx-path";
 import { GOV_NOTE_KIND_LABELS } from "@/lib/tx-workflow";
+import ServicePerformance from "@/components/services/ServicePerformance";
+import { serviceProfile } from "@/lib/service-insights-server";
 import { addGuideChange, deleteGuideChange, saveServiceGuide } from "../../library-actions";
 
 export const metadata = { title: "دليل الخدمة" };
@@ -46,6 +48,7 @@ export default async function ServiceGuidePage({ params }: { params: Promise<{ i
   const reasons = new Map<string, { n: number; kind: keyof typeof GOV_NOTE_KIND_LABELS }>();
   for (const n of notes) { const r = n.reason.trim(); const x = reasons.get(r) ?? { n: 0, kind: n.kind }; x.n++; reasons.set(r, x); }
   const topReasons = [...reasons].sort((a, b) => b[1].n - a[1].n).slice(0, 8);
+  const profile = await serviceProfile(user, s);
   const path = servicePath(s);
   const since = recentChangeSince();
   const fresh = s.guideChanges.filter((c) => c.createdAt >= since);
@@ -84,6 +87,8 @@ export default async function ServiceGuidePage({ params }: { params: Promise<{ i
           </div>
         ))}
       </div>
+
+      <ServicePerformance id={s.id} p={profile} slaDays={s.slaDays} stdFee={s.stdFee != null ? Number(s.stdFee) : null} money={edit} manage={manage} />
 
       <div className="grid gap-6 lg:grid-cols-2 [&>*]:min-w-0">
         <div className="space-y-6">

@@ -1,6 +1,6 @@
 // مكتبة الإجراءات الحكومية: دليل مرجعي لكل خدمة مجمّع حسب الجهة
 import Link from "next/link";
-import { BellRing, BookOpen, FileText, ListChecks, Timer } from "lucide-react";
+import { BarChart3, BellRing, BookOpen, FileText, ListChecks, Package, Timer } from "lucide-react";
 import PageHeader from "@/components/ui/PageHeader";
 import SearchBox from "@/components/ui/SearchBox";
 import { requireSection } from "@/lib/auth";
@@ -36,6 +36,10 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
         title="مكتبة الإجراءات الحكومية"
         subtitle={`مرجع موحّد لكل خدمة: الشروط والمستندات والخطوات والرسوم وآخر تغييرات الجهة — موثّق منها ${documented} من ${services.length} خدمة.`}
         crumbs={[{ label: "المعاملات", href: "/requests/all" }, { label: "مكتبة الإجراءات" }]}
+        actions={<>
+          <Link href="/requests/services/insights" prefetch={false} className="btn-secondary"><BarChart3 size={16} /> لوحة الخدمات</Link>
+          <Link href="/requests/bundles" prefetch={false} className="btn-secondary"><Package size={16} /> باقات الخدمات</Link>
+        </>}
       />
       <SearchBox placeholder="ابحث باسم الخدمة أو الجهة أو كلمة من الدليل" defaultValue={q} />
       {groups.length === 0 && <div className="card p-8 text-center text-sm text-neutral-600">لا توجد خدمات مطابقة.</div>}
