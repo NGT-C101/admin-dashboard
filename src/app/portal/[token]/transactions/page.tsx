@@ -1,10 +1,11 @@
 // معاملات العميل: الجارية والمنتهية خلال آخر 12 شهراً
 import Link from "next/link";
-import { CheckCircle2, Clock, FileSignature, Hourglass, XCircle } from "lucide-react";
+import { CheckCircle2, Clock, FileSignature, FileUp, Hourglass, XCircle } from "lucide-react";
 import { portalClient, portalHref, portalTxWhere } from "@/lib/client-portal";
 import { db } from "@/lib/db";
 import { txNumber } from "@/lib/format";
 import { portalT } from "@/lib/portal-i18n";
+import { validDocTypesByCompany } from "@/lib/client-service";
 import { DAY_MS, riyadhToday } from "@/lib/time";
 
 export async function generateMetadata() { return { title: (await portalT()).t.titles.transactions }; }
@@ -28,7 +29,7 @@ export default async function PortalTransactions({ params, searchParams }: { par
     db.transaction.findMany({
       where, orderBy: tab === "open" ? [{ dueDate: { sort: "asc", nulls: "last" } }, { createdAt: "desc" }] : { updatedAt: "desc" }, take: 100,
       select: {
-        id: true, number: true, title: true, dueDate: true, createdAt: true, updatedAt: true, waitingSince: true,
+        id: true, number: true, title: true, dueDate: true, createdAt: true, updatedAt: true, waitingSince: true, companyId: true, serviceType: { select: { requiredDocs: true } },
         company: { select: { name: true } }, stage: { select: { name: true, readyForDelivery: true } },
         _count: { select: { approvals: { where: { status: "PENDING" } } } },
       },
@@ -36,6 +37,15 @@ export default async function PortalTransactions({ params, searchParams }: { par
     Promise.all(TABS.map(([k]) => db.transaction.count({ where: { ...base, stage: { kind: kindOf[k] }, ...(k !== "open" && { updatedAt: { gte: yearAgo } }) } }))),
   ]);
   const today = riyadhToday();
+  // المعاملات الجارية التي تنقصها مستندات مطلوبة للخدمة (استعلام واحد لكل المنشآت)
+  const needDocs = new Set<string>();
+  if (tab === "open") {
+    const withReq = txs.filter((x) => x.serviceType?.requiredDocs.length && !x.waitingSince);
+    if (withReq.length) {
+      const have = await validDocTypesByCompany([...new Set(withReq.map((x) => x.companyId))]);
+      for (const x of withReq) if (x.serviceType!.requiredDocs.some((d) => !(have[x.companyId] ?? []).includes(d))) needDocs.add(x.id);
+    }
+  }
   const q = (t: string, c: string | null) => `?tab=${t}${c ? `&company=${c}` : ""}`;
 
   return (
@@ -77,6 +87,7 @@ export default async function PortalTransactions({ params, searchParams }: { par
                   </div>
                   <div className="mt-2 flex flex-wrap gap-2 text-xs">
                     {x._count.approvals > 0 && tab === "open" && <span className="flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 font-semibold text-amber-900"><FileSignature size={12} aria-hidden="true" /> {t.needApproval}</span>}
+                    {needDocs.has(x.id) && <span className="flex items-center gap-1 rounded-full bg-sky-100 px-2 py-0.5 font-semibold text-sky-900"><FileUp size={12} aria-hidden="true" /> {t.needDocs}</span>}
                     {x.waitingSince && tab === "open" && <span className="flex items-center gap-1 rounded-full bg-sky-100 px-2 py-0.5 font-semibold text-sky-900"><Hourglass size={12} aria-hidden="true" /> {t.waiting}</span>}
                     <span className="text-neutral-500">
                       {tab === "open" ? <>{t.started} {f.date(x.createdAt)}{x.dueDate && <> · {t.expected} {f.date(x.dueDate)}</>}{late && ` · ${t.soon}`}</> : <>{t.updated} {f.date(x.updatedAt)}</>}

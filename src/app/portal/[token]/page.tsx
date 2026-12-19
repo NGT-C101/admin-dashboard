@@ -1,8 +1,8 @@
 // بوابة العميل — الرئيسية: ما يحتاج تصرفاً منكم، وملخص المعاملات والمستحقات والتراخيص، وآخر المستجدات
 import Link from "next/link";
-import { ArrowLeft, CalendarClock, CheckCircle2, FileChartColumn, FileSignature, FileText, FileUp, Hourglass, Layers, MessageSquare, ShieldAlert, Wallet } from "lucide-react";
+import { ArrowLeft, CalendarClock, CheckCircle2, Inbox, FileChartColumn, FileSignature, FileText, FileUp, Hourglass, Layers, MessageSquare, ShieldAlert, Wallet } from "lucide-react";
 import { missingDocs } from "@/components/portal/ClientTxView";
-import { portalClient, portalHref, portalPendingSign, portalTxWhere } from "@/lib/client-portal";
+import { portalClient, portalHref, portalPendingSign, portalTxWhere, portalWallets } from "@/lib/client-portal";
 import { quoteNumber } from "@/lib/quotes";
 import { contractNumber } from "@/components/ContractsTable";
 import { db } from "@/lib/db";
@@ -11,7 +11,6 @@ import { txNumber } from "@/lib/format";
 import { portalT } from "@/lib/portal-i18n";
 import { allocate, planStatus } from "@/lib/installments";
 import { balanceOf, num } from "@/lib/invoices";
-import { licenseWallet } from "@/lib/license-wallet";
 import { riyadhToday } from "@/lib/time";
 
 type Todo = { key: string; Icon: typeof Layers; tone: string; title: string; sub?: string; href: string };
@@ -25,7 +24,7 @@ export default async function PortalHome({ params }: { params: Promise<{ token: 
   const docLabel = (d: keyof typeof DOC_TYPE_LABELS) => (T.docs ?? DOC_TYPE_LABELS)[d];
   const today = riyadhToday();
   const txW = portalTxWhere(client.id);
-  const [open, approvals, invoices, fees, cos, events, unread, nextMeet] = await Promise.all([
+  const [open, approvals, invoices, fees, wallets, events, unread, nextMeet, proofs] = await Promise.all([
     db.transaction.findMany({
       where: { ...txW, stage: { kind: "OPEN" } }, orderBy: { createdAt: "desc" }, take: 50,
       select: { id: true, number: true, title: true, waitingSince: true, waitingReason: true, company: { select: { id: true, name: true } }, serviceType: { select: { requiredDocs: true } } },
@@ -33,13 +32,11 @@ export default async function PortalHome({ params }: { params: Promise<{ token: 
     db.txApproval.findMany({ where: { status: "PENDING", transaction: { ...txW, stage: { kind: "OPEN" } } }, select: { id: true, title: true, amount: true, transactionId: true, transaction: { select: { number: true } } } }),
     db.invoice.findMany({ where: { clientId: client.id, status: "ISSUED", kind: "INVOICE" }, select: { id: true, dueDate: true, total: true, paid: true, credited: true, debited: true, installments: { select: { id: true, seq: true, dueOn: true, amount: true } } } }),
     db.txPayment.findMany({ where: { payer: "OFFICE", reimbursedAt: null, transaction: portalTxWhere(client.id) }, select: { amount: true } }),
-    db.company.findMany({
-      where: { id: { in: client.companies.map((c) => c.id) } },
-      include: { compliance: true, documents: { where: { type: { in: ["CR", "BALADY_LICENSE", "ZAKAT_CERT", "VAT_CERT", "NATIONAL_ADDRESS", "OTHER_LICENSE", "CERTIFICATE"] } }, select: { id: true, type: true, title: true, fileName: true, mimeType: true, createdAt: true } } },
-    }),
+    portalWallets(client.companies.map((c) => c.id), today),
     db.transactionEvent.findMany({ where: { external: true, note: { not: null }, byClient: false, transaction: txW }, orderBy: { createdAt: "desc" }, take: 6, select: { id: true, note: true, createdAt: true, transaction: { select: { id: true, number: true, title: true } } } }),
     db.clientMessage.count({ where: { clientId: client.id, byClient: false, readAt: null } }),
     db.clientBooking.findFirst({ where: { clientId: client.id, status: "CONFIRMED", startsAt: { gte: new Date() } }, orderBy: { startsAt: "asc" }, select: { startsAt: true } }),
+    db.paymentProof.aggregate({ where: { clientId: client.id, status: "PENDING" }, _count: true, _sum: { amount: true } }),
   ]);
 
   // المستحقات والمتأخر (بنفس منطق صفحة الفواتير)
@@ -51,8 +48,8 @@ export default async function PortalHome({ params }: { params: Promise<{ token: 
     const plan = i.installments.length ? planStatus(allocate(i.installments, i.paid, today)) : null;
     overdue += plan ? Math.min(plan.overdue, bal) : i.dueDate && i.dueDate < today ? bal : 0;
   }
-  const wallets = cos.map((co) => ({ co, w: licenseWallet(co, co.compliance, co.documents, today) }));
-  const expiring = wallets.flatMap(({ co, w }) => w.cards.filter((c) => c.state === "expired" || c.state === "soon").map((c) => ({ co: co.name, ...c })));
+  // الترخيص الذي أرسل العميل نسخته المجدّدة وننتظر مراجعتها لا يُطلب منه مرة أخرى
+  const expiring = wallets.flatMap(({ co, w }) => w.cards.filter((c) => !c.pending && (c.state === "expired" || c.state === "soon")).map((c) => ({ co: co.name, ...c })));
   const missing = (await Promise.all(open.map(async (t) => ({ t, docs: await missingDocs(t) })))).filter((x) => x.docs.length);
 
   const sign = await portalPendingSign(client.id, today);
@@ -94,6 +91,11 @@ export default async function PortalHome({ params }: { params: Promise<{ token: 
         {nextMeet && (
           <Link href={portalHref(token, "/booking")} className="flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-2 font-medium text-emerald-900 ring-1 ring-emerald-200 hover:brightness-95">
             <CalendarClock size={16} aria-hidden="true" /> {T.book.homeNext(`${f.day(nextMeet.startsAt)} · ${f.time(nextMeet.startsAt)}`)}
+          </Link>
+        )}
+        {proofs._count > 0 && (
+          <Link href={portalHref(token, "/invoices")} title={t.proofsSub} className="flex items-center gap-1.5 rounded-xl bg-sky-50 px-3 py-2 font-medium text-sky-900 ring-1 ring-sky-200 hover:brightness-95">
+            <Inbox size={16} aria-hidden="true" /> {t.proofs(proofs._count, f.sar(num(proofs._sum.amount ?? 0)))}
           </Link>
         )}
         <Link href={portalHref(token, "/report")} className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-[#0d1a3d] ring-1 ring-neutral-200 hover:ring-[#d4a548]">

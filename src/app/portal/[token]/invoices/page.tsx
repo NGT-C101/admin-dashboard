@@ -1,6 +1,6 @@
 // بوابة العميل: الفواتير والمستحقات والأقساط والرسوم الحكومية، وإرسال إثبات التحويل
 import Link from "next/link";
-import { CheckCircle2, Clock, CreditCard, FileText, XCircle } from "lucide-react";
+import { CheckCircle2, Clock, CreditCard, FileText, Inbox, XCircle } from "lucide-react";
 import { portalClient, portalTxWhere } from "@/lib/client-portal";
 import ActionForm from "@/components/ui/ActionForm";
 import DateField from "@/components/ui/DateField";
@@ -50,7 +50,7 @@ export default async function PortalInvoices({ params, searchParams }: { params:
       where: { payer: "OFFICE", reimbursedAt: null, transaction: portalTxWhere(client.id) },
       select: { id: true, amount: true, paidAt: true, sadadNo: true, transaction: { select: { number: true, title: true } } }, orderBy: { paidAt: "asc" },
     }),
-    db.paymentProof.findMany({ where: { clientId: client.id }, orderBy: { createdAt: "desc" }, take: 10, select: { id: true, number: true, amount: true, paidOn: true, status: true, rejectReason: true, createdAt: true } }),
+    db.paymentProof.findMany({ where: { clientId: client.id }, orderBy: { createdAt: "desc" }, take: 10, select: { id: true, number: true, amount: true, paidOn: true, status: true, rejectReason: true, createdAt: true, invoiceId: true } }),
     getCompanyProfile(),
   ]);
   const downloadable = (i: (typeof invoices)[number]) => i.zatcaStatus === null || i.zatcaStatus === "CLEARED";
@@ -63,6 +63,11 @@ export default async function PortalInvoices({ params, searchParams }: { params:
   const feeTotal = fees.reduce((s, f) => s + num(f.amount), 0);
   const due = open.reduce((s, i) => s + i.bal, 0) + feeTotal;
   const overdue = open.reduce((s, i) => s + i.overdue, 0);
+  // إثباتات التحويل المرسلة ولم تُراجَع بعد: بجانب فاتورتها، وما لم يُحدَّد له فاتورة في ملاحظة عامة
+  const pendingProofs = proofs.filter((p) => p.status === "PENDING");
+  const proofOn = (id: string) => pendingProofs.filter((p) => p.invoiceId === id).reduce((s, p) => s + num(p.amount), 0);
+  const openIds = new Set(open.map((i) => i.id));
+  const proofGeneral = pendingProofs.filter((p) => !p.invoiceId || !openIds.has(p.invoiceId)).reduce((s, p) => s + num(p.amount), 0);
 
   return (
     <div className="space-y-6 p-5 sm:p-6">
@@ -83,6 +88,7 @@ export default async function PortalInvoices({ params, searchParams }: { params:
       {open.length > 0 && (
         <section className="space-y-2">
           <h2 className="font-bold">{t.open}</h2>
+          {proofGeneral > 0 && <p className="flex items-center gap-2 rounded-xl bg-sky-50 p-2.5 text-xs font-medium text-sky-900 ring-1 ring-sky-200"><Inbox size={14} className="shrink-0" aria-hidden /> {t.proofGeneral(formatSAR(proofGeneral))}</p>}
           {canPay && <p className="flex items-start gap-2 text-xs text-neutral-600"><CreditCard size={14} className="mt-0.5 shrink-0" aria-hidden /> {t.payNote}</p>}
           {open.map((i) => (
             <div key={i.id} className="rounded-xl border border-neutral-200 p-3 text-sm">
@@ -99,6 +105,7 @@ export default async function PortalInvoices({ params, searchParams }: { params:
                 </span>
                 {downloadable(i) && <Link href={`/account/${token}/invoice/${i.id}`} className="flex items-center gap-1 font-semibold text-[#0d1a3d] hover:underline"><FileText size={14} /> {t.view}</Link>}
               </div>
+              {proofOn(i.id) > 0 && <p className="mt-2 flex items-center gap-1.5 rounded-lg bg-sky-50 px-2 py-1 text-xs font-medium text-sky-900 ring-1 ring-sky-200"><Inbox size={13} aria-hidden /> {t.proofOnInv(formatSAR(proofOn(i.id)))}</p>}
               {canPay && (
                 <form action={portalPayOnline} className="mt-2 flex justify-end">
                   <input type="hidden" name="portal" value={token} />

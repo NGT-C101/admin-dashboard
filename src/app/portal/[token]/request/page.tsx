@@ -3,7 +3,10 @@ import Link from "next/link";
 import { Send } from "lucide-react";
 import ActionForm from "@/components/ui/ActionForm";
 import { submitIntake } from "@/app/request/actions";
-import { portalClient, portalHref, portalTxWhere } from "@/lib/client-portal";
+import ServicePicker from "@/components/portal/ServicePicker";
+import { portalClient, portalHref, portalTxWhere, portalWallets } from "@/lib/client-portal";
+import { DOC_TYPE_LABELS } from "@/lib/documents";
+import { riyadhToday } from "@/lib/time";
 import { db } from "@/lib/db";
 import { portalT } from "@/lib/portal-i18n";
 import { INTAKE_MAX_FILES, INTAKE_STATUS, intakeNumber } from "@/lib/intake";
@@ -12,21 +15,35 @@ export async function generateMetadata() { return { title: (await portalT()).t.t
 
 const input = "w-full rounded-xl border border-neutral-300 bg-white p-2.5 text-sm";
 
-export default async function PortalRequest({ params }: { params: Promise<{ token: string }> }) {
+export default async function PortalRequest({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ co?: string; renew?: string }> }) {
   const { token } = await params;
+  const sp = await searchParams;
   const client = await portalClient(token);
   if (!client) return null;
   const { t: T, f } = await portalT();
   const t = T.req;
   const companies = client.companies;
   const [services, intakes] = await Promise.all([
-    db.serviceType.findMany({ where: { active: true }, orderBy: [{ govEntity: { order: "asc" } }, { name: "asc" }], select: { id: true, name: true, govEntity: { select: { name: true } } } }),
+    db.serviceType.findMany({ where: { active: true }, orderBy: [{ govEntity: { order: "asc" } }, { name: "asc" }], select: { id: true, name: true, requiredDocs: true, govEntity: { select: { name: true } } } }),
     db.txIntake.findMany({ where: { clientId: client.id }, orderBy: { createdAt: "desc" }, take: 10, select: { id: true, number: true, serviceName: true, status: true, note: true, createdAt: true, transactionId: true } }),
   ]);
   const ids = intakes.map((i) => i.transactionId).filter((x): x is string => !!x);
   // المعاملات السرية لا تظهر في البوابة
   const visible = new Set((await db.transaction.findMany({ where: { id: { in: ids }, ...portalTxWhere(client.id) }, select: { id: true } })).map((t) => t.id));
-  const groups = Object.entries(Object.groupBy(services, (s) => s.govEntity?.name ?? t.general));
+  const docLabel = (d: keyof typeof DOC_TYPE_LABELS) => (T.docs ?? DOC_TYPE_LABELS)[d];
+  const groups = Object.entries(Object.groupBy(services, (s) => s.govEntity?.name ?? t.general))
+    .map(([g, list]) => [g, list!.map((s) => ({ id: s.id, name: s.name, docs: s.requiredDocs.map(docLabel) }))] as [string, { id: string; name: string; docs: string[] }[]]);
+  // «اطلبوا منا التجديد» من بطاقة ترخيص: المنشأة والخدمة ونص الطلب جاهزة
+  const preCo = companies.find((c) => c.id === sp.co) ?? null;
+  let preService = "", preDetails = "";
+  if (preCo && sp.renew) {
+    const card = (await portalWallets([preCo.id], riyadhToday()))[0]?.w.cards.find((c) => c.key === sp.renew);
+    if (card) {
+      preDetails = T.lic.renewDetails(T.licTitle(card.key, card.title), preCo.name);
+      // أول كلمة مفتاحية بالترتيب (الأدق أولاً، مثل «تجديد رخصة نشاط تجاري» قبل «رخصة نشاط»)
+      for (const k of card.services) { const hit = services.find((s) => s.name.includes(k)); if (hit) { preService = hit.id; break; } }
+    }
+  }
 
   return (
     <div className="space-y-6 p-5 sm:p-6">
@@ -38,21 +55,16 @@ export default async function PortalRequest({ params }: { params: Promise<{ toke
         <input type="hidden" name="portal" value={token} />
         {companies.length > 0 && (
           <label className="block space-y-1 text-sm"><span>{t.company}</span>
-            <select name="companyId" defaultValue={companies.length === 1 ? companies[0].id : ""} className={input}>
+            <select name="companyId" defaultValue={preCo?.id ?? (companies.length === 1 ? companies[0].id : "")} className={input}>
               <option value="">{t.noCompany}</option>
               {companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </label>
         )}
-        <label className="block space-y-1 text-sm"><span>{t.service}</span>
-          <select name="serviceTypeId" defaultValue="" className={input}>
-            <option value="">{t.other}</option>
-            {groups.map(([g, list]) => <optgroup key={g} label={g}>{list!.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</optgroup>)}
-          </select>
-        </label>
+        <ServicePicker groups={groups} label={t.service} otherLabel={t.other} hint={t.needDocs} defaultValue={preService} className={input} />
         <input name="serviceOther" maxLength={150} placeholder={t.otherPh} className={input} aria-label={t.otherAria} />
         <label className="block space-y-1 text-sm"><span>{t.details}</span>
-          <textarea name="details" required minLength={10} maxLength={2000} rows={4} placeholder={t.detailsPh} className={input} />
+          <textarea name="details" required minLength={10} maxLength={2000} rows={4} placeholder={t.detailsPh} defaultValue={preDetails} className={input} />
         </label>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block space-y-1 text-sm"><span>{t.contact}</span><input name="contactName" required maxLength={100} className={input} /></label>
