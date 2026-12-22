@@ -3,7 +3,8 @@
 import { MODULE_COLORS, SEARCH_GROUP_MODULE } from "@/lib/module-colors";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { Search, X } from "lucide-react";
+import { Clock3, Search, X } from "lucide-react";
+import { clearRecent, readRecent, type RecentItem } from "@/components/ease/recent";
 
 type Hit = { id: string; title: string; sub?: string | null; href: string; tag?: string | null };
 type Group = { key: string; label: string; hits: Hit[]; more: string };
@@ -38,8 +39,20 @@ export default function GlobalSearch() {
         requestAnimationFrame(() => { input.current?.focus(); input.current?.select(); });
       }
     };
+    // زر «/» من اختصارات لوحة المفاتيح
+    const onOpen = () => { setMobile(true); setOpen(true); requestAnimationFrame(() => { input.current?.focus(); input.current?.select(); }); };
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    window.addEventListener("ngt:search", onOpen);
+    return () => { document.removeEventListener("keydown", onKey); window.removeEventListener("ngt:search", onOpen); };
+  }, []);
+
+  // «آخر ما فتحته» يظهر عند فتح البحث قبل الكتابة
+  const [recent, setRecent] = useState<RecentItem[]>([]);
+  useEffect(() => {
+    const load = () => setRecent(readRecent());
+    load();
+    window.addEventListener("ngt:recent", load);
+    return () => window.removeEventListener("ngt:recent", load);
   }, []);
 
   // إغلاق عند التنقل أو النقر خارج البحث
@@ -85,6 +98,7 @@ export default function GlobalSearch() {
   }
 
   const showList = open && q.trim().length >= MIN;
+  const showRecent = open && q.trim().length === 0 && recent.length > 0;
   let idx = -1;
 
   return (
@@ -128,6 +142,26 @@ export default function GlobalSearch() {
             </kbd>
           )}
         </div>
+
+        {showRecent && (
+          <div className="fx-drop-in bg-white absolute inset-x-3 sm:inset-x-0 top-full mt-2 z-50 rounded-2xl shadow-2xl shadow-navy-950/40 ring-1 ring-black/5 overflow-hidden text-neutral-800">
+            <div className="flex items-center justify-between px-4 pt-3 pb-1 text-xs font-semibold text-neutral-500">
+              <span className="flex items-center gap-1.5"><Clock3 size={13} aria-hidden="true" /> آخر ما فتحته</span>
+              <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => clearRecent()} className="rounded-md px-1.5 py-0.5 hover:bg-neutral-100 hover:text-neutral-700">مسح</button>
+            </div>
+            <ul className="pb-1.5">
+              {recent.slice(0, 6).map((r) => (
+                <li key={r.href}>
+                  <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => go(r.href)} className="recent-item mx-1.5 flex w-[calc(100%-0.75rem)] items-center gap-2 rounded-xl px-3 py-2 text-start hover:bg-neutral-100">
+                    <span className="min-w-0 flex-1 truncate text-sm font-medium text-navy-900">{r.title}</span>
+                    <span className="shrink-0 rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] text-neutral-600">{r.kind}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <p className="border-t border-neutral-100 px-4 py-2 text-[11px] text-neutral-500">اضغط <kbd className="kb-key !text-[10px]">?</kbd> لعرض اختصارات لوحة المفاتيح</p>
+          </div>
+        )}
 
         {showList && (
           <div id={listId} role="listbox" aria-label="نتائج البحث"

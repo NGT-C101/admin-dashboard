@@ -26,6 +26,7 @@ import { awaitingAcceptanceWhere, decidableExtensionsWhere } from "@/lib/transac
 import { SECTIONS, findSection } from "@/lib/nav";
 import HomeNx from "@/components/nx/HomeNx";
 import DueDate from "@/components/ui/DueDate";
+import MyDay from "@/components/ease/MyDay";
 import { GREETING, dayPart, riyadhHour } from "@/lib/greeting";
 import { canSeeExecutive } from "@/lib/executive";
 import { sourcesFor } from "@/lib/report-builder";
@@ -173,6 +174,9 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           </div>
         </div>
       </section>
+
+      {/* «يومك»: ملخص سريع لما يخص المستخدم اليوم */}
+      <MyDay userId={user.id} canTx={can(user, "requests")} />
 
       {/* مركز المتابعة بالتصميم الجديد — يبدأ تحت البانر مباشرة */}
       <HomeNx user={user} sp={sp} actions={actions} />

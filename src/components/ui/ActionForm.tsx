@@ -2,6 +2,8 @@
 
 // فورم عام: بيبعت للسيرفر، ويعرض رسالة النجاح أو الخطأ، ويفضّي نفسه بعد النجاح
 import { celebrate } from "@/lib/celebrate";
+import { isDeleteLabel, scheduleUndoable } from "@/lib/undo";
+import { clearDraft, useDraft } from "@/components/ease/drafts";
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import type { FormState } from "@/lib/forms";
 
@@ -47,11 +49,15 @@ export default function ActionForm({ action, children, submitLabel, resetOnSucce
       const row = ref.current?.closest<HTMLElement>("tr, li, [data-flash-row]");
       if (row) setTimeout(() => { row.classList.remove("fx-flash"); void row.offsetWidth; row.classList.add("fx-flash"); }, 300);
       if (state.done) celebrate();
+      clearDraft(ref.current, submitLabel);
       if (resetOnSuccess) ref.current?.reset();
       onSuccess?.();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);
+
+  // المسودة: نص الحقول الطويلة يُحفظ في المتصفح ويُسترجع لو أُغلقت الصفحة قبل الإرسال
+  const draft = useDraft(ref, submitLabel);
 
   return (
     <form
@@ -61,12 +67,18 @@ export default function ActionForm({ action, children, submitLabel, resetOnSucce
       // بنبعت الفورم بنفسنا عشان React ميفضّيش الحقول لو فيه خطأ
       onSubmit={(e) => {
         e.preventDefault();
-        if (confirm && !window.confirm(confirm)) return;
         const data = new FormData(e.currentTarget);
+        // أزرار «حذف…»: تُنفَّذ بعد ٥ ثوانٍ مع زر «تراجع» بدل نافذة التأكيد
+        if (isDeleteLabel(submitLabel) && !rejecting) {
+          scheduleUndoable("تم الحذف", () => startTransition(() => formAction(data)));
+          return;
+        }
+        if (confirm && !window.confirm(confirm)) return;
         startTransition(() => formAction(data));
       }}
     >
       {children}
+      {draft}
       {/* المفتاح يتغير مع كل إرسال: تُعاد حركة الرسالة حتى لو تكرر النص */}
       <div aria-live="polite">
         {state?.error && <p key={`e${round}`} role="alert" className="msg-shake text-sm text-red-600 bg-red-50 rounded-lg p-2">{state.error}</p>}

@@ -1,7 +1,7 @@
 import { dueTaskCount } from "@/lib/task-center";
 import { riyadhToday } from "@/lib/time";
 import Link from "next/link";
-import { ChevronDown, KeyRound, LogOut } from "lucide-react";
+import { ChevronDown, KeyRound } from "lucide-react";
 import GlobalSearch from "@/components/GlobalSearch";
 import NotificationBell from "@/components/NotificationBell";
 import ChatButton from "@/components/chat/ChatButton";
@@ -14,6 +14,10 @@ import CountUpAll from "@/components/CountUpAll";
 import UiEnhancers from "@/components/UiEnhancers";
 import TipLayer from "@/components/TipLayer";
 import SwipeRows from "@/components/SwipeRows";
+import UndoToast from "@/components/ease/UndoToast";
+import RecentTracker from "@/components/ease/RecentTracker";
+import LogoutForm from "@/components/ease/LogoutForm";
+import KeyboardShortcuts, { type Jump } from "@/components/ease/KeyboardShortcuts";
 import MotionToggle from "@/components/MotionToggle";
 import InstallApp from "@/components/InstallApp";
 import ResponsiveTables from "@/components/ResponsiveTables";
@@ -61,10 +65,21 @@ export default async function DashboardLayout({ children }: { children: React.Re
     ] : []),
     ...(canAccess(user, SECTIONS.find((s) => s.slug === "clients")!) ? [{ href: "/clients/directory", label: "العملاء", icon: "clients" as const }] : []),
   ];
+  // اختصارات «G ثم حرف» حسب صلاحيات المستخدم
+  const canAddTx = can(user, "requests", "EDIT");
+  const has = (slug: string) => { const sec = SECTIONS.find((x) => x.slug === slug); return !!sec && canAccess(user, sec); };
+  const jumps: Jump[] = [
+    { code: "KeyH", key: "H", label: "الرئيسية", href: "/" },
+    ...(has("requests") ? [{ code: "KeyT", key: "T", label: "يومي", href: "/requests/today" }, { code: "KeyM", key: "M", label: "المعاملات", href: "/requests/all" }] : []),
+    ...(has("clients") ? [{ code: "KeyC", key: "C", label: "العملاء", href: "/clients/directory" }] : []),
+    ...(has("employees") ? [{ code: "KeyE", key: "E", label: "الموظفين", href: "/employees/profiles" }] : []),
+    ...(has("accounts") ? [{ code: "KeyA", key: "A", label: "الحسابات", href: "/accounts" }] : []),
+    { code: "KeyP", key: "P", label: "حسابي", href: "/account" },
+  ];
   const teamLead = reports > 0 && !canAccess(user, SECTIONS.find((s) => s.slug === "employees")!);
 
   return (
-    <div className="app-shell min-h-screen print:bg-white">
+    <div className="app-shell min-h-screen print:bg-white" data-uid={user.id}>
       <Sidebar sections={sections} isAdmin={user.isAdmin} hasEmployee={!!user.employeeId} approvalsPending={approvalsPending} announcementsUnread={announcementsUnread} teamLead={teamLead} handoffsOpen={handoffsOpen} tasksDue={tasksDue} showHandoffs={!!user.employeeId || user.isAdmin} />
       <div className="lg:mr-72 rail:mr-[84px] print:mr-0 transition-[margin]">
         <header className="shell-dark shell-bar print:hidden sticky top-0 z-30 h-[72px] backdrop-blur-md border-b flex items-center gap-2.5 pr-16 pl-3 sm:pl-4 lg:px-8">
@@ -88,9 +103,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
             <div className="ng-menu">
               <Link href="/account"><KeyRound size={16} className="text-gold-300" /> حسابي وكلمة المرور</Link>
               <MotionToggle />
-              <form action={logout}>
-                <button><LogOut size={16} className="text-rose-300" /> تسجيل الخروج</button>
-              </form>
+              <LogoutForm action={logout} />
             </div>
           </details>
         </header>
@@ -109,10 +122,13 @@ export default async function DashboardLayout({ children }: { children: React.Re
       <Suspense fallback={null}><UiEnhancers /></Suspense>
       <TipLayer />
       <SwipeRows />
+      <UndoToast />
+      <RecentTracker />
+      <KeyboardShortcuts canAddTx={canAddTx} jumps={jumps} />
       <MobileTabBar items={tabs} />
       <InstallApp />
       <ResponsiveTables />
-      <MobileExtras canAddTx={can(user, "requests", "EDIT")} />
+      <MobileExtras canAddTx={canAddTx} />
       {fawzi && (
         <FawziChat userId={user.id} firstName={user.name.split(" ")[0]} slugs={[...sections.map((s) => s.slug), "account"]} />
       )}
