@@ -1,6 +1,6 @@
 // معاملات العميل: الجارية والمنتهية خلال آخر 12 شهراً
 import Link from "next/link";
-import { CheckCircle2, Clock, FileSignature, FileUp, Hourglass, XCircle } from "lucide-react";
+import { CheckCircle2, FileSignature, FileUp, Hourglass, XCircle } from "lucide-react";
 import { portalClient, portalHref, portalTxWhere } from "@/lib/client-portal";
 import { db } from "@/lib/db";
 import { txNumber } from "@/lib/format";
@@ -81,7 +81,7 @@ export default async function PortalTransactions({ params, searchParams }: { par
                       <p className="font-semibold">{x.title}</p>
                     </div>
                     <span className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-xs ${tab === "done" ? "bg-emerald-50 text-emerald-700" : tab === "cancelled" ? "bg-neutral-100 text-neutral-600" : "bg-amber-50 text-amber-900"}`}>
-                      {tab === "done" ? <CheckCircle2 size={13} aria-hidden="true" /> : tab === "cancelled" ? <XCircle size={13} aria-hidden="true" /> : <Clock size={13} aria-hidden="true" />}
+                      {tab === "done" ? <CheckCircle2 size={13} aria-hidden="true" /> : tab === "cancelled" ? <XCircle size={13} aria-hidden="true" /> : <span className={`pt-pulse ${x.stage.readyForDelivery ? "is-ready" : ""}`} aria-hidden="true" />}
                       {tab === "done" ? t.done : tab === "cancelled" ? t.cancelled : x.stage.readyForDelivery ? t.ready : x.stage.name}
                     </span>
                   </div>

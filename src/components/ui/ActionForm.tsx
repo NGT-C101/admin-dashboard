@@ -1,6 +1,7 @@
 "use client";
 
 // فورم عام: بيبعت للسيرفر، ويعرض رسالة النجاح أو الخطأ، ويفضّي نفسه بعد النجاح
+import { celebrate } from "@/lib/celebrate";
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import type { FormState } from "@/lib/forms";
 
@@ -37,6 +38,7 @@ export default function ActionForm({ action, children, submitLabel, resetOnSucce
       // الصف أو العنصر الذي عُدّل يومض أخضر خفيفاً (بعد تحديث البيانات)
       const row = ref.current?.closest<HTMLElement>("tr, li, [data-flash-row]");
       if (row) setTimeout(() => { row.classList.remove("fx-flash"); void row.offsetWidth; row.classList.add("fx-flash"); }, 300);
+      if (state.done) celebrate();
       if (resetOnSuccess) ref.current?.reset();
       onSuccess?.();
     }

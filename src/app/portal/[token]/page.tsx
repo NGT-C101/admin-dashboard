@@ -72,8 +72,8 @@ export default async function PortalHome({ params }: { params: Promise<{ token: 
 
   return (
     <div className="space-y-6 p-5 sm:p-6">
-      <div>
-        <p className="text-xs text-neutral-500">{t.welcome}</p>
+      <div className="pt-welcome">
+        <p className="text-xs text-neutral-500"><span className="pt-wave" aria-hidden="true">👋</span> {t.welcome}</p>
         <h1 className="text-xl font-bold">{client.name}</h1>
         {client.accountManager && <p className="mt-1 text-sm text-neutral-600">{t.manager} <b>{client.accountManager.name}</b></p>}
       </div>

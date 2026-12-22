@@ -4,6 +4,7 @@
 import { createContext, useContext, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { flashLanded, liftForDrag } from "@/lib/drag-lift";
+import { celebrate } from "@/lib/celebrate";
 import { moveTxStage } from "@/app/(dashboard)/requests/workflow-actions";
 
 type Ctx = { enabled: boolean; dragging: string | null; setDragging: (v: string | null) => void; drop: (stageId: string) => void; move: (id: string, stageId: string) => void; pending: boolean };
@@ -18,6 +19,7 @@ export function BoardDnd({ enabled, children }: { enabled: boolean; children: Re
     start(async () => {
       const r = await moveTxStage(id, stageId);
       setMsg(r.error || r.ok ? r : null);
+      if (r.done) celebrate();
       if (r.ok) { router.refresh(); setTimeout(() => flashLanded(id), 500); }
     });
   const drop = (stageId: string) => {

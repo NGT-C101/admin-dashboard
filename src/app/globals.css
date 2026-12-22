@@ -1141,3 +1141,59 @@ html[data-motion="reduce"] :is(.btn-primary, .btn-success, .btn-danger, .btn-sec
 html[data-motion="reduce"] :is(.fx-lifting, .fx-drag-src) { transform: none; }
 html[data-motion="reduce"] :is(.fx-flash, .fx-up, .fx-down) { animation: none !important; }
 @media print { .app-shell main table tbody tr, .fx-bar, .fx-line, .fx-ring, .fx-pop, .fx-dot, .fx-fade { animation: none !important; } }
+
+/* ========== التأثيرات البصرية (المجموعة 3) ========== */
+/* 13) تبديل الوضع الفاتح/الداكن بدائرة تتسع (View Transitions) */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-new(root) { z-index: 2; }
+
+/* 14) احتفالية الإنجاز: قصاصات تنطلق من أعلى المنتصف */
+.fx-confetti { position: fixed; top: 84px; left: 50%; z-index: 100; width: 0; height: 0; pointer-events: none; }
+.fx-confetti i { position: absolute; width: 8px; height: 12px; border-radius: 2px; opacity: 0; animation: fx-confetti 1.35s cubic-bezier(0.15, 0.7, 0.3, 1) var(--d) forwards; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15); }
+@keyframes fx-confetti {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0) scale(0.6); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--r)) scale(1); }
+}
+
+/* 15) الجرس يهتز عند إشعار جديد، والرقم ينبثق */
+.fx-bell { transform-origin: 50% 2px; animation: fx-bell 0.9s ease-in-out; }
+@keyframes fx-bell { 0%, 100% { transform: none; } 15% { transform: rotate(16deg); } 30% { transform: rotate(-14deg); } 45% { transform: rotate(10deg); } 60% { transform: rotate(-6deg); } 75% { transform: rotate(3deg); } }
+.fx-badge { animation: fx-badge 0.35s cubic-bezier(0.3, 1.6, 0.5, 1); }
+@keyframes fx-badge { from { transform: scale(0.3); } to { transform: none; } }
+
+/* 16) بوابة العميل: ترحيب يظهر بنعومة ويد تلوّح مرة، ونقطة حالة تنبض للمعاملات الجارية */
+.pt-welcome { animation: page-enter 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.pt-wave { display: inline-block; transform-origin: 70% 80%; animation: pt-wave 1.2s 0.3s ease-in-out both; }
+@keyframes pt-wave { 0%, 100% { transform: none; } 20%, 60% { transform: rotate(16deg); } 40%, 80% { transform: rotate(-8deg); } }
+.pt-pulse { position: relative; display: inline-block; width: 8px; height: 8px; border-radius: 999px; background: #f59e0b; margin-inline: 2px; }
+.pt-pulse.is-ready { background: #10b981; }
+.pt-pulse::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: inherit; animation: pt-pulse 1.8s ease-out infinite; }
+@keyframes pt-pulse { from { transform: scale(1); opacity: 0.7; } to { transform: scale(2.8); opacity: 0; } }
+
+/* 17) الشريط العلوي زجاجي عند التمرير مع خط ذهبي رفيع */
+.shell-bar { transition: background-color 0.25s, box-shadow 0.25s, backdrop-filter 0.25s; }
+.shell-bar::after { content: ""; position: absolute; inset-inline: 0; bottom: -1px; height: 1px; opacity: 0; transition: opacity 0.25s; background: linear-gradient(90deg, transparent, rgba(233, 196, 106, 0.75) 30%, rgba(246, 217, 139, 0.9) 50%, rgba(233, 196, 106, 0.75) 70%, transparent); }
+html[data-scrolled] .shell-bar { background: rgba(10, 19, 44, 0.62); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.3); }
+html[data-scrolled][data-theme="light"] .shell-bar { background: rgba(11, 21, 50, 0.78); }
+html[data-scrolled] .shell-bar::after { opacity: 1; }
+
+/* 18) الحالات الفارغة: أيقونة صندوق هادئة تطفو فوق الرسالة */
+[data-empty="1"] { text-align: center; }
+[data-empty="1"]::before {
+  content: ""; display: block; width: 46px; height: 46px; margin: 0 auto 0.6rem; border-radius: 15px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c9a24f' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='22 12 16 12 14 15 10 15 8 12 2 12'/%3E%3Cpath d='M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z'/%3E%3C/svg%3E") center / 22px no-repeat, radial-gradient(circle at 50% 40%, rgba(233, 196, 106, 0.3), rgba(233, 196, 106, 0.08) 72%);
+  box-shadow: inset 0 0 0 1px rgba(201, 162, 79, 0.25);
+  animation: fx-float 3.2s ease-in-out infinite;
+}
+@keyframes fx-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+.ng-empty[data-empty="1"]::before { display: none; }
+.ng-empty .ng-empty-ic { animation: fx-float 3.2s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-confetti, ::view-transition-group(*) { display: none; }
+  .fx-bell, .fx-badge, .pt-welcome, .pt-wave, .pt-pulse::after, [data-empty="1"]::before, .ng-empty .ng-empty-ic { animation: none !important; }
+}
+html[data-motion="reduce"] .fx-confetti { display: none; }
+html[data-motion="reduce"] .pt-pulse::after { animation: none !important; }
+@media print { [data-empty="1"]::before, .fx-confetti { display: none; } }

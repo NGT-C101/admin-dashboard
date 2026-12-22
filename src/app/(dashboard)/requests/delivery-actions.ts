@@ -79,7 +79,7 @@ export async function recordDelivery(_prev: FormState, formData: FormData): Prom
   const survey = await ensureTxSurvey(transactionId, user.id);
   paths(transactionId);
   const surveyNote = survey?.created ? ` — وأُنشئ رابط استبيان الرضا ${surveyNumber(survey.number)}، أرسله للعميل من بطاقة الاستبيان` : "";
-  return { success: (doneStage ? `تم تسجيل التسليم ونقل المعاملة إلى «${doneStage.name}»` : "تم تسجيل التسليم") + surveyNote };
+  return { done: !!doneStage, success: (doneStage ? `تم تسجيل التسليم ونقل المعاملة إلى «${doneStage.name}»` : "تم تسجيل التسليم") + surveyNote };
 }
 
 // حذف سجل تسليم أُدخل بالخطأ (إدارة كاملة) مع إثبات ذلك في سجل المتابعة

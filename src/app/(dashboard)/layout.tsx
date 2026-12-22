@@ -11,6 +11,7 @@ import FawziChat from "@/components/FawziChat";
 import MobileTabBar, { type TabItem } from "@/components/MobileTabBar";
 import NavProgress from "@/components/NavProgress";
 import CountUpAll from "@/components/CountUpAll";
+import UiEnhancers from "@/components/UiEnhancers";
 import MotionToggle from "@/components/MotionToggle";
 import InstallApp from "@/components/InstallApp";
 import ResponsiveTables from "@/components/ResponsiveTables";
@@ -94,6 +95,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       </div>
       <Suspense fallback={null}><NavProgress /></Suspense>
       <CountUpAll />
+      <Suspense fallback={null}><UiEnhancers /></Suspense>
       <MobileTabBar items={tabs} />
       <InstallApp />
       <ResponsiveTables />

@@ -303,7 +303,7 @@ export async function saveServiceWorkflow(fd: FormData) {
 }
 
 // ===== السحب والإفلات في لوحة المتابعة =====
-export async function moveTxStage(id: string, stageId: string): Promise<{ error?: string; ok?: string }> {
+export async function moveTxStage(id: string, stageId: string): Promise<{ error?: string; ok?: string; done?: boolean }> {
   const user = await requireSection("requests", "EDIT");
   const tx = await db.transaction.findUnique({ where: { id }, include: { stage: { select: { kind: true } }, participants: { select: { userId: true } } } });
   if (!tx || !canSeeTx(user, tx)) return { error: "المعاملة غير موجودة" };
@@ -327,7 +327,7 @@ export async function moveTxStage(id: string, stageId: string): Promise<{ error?
   // حد العمل الجاري: تنبيه لطيف عند تجاوزه (لا يمنع النقل)
   if (stage.wipLimit) {
     const n = await db.transaction.count({ where: { stageId, stage: { kind: "OPEN" } } });
-    if (n > stage.wipLimit) return { ok: `نُقلت ${txNumber(tx.number)} إلى «${stage.name}» — تنبيه: المرحلة تجاوزت حدها (${n} من ${stage.wipLimit})، يُفضَّل إنهاء معاملات قائمة قبل سحب المزيد` };
+    if (n > stage.wipLimit) return { done: stage.kind === "DONE", ok: `نُقلت ${txNumber(tx.number)} إلى «${stage.name}» — تنبيه: المرحلة تجاوزت حدها (${n} من ${stage.wipLimit})، يُفضَّل إنهاء معاملات قائمة قبل سحب المزيد` };
   }
-  return { ok: `نُقلت ${txNumber(tx.number)} إلى «${stage.name}»` };
+  return { done: stage.kind === "DONE", ok: `نُقلت ${txNumber(tx.number)} إلى «${stage.name}»` };
 }

@@ -1,7 +1,8 @@
 // أدوات مشتركة للتحقق من بيانات الفورم
 import { z } from "zod";
 
-export type FormState = { error?: string; success?: string } | undefined;
+// done: اكتمل إنجاز (مثل وصول المعاملة لمرحلة مكتملة) — تُعرض احتفالية صغيرة اختيارية
+export type FormState = { error?: string; success?: string; done?: boolean } | undefined;
 
 // نص اختياري: الفاضي يتحول لـ null
 export const optionalText = z

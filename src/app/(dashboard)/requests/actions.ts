@@ -236,5 +236,5 @@ export async function addTransactionEvent(_prev: FormState, formData: FormData):
     body: note || (uploads.length ? `أرفق ${uploads.length === 1 ? "ملفاً" : `${uploads.length} ملفات`}` : tx.title),
   });
   revalidatePath(`/requests/all/${id}`);
-  return { success: stageChanged ? "تم تحديث المرحلة" : external ? "تمت إضافة التعليق الخارجي" : "تمت إضافة التعليق" };
+  return { done: newStage?.kind === "DONE", success: stageChanged ? "تم تحديث المرحلة" : external ? "تمت إضافة التعليق الخارجي" : "تمت إضافة التعليق" };
 }

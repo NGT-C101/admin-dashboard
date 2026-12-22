@@ -7,6 +7,7 @@ import { useState, useTransition } from "react";
 import { CalendarClock, Hourglass, ThumbsDown, Trophy } from "lucide-react";
 import type { DealStage } from "@prisma/client";
 import { flashLanded, liftForDrag } from "@/lib/drag-lift";
+import { celebrate } from "@/lib/celebrate";
 import { dragDeal } from "@/app/(dashboard)/clients/deal-actions";
 import { DEAL_STAGE_HINTS, DEAL_STAGE_LABELS, OPEN_STAGES, STAGE_ACCENT, STAGE_PROBABILITY, STALE_DAYS, dealCode } from "@/lib/deals";
 
@@ -37,6 +38,7 @@ export default function PipelineBoard({ deals: initial, canEdit }: { deals: Boar
       const r = await dragDeal(id, to);
       if ("error" in r && r.error) { setDeals(prev); setErr(r.error); return; }
       setErr(null);
+      if (to === "WON") celebrate();
       if (to === "WON") router.push(`/clients/pipeline/${id}?won=1`); else { router.refresh(); flashLanded(id); }
     });
   };

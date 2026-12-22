@@ -17,6 +17,9 @@ export default function NotificationBell() {
   const [open, setOpen] = useState(false);
   const [data, setData] = useState<{ unread: number; items: Item[] } | null>(null);
   const box = useRef<HTMLDivElement>(null);
+  // اهتزاز الجرس عند زيادة غير المقروء (ليس عند أول تحميل)
+  const prevUnread = useRef<number | null>(null);
+  const [ring, setRing] = useState(0);
 
   const load = useCallback(async () => {
     try {
@@ -50,6 +53,11 @@ export default function NotificationBell() {
   }, [open]);
 
   const unread = data?.unread ?? 0;
+  useEffect(() => {
+    if (!data) return;
+    if (prevUnread.current !== null && data.unread > prevUnread.current) setRing((r) => r + 1);
+    prevUnread.current = data.unread;
+  }, [data]);
 
   async function openItem(n: Item) {
     setOpen(false);
@@ -74,9 +82,9 @@ export default function NotificationBell() {
         aria-label={unread ? `الإشعارات، ${unread} غير مقروءة` : "الإشعارات"}
         className="ng-top-btn focus-visible:outline-2 focus-visible:outline-gold-500"
       >
-        <Bell size={19} />
+        <Bell key={ring} size={19} className={ring ? "fx-bell" : undefined} />
         {unread > 0 && (
-          <span className="absolute -top-0.5 -left-0.5 min-w-5 h-5 px-1 rounded-full bg-brand-600 text-white text-[11px] font-bold leading-5 text-center tabular-nums ring-2 ring-navy-950" aria-hidden="true">
+          <span key={`b${ring}`} className="fx-badge absolute -top-0.5 -left-0.5 min-w-5 h-5 px-1 rounded-full bg-brand-600 text-white text-[11px] font-bold leading-5 text-center tabular-nums ring-2 ring-navy-950" aria-hidden="true">
             {unread > 99 ? "99+" : unread}
           </span>
         )}
