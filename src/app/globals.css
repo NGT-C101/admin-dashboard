@@ -1019,3 +1019,63 @@ a.nx-chip:hover, button.nx-chip:hover { border-color: var(--nx-gold); color: var
 }
 @media (min-width: 1024px) { .m-fab, .m-ptr { display: none; } }
 @media print { .m-fab, .m-ptr { display: none; } }
+
+/* ========== التأثيرات البصرية (المجموعة 1): حركة خفيفة وسريعة، تتوقف مع «تقليل الحركة» ========== */
+/* 1) دخول الصفحة: تلاشٍ وانزلاق بسيط (ينتهي بلا transform حتى لا يتأثر ما هو ثابت الموضع) */
+.page-enter { animation: page-enter 0.26s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@keyframes page-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* 2) أثناء الانتقال: تخفت الصفحة الحالية ويمر عليها لمعان ذهبي (بعد 150ms حتى لا يومض في الانتقال السريع) */
+html[data-navigating] .app-shell main { opacity: 0.55; pointer-events: none; transition: opacity 0.2s 0.15s; }
+html[data-navigating] .app-shell main::before {
+  content: ""; position: fixed; inset: 72px 0 0 0; z-index: 20; pointer-events: none;
+  background: linear-gradient(100deg, transparent 30%, rgba(233, 196, 106, 0.14) 45%, rgba(246, 217, 139, 0.22) 50%, rgba(233, 196, 106, 0.14) 55%, transparent 70%) no-repeat;
+  background-size: 220% 100%; animation: nav-shimmer 1.15s linear infinite; opacity: 0; animation-delay: 0.15s;
+}
+@keyframes nav-shimmer { 0% { opacity: 1; background-position: 120% 0; } 100% { opacity: 1; background-position: -120% 0; } }
+
+/* 4) البطاقات القابلة للضغط: ترتفع قليلاً وتظهر حافة ذهبية */
+.app-shell main :is(a.card, a.card-dark, a.nx-card, a.nx-card-2, a.cl-glass, a[class*="rounded-2xl"]:not([class*="btn-"]), .card-link) {
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+.app-shell main :is(a.card, a.card-dark, a.nx-card, a.nx-card-2, a.cl-glass, a[class*="rounded-2xl"]:not([class*="btn-"]), .card-link):hover {
+  transform: translateY(-3px);
+  border-color: rgba(212, 165, 72, 0.7);
+  box-shadow: 0 16px 34px rgba(14, 26, 51, 0.22), 0 0 0 1px rgba(212, 165, 72, 0.45), 0 0 22px rgba(233, 196, 106, 0.22);
+}
+.app-shell main :is(a.card, a.card-dark, a.nx-card, a.nx-card-2, a.cl-glass, a[class*="rounded-2xl"]:not([class*="btn-"]), .card-link):focus-visible { outline: 2px solid #d4a548; outline-offset: 3px; }
+
+/* 5) الأزرار: ضغطة محسوسة */
+:is(.btn-primary, .btn-success, .btn-danger, .btn-secondary, .btn-gold) { transition: transform 0.12s ease, filter 0.15s, background-color 0.15s, box-shadow 0.15s; }
+:is(.btn-primary, .btn-success, .btn-danger, .btn-secondary, .btn-gold):active:not(:disabled) { transform: scale(0.96); }
+
+/* 5-6) رسالة الحفظ أو الخطأ: تنزلق للداخل، وعلامة ✓ تُرسم، وشريط ذهبي يتناقص */
+.msg-in { animation: msg-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both; position: relative; overflow: hidden; }
+@keyframes msg-in { from { opacity: 0; transform: translateY(-6px) scale(0.98); } to { opacity: 1; transform: none; } }
+.msg-shake { animation: msg-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both, msg-shake 0.36s 0.1s ease-in-out; }
+@keyframes msg-shake { 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
+.msg-check path { stroke-dasharray: 24; stroke-dashoffset: 24; animation: msg-check 0.42s 0.12s ease-out forwards; }
+.msg-check circle { transform-origin: center; animation: msg-pop 0.32s ease-out both; }
+@keyframes msg-check { to { stroke-dashoffset: 0; } }
+@keyframes msg-pop { from { transform: scale(0.4); opacity: 0; } 70% { transform: scale(1.12); } to { transform: none; opacity: 1; } }
+.msg-timer { position: absolute; inset-inline: 0; bottom: 0; height: 2px; background: linear-gradient(90deg, #d4a548, #f6d98b); transform-origin: left; animation: msg-timer 4s linear forwards; }
+[dir="rtl"] .msg-timer { transform-origin: right; }
+@keyframes msg-timer { from { transform: scaleX(1); } to { transform: scaleX(0); opacity: 0.2; } }
+
+/* 7) القائمة الجانبية: العنصر النشط يمتلئ بالذهبي من جهة البداية */
+.ng-nav.is-on { background-repeat: no-repeat; animation: nav-fill 0.34s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes nav-fill { from { background-size: 0% 100%; background-position: right center; } to { background-size: 100% 100%; background-position: right center; } }
+
+/* تقليل الحركة: من إعدادات الجهاز أو من اختيار المستخدم في المنصة */
+@media (prefers-reduced-motion: reduce) {
+  .page-enter, .msg-in, .msg-shake, .msg-check path, .msg-check circle, .msg-timer, .ng-nav.is-on { animation: none !important; }
+  .msg-check path { stroke-dashoffset: 0; }
+  html[data-navigating] .app-shell main::before { display: none; }
+  .app-shell main :is(a.card, a.card-dark, a.nx-card, a.nx-card-2, a.cl-glass, a[class*="rounded-2xl"]:not([class*="btn-"]), .card-link):hover,
+  :is(.btn-primary, .btn-success, .btn-danger, .btn-secondary, .btn-gold):active:not(:disabled) { transform: none; }
+}
+html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-motion="reduce"] *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+html[data-motion="reduce"] .msg-check path { stroke-dashoffset: 0; }
+html[data-motion="reduce"] .app-shell main::before { display: none; }
+html[data-motion="reduce"] .app-shell main :is(a.card, a.card-dark, a.nx-card, a.nx-card-2, a.cl-glass, a[class*="rounded-2xl"]:not([class*="btn-"]), .card-link):hover,
+html[data-motion="reduce"] :is(.btn-primary, .btn-success, .btn-danger, .btn-secondary, .btn-gold):active { transform: none; }

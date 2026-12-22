@@ -29,7 +29,10 @@ export default function ActionForm({ action, children, submitLabel, resetOnSucce
     setRejecting(typeof v === "string" && /^reject/i.test(v));
   };
 
+  // عدّاد الإرسالات (لإعادة حركة الرسالة)
+  const [round, setRound] = useState(0);
   useEffect(() => {
+    if (state) setRound((r) => r + 1);
     if (state?.success) {
       if (resetOnSuccess) ref.current?.reset();
       onSuccess?.();
@@ -51,9 +54,19 @@ export default function ActionForm({ action, children, submitLabel, resetOnSucce
       }}
     >
       {children}
+      {/* المفتاح يتغير مع كل إرسال: تُعاد حركة الرسالة حتى لو تكرر النص */}
       <div aria-live="polite">
-        {state?.error && <p role="alert" className="text-sm text-red-600 bg-red-50 rounded-lg p-2">{state.error}</p>}
-        {state?.success && <p role="status" className="text-sm font-medium text-emerald-800 bg-emerald-50 ring-1 ring-emerald-200 rounded-lg p-2 whitespace-pre-line">{state.success}</p>}
+        {state?.error && <p key={`e${round}`} role="alert" className="msg-shake text-sm text-red-600 bg-red-50 rounded-lg p-2">{state.error}</p>}
+        {state?.success && (
+          <p key={`s${round}`} role="status" className="msg-in flex items-start gap-2 text-sm font-medium text-emerald-800 bg-emerald-50 ring-1 ring-emerald-200 rounded-lg p-2 whitespace-pre-line">
+            <svg viewBox="0 0 24 24" className="msg-check mt-0.5 size-[18px] shrink-0" aria-hidden="true">
+              <circle cx="12" cy="12" r="11" fill="#10b981" />
+              <path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <span className="min-w-0 flex-1">{state.success}</span>
+            <span className="msg-timer" aria-hidden="true" />
+          </p>
+        )}
       </div>
       <button disabled={pending} className={(tone ?? (rejecting || DANGER.test(submitLabel) ? "danger" : "success")) === "danger" ? "btn-danger" : "btn-success"}>
         {pending ? (pendingLabel ?? "جارٍ الحفظ…") : submitLabel}

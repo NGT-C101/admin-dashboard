@@ -34,8 +34,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="ar" dir="rtl" data-rail="1" suppressHydrationWarning>
       <head>
-        {/* القائمة الجانبية أيقونات افتراضياً (قرار المالك)، وتُوسَّع بزر ☰ ويُحفظ الاختيار. الوضع الفاتح/الداكن وحالة القائمة محفوظان على الجهاز — يُطبَّقان قبل الرسم حتى لا تومض الصفحة */}
-        <script dangerouslySetInnerHTML={{ __html: `try{var t=localStorage.getItem("ngt-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;if(localStorage.getItem("ngt-rail")==="0")delete document.documentElement.dataset.rail}catch(e){}` }} />
+        {/* القائمة الجانبية أيقونات افتراضياً (قرار المالك)، وتُوسَّع بزر ☰ ويُحفظ الاختيار. الوضع الفاتح/الداكن وحالة القائمة و«تقليل الحركة» محفوظة على الجهاز — يُطبَّقان قبل الرسم حتى لا تومض الصفحة */}
+        <script dangerouslySetInnerHTML={{ __html: `try{var t=localStorage.getItem("ngt-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;if(localStorage.getItem("ngt-rail")==="0")delete document.documentElement.dataset.rail;if(localStorage.getItem("ngt-motion")==="reduce")document.documentElement.dataset.motion="reduce"}catch(e){}` }} />
       </head>
       <body className="font-sans antialiased">{children}</body>
     </html>

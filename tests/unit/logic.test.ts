@@ -21,6 +21,7 @@ import { avgDaysToHire, funnel, interviewSummary, normalizeMobile } from "../../
 import { extensionError, maxProbationEnd, probationOpen, taskState } from "../../src/lib/onboarding";
 import { coverage, expandDates, leaveDaySet, leaveShortfall, shiftError, weekStart } from "../../src/lib/shifts";
 import { splitClientUploads, uploadTypeFor } from "../../src/lib/license-wallet";
+import { formatLike, splitNumber } from "../../src/lib/countup";
 import { bucketOf, checklistFromText, groupItems, nextDue, parseChecklist, taskNumber } from "../../src/lib/tasks";
 import { accuracyPct, addMonthKey, contractPeriodIn, dealMonth, parseSettings, recencyAverage, renewalMonths, renewalRateFrom, scenarios, seasonFactor, targetGap } from "../../src/lib/forecast";
 import { costPerKm, docState, fuelEconomy, normalizePlate, serviceDue, tripError } from "../../src/lib/fleet";
@@ -830,5 +831,26 @@ describe("وثائق العميل بانتظار المراجعة", () => {
   test("نوع الرفع لكل بطاقة", () => {
     assert.equal(uploadTypeFor("MUNICIPAL"), "BALADY_LICENSE");
     assert.equal(uploadTypeFor("GOSI"), "OTHER_LICENSE");
+  });
+});
+
+describe("عدّ الأرقام في المؤشرات", () => {
+  test("يحافظ على التنسيق والعملة", () => {
+    const p = splitNumber("\u200f10,500.00 ر.س.\u200f")!;
+    assert.equal(p.value, 10500);
+    assert.equal(formatLike(0, p), "\u200f0.00 ر.س.\u200f");
+    assert.equal(formatLike(1234.5, p), "\u200f1,234.50 ر.س.\u200f");
+  });
+  test("الأرقام العربية والنسبة", () => {
+    const p = splitNumber("٤٥٪")!;
+    assert.equal(p.value, 45);
+    assert.equal(formatLike(7, p), "٧٪");
+  });
+  test("لا يعدّ التواريخ والنصوص والصفر", () => {
+    assert.equal(splitNumber("22 ديسمبر 2026"), null);
+    assert.equal(splitNumber("08:30"), null);
+    assert.equal(splitNumber("3 أيام"), null);
+    assert.equal(splitNumber("0"), null);
+    assert.equal(splitNumber("—"), null);
   });
 });

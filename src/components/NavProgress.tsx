@@ -35,5 +35,12 @@ export default function NavProgress() {
     return () => clearTimeout(t);
   }, [on]);
 
+  // تخفيت الصفحة الحالية ولمعان ذهبي عليها أثناء الانتقال (CSS على html[data-navigating])
+  useEffect(() => {
+    const el = document.documentElement;
+    if (on) el.dataset.navigating = "1"; else delete el.dataset.navigating;
+    return () => { delete el.dataset.navigating; };
+  }, [on]);
+
   return on ? <div className="nav-progress" role="progressbar" aria-label="جارٍ تحميل الصفحة" /> : null;
 }

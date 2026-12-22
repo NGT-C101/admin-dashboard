@@ -10,6 +10,8 @@ import Sidebar from "@/components/Sidebar";
 import FawziChat from "@/components/FawziChat";
 import MobileTabBar, { type TabItem } from "@/components/MobileTabBar";
 import NavProgress from "@/components/NavProgress";
+import CountUpAll from "@/components/CountUpAll";
+import MotionToggle from "@/components/MotionToggle";
 import InstallApp from "@/components/InstallApp";
 import ResponsiveTables from "@/components/ResponsiveTables";
 import MobileExtras from "@/components/MobileExtras";
@@ -81,6 +83,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
             </summary>
             <div className="ng-menu">
               <Link href="/account"><KeyRound size={16} className="text-gold-300" /> حسابي وكلمة المرور</Link>
+              <MotionToggle />
               <form action={logout}>
                 <button><LogOut size={16} className="text-rose-300" /> تسجيل الخروج</button>
               </form>
@@ -90,6 +93,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         <main className={`p-4 pb-28 lg:p-8 print:p-0 ${fawzi ? "lg:pb-24" : ""}`}>{children}</main>
       </div>
       <Suspense fallback={null}><NavProgress /></Suspense>
+      <CountUpAll />
       <MobileTabBar items={tabs} />
       <InstallApp />
       <ResponsiveTables />
