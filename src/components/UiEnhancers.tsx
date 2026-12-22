@@ -3,6 +3,7 @@
 // تحسينات بصرية عامة لا تغيّر البيانات:
 // - الشريط العلوي يصبح زجاجياً أوضح مع خط ذهبي عند التمرير
 // - رسائل «لا توجد …» (الحالات الفارغة) تأخذ أيقونة هادئة متحركة
+// - الصور تظهر بتلاشٍ ناعم بعد تحميلها
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
 
@@ -17,6 +18,20 @@ function markEmpty() {
     const ok = text.length > 0 && text.length < 160 && EMPTY_START.test(text) && el.querySelectorAll("p, div, table, ul, form, input, select").length === 0;
     const centered = el.matches("td[colspan], .ng-empty, .text-center, [class*='p-6'], [class*='p-8'], [class*='py-6'], [class*='py-8']");
     el.dataset.empty = ok && centered ? "1" : "";
+  });
+}
+
+// الصور (شعارات الجهات، صور الموظفين، المرفقات) تظهر بتلاشٍ ناعم بعد تحميلها بدل ظهورها مجزّأة
+function fadeImages() {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.motion === "reduce") return;
+  document.querySelectorAll<HTMLImageElement>(".app-shell main img:not([data-fx])").forEach((img) => {
+    img.dataset.fx = "1";
+    if (img.complete) return;
+    img.classList.add("fx-img-wait");
+    const done = () => { img.classList.remove("fx-img-wait"); img.classList.add("fx-img-in"); };
+    img.addEventListener("load", done, { once: true });
+    img.addEventListener("error", done, { once: true });
+    setTimeout(done, 4000); // أمان: لا تبقى صورة مخفية
   });
 }
 
@@ -38,11 +53,12 @@ export default function UiEnhancers() {
 
   useEffect(() => {
     markEmpty();
+    fadeImages();
     // محتوى يظهر بعد التحميل (تبويبات، نتائج بحث، تحديث بعد الحفظ)
     const main = document.querySelector(".app-shell main");
     if (!main) return;
     let t = 0;
-    const obs = new MutationObserver(() => { clearTimeout(t); t = window.setTimeout(markEmpty, 120); });
+    const obs = new MutationObserver(() => { clearTimeout(t); t = window.setTimeout(() => { markEmpty(); fadeImages(); }, 120); });
     obs.observe(main, { childList: true, subtree: true });
     return () => { obs.disconnect(); clearTimeout(t); };
   }, [pathname, search]);

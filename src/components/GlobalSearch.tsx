@@ -131,7 +131,7 @@ export default function GlobalSearch() {
 
         {showList && (
           <div id={listId} role="listbox" aria-label="نتائج البحث"
-            className="bg-white absolute inset-x-3 sm:inset-x-0 top-full mt-2 z-50 rounded-2xl shadow-2xl shadow-navy-950/40 ring-1 ring-black/5 overflow-hidden text-neutral-800">
+            className="fx-drop-in bg-white absolute inset-x-3 sm:inset-x-0 top-full mt-2 z-50 rounded-2xl shadow-2xl shadow-navy-950/40 ring-1 ring-black/5 overflow-hidden text-neutral-800">
             <div className="max-h-[min(30rem,70vh)] overflow-y-auto py-1">
               {loading && !groups && <div className="px-4 py-6 text-sm text-neutral-500 text-center">جارٍ البحث…</div>}
               {groups && groups.length === 0 && <div className="px-4 py-6 text-sm text-neutral-500 text-center">لا توجد نتائج مطابقة</div>}

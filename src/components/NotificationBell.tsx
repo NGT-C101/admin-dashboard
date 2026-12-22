@@ -91,7 +91,7 @@ export default function NotificationBell() {
       </button>
 
       {open && (
-        <div className="bg-white fixed inset-x-4 top-16 sm:absolute sm:inset-x-auto sm:left-0 sm:top-12 z-50 sm:w-96 rounded-2xl shadow-2xl shadow-navy-950/40 ring-1 ring-black/5 overflow-hidden text-neutral-800">
+        <div className="fx-drop-in bg-white fixed inset-x-4 top-16 sm:absolute sm:inset-x-auto sm:left-0 sm:top-12 z-50 sm:w-96 rounded-2xl shadow-2xl shadow-navy-950/40 ring-1 ring-black/5 overflow-hidden text-neutral-800">
           <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-neutral-100">
             <div className="font-semibold text-navy-900">الإشعارات</div>
             {unread > 0 && (

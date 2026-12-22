@@ -204,7 +204,7 @@ export default function FawziChat({ userId, firstName, slugs }: { userId: string
     <div className="print:hidden">
       {open && (
         <div role="dialog" aria-label={FAWZI_NAME}
-          className={`card fixed inset-x-3 bottom-20 top-20 z-50 flex flex-col overflow-hidden shadow-2xl sm:inset-x-auto sm:left-5 sm:top-auto ${wide ? "sm:h-[calc(100vh-7rem)] sm:w-[min(760px,calc(100vw-2.5rem))]" : "sm:h-[min(640px,calc(100vh-7rem))] sm:w-[420px]"}`}>
+          className={`fx-panel-up card fixed inset-x-3 bottom-20 top-20 z-50 flex flex-col overflow-hidden shadow-2xl sm:inset-x-auto sm:left-5 sm:top-auto ${wide ? "sm:h-[calc(100vh-7rem)] sm:w-[min(760px,calc(100vw-2.5rem))]" : "sm:h-[min(640px,calc(100vh-7rem))] sm:w-[420px]"}`}>
           <div className="flex items-center gap-2 border-b border-neutral-200 px-4 py-3">
             <span className="flex size-8 items-center justify-center rounded-full bg-navy-700 text-gold-200 ring-2 ring-gold-500"><Bot size={16} /></span>
             <div className="min-w-0 flex-1">
