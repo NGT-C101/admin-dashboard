@@ -32,9 +32,17 @@ export default function ActionForm({ action, children, submitLabel, resetOnSucce
 
   // عدّاد الإرسالات (لإعادة حركة الرسالة)
   const [round, setRound] = useState(0);
+  // الزر يتحول لعلامة ✓ لحظات بعد النجاح
+  const [saved, setSaved] = useState(false);
+  useEffect(() => {
+    if (!saved) return;
+    const t = setTimeout(() => setSaved(false), 1800);
+    return () => clearTimeout(t);
+  }, [saved, round]);
   useEffect(() => {
     if (state) setRound((r) => r + 1);
     if (state?.success) {
+      setSaved(true);
       // الصف أو العنصر الذي عُدّل يومض أخضر خفيفاً (بعد تحديث البيانات)
       const row = ref.current?.closest<HTMLElement>("tr, li, [data-flash-row]");
       if (row) setTimeout(() => { row.classList.remove("fx-flash"); void row.offsetWidth; row.classList.add("fx-flash"); }, 300);
@@ -73,8 +81,13 @@ export default function ActionForm({ action, children, submitLabel, resetOnSucce
           </p>
         )}
       </div>
-      <button disabled={pending} className={(tone ?? (rejecting || DANGER.test(submitLabel) ? "danger" : "success")) === "danger" ? "btn-danger" : "btn-success"}>
-        {pending ? (pendingLabel ?? "جارٍ الحفظ…") : submitLabel}
+      <button disabled={pending} className={`${(tone ?? (rejecting || DANGER.test(submitLabel) ? "danger" : "success")) === "danger" ? "btn-danger" : "btn-success"}${saved && !pending ? " btn-saved" : ""}`}>
+        {pending ? (pendingLabel ?? "جارٍ الحفظ…") : saved ? (
+          <span key={`d${round}`} className="btn-saved-in inline-flex items-center gap-1.5">
+            <svg viewBox="0 0 24 24" className="size-[18px]" aria-hidden="true"><path className="btn-saved-tick" d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" pathLength={1} /></svg>
+            <span className="sr-only">تم</span>{submitLabel}
+          </span>
+        ) : submitLabel}
       </button>
     </form>
   );

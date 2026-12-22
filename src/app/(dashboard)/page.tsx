@@ -16,7 +16,7 @@ import { daysUntil, endOfToday } from "@/lib/clients";
 import { can, canAccess, requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { BRAND } from "@/lib/brand";
-import { formatDate, formatDateLong } from "@/lib/format";
+import { formatDateLong } from "@/lib/format";
 import { countText } from "@/lib/hr";
 import { pendingForWhere } from "@/lib/leave";
 import { awaitingDeliveryWhere } from "@/lib/deliveries";
@@ -25,6 +25,7 @@ import { purchaseQueueWhere } from "@/lib/purchases";
 import { awaitingAcceptanceWhere, decidableExtensionsWhere } from "@/lib/transactions";
 import { SECTIONS, findSection } from "@/lib/nav";
 import HomeNx from "@/components/nx/HomeNx";
+import DueDate from "@/components/ui/DueDate";
 import { GREETING, dayPart, riyadhHour } from "@/lib/greeting";
 import { canSeeExecutive } from "@/lib/executive";
 import { sourcesFor } from "@/lib/report-builder";
@@ -200,7 +201,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                           <span className="block truncate text-xs text-neutral-600">{t.company.name}</span>
                         </span>
                         <span className={`shrink-0 rounded-lg px-2 py-1 text-xs font-semibold ${d !== null && d < 0 ? "bg-rose-50 text-rose-700" : "bg-neutral-100 text-neutral-700"}`}>
-                          {formatDate(t.dueDate)}
+                          <DueDate date={t.dueDate} />
                         </span>
                       </Link>
                     </li>

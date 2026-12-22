@@ -12,7 +12,8 @@ import { requireSection } from "@/lib/auth";
 import { BRAND } from "@/lib/brand";
 import { logoUrl } from "@/lib/crm";
 import { db } from "@/lib/db";
-import { formatDate, txNumber } from "@/lib/format";
+import { txNumber } from "@/lib/format";
+import DueDate from "@/components/ui/DueDate";
 import { initials } from "@/lib/hr";
 import { GREGORIAN_MONTHS, riyadhToday } from "@/lib/time";
 import { visibleTxWhere } from "@/lib/transactions";
@@ -68,7 +69,7 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
   return (
     <div className="nx space-y-4">
       {/* الرأس: العنوان، العميل، والفترة */}
-      <header className="relative overflow-hidden rounded-[22px] border border-[#c9a45c]/30 bg-[#0d1b2a] text-[#eef2f1] shadow-[0_14px_40px_rgba(0,0,0,0.35)]">
+      <header className="shell-dark relative overflow-hidden rounded-[22px] border border-[#c9a45c]/30 bg-[#0d1b2a] text-[#eef2f1] shadow-[0_14px_40px_rgba(0,0,0,0.35)]">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={BRAND.skyline} alt="" aria-hidden="true"
           className="pointer-events-none absolute inset-y-0 left-0 h-full w-full object-cover object-left-bottom opacity-80 sm:w-[60%] [mask-image:linear-gradient(to_left,transparent,black_45%)]" />
@@ -193,7 +194,7 @@ export default async function TowerPage({ searchParams }: { searchParams: Promis
                             <span className="h-1.5 w-12 rounded-full bg-[var(--nx-line)]"><span className="block h-full rounded-full" style={{ width: `${progress}%`, background: s.color }} /></span>
                           </span>
                         </td>
-                        <td className="nx-num">{t.dueDate ? formatDate(t.dueDate) : "—"}</td>
+                        <td className="nx-num"><DueDate date={t.dueDate} /></td>
                       </tr>
                     );
                   })}

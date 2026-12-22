@@ -42,7 +42,18 @@ export default function Clock({ prayers }: { prayers: { today: Prayer[]; tomorro
         </div>
       )}
       <div className="text-left">
-        <div className="font-mono text-7xl font-bold tabular-nums leading-none" dir="ltr">{hm(now)}<span className="text-3xl text-white/50">:{String(now.getSeconds()).padStart(2, "0")}</span></div>
+        <div className="tv-clock flex items-end gap-3 font-mono leading-none" dir="ltr">
+          <span className="tv-clock-hm text-7xl font-bold tabular-nums">{hm(now).slice(0, 2)}<span className="tv-colon">:</span>{hm(now).slice(3)}</span>
+          {/* حلقة الثواني */}
+          <span className="relative mb-1 inline-flex size-14 items-center justify-center">
+            <svg viewBox="0 0 36 36" className="absolute inset-0 -rotate-90" aria-hidden="true">
+              <circle cx="18" cy="18" r="16" fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="2.5" />
+              <circle cx="18" cy="18" r="16" fill="none" stroke="url(#tvGold)" strokeWidth="2.5" strokeLinecap="round" pathLength={60} strokeDasharray={`${now.getSeconds() || 60} 60`} className="tv-sec" />
+              <defs><linearGradient id="tvGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f6d98b" /><stop offset="1" stopColor="#c9a24f" /></linearGradient></defs>
+            </svg>
+            <span className="text-lg font-semibold tabular-nums text-gold-200">{String(now.getSeconds()).padStart(2, "0")}</span>
+          </span>
+        </div>
         <div className="mt-2 text-xl text-white/80">{now.toLocaleDateString("ar-SA-u-ca-gregory-nu-latn", { ...tz, weekday: "long", day: "numeric", month: "long", year: "numeric" })}</div>
         <div className="text-lg text-gold-300">{now.toLocaleDateString("ar-SA-u-ca-islamic-umalqura-nu-latn", { ...tz, day: "numeric", month: "long", year: "numeric" })}</div>
       </div>

@@ -6,7 +6,8 @@ import Badge from "@/components/ui/Badge";
 import { ConfidentialBadge, OverdueBadge } from "@/components/ui/TxFlags";
 import { stageColor } from "@/lib/stage-colors";
 import { stageHex } from "@/lib/stage-icons";
-import { formatDate, txNumber } from "@/lib/format";
+import { txNumber } from "@/lib/format";
+import DueDate from "@/components/ui/DueDate";
 import { PRIORITY_LABELS, PRIORITY_STYLES } from "@/lib/transactions";
 import { daysSince, stuckLevel } from "@/lib/tx-workflow";
 import { StepsProgress, StuckBadge, WaitingBadge } from "@/components/TxWorkflow";
@@ -95,7 +96,7 @@ export default function TransactionsTable({ transactions, showCompany, newIds, s
                 {t.assignee && !t.acceptedAt && t.stage.kind === "OPEN" && <div className="text-xs text-amber-700">بانتظار الاستلام</div>}
               </td>
               <td className={`tx-d whitespace-nowrap ${isOverdue(t) ? "is-late text-red-600 font-semibold" : ""}`}>
-                {formatDate(t.dueDate)}
+                <DueDate date={t.dueDate} open={t.stage.kind === "OPEN" && !t.waitingSince} />
               </td>
             </tr>
           ))}

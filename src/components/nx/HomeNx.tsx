@@ -21,7 +21,7 @@ const PERIODS = [
 ];
 const DAY_NAMES = ["أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"];
 const k = (n: number) => (n >= 1000 ? `${(Math.round(n / 100) / 10).toLocaleString("en-US")}K` : Math.round(n).toLocaleString("en-US"));
-const TAG = { rose: ["عاجل", "var(--nx-coral-soft)", "var(--nx-bad)"], amber: ["متوسط", "color-mix(in srgb, var(--nx-gold) 20%, transparent)", "var(--nx-gold)"], sky: ["متابعة", "var(--nx-teal-soft)", "var(--nx-teal-2)"] } as const;
+const TAG = { rose: ["عاجل", "var(--nx-coral-soft)", "var(--nx-bad)"], amber: ["متوسط", "color-mix(in srgb, var(--nx-gold) 20%, transparent)", "var(--nx-gold-text, var(--nx-gold))"], sky: ["متابعة", "var(--nx-teal-soft)", "var(--nx-teal-2)"] } as const;
 
 function range(p: string | undefined, today: Date) {
   const end = new Date(today.getTime() + DAY_MS); // نهاية اليوم

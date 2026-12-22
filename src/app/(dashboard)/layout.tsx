@@ -13,6 +13,7 @@ import NavProgress from "@/components/NavProgress";
 import CountUpAll from "@/components/CountUpAll";
 import UiEnhancers from "@/components/UiEnhancers";
 import TipLayer from "@/components/TipLayer";
+import SwipeRows from "@/components/SwipeRows";
 import MotionToggle from "@/components/MotionToggle";
 import InstallApp from "@/components/InstallApp";
 import ResponsiveTables from "@/components/ResponsiveTables";
@@ -107,6 +108,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       <CountUpAll />
       <Suspense fallback={null}><UiEnhancers /></Suspense>
       <TipLayer />
+      <SwipeRows />
       <MobileTabBar items={tabs} />
       <InstallApp />
       <ResponsiveTables />

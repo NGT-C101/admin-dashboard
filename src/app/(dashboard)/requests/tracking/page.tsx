@@ -13,6 +13,7 @@ import { BRAND } from "@/lib/brand";
 import { logoUrl } from "@/lib/crm";
 import { db } from "@/lib/db";
 import { formatDate, txNumber } from "@/lib/format";
+import DueDate from "@/components/ui/DueDate";
 import { entityGov } from "@/lib/gov-logos";
 import { initials } from "@/lib/hr";
 import { stageColor } from "@/lib/stage-colors";
@@ -169,7 +170,7 @@ export default async function TrackingPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="nx space-y-4">
-      <header className="relative overflow-hidden rounded-[22px] border border-[#c9a45c]/30 bg-[#0d1b2a] text-[#eef2f1] shadow-[0_14px_40px_rgba(0,0,0,0.35)]">
+      <header className="shell-dark relative overflow-hidden rounded-[22px] border border-[#c9a45c]/30 bg-[#0d1b2a] text-[#eef2f1] shadow-[0_14px_40px_rgba(0,0,0,0.35)]">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={BRAND.skyline} alt="" aria-hidden="true"
           className="pointer-events-none absolute inset-y-0 left-0 h-full w-full object-cover object-left-bottom opacity-80 sm:w-[60%] [mask-image:linear-gradient(to_left,transparent,black_45%)]" />
@@ -282,7 +283,7 @@ export default async function TrackingPage({ searchParams }: { searchParams: Pro
                             <span className="tx-bar" dir="ltr"><span style={{ width: `${Math.max(pct, pct ? 6 : 0)}%`, background: c, boxShadow: `0 0 8px ${c}99` }} /></span>
                           </span>
                         </td>
-                        <td className={`tx-due nx-num ${late ? "is-late" : ""}`}>{t.stage.kind === "DONE" ? formatDate(t.stageChangedAt) : t.dueDate ? formatDate(t.dueDate) : "—"}</td>
+                        <td className={`tx-due nx-num ${late ? "is-late" : ""}`}>{t.stage.kind === "DONE" ? formatDate(t.stageChangedAt) : <DueDate date={t.dueDate} open={t.stage.kind === "OPEN"} />}</td>
                       </tr>
                     );
                   })}

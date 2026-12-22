@@ -45,7 +45,7 @@ function Tile({ icon: Icon, label, wide, children }: { icon: typeof Hash; label:
 export default function TxPassport(p: Props) {
   const cd = CD_TONE[p.countdown.state];
   return (
-    <section className="nx overflow-hidden rounded-[22px] border border-[#c9a45c]/45 bg-[#0d1b2a] text-[#eef2f1] shadow-[0_14px_40px_rgba(0,0,0,0.35)]" aria-label="جواز المعاملة">
+    <section className="nx shell-dark overflow-hidden rounded-[22px] border border-[#c9a45c]/45 bg-[#0d1b2a] text-[#eef2f1] shadow-[0_14px_40px_rgba(0,0,0,0.35)]" aria-label="جواز المعاملة">
       {/* الشريط العلوي */}
       <div className="relative flex flex-wrap items-center gap-3 border-b border-[#c9a45c]/25 bg-gradient-to-l from-[#1a2a3d] to-[#0d1b2a] px-4 py-3 sm:px-5">
         <h2 className="flex items-center gap-2 text-lg font-extrabold text-[#e7cf95]"><Layers size={20} aria-hidden="true" /> جواز المعاملة</h2>

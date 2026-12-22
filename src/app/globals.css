@@ -297,7 +297,8 @@ body {
   --nx-line: rgba(20, 40, 38, 0.1);
   --nx-fg: #182322;
   --nx-muted: #56655f;
-  --nx-faint: #84918e;
+  --nx-faint: #65716e; /* أغمق قليلاً ليُقرأ على البطاقات الفاتحة */
+  --nx-gold-text: #8a6418;
   --nx-teal-soft: #d8e7e4;
   --nx-teal-3: #2e6b66;
   --nx-coral-soft: #f7ddd4;
@@ -1331,3 +1332,70 @@ html[data-motion="reduce"] :is(.lg-drift, .lg-float, .lg-card, .lg-hello, .lg-fe
 html[data-motion="reduce"] .lg-card::before, html[data-motion="reduce"] .hm-evening::after { animation: none !important; }
 html[data-motion="reduce"] .ng-head-ic::after { display: none; }
 .err-sky { -webkit-mask-image: linear-gradient(to top, #000 35%, transparent); mask-image: linear-gradient(to top, #000 35%, transparent); }
+
+/* ==========================================================================
+   تطوير بصري (ج): زر الحفظ ✓، تدرج لون الموعد، حركات الجوال، شاشة المكتب
+   ========================================================================== */
+/* زر الحفظ يتحول لعلامة ✓ لحظات */
+.btn-saved { box-shadow: 0 0 0 3px rgba(16,185,129,0.28) !important; }
+.btn-saved-in { animation: msg-in 0.35s both; }
+.btn-saved-tick { stroke-dasharray: 1; stroke-dashoffset: 1; animation: tick-draw 0.45s 0.05s ease-out forwards; }
+@keyframes tick-draw { to { stroke-dashoffset: 0; } }
+
+/* موعد التسليم: نقطة يتدرج لونها من الأخضر إلى الأحمر */
+.due-tag { display: inline-flex; align-items: center; gap: 6px; }
+.due-tag::before { content: ""; width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: var(--due); box-shadow: 0 0 0 3px color-mix(in srgb, var(--due) 22%, transparent); }
+.due-tag[data-due="ok"] { --due: #22c55e; }
+.due-tag[data-due="near"] { --due: #a3c635; }
+.due-tag[data-due="soon"] { --due: #f5a524; }
+.due-tag[data-due="today"] { --due: #f97316; }
+.due-tag[data-due="late"] { --due: #ef4444; }
+.due-tag:is([data-due="today"], [data-due="late"])::before { animation: due-pulse 1.8s ease-in-out infinite; }
+@keyframes due-pulse { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--due) 10%, transparent); } }
+
+/* شريط الجوال السفلي: ضغطة تنكمش، ومؤشر ذهبي فوق التبويب الحالي وأيقونته تقفز */
+.m-tabbar a { transition: transform 0.12s ease, color 0.2s, background-color 0.2s; -webkit-tap-highlight-color: transparent; }
+.m-tabbar a:active { transform: scale(0.9); }
+.m-tabbar a[aria-current="page"]::before { content: ""; position: absolute; top: -6px; left: 30%; right: 30%; height: 3px; border-radius: 0 0 3px 3px; background: linear-gradient(90deg, #c9a24f, #f6d98b, #c9a24f); box-shadow: 0 2px 10px rgba(233,196,106,0.55); animation: tab-bar-in 0.35s ease-out both; }
+.m-tabbar a[aria-current="page"] svg { animation: tab-hop 0.45s ease-out; }
+@keyframes tab-bar-in { from { transform: scaleX(0); opacity: 0; } }
+@keyframes tab-hop { 40% { transform: translateY(-4px) scale(1.12); } }
+
+/* سحب بطاقة الصف لفتحها */
+table.rt tbody tr { transition: transform 0.25s cubic-bezier(.2,.8,.2,1); }
+table.rt tbody tr.fx-swiping { transition: none; background-image: linear-gradient(90deg, rgba(233,196,106,calc(var(--sw, 0) * 0.28)), transparent 45%, transparent 55%, rgba(233,196,106,calc(var(--sw, 0) * 0.28))) !important; border-color: rgba(233,196,106,calc(0.2 + var(--sw, 0) * 0.6)) !important; }
+table.rt tbody tr.fx-swipe-open { transition: transform 0.25s, opacity 0.25s; opacity: 0.4; }
+
+/* شاشة المكتب: انتقال أنعم بين الشرائح، شريط تقدم ذهبي لامع، وساعة ذهبية */
+.tv-slide { animation: tv-slide-in 0.9s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes tv-slide-in { from { opacity: 0; transform: translateX(-36px) scale(0.99); filter: blur(6px); } 60% { filter: blur(0); } to { opacity: 1; transform: none; filter: none; } }
+.tv-progress { background: linear-gradient(90deg, #c9a24f, #f6d98b); box-shadow: 0 0 10px rgba(246,217,139,0.6); }
+.tv-dot { transition: background-color 0.4s, color 0.4s, transform 0.4s; }
+.tv-clock-hm { background: linear-gradient(180deg, #fff3cf 0%, #f6d98b 45%, #c9a24f 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 4px 18px rgba(233,196,106,0.35)); }
+.tv-colon { animation: tv-blink 1s steps(1) infinite; }
+@keyframes tv-blink { 50% { opacity: 0.25; } }
+.tv-sec { transition: stroke-dasharray 0.4s ease; }
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-saved-in, .btn-saved-tick, .due-tag::before, .m-tabbar a[aria-current="page"]::before, .m-tabbar a[aria-current="page"] svg, .tv-slide, .tv-colon { animation: none !important; }
+  .btn-saved-tick { stroke-dashoffset: 0; }
+}
+html[data-motion="reduce"] :is(.btn-saved-in, .btn-saved-tick, .m-tabbar a[aria-current="page"] svg, .tv-slide, .tv-colon),
+html[data-motion="reduce"] .due-tag::before, html[data-motion="reduce"] .m-tabbar a[aria-current="page"]::before { animation: none !important; }
+html[data-motion="reduce"] .btn-saved-tick { stroke-dashoffset: 0; }
+
+/* مراجعة الوضع الفاتح: ألوان النصوص الفاتحة المصممة للخلفية الداكنة تصبح أغمق على البطاقات الفاتحة (ويبقى الرأس الكحلي كما هو) */
+[data-theme="light"] .app-shell main :is(.text-\[\#f0cf80\], .text-\[\#f0d08a\]):not(:is(.shell-dark, .keep-dark, .nx-hero) *) { color: #8a5a00 !important; }
+[data-theme="light"] .app-shell main :is(.text-\[\#f5b48f\], .text-\[\#f0a07a\]):not(:is(.shell-dark, .keep-dark, .nx-hero) *) { color: #b4461a !important; }
+[data-theme="light"] .app-shell main .text-\[\#7fe0c8\]:not(:is(.shell-dark, .keep-dark, .nx-hero) *) { color: #047857 !important; }
+[data-theme="light"] .app-shell main .text-\[\#ff9a9d\]:not(:is(.shell-dark, .keep-dark, .nx-hero) *) { color: #be123c !important; }
+[data-theme="light"] .app-shell main .text-\[\#d6dde8\]:not(:is(.shell-dark, .keep-dark, .nx-hero) *) { color: #475569 !important; }
+/* بطاقات «nx» الكحلية الثابتة (جواز المعاملة) تبقى بألوانها الداكنة في الوضع الفاتح */
+[data-theme="light"] .nx.shell-dark {
+  --nx-card: #24292a; --nx-card-2: #1c2122; --nx-line: rgba(255, 255, 255, 0.08);
+  --nx-fg: #eef2f1; --nx-muted: #a2adab; --nx-faint: #8a96ad; --nx-gold-text: #e7cf95; --nx-teal-3: #5fb3a9;
+  color: var(--nx-fg);
+}
+/* قوائم الاختيار داخل الرؤوس الكحلية تبقى بنص فاتح في الوضع الفاتح */
+[data-theme="light"] .app-shell main header.shell-dark select { color: #f3f5fa !important; }
+[data-theme="light"] .app-shell main header.shell-dark select option { color: var(--color-ink); }
