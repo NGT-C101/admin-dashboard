@@ -27,7 +27,7 @@ export default function GovRadar({ axes }: { axes: Axis[] }) {
         <polygon key={f} points={ring(f)} fill={f === 1 ? "rgba(255,255,255,.025)" : "none"} stroke="rgba(201,164,92,.22)" strokeWidth={f === 1 ? 1.4 : 1} strokeDasharray={f === 1 ? undefined : "3 4"} />
       ))}
       {axes.map((_, i) => { const [x, y] = pt(i, R); return <line key={i} x1={cx} y1={cy} x2={x} y2={y} stroke="rgba(201,164,92,.18)" />; })}
-      <polygon points={shape} fill="rgba(201,164,92,.28)" stroke="#e7cf95" strokeWidth="2" strokeLinejoin="round" />
+      <polygon className="fx-pop" points={shape} fill="rgba(201,164,92,.28)" stroke="#e7cf95" strokeWidth="2" strokeLinejoin="round" />
       {axes.map((a, i) => {
         const [x, y] = pt(i, (R * Math.max(4, a.score ?? 0)) / 100);
         return (

@@ -20,10 +20,10 @@ export default function RiskRadar({ axes, open }: { axes: Axis[]; open: number }
       ))}
       <text x={cx + 5} y={cy - R * 0.5 - 3} fontSize="10" fill="var(--nx-faint)" className="nx-num">{Math.round(scale / 2)}%</text>
       {axes.map((_, i) => { const [x, y] = pt(i, R); return <line key={i} x1={cx} y1={cy} x2={x} y2={y} stroke="var(--nx-line)" />; })}
-      <polygon points={shape} fill="rgba(231,102,36,.22)" stroke="#e76624" strokeWidth="2" strokeLinejoin="round" />
+      <polygon className="fx-pop" points={shape} fill="rgba(231,102,36,.22)" stroke="#e76624" strokeWidth="2" strokeLinejoin="round" />
       {axes.map((a, i) => {
         const [x, y] = pt(i, Math.max(3, (R * a.pct) / scale));
-        return <circle key={a.key} cx={x} cy={y} r="4.5" fill="#e76624" stroke="var(--nx-card)" strokeWidth="2"><title>{`${a.label}: ${a.n} معاملة (${a.pct}%)`}</title></circle>;
+        return <circle key={a.key} className="fx-dot" cx={x} cy={y} r="4.5" fill="#e76624" stroke="var(--nx-card)" strokeWidth="2"><title>{`${a.label}: ${a.n} معاملة (${a.pct}%)`}</title></circle>;
       })}
       {axes.map((a, i) => {
         const [x, y] = pt(i, R + 26);

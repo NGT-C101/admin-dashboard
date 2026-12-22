@@ -34,14 +34,14 @@ export default function MonthlyLine({ months }: { months: Pt[] }) {
             <text x={W - Rr + 8} y={y(v) + 4} fontSize="12" fill="var(--nx-faint)" className="nx-num">{v}%</text>
           </g>
         ))}
-        {area && <path d={area} fill="url(#ml-fill)" />}
-        {segs.map((s) => <polyline key={s} points={s} fill="none" stroke="#e9c46a" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />)}
+        {area && <path d={area} className="fx-fade" fill="url(#ml-fill)" />}
+        {segs.map((s) => <polyline key={s} points={s} pathLength={1} className="fx-line" fill="none" stroke="#e9c46a" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />)}
         {months.map((m, i) => (
           <text key={m.key} x={x(i)} y={H - 10} textAnchor="middle" fontSize="13" fill="var(--nx-muted)">{m.label}</text>
         ))}
         {valid.map((p) => (
           <g key={p.key}>
-            <circle cx={p.cx} cy={p.cy} r="5" fill="#e9c46a" stroke="var(--nx-card)" strokeWidth="2" />
+            <circle className="fx-dot" cx={p.cx} cy={p.cy} r="5" fill="#e9c46a" stroke="var(--nx-card)" strokeWidth="2" />
             <text x={p.cx} y={p.cy - 11} textAnchor="middle" fontSize="13.5" fontWeight="700" fill="var(--nx-fg)" className="nx-num">{p.pct}%</text>
             <rect x={p.cx - 22} y={T - 10} width="44" height={H - T - B + 10} fill="transparent">
               <title>{`${p.label}: ${p.onTime} من ${p.done} في موعدها (${p.pct}%)`}</title>

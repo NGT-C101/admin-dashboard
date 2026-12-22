@@ -22,7 +22,7 @@ export default function StatusDonut({ slices, total }: { slices: Slice[]; total:
           const len = (s.n / total) * C;
           const gap = slices.filter((x) => x.n).length > 1 ? Math.min(2, len / 2) : 0;
           const el = (
-            <circle key={s.key} cx="90" cy="90" r={R} fill="none" stroke={s.color} strokeWidth={W}
+            <circle key={s.key} className="fx-ring" cx="90" cy="90" r={R} fill="none" stroke={s.color} strokeWidth={W}
               strokeDasharray={`${Math.max(0, len - gap)} ${C}`} strokeDashoffset={-acc}>
               <title>{`${s.label}: ${s.n} (${pct(s.n)}%)`}</title>
             </circle>

@@ -204,7 +204,7 @@ export function ArrivalChart({ times, start, grace }: { times: string[]; start: 
           const late = b.at >= s + grace;
           return (
             <g key={i}>
-              <rect x={W - (i + 1) * bw + 3} y={H - pb - h} width={bw - 6} height={h} rx={3} className={late ? "fill-amber-500" : "fill-emerald-500"}>
+              <rect style={{ animationDelay: `${i * 25}ms` }} x={W - (i + 1) * bw + 3} y={H - pb - h} width={bw - 6} height={h} rx={3} className={`fx-bar ${late ? "fill-amber-500" : "fill-emerald-500"}`}>
                 <title>{`${hm(b.at)}–${hm(b.at + step)}: ${b.n}`}</title>
               </rect>
               {b.n > 0 && <text x={W - (i + 0.5) * bw} y={H - pb - h - 3} textAnchor="middle" className="fill-neutral-600 text-[10px]">{b.n}</text>}
@@ -229,7 +229,7 @@ export function Ring({ value, label }: { value: number | null; label: string }) 
     <div className="flex items-center gap-3">
       <svg viewBox="0 0 84 84" className="size-20 -rotate-90" aria-hidden="true">
         <circle cx="42" cy="42" r={r} fill="none" stroke="rgba(255,255,255,.12)" strokeWidth="8" />
-        <circle cx="42" cy="42" r={r} fill="none" stroke={color} strokeWidth="8" strokeLinecap="round" strokeDasharray={`${(v / 100) * c} ${c}`} />
+        <circle className="fx-ring" cx="42" cy="42" r={r} fill="none" stroke={color} strokeWidth="8" strokeLinecap="round" strokeDasharray={`${(v / 100) * c} ${c}`} />
       </svg>
       <div><div className="stat-value text-3xl text-white">{value === null ? "—" : `${value}%`}</div><div className="text-xs text-navy-200">{label}</div></div>
     </div>

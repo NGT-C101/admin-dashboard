@@ -44,11 +44,11 @@ export default function MonthlyChart({ data }: { data: MonthPoint[] }) {
           </g>
         ))}
         {data.map((d, i) => (
-          <path key={d.key} d={barPath(cx(i) - barW / 2, y(d.created), barW, y(0) - y(d.created))} fill="var(--color-chart-1)" />
+          <path key={d.key} className="fx-bar" style={{ animationDelay: `${i * 30}ms` }} d={barPath(cx(i) - barW / 2, y(d.created), barW, y(0) - y(d.created))} fill="var(--color-chart-1)" />
         ))}
-        <path d={line} fill="none" stroke="var(--color-chart-2)" strokeWidth="2" strokeLinejoin="round" />
+        <path d={line} pathLength={1} className="fx-line" fill="none" stroke="var(--color-chart-2)" strokeWidth="2" strokeLinejoin="round" />
         {data.map((d, i) => (
-          <circle key={d.key} cx={cx(i)} cy={y(d.done)} r="4" fill="var(--color-chart-2)" stroke="#ffffff" strokeWidth="2" />
+          <circle key={d.key} className="fx-dot" cx={cx(i)} cy={y(d.done)} r="4" fill="var(--color-chart-2)" stroke="#ffffff" strokeWidth="2" />
         ))}
         {/* اسم الشهر لكل شهرين حتى لا تتزاحم التسميات، والتفاصيل في التلميح والجدول */}
         {data.map((d, i) => (i % 2 === data.length % 2 ? null : (

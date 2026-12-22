@@ -11,7 +11,7 @@ function Donut({ pct }: { pct: number }) {
   return (
     <svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true" className="shrink-0 -rotate-90">
       <circle cx="28" cy="28" r={r} fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="7" />
-      <circle cx="28" cy="28" r={r} fill="none" stroke="url(#gold)" strokeWidth="7" strokeLinecap="round" strokeDasharray={`${(Math.min(100, pct) / 100) * c} ${c}`} />
+      <circle cx="28" cy="28" r={r} fill="none" className="fx-ring" stroke="url(#gold)" strokeWidth="7" strokeLinecap="round" strokeDasharray={`${(Math.min(100, pct) / 100) * c} ${c}`} />
       <defs><linearGradient id="gold" x1="0" x2="1"><stop offset="0" stopColor="#e7cf95" /><stop offset="1" stopColor="#c9a45c" /></linearGradient></defs>
     </svg>
   );

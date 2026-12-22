@@ -34,6 +34,9 @@ export default function ActionForm({ action, children, submitLabel, resetOnSucce
   useEffect(() => {
     if (state) setRound((r) => r + 1);
     if (state?.success) {
+      // الصف أو العنصر الذي عُدّل يومض أخضر خفيفاً (بعد تحديث البيانات)
+      const row = ref.current?.closest<HTMLElement>("tr, li, [data-flash-row]");
+      if (row) setTimeout(() => { row.classList.remove("fx-flash"); void row.offsetWidth; row.classList.add("fx-flash"); }, 300);
       if (resetOnSuccess) ref.current?.reset();
       onSuccess?.();
     }

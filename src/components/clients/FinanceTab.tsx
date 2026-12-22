@@ -35,11 +35,11 @@ function CumulativeChart({ data }: { data: { start: Date; amount: number; total:
           <text x={L - 8} y={y(t) + 4} textAnchor="end" fontSize="11" fill="#9fb0bd">{t >= 1000 ? `${Math.round(t / 1000)}k` : Math.round(t)}</text>
         </g>
       ))}
-      <polygon points={area} fill={SERIES} opacity=".14" />
-      <polyline points={pts} fill="none" stroke={SERIES} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+      <polygon className="fx-fade" points={area} fill={SERIES} opacity=".14" />
+      <polyline points={pts} pathLength={1} className="fx-line" fill="none" stroke={SERIES} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
       {data.map((d, i) => (
         <g key={i}>
-          <circle cx={x(i)} cy={y(d.total)} r={d.amount ? 4 : 0} fill={SERIES} stroke="#0f1c2b" strokeWidth="2" />
+          <circle className="fx-dot" cx={x(i)} cy={y(d.total)} r={d.amount ? 4 : 0} fill={SERIES} stroke="#0f1c2b" strokeWidth="2" />
           {i % 2 === 0 && <text x={x(i)} y={H - 8} textAnchor="middle" fontSize="11" fill="#9fb0bd">{MONTHS[d.start.getUTCMonth()]}</text>}
           {/* منطقة تمرير أكبر من النقطة: تلميح بالشهر والمحصّل فيه والتراكمي */}
           <rect x={x(i) - (W - L - R) / (data.length - 1) / 2} y={T} width={(W - L - R) / (data.length - 1)} height={H - T - B} fill="transparent">

@@ -1079,3 +1079,65 @@ html[data-motion="reduce"] .msg-check path { stroke-dashoffset: 0; }
 html[data-motion="reduce"] .app-shell main::before { display: none; }
 html[data-motion="reduce"] .app-shell main :is(a.card, a.card-dark, a.nx-card, a.nx-card-2, a.cl-glass, a[class*="rounded-2xl"]:not([class*="btn-"]), .card-link):hover,
 html[data-motion="reduce"] :is(.btn-primary, .btn-success, .btn-danger, .btn-secondary, .btn-gold):active { transform: none; }
+
+/* ========== التأثيرات البصرية (المجموعة 2) ========== */
+/* 8) الرسوم البيانية تُرسم عند الظهور: أعمدة تنمو من القاعدة، خطوط تُرسم، حلقات تمتلئ، نقاط تظهر */
+.fx-bar { transform-box: fill-box; transform-origin: bottom; animation: fx-bar 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes fx-bar { from { transform: scaleY(0); } to { transform: none; } }
+.fx-line { stroke-dasharray: 1; stroke-dashoffset: 0; animation: fx-line 0.9s 0.1s ease-out both; }
+@keyframes fx-line { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.fx-ring { animation: fx-ring 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes fx-ring { from { stroke-dasharray: 0 999; } }
+.fx-pop { transform-box: fill-box; transform-origin: center; animation: fx-pop 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes fx-pop { from { transform: scale(0.2); opacity: 0; } to { transform: none; opacity: 1; } }
+.fx-dot { animation: fx-fade 0.3s 0.6s ease-out both; }
+.fx-fade { animation: fx-fade 0.6s 0.2s ease-out both; }
+@keyframes fx-fade { from { opacity: 0; } }
+
+/* 9) أشرطة التقدم تمتلئ من البداية (كل شريط عرضه بالنسبة داخل حاوية مستديرة) */
+.app-shell main :is(.rounded-full, .cl-bar) > :is(div, span, i)[style*="width"][style*="%"]:not([style*="inset"]):not(.nx-anim-growx) {
+  transform-origin: right; animation: fx-fill 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+[dir="ltr"] .app-shell main :is(.rounded-full, .cl-bar) > :is(div, span, i)[style*="width"][style*="%"] { transform-origin: left; }
+@keyframes fx-fill { from { transform: scaleX(0); } to { transform: none; } }
+
+/* 10) صفوف الجداول تظهر متتابعة (أول 12 صفاً، والباقي معاً) */
+.app-shell main table tbody tr { animation: fx-row 0.24s ease-out both; animation-delay: 0.3s; }
+.app-shell main table tbody tr:nth-child(1) { animation-delay: 0s; }
+.app-shell main table tbody tr:nth-child(2) { animation-delay: 0.025s; }
+.app-shell main table tbody tr:nth-child(3) { animation-delay: 0.05s; }
+.app-shell main table tbody tr:nth-child(4) { animation-delay: 0.075s; }
+.app-shell main table tbody tr:nth-child(5) { animation-delay: 0.1s; }
+.app-shell main table tbody tr:nth-child(6) { animation-delay: 0.125s; }
+.app-shell main table tbody tr:nth-child(7) { animation-delay: 0.15s; }
+.app-shell main table tbody tr:nth-child(8) { animation-delay: 0.175s; }
+.app-shell main table tbody tr:nth-child(9) { animation-delay: 0.2s; }
+.app-shell main table tbody tr:nth-child(10) { animation-delay: 0.225s; }
+.app-shell main table tbody tr:nth-child(11) { animation-delay: 0.25s; }
+.app-shell main table tbody tr:nth-child(12) { animation-delay: 0.275s; }
+@keyframes fx-row { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+/* الصف أو العنصر الذي عُدّل يومض أخضر خفيفاً */
+.fx-flash { animation: fx-flash 1.2s ease-out !important; }
+@keyframes fx-flash { 0%, 25% { background-color: rgba(16, 185, 129, 0.22); box-shadow: inset 0 0 0 1px rgba(16, 185, 129, 0.45); } 100% { background-color: transparent; box-shadow: none; } }
+
+/* 11) رقم تغيّر بعد التحديث: أخضر إذا زاد، أحمر إذا نقص */
+.fx-up, .fx-down { border-radius: 6px; }
+.fx-up { animation: fx-up 1.3s ease-out; }
+.fx-down { animation: fx-down 1.3s ease-out; }
+@keyframes fx-up { 0%, 30% { background-color: rgba(16, 185, 129, 0.25); box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.25); } 100% { background-color: transparent; box-shadow: 0 0 0 4px transparent; } }
+@keyframes fx-down { 0%, 30% { background-color: rgba(239, 68, 68, 0.22); box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.22); } 100% { background-color: transparent; box-shadow: 0 0 0 4px transparent; } }
+
+/* 12) السحب في لوحات Kanban: البطاقة «ترتفع» مائلة بظل، ومكانها يصبح إطاراً منقّطاً، والعمود المستهدف يتوهّج */
+.fx-lifting { transform: rotate(-2deg) scale(1.03); box-shadow: 0 18px 36px rgba(14, 26, 51, 0.35), 0 0 0 2px rgba(212, 165, 72, 0.7); border-radius: 14px; }
+.fx-drag-src { opacity: 0.45; outline: 2px dashed rgba(212, 165, 72, 0.7); outline-offset: 2px; border-radius: 14px; transform: scale(0.98); transition: transform 0.15s, opacity 0.15s; }
+.fx-drop { transition: box-shadow 0.15s, background-color 0.15s; }
+:is(.fx-drop, .cl-lane).is-over { box-shadow: 0 0 0 2px rgba(212, 165, 72, 0.8), 0 0 26px rgba(233, 196, 106, 0.25); }
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-bar, .fx-line, .fx-ring, .fx-pop, .fx-dot, .fx-fade, .fx-flash, .fx-up, .fx-down,
+  .app-shell main table tbody tr, .app-shell main :is(.rounded-full, .cl-bar) > :is(div, span, i)[style*="width"] { animation: none !important; }
+  .fx-lifting, .fx-drag-src { transform: none; }
+}
+html[data-motion="reduce"] :is(.fx-lifting, .fx-drag-src) { transform: none; }
+html[data-motion="reduce"] :is(.fx-flash, .fx-up, .fx-down) { animation: none !important; }
+@media print { .app-shell main table tbody tr, .fx-bar, .fx-line, .fx-ring, .fx-pop, .fx-dot, .fx-fade { animation: none !important; } }

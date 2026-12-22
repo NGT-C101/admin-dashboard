@@ -3,6 +3,7 @@
 // السحب والإفلات في لوحة المتابعة: اسحب البطاقة إلى عمود مرحلة أخرى لنقلها (مع احترام شروط المراحل)
 import { createContext, useContext, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { flashLanded, liftForDrag } from "@/lib/drag-lift";
 import { moveTxStage } from "@/app/(dashboard)/requests/workflow-actions";
 
 type Ctx = { enabled: boolean; dragging: string | null; setDragging: (v: string | null) => void; drop: (stageId: string) => void; move: (id: string, stageId: string) => void; pending: boolean };
@@ -17,7 +18,7 @@ export function BoardDnd({ enabled, children }: { enabled: boolean; children: Re
     start(async () => {
       const r = await moveTxStage(id, stageId);
       setMsg(r.error || r.ok ? r : null);
-      if (r.ok) router.refresh();
+      if (r.ok) { router.refresh(); setTimeout(() => flashLanded(id), 500); }
     });
   const drop = (stageId: string) => {
     const id = dragging;
@@ -44,7 +45,7 @@ export function DropColumn({ stageId, className, children }: { stageId: string; 
   return (
     <div
       data-stage={stageId}
-      className={`${className ?? ""} ${over && dragging ? "ring-2 ring-gold-500" : ""}`}
+      className={`${className ?? ""} fx-drop ${over && dragging ? "is-over ring-2 ring-gold-500" : ""}`}
       onDragOver={(e) => { if (dragging) { e.preventDefault(); setOver(true); } }}
       onDragLeave={() => setOver(false)}
       onDrop={(e) => { e.preventDefault(); setOver(false); drop(stageId); }}
@@ -60,9 +61,10 @@ export function DragCard({ id, children }: { id: string; children: React.ReactNo
   return (
     <div
       draggable
-      onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", id); setDragging(id); }}
+      data-drag-id={id}
+      onDragStart={(e) => { liftForDrag(e.currentTarget); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", id); setDragging(id); }}
       onDragEnd={() => setDragging(null)}
-      className={`cursor-grab active:cursor-grabbing ${dragging === id ? "opacity-40" : ""}`}
+      className={`cursor-grab active:cursor-grabbing ${dragging === id ? "fx-drag-src" : ""}`}
     >
       {children}
     </div>

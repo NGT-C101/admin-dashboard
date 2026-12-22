@@ -24,7 +24,7 @@ export function ScoreRing({ score, size = "md", dark }: { score: number | null; 
     <div className={`relative ${s}`}>
       <svg viewBox="0 0 84 84" className={`${s} -rotate-90`} aria-hidden="true">
         <circle cx="42" cy="42" r="34" fill="none" stroke={dark ? "rgba(255,255,255,.12)" : "rgba(120,120,120,.18)"} strokeWidth="8" />
-        <circle cx="42" cy="42" r="34" fill="none" stroke={scoreTone(score)} strokeWidth="8" strokeLinecap="round" strokeDasharray={`${((score ?? 0) / 100) * 213.6} 213.6`} />
+        <circle className="fx-ring" cx="42" cy="42" r="34" fill="none" stroke={scoreTone(score)} strokeWidth="8" strokeLinecap="round" strokeDasharray={`${((score ?? 0) / 100) * 213.6} 213.6`} />
       </svg>
       <span className={`absolute inset-0 flex items-center justify-center stat-value ${size === "sm" ? "text-xs" : "text-2xl"} ${dark ? "text-white" : ""}`}>{score == null ? "—" : `${score}%`}</span>
     </div>

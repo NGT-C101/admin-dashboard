@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { CalendarClock, Hourglass, ThumbsDown, Trophy } from "lucide-react";
 import type { DealStage } from "@prisma/client";
+import { flashLanded, liftForDrag } from "@/lib/drag-lift";
 import { dragDeal } from "@/app/(dashboard)/clients/deal-actions";
 import { DEAL_STAGE_HINTS, DEAL_STAGE_LABELS, OPEN_STAGES, STAGE_ACCENT, STAGE_PROBABILITY, STALE_DAYS, dealCode } from "@/lib/deals";
 
@@ -36,7 +37,7 @@ export default function PipelineBoard({ deals: initial, canEdit }: { deals: Boar
       const r = await dragDeal(id, to);
       if ("error" in r && r.error) { setDeals(prev); setErr(r.error); return; }
       setErr(null);
-      if (to === "WON") router.push(`/clients/pipeline/${id}?won=1`); else router.refresh();
+      if (to === "WON") router.push(`/clients/pipeline/${id}?won=1`); else { router.refresh(); flashLanded(id); }
     });
   };
   const zone = (key: string, to: DealStage | "LOST") => canEdit ? {
@@ -64,8 +65,8 @@ export default function PipelineBoard({ deals: initial, canEdit }: { deals: Boar
               </header>
               <ul className="flex-1 space-y-2 p-2">
                 {list.map((d) => (
-                  <li key={d.id} draggable={canEdit} onDragStart={() => setDrag(d.id)} onDragEnd={() => { setDrag(null); setOver(null); }}
-                    className={`rounded-xl border border-neutral-200 bg-white p-3 shadow-sm ${canEdit ? "cursor-grab active:cursor-grabbing" : ""} ${drag === d.id ? "opacity-40" : ""}`}>
+                  <li key={d.id} data-drag-id={d.id} draggable={canEdit} onDragStart={(e) => { liftForDrag(e.currentTarget); setDrag(d.id); }} onDragEnd={() => { setDrag(null); setOver(null); }}
+                    className={`rounded-xl border border-neutral-200 bg-white p-3 shadow-sm ${canEdit ? "cursor-grab active:cursor-grabbing" : ""} ${drag === d.id ? "fx-drag-src" : ""}`}>
                     <Link href={`/clients/pipeline/${d.id}`} className="block space-y-1" draggable={false}>
                       <div className="flex items-start gap-2">
                         <span dir="ltr" className="text-[11px] text-neutral-400">{dealCode(d.number)}</span>

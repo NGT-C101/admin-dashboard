@@ -22,7 +22,7 @@ function Donut({ parts, total }: { parts: { label: string; color: string; n: num
       <circle cx="70" cy="70" r="52" fill="none" stroke="rgba(255,255,255,.08)" strokeWidth="18" />
       {total > 0 && parts.filter((p) => p.n).map((p) => {
         const len = (p.n / total) * C;
-        const el = <circle key={p.label} cx="70" cy="70" r="52" fill="none" stroke={p.color} strokeWidth="18" strokeDasharray={`${Math.max(0, len - 2)} ${C}`} strokeDashoffset={-off} />;
+        const el = <circle key={p.label} className="fx-ring" cx="70" cy="70" r="52" fill="none" stroke={p.color} strokeWidth="18" strokeDasharray={`${Math.max(0, len - 2)} ${C}`} strokeDashoffset={-off} />;
         off += len;
         return el;
       })}
