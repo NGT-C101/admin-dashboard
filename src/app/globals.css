@@ -565,8 +565,9 @@ a.nx-chip:hover, button.nx-chip:hover { border-color: var(--nx-gold); color: var
   }
   html:not([data-theme="light"]) .tx-zone select.input {
     appearance: none; -webkit-appearance: none; padding-inline-start: 2.2rem;
-    background-image: linear-gradient(45deg, transparent 50%, var(--t-gold) 50%), linear-gradient(135deg, var(--t-gold) 50%, transparent 50%);
-    background-position: left 14px center, left 9px center; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat;
+    /* نفس السهم الذهبي الموحّد في كل المنصة */
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c9a24f' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-position: left 0.6rem center; background-size: 14px; background-repeat: no-repeat;
   }
   html:not([data-theme="light"]) .tx-zone .input:focus { border-color: var(--t-gold-line); }
   html:not([data-theme="light"]) .tx-zone .input::placeholder { color: var(--t-muted); opacity: 0.8; }
@@ -1233,3 +1234,31 @@ html[data-motion="reduce"] .pt-pulse::after { animation: none !important; }
 }
 html[data-motion="reduce"] .fx-img-wait { opacity: 1; }
 html[data-motion="reduce"] .ng-nav:hover .ng-nav-ic { transform: none; }
+
+/* ========== تطوير بصري (أ): تفاصيل الشكل العام ========== */
+/* 1) أسهم القوائم المنسدلة: سهم ذهبي موحّد بدل سهم المتصفح */
+.app-shell select:not([multiple]):not([size]), main[dir] select:not([multiple]):not([size]) {
+  -webkit-appearance: none; appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c9a24f' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-size: 14px; background-position: left 0.6rem center;
+  padding-left: 1.9rem !important;
+}
+[dir="ltr"] select:not([multiple]):not([size]), .app-shell [dir="ltr"] select:not([multiple]):not([size]) { background-position: right 0.6rem center; padding-left: 0.75rem !important; padding-right: 1.9rem !important; }
+.app-shell select:not([multiple]):not([size]):hover { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e9c46a' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
+.app-shell select:disabled { opacity: 0.6; }
+
+/* 3) التلميح الأنيق */
+.ng-tip {
+  position: fixed; z-index: 120; max-width: 18rem; transform: translate(-50%, -100%); pointer-events: none;
+  padding: 0.4rem 0.7rem; border-radius: 10px; font-size: 12.5px; font-weight: 600; line-height: 1.5; white-space: pre-line; text-align: center;
+  color: #f6dd9a; background: linear-gradient(180deg, #13214a, #0b1532); border: 1px solid rgba(233, 196, 106, 0.35);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35); animation: tip-in 0.14s ease-out both;
+}
+.ng-tip.is-below { transform: translate(-50%, 0); }
+.ng-tip::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 9px; height: 9px; transform: translateX(-50%) rotate(45deg); background: #0b1532; border-right: 1px solid rgba(233, 196, 106, 0.35); border-bottom: 1px solid rgba(233, 196, 106, 0.35); }
+.ng-tip.is-below::after { bottom: auto; top: -5px; background: #13214a; border: 0; border-left: 1px solid rgba(233, 196, 106, 0.35); border-top: 1px solid rgba(233, 196, 106, 0.35); }
+@keyframes tip-in { from { opacity: 0; } to { opacity: 1; } }
+@media print { .ng-tip { display: none; } }
+
+/* 5) شارات الحالة: نقطة بلون الشارة قبل النص */
+.ng-badge::before { content: ""; width: 6px; height: 6px; border-radius: 999px; background: currentColor; opacity: 0.85; flex-shrink: 0; }

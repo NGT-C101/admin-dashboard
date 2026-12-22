@@ -3,6 +3,7 @@
 // خانة تاريخ ميلادي: يوم + شهر (بالأسماء الميلادية) + سنة تُكتب يدوياً
 // بترسل القيمة بصيغة YYYY-MM-DD في حقل مخفي بالاسم المطلوب
 import { useEffect, useRef, useState } from "react";
+import { CalendarDays } from "lucide-react";
 import { GREGORIAN_MONTHS } from "@/lib/time";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -60,11 +61,12 @@ export default function DateField({ name, defaultValue, required, withTime, defa
   return (
     <div ref={wrapRef} className="flex flex-wrap items-center gap-1.5" aria-label={ariaLabel}>
       <input type="hidden" name={name} value={value} />
-      <select value={d} onChange={(e) => setD(e.target.value)} className="input !w-[4.5rem] !px-2" aria-label={tx.day}>
+      <CalendarDays size={17} className="shrink-0 text-gold-500" aria-hidden="true" />
+      <select value={d} onChange={(e) => setD(e.target.value)} className="input !w-[5rem] !pr-2" aria-label={tx.day}>
         <option value="">{tx.dayPh}</option>
         {Array.from({ length: 31 }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}
       </select>
-      <select value={m} onChange={(e) => setM(e.target.value)} className="input !w-[6.5rem] !px-2" aria-label={tx.month}>
+      <select value={m} onChange={(e) => setM(e.target.value)} className="input !w-[7.25rem] !pr-2" aria-label={tx.month}>
         <option value="">{tx.month}</option>
         {tx.months.map((n, i) => <option key={n} value={i + 1}>{n}</option>)}
       </select>
