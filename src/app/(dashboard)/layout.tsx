@@ -28,6 +28,7 @@ import { inboxWhere, orgScope } from "@/lib/handoffs";
 import { initials } from "@/lib/hr";
 import { logout } from "../login/actions";
 import { headers } from "next/headers";
+import { BRAND } from "@/lib/brand";
 import { redirect } from "next/navigation";
 import { getTwoFactorPolicy, twoFactorRequired } from "@/lib/security";
 
@@ -92,7 +93,15 @@ export default async function DashboardLayout({ children }: { children: React.Re
             </div>
           </details>
         </header>
+        {/* رأس الطباعة: يظهر فقط عند الطباعة، ويُخفى تلقائياً في المستندات التي لها ترويسة خاصة (فاتورة، خطاب، قسيمة…) */}
+        <div className="print-head" aria-hidden="true">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={BRAND.logoOnLight} alt="" />
+          <div><b>{BRAND.company}</b><span>{BRAND.tagline}</span></div>
+          <span className="print-date" data-print-stamp />
+        </div>
         <main className={`p-4 pb-28 lg:p-8 print:p-0 ${fawzi ? "lg:pb-24" : ""}`}>{children}</main>
+        <div className="print-foot" aria-hidden="true">مستخرج من {BRAND.name} · <span data-print-stamp /></div>
       </div>
       <Suspense fallback={null}><NavProgress /></Suspense>
       <CountUpAll />

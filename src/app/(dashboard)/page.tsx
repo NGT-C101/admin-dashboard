@@ -4,7 +4,7 @@ import { AnnouncementsStrip } from "@/components/announcements/AnnouncementParts
 import { userDepartment, visibleWhere } from "@/lib/announcements";
 import { advanceQueueWhere } from "@/lib/advances";
 import Link from "next/link";
-import { ArrowLeft, BarChart3, CalendarClock, ClipboardList, Clock, FileBarChart2, FolderOpen, Handshake, Megaphone, Plus, Settings, Users, Wallet } from "lucide-react";
+import { ArrowLeft, BarChart3, CalendarClock, ClipboardList, Clock, FileBarChart2, FolderOpen, Handshake, Megaphone, Moon, Sun, Sunrise, Plus, Settings, Users, Wallet } from "lucide-react";
 import { getClientAlerts } from "@/lib/client-alerts";
 import { getHrAlerts } from "@/lib/hr-alerts";
 import AttendanceWidget from "@/components/AttendanceWidget";
@@ -25,6 +25,7 @@ import { purchaseQueueWhere } from "@/lib/purchases";
 import { awaitingAcceptanceWhere, decidableExtensionsWhere } from "@/lib/transactions";
 import { SECTIONS, findSection } from "@/lib/nav";
 import HomeNx from "@/components/nx/HomeNx";
+import { GREETING, dayPart, riyadhHour } from "@/lib/greeting";
 import { canSeeExecutive } from "@/lib/executive";
 import { sourcesFor } from "@/lib/report-builder";
 
@@ -132,6 +133,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   });
   const strip = stripRows.map((a) => ({ ...a, unread: a.reads.length === 0, needsAck: a.requireAck && !a.reads[0]?.ackAt }));
 
+  const part = dayPart(riyadhHour());
   return (
     <div className="space-y-6">
       {/* البانر الرئيسي */}
@@ -157,9 +159,11 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             )}
           </div>
           <div className="flex w-full items-center gap-3 rounded-2xl border border-white/15 bg-navy-900/60 p-3 backdrop-blur-md sm:w-auto sm:p-4">
-            <span className="flex size-12 items-center justify-center rounded-xl bg-gradient-to-br from-gold-300 to-gold-600 text-navy-950" aria-hidden="true"><Handshake size={24} /></span>
+            <span className={`hm-badge hm-${part} flex size-12 items-center justify-center rounded-xl bg-gradient-to-br from-gold-300 to-gold-600 text-navy-950`} aria-hidden="true">
+              {part === "morning" ? <Sunrise size={24} className="hm-ic" /> : part === "day" ? <Sun size={24} className="hm-ic" /> : <Moon size={22} className="hm-ic" />}
+            </span>
             <div>
-              <p className="text-sm text-navy-100">مرحباً بعودتك،</p>
+              <p className="text-sm text-navy-100">{GREETING[part]}، أهلاً بعودتك</p>
               <p className="text-lg font-bold text-white">{user.name}</p>
               <p className="text-xs text-gold-300">
                 {actions.length > 0 ? `${countText(actions.length, ["أمر واحد يحتاج", "أمران يحتاجان", "أمور تحتاج", "أمراً يحتاج"])} إجراءً اليوم` : "لا توجد أمور عاجلة اليوم"}

@@ -4,6 +4,7 @@ import Image from "next/image";
 import { startTransition, useActionState, useEffect, useState } from "react";
 import { Eye, EyeOff, Handshake, KeyRound, Lock, LogIn, Rocket, ShieldCheck, TrendingUp, User } from "lucide-react";
 import { BRAND } from "@/lib/brand";
+import { GREETING, dayPart } from "@/lib/greeting";
 import ShineLogo from "@/components/ui/ShineLogo";
 import { login } from "./actions";
 
@@ -18,6 +19,8 @@ export default function LoginPage() {
   const [state, action, pending] = useActionState(login, undefined);
   const [show, setShow] = useState(false);
   const [expired, setExpired] = useState(false);
+  const [hello, setHello] = useState<string | null>(null); // تحية حسب وقت الجهاز (بعد التحميل حتى لا يختلف الرسم الأول)
+  useEffect(() => { setHello(GREETING[dayPart(new Date().getHours())]); }, []);
   const step2 = !!state?.need2fa; // كلمة المرور صحيحة — يبقى البريد وكلمة المرور في النموذج مخفيين ويُطلب الرمز
   // ‎?expired=1: انتهت الجلسة لأن كلمة المرور تغيّرت أو أُنهيت الجلسات من جهاز آخر
   useEffect(() => { setExpired(new URLSearchParams(window.location.search).has("expired")); }, []);
@@ -28,13 +31,13 @@ export default function LoginPage() {
       <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(900px_600px_at_30%_45%,rgba(212,165,72,0.16),transparent_65%),radial-gradient(1100px_640px_at_80%_-10%,rgba(40,64,132,0.6),transparent_62%),linear-gradient(180deg,#0d1836,#081127)]" />
       {/* أفق الرياض أسفل الصفحة */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={BRAND.skyline} alt="" aria-hidden="true" className="ng-skyline pointer-events-none absolute inset-x-0 bottom-0 h-[38vh] w-full object-cover object-bottom opacity-45" />
+      <img src={BRAND.skyline} alt="" aria-hidden="true" className="ng-skyline lg-drift pointer-events-none absolute inset-x-0 bottom-0 h-[38vh] w-full object-cover object-bottom opacity-45" />
 
       <div className="relative mx-auto grid min-h-screen max-w-7xl items-center gap-10 px-4 py-10 lg:grid-cols-[440px_1fr] lg:px-10">
         {/* بطاقة الدخول الزجاجية */}
         <form
           onSubmit={(e) => { e.preventDefault(); const d = new FormData(e.currentTarget); startTransition(() => action(d)); }}
-          className="ng-pearl w-full max-w-md justify-self-center rounded-3xl p-8 text-ink sm:p-10 lg:justify-self-start"
+          className="ng-pearl lg-card relative w-full max-w-md justify-self-center overflow-hidden rounded-3xl p-8 text-ink sm:p-10 lg:justify-self-start"
         >
           <div className="flex flex-col items-center gap-2 text-center">
             <Image src={BRAND.landmarks} alt="" width={1080} height={705} priority className="-mt-2 mb-1 h-auto w-56 lg:hidden" />
@@ -47,7 +50,7 @@ export default function LoginPage() {
             <h1 className="text-3xl font-extrabold">{step2 ? "التحقق بخطوتين" : "تسجيل الدخول"}</h1>
             <div className="mx-auto mt-3 h-0.5 w-40 bg-gradient-to-l from-transparent via-gold-500 to-transparent" />
             <p className="mt-3 text-sm text-neutral-600">
-              {step2 ? "أدخل الرمز المكوّن من 6 أرقام الظاهر في تطبيق المصادقة على جوالك." : "أهلاً بك مجدداً، يرجى إدخال بيانات حسابك."}
+              {step2 ? "أدخل الرمز المكوّن من 6 أرقام الظاهر في تطبيق المصادقة على جوالك." : <>{hello && <b className="lg-hello me-1 text-navy-800">{hello}!</b>}أهلاً بك مجدداً، يرجى إدخال بيانات حسابك.</>}
             </p>
           </div>
 
@@ -107,7 +110,7 @@ export default function LoginPage() {
         <section className="hidden flex-col items-center gap-6 text-center lg:flex">
           <div className="relative w-full max-w-xl">
             <div aria-hidden="true" className="absolute inset-x-10 bottom-0 top-1/4 rounded-full bg-gold-400/20 blur-3xl" />
-            <Image src={BRAND.landmarks} alt="معالم المملكة العربية السعودية" width={1080} height={705} priority sizes="576px" className="relative h-auto w-full drop-shadow-[0_20px_40px_rgba(0,0,0,0.45)]" />
+            <Image src={BRAND.landmarks} alt="معالم المملكة العربية السعودية" width={1080} height={705} priority sizes="576px" className="lg-float relative h-auto w-full drop-shadow-[0_20px_40px_rgba(0,0,0,0.45)]" />
           </div>
           <div className="space-y-2">
             <p className="font-display text-4xl font-bold">مرحباً بك في</p>
@@ -117,7 +120,7 @@ export default function LoginPage() {
           </div>
           <ul className="mt-6 grid grid-cols-4 gap-3">
             {FEATURES.map(({ icon: Icon, label }) => (
-              <li key={label} className="flex w-28 flex-col items-center gap-2 rounded-2xl border border-white/15 bg-white/10 px-2 py-4 backdrop-blur-md">
+              <li key={label} className="lg-feat flex w-28 flex-col items-center gap-2 rounded-2xl border border-white/15 bg-white/10 px-2 py-4 backdrop-blur-md">
                 <Icon size={30} className="text-gold-400" aria-hidden="true" />
                 <span className="text-sm font-semibold">{label}</span>
               </li>

@@ -51,6 +51,17 @@ export default function UiEnhancers() {
     return () => { removeEventListener("scroll", on); cancelAnimationFrame(raf); delete root.dataset.scrolled; };
   }, []);
 
+  // تاريخ ووقت الطباعة في رأس وتذييل الورقة يُكتب لحظة الطباعة
+  useEffect(() => {
+    const stamp = () => {
+      const t = new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Riyadh" }).format(new Date());
+      document.querySelectorAll("[data-print-stamp]").forEach((el) => { el.textContent = t; });
+    };
+    stamp();
+    addEventListener("beforeprint", stamp);
+    return () => removeEventListener("beforeprint", stamp);
+  }, []);
+
   useEffect(() => {
     markEmpty();
     fadeImages();
