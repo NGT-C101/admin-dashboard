@@ -11,6 +11,7 @@ import { isLocked, lockedThrough } from "@/lib/period-lock";
 import { db } from "@/lib/db";
 import { expenseNumber } from "@/lib/expenses";
 import { dateInputValue, formatDateTime, txNumber } from "@/lib/format";
+import { pendingDeletionIds } from "@/lib/deletion";
 import { deleteExpense, deleteExpenseReceipt, updateExpense } from "../../expense-actions";
 import ExpenseFields from "../ExpenseFields";
 import { assetNumber } from "@/lib/assets";
@@ -57,7 +58,9 @@ export default async function ExpensePage({ params }: { params: Promise<{ id: st
       {e.bill && <p className="rounded-xl bg-sky-50 p-3 text-sm text-sky-800">مسجّل من فاتورة المورد الآجلة <Link prefetch={false} href={`/accounts/bills/${e.bill.id}`} className="link" dir="ltr">{billNumber(e.bill.number)}</Link> — يُسدَّد ويُصحَّح من صفحة الفاتورة.</p>}
       {e.pettySpend && <p className="rounded-xl bg-sky-50 p-3 text-sm text-sky-800">مسجّل من <Link prefetch={false} href={`/accounts/petty-cash/${e.pettySpend.fundId}`} className="link">العهدة النقدية</Link> — يُصحَّح بالتراجع عن اعتماده من صفحة العهدة.</p>}
       {locked && <p className="flex items-center gap-2 text-sm text-neutral-600"><LockedChip /> المصروف مؤرخ داخل فترة محاسبية مقفلة — لا يُعدَّل ولا يُحذف. للتصحيح سجّل مصروفاً أو قيد تسوية بتاريخ مفتوح.</p>}
-      {can(user, "accounts", "MANAGE") && !locked && !linked && <ConfirmForm action={deleteExpense} fields={{ id: e.id }} confirm="حذف هذا المصروف نهائياً؟" label="حذف المصروف" />}
+      {can(user, "accounts", "MANAGE") && !locked && !linked && ((await pendingDeletionIds("expense", [e.id])).has(e.id)
+        ? <Link href="/approvals/deletions" prefetch={false} className="del-pending">طلب حذف هذا المصروف بانتظار موافقة شخص ثانٍ</Link>
+        : <ConfirmForm action={deleteExpense} fields={{ id: e.id }} confirm="طلب حذف هذا المصروف؟ (يحتاج موافقة شخص ثانٍ)" label="حذف المصروف" />)}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import DateField from "@/components/ui/DateField";
+import Link from "next/link";
 import type { Document } from "@prisma/client";
 import { Download, Eye, FileText, Image as ImageIcon, Trash2 } from "lucide-react";
 import ActionForm from "@/components/ui/ActionForm";
@@ -6,6 +7,7 @@ import { Field, FieldGrid } from "@/components/ui/Field";
 import { deleteDocument, uploadDocument } from "@/app/(dashboard)/clients/document-actions";
 import { DOC_TYPE_LABELS, type DocOwnerType, docTypesFor, maxDocsFor } from "@/lib/documents";
 import { formatDate } from "@/lib/format";
+import { pendingDeletionIds } from "@/lib/deletion";
 
 type Doc = Document & { uploadedBy: { name: string } };
 
@@ -19,7 +21,7 @@ export function expiryState(d?: Date | null) {
   return days < 0 ? "expired" : days <= 30 ? "soon" : "ok";
 }
 
-export default function DocumentsSection({ ownerType, ownerId, documents, userId, canUpload, canManage, title = "المستندات", deliveredIds }: {
+export default async function DocumentsSection({ ownerType, ownerId, documents, userId, canUpload, canManage, title = "المستندات", deliveredIds }: {
   ownerType: DocOwnerType;
   ownerId: string;
   documents: Doc[];
@@ -31,6 +33,7 @@ export default function DocumentsSection({ ownerType, ownerId, documents, userId
 }) {
   const max = maxDocsFor(ownerType);
   const full = documents.length >= max;
+  const pendingDel = await pendingDeletionIds("document", documents.map((d) => d.id));
   const canDelete = (d: Doc) => !deliveredIds?.has(d.id) && (canManage || (ownerType !== "employee" && canUpload && d.uploadedById === userId));
 
   return (
@@ -76,7 +79,9 @@ export default function DocumentsSection({ ownerType, ownerId, documents, userId
                       <a href={`/api/files/${d.id}?download`} className="text-neutral-600 hover:underline flex items-center gap-1 text-xs">
                         <Download size={14} /> تحميل
                       </a>
-                      {canDelete(d) && (
+                      {pendingDel.has(d.id) ? (
+                        <Link href="/approvals/deletions" prefetch={false} className="del-pending" title="طلب الحذف بانتظار موافقة شخص ثانٍ">بانتظار موافقة الحذف</Link>
+                      ) : canDelete(d) && (
                         <form action={deleteDocument}>
                           <input type="hidden" name="id" value={d.id} />
                           <button className="text-rose-600 hover:underline flex items-center gap-1 text-xs" title="حذف">

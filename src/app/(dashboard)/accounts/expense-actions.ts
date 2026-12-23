@@ -7,6 +7,7 @@ import { z } from "zod";
 import { requireSection } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { lockError } from "@/lib/period-lock";
+import { executeDeletion, expenseLabel, requestDeletion } from "@/lib/deletion";
 import { type FormState, firstError, optionalText } from "@/lib/forms";
 import { validVat } from "@/lib/invoices";
 import { MAX_FILE_BYTES, deleteStoredFile, detectType, saveFile } from "@/lib/storage";
@@ -137,11 +138,13 @@ export async function updateExpense(_prev: FormState, fd: FormData): Promise<For
 }
 
 export async function deleteExpense(fd: FormData) {
-  await requireSection("accounts", "MANAGE");
-  const e = await db.expense.findUnique({ where: { id: String(fd.get("id")) }, include: { receipts: { select: { storageKey: true } }, pettySpend: { select: { id: true } }, bill: { select: { id: true } } } });
+  const user = await requireSection("accounts", "MANAGE");
+  const e = await db.expense.findUnique({ where: { id: String(fd.get("id")) }, include: { pettySpend: { select: { id: true } }, bill: { select: { id: true } } } });
   if (!e || e.pettySpend || e.bill || (await lockError(e.date))) return; // مصروف العهدة يُلغى من صفحة العهدة // مصروف داخل فترة مقفلة لا يُحذف
-  await db.expense.delete({ where: { id: e.id } });
-  await Promise.all(e.receipts.map((r) => deleteStoredFile(r.storageKey).catch(() => {})));
+  // موافقة شخص ثانٍ قبل الحذف (إلا لو لا يوجد غيرك بصلاحية الإدارة الكاملة)
+  const r = await requestDeletion(user, { kind: "expense", recordId: e.id, label: await expenseLabel(e.id), href: `/accounts/expenses/${e.id}`, perm: "accounts:MANAGE" });
+  if (r !== "direct") { refresh(e.id); return; }
+  await executeDeletion("expense", e.id);
   refresh();
   redirect("/accounts/expenses");
 }

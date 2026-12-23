@@ -6,6 +6,7 @@ import type { AccountType } from "@prisma/client";
 import { requireSection } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { lockError } from "@/lib/period-lock";
+import { executeDeletion, journalLabel, requestDeletion } from "@/lib/deletion";
 import type { FormState } from "@/lib/forms";
 import { type AccountRow, jvNumber, syncLedger, validateManual } from "@/lib/ledger";
 import { parseDateKey, riyadhToday } from "@/lib/time";
@@ -77,10 +78,11 @@ export async function createManualEntry(_prev: FormState, fd: FormData): Promise
 }
 
 export async function deleteManualEntry(fd: FormData) {
-  await requireSection("accounts", "MANAGE");
+  const user = await requireSection("accounts", "MANAGE");
   const e = await db.journalEntry.findFirst({ where: { id: String(fd.get("id") ?? ""), source: "MANUAL" }, select: { id: true, date: true } });
   if (!e || (await lockError(e.date))) return; // قيد داخل فترة مقفلة لا يُحذف
-  await db.journalEntry.delete({ where: { id: e.id } });
+  const r = await requestDeletion(user, { kind: "journal", recordId: e.id, label: await journalLabel(e.id), href: "/accounts/ledger/journal", perm: "accounts:MANAGE" });
+  if (r === "direct") await executeDeletion("journal", e.id);
   refresh();
 }
 

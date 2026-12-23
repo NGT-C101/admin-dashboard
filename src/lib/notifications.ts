@@ -41,8 +41,23 @@ const clip = (s: string | null | undefined, n: number) => {
 };
 
 // يُنشئ إشعاراً لكل مستلم (عدا من قام بالإجراء). فشل الإشعار لا يُفشل العملية الأصلية.
+// «تابِع المعاملة»: متابعو المعاملة يصلهم كل إشعار عنها (المعاملة السرية: لمن يحق له رؤيتها فقط)
+async function txFollowersFor(n: Input) {
+  if (n.kind !== "TRANSACTION") return [];
+  const id = /^\/requests\/all\/(c[a-z0-9]{20,30})(?:[/?#]|$)/.exec(n.href)?.[1];
+  if (!id) return [];
+  const [followers, tx] = await Promise.all([
+    db.txFollower.findMany({ where: { transactionId: id }, select: { userId: true } }),
+    db.transaction.findUnique({ where: { id }, select: { confidential: true, assigneeId: true, participants: { select: { userId: true } } } }),
+  ]);
+  if (!tx || !followers.length) return [];
+  const active = await db.user.findMany({ where: { id: { in: followers.map((f) => f.userId) }, active: true }, select: { id: true, role: true } });
+  return active.filter((u) => !tx.confidential || u.role === "ADMIN" || u.id === tx.assigneeId || tx.participants.some((p) => p.userId === u.id)).map((u) => u.id);
+}
+
 export async function notify(n: Input) {
-  const ids = [...new Set(n.to.filter((id): id is string => !!id))].filter((id) => id !== n.actorId);
+  const followers = await txFollowersFor(n).catch(() => [] as string[]);
+  const ids = [...new Set([...n.to, ...followers].filter((id): id is string => !!id))].filter((id) => id !== n.actorId);
   if (ids.length === 0) return;
   try {
     await db.notification.createMany({

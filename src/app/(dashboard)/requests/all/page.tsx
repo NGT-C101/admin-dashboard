@@ -11,7 +11,8 @@ import { can, requireSection } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { PRIORITY_LABELS } from "@/lib/transactions";
 import { arLookup } from "@/lib/ar-search";
-import { STATUS_OPTIONS, TX_AR_TABLES, type TxListParams, txListQuery, txListWhere } from "@/lib/tx-list";
+import { STATUS_OPTIONS, TX_AR_TABLES, archivedTxWhere, type TxListParams, txListQuery, txListWhere } from "@/lib/tx-list";
+import { visibleTxWhere } from "@/lib/transactions";
 import { cleanFilterQuery } from "@/lib/tx-tools";
 import { deleteFilter, saveFilter } from "../tools-actions";
 
@@ -21,6 +22,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
   const user = await requireSection("requests");
   const { bulk, bulkSkip, bulkWhy, ...sp } = await searchParams;
   const status = sp.status ?? "open";
+  const archivedN = status === "closed" || status === "all" ? await db.transaction.count({ where: { AND: [visibleTxWhere(user), archivedTxWhere()] } }) : 0;
   const ar = await arLookup(sp.q, TX_AR_TABLES);
 
   const stages = await db.stage.findMany({ orderBy: { order: "asc" } });
@@ -79,6 +81,12 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
           <span>إلى</span><DateField name="to" defaultValue={sp.to} ariaLabel="إلى تاريخ" />
         </div>
       </SearchBox>
+      {(status === "closed" || status === "all") && !sp.q && archivedN > 0 && (
+        <p className="text-xs text-neutral-500 print:hidden">
+          {archivedN} معاملة أُغلقت قبل أكثر من سنتين مخفية في الأرشيف —{" "}
+          <Link href="/requests/all?status=archive" prefetch={false} className="link">عرض الأرشيف</Link> (تظهر أيضاً عند البحث برقمها)
+        </p>
+      )}
 
       <div className="flex flex-wrap items-center gap-2 print:hidden" aria-label="الفلاتر المحفوظة">
         <Bookmark size={16} className="text-gold-300" />

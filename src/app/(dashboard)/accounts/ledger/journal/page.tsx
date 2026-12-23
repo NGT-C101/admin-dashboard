@@ -12,6 +12,7 @@ import { formatDate } from "@/lib/format";
 import { SOURCE_LABELS, jvNumber, sourceHref, syncLedger } from "@/lib/ledger";
 import { dateKey, riyadhToday } from "@/lib/time";
 import { deleteManualEntry } from "../../ledger-actions";
+import { pendingDeletionIds } from "@/lib/deletion";
 import LedgerTabs, { amt } from "../tabs";
 import ManualEntryForm from "./ManualEntryForm";
 
@@ -44,6 +45,7 @@ export default async function JournalPage({ searchParams }: { searchParams: Prom
     db.journalEntry.count({ where }),
     manage ? db.ledgerAccount.findMany({ where: { isGroup: false, active: true }, orderBy: { code: "asc" }, select: { id: true, code: true, name: true } }) : Promise.resolve([]),
   ]);
+  const pendingDel = await pendingDeletionIds("journal", entries.filter((e) => e.source === "MANUAL").map((e) => e.id));
   const c = (v: unknown) => Math.round(Number(v ?? 0) * 100);
   const qs = (p: number) => `?${new URLSearchParams({ ...(source ? { source } : {}), ...(month ? { month } : {}), ...(q ? { q } : {}), page: String(p) })}`;
 
@@ -85,7 +87,7 @@ export default async function JournalPage({ searchParams }: { searchParams: Prom
                   {e.createdBy && <span className="text-xs text-neutral-500"> · {e.createdBy.name}</span>}
                 </div>
                 <div className="flex items-center gap-3"><b dir="ltr">{amt(total, false)}</b>
-                  {isLocked(lock, e.date) ? <LockedChip /> : manage && e.source === "MANUAL" && <ConfirmForm action={deleteManualEntry} fields={{ id: e.id }} confirm={`حذف القيد ${jvNumber(e.number)}؟`} label="حذف" className="text-xs text-rose-700 hover:underline" />}
+                  {isLocked(lock, e.date) ? <LockedChip /> : pendingDel.has(e.id) ? <Link href="/approvals/deletions" prefetch={false} className="del-pending">بانتظار موافقة الحذف</Link> : manage && e.source === "MANUAL" && <ConfirmForm action={deleteManualEntry} fields={{ id: e.id }} confirm={`حذف القيد ${jvNumber(e.number)}؟`} label="حذف" className="text-xs text-rose-700 hover:underline" />}
                 </div>
               </div>
               <table className="table text-sm">

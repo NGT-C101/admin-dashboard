@@ -31,7 +31,15 @@ export const STATUS_OPTIONS: [string, string][] = [
   ["shared", "مشاركة معي"],
   ["closed", "المنتهية / الملغاة"],
   ["all", "الكل"],
+  ["archive", "الأرشيف (أُغلقت قبل أكثر من سنتين)"],
 ];
+
+// الأرشفة: المعاملات المنتهية أو الملغاة منذ أكثر من سنتين تختفي من القوائم (لا تُحذف) — وتظهر بالبحث أو من «الأرشيف»
+export const ARCHIVE_YEARS = 2;
+export function archivedTxWhere(now = Date.now()): Prisma.TransactionWhereInput {
+  const cutoff = new Date(now - ARCHIVE_YEARS * 365 * DAY_MS);
+  return { stage: { kind: { not: "OPEN" } }, stageChangedAt: { lt: cutoff } };
+}
 
 const day = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? parseDateKey(v) : null);
 
@@ -67,6 +75,9 @@ export function txListWhere(user: CurrentUser, sp: TxListParams, ar: ArHits = {}
   if (from || to) and.push({ createdAt: { ...(from ? { gte: from } : {}), ...(to ? { lt: new Date(to.getTime() + DAY_MS) } : {}) } });
   if (status === "open") and.push({ stage: { kind: "OPEN" } });
   if (status === "closed") and.push({ stage: { kind: { not: "OPEN" } } });
+  if (status === "archive") and.push(archivedTxWhere());
+  // «المنتهية» و«الكل» بلا الأرشيف — إلا عند البحث برقم أو اسم
+  else if ((status === "closed" || status === "all") && !sp.q && !ids) and.push({ NOT: archivedTxWhere() });
   if (status === "overdue") and.push(overdueWhere());
   if (status === "review") and.push({ reviews: { some: { approved: null } } });
   if (status === "approval") and.push({ approvals: { some: { status: "PENDING" } } });

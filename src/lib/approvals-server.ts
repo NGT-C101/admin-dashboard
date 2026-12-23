@@ -18,6 +18,7 @@ import { supplyRequestNumber } from "./office";
 import { riyadhToday } from "./time";
 import { awaitingAcceptanceWhere, decidableExtensionsWhere } from "./transactions";
 import type { ApprovalItem } from "./approvals";
+import { DEL_KIND_LABELS, canApprovePerm, type DelKind } from "./deletion";
 
 const TAKE = 100; // سقف لكل نوع — الصفحة تحيل لقسمه عند الزيادة
 const pad = (p: string, n: number) => `${p}-${String(n).padStart(4, "0")}`;
@@ -32,7 +33,21 @@ function swapQueueWhere(user: CurrentUser): Prisma.ShiftSwapWhereInput {
 type Ctx = { user: CurrentUser; today: Date };
 type Source = { enabled: (c: Ctx) => boolean; count: (c: Ctx) => Promise<number>; list: (c: Ctx) => Promise<ApprovalItem[]> };
 
+// طلبات الحذف: لمن يملك الصلاحية المطلوبة وليس هو مقدّم الطلب
+async function deletionQueue(user: CurrentUser) {
+  const rows = await db.deletionRequest.findMany({ where: { status: "PENDING", requestedById: { not: user.id } }, orderBy: { createdAt: "asc" }, take: TAKE });
+  return rows.filter((r) => canApprovePerm(user, r.perm));
+}
+
 const SOURCES: Source[] = [
+  {
+    enabled: () => true,
+    count: async ({ user }) => (await deletionQueue(user)).length,
+    list: async ({ user }) => (await deletionQueue(user)).map((r) => ({
+      key: `deletion:${r.id}`, kind: "deletion", ref: DEL_KIND_LABELS[r.kind as DelKind] ?? "حذف", title: r.label,
+      who: r.requestedBy, since: r.createdAt, href: "/approvals/deletions",
+    })),
+  },
   {
     enabled: () => true,
     count: ({ user }) => db.leaveRequest.count({ where: pendingForWhere(user) }),

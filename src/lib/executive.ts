@@ -23,7 +23,7 @@ export async function canSeeExecutive(user: CurrentUser) {
 const n = (v: unknown) => Number(v ?? 0);
 const r2 = (v: number) => Math.round(v * 100) / 100;
 export const monthKeyOf = (d: Date) => d.toISOString().slice(0, 7);
-const shift = (month: string, k: number) => {
+export const shiftMonth = (month: string, k: number) => {
   const [y, m] = month.split("-").map(Number);
   return monthKeyOf(new Date(Date.UTC(y, m - 1 + k, 1)));
 };
@@ -33,7 +33,7 @@ export const monthLabel = (m: string) => `${MONTHS_AR[Number(m.slice(5)) - 1]} $
 type MonthNums = { revenue: number; collected: number; expenses: number; profit: number; txNew: number; txDone: number; clientsNew: number; csat: number | null; csatN: number };
 
 /** أرقام شهر واحد (إيراد قبل الضريبة، تحصيل، مصروفات شاملة الرواتب والمشتريات، معاملات، عملاء، رضا) */
-async function monthNumbers(month: string): Promise<MonthNums> {
+export async function monthNumbers(month: string): Promise<MonthNums> {
   const { start, end } = monthBounds(month);
   const [inv, pay, exp, run, pur, txNew, txDone, clientsNew, csat] = await Promise.all([
     db.invoice.findMany({ where: { status: "ISSUED", issueDate: { gte: start, lt: end } }, select: { kind: true, subtotal: true } }),
@@ -56,7 +56,7 @@ async function monthNumbers(month: string): Promise<MonthNums> {
 
 export async function executiveData(month: string) {
   const today = riyadhToday();
-  const months = Array.from({ length: 6 }, (_, i) => shift(month, i - 5));
+  const months = Array.from({ length: 6 }, (_, i) => shiftMonth(month, i - 5));
   const trend = await Promise.all(months.map(async (m) => ({ m, ...(await monthNumbers(m)) })));
   const cur = trend[5], prev = trend[4];
   const isCurrent = month === monthKeyOf(today);

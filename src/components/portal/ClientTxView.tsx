@@ -121,6 +121,23 @@ export default async function ClientTxView({ tx, keys, lang = "ar" }: { tx: Clie
         )}
       </div>
 
+      {/* متى تنتهي؟ الموعد المتوقع + الأيام المتبقية + المراحل الباقية */}
+      {!done && !cancelled && (() => {
+        const target = tx.dueDate ?? (est && est.date >= new Date() ? est.date : null);
+        const left = Math.max(0, stages.length - 1 - Math.max(0, idx));
+        const days = target ? Math.ceil((target.getTime() - Date.now()) / 86400000) : null;
+        return (
+          <section className="pt-when" aria-label={t.whenTitle}>
+            <h2 className="text-sm font-bold">{t.whenTitle}</h2>
+            <div className="mt-2 flex flex-wrap items-end gap-x-6 gap-y-2">
+              {target && <div><div className="pt-when-big">{tx.waitingSince ? "—" : t.whenDays(days ?? 0)}</div><div className="text-xs text-neutral-500">{tx.dueDate ? t.expected : t.estimate}: {f.date(target)}</div></div>}
+              <div><div className="pt-when-mid">{t.whenLeft(left)}</div><div className="text-xs text-neutral-500">{tx.stage.name}</div></div>
+            </div>
+            {tx.waitingSince ? <p className="mt-2 text-xs font-semibold text-amber-800">{t.whenPaused}</p> : target && <p className="mt-2 text-[11px] text-neutral-500">{t.whenNote}</p>}
+          </section>
+        );
+      })()}
+
       {!cancelled && (
         <ol className="space-y-2">
           {steps.map((s, i) => {

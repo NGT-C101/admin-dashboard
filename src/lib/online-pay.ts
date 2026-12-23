@@ -46,7 +46,7 @@ async function moyasar(path: string, init?: { method?: string; body?: unknown })
 const cents = (v: number) => Math.round(v * 100);
 
 /** إنشاء رابط دفع لفاتورة العميل (أو إعادة الرابط القائم) */
-export async function startOnlinePayment(clientId: string, invoiceId: string, origin: string, token: string): Promise<{ url: string } | { error: string }> {
+export async function startOnlinePayment(clientId: string, invoiceId: string, origin: string, token: string, urls?: { success: (opId: string) => string; back: string }): Promise<{ url: string } | { error: string }> {
   if (!onlinePayEnabled()) return { error: "الدفع الإلكتروني غير متاح حالياً" };
   const inv = await db.invoice.findFirst({
     where: { id: invoiceId, clientId, status: "ISSUED", kind: "INVOICE" },
@@ -72,7 +72,7 @@ export async function startOnlinePayment(clientId: string, invoiceId: string, or
       method: "POST",
       body: {
         amount: cents(bal), currency: "SAR", description: `سداد الفاتورة ${no}`,
-        success_url: `${origin}/portal/${token}/pay/${op.id}`, back_url: `${origin}/portal/${token}/invoices`,
+        success_url: urls ? urls.success(op.id) : `${origin}/portal/${token}/pay/${op.id}`, back_url: urls ? urls.back : `${origin}/portal/${token}/invoices`,
         expired_at: new Date(Date.now() + EXPIRE_MS).toISOString(),
         metadata: { op: op.id, invoice: no },
       },

@@ -1,3 +1,4 @@
+import { MyReminders, PrivateNoteCard, RemindMe } from "@/components/ease/PersonalTools";
 import Link from "next/link";
 import NitaqatBadge from "@/components/ui/NitaqatBadge";
 import { notFound } from "next/navigation";
@@ -159,7 +160,11 @@ export default async function ClientPage({ params, searchParams }: {
       {tab === "documents" && <><DocumentsV2 clientId={id} base={base} q={(sp.dq ?? "").slice(0, 80)} type={sp.dt ?? ""} /><div id="doc-upload" className="scroll-mt-24"><h3 className="cl-legacy-title mb-3">إدارة مستندات العميل ورفعها</h3><Documents /></div></>}
       {tab === "projects" && <ProjectsV2 clientId={id} base={base} q={(sp.pq ?? "").slice(0, 80)} />}
       {tab === "contracts" && <Contracts />}
-      {tab === "notes" && <Notes />}
+      {tab === "notes" && <>
+        <div className="flex flex-wrap items-start gap-3"><RemindMe type="client" id={id} dark={false} /><div className="min-w-0 flex-1"><MyReminders userId={user.id} href={`/clients/directory/${id}`} /></div></div>
+        <PrivateNoteCard userId={user.id} type="client" id={id} />
+        <Notes />
+      </>}
       {tab === "complaints" && <Complaints />}
       {tab === "renewals" && <Renewals />}
       {tab === "transactions" && <Transactions />}

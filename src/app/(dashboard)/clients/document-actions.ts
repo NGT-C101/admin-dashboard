@@ -7,7 +7,8 @@ import { db } from "@/lib/db";
 import { documentOwner, maxDocsFor } from "@/lib/documents";
 import { type FormState, firstError, optionalDate, optionalText } from "@/lib/forms";
 import { canSeeTx } from "@/lib/transactions";
-import { MAX_FILE_BYTES, deleteStoredFile, detectType, saveFile } from "@/lib/storage";
+import { OWN_UPLOAD_GRACE_MS, executeDeletion, requestDeletion } from "@/lib/deletion";
+import { MAX_FILE_BYTES, detectType, saveFile } from "@/lib/storage";
 
 const OWNER_TYPES = ["client", "company", "contract", "employee", "transaction", "letter", "asset", "purchase"] as const;
 type OwnerType = (typeof OWNER_TYPES)[number];
@@ -98,7 +99,10 @@ export async function deleteDocument(formData: FormData) {
   const allowed = can(user, sectionOf(owner.type), levelFor(owner.type, "delete"))
     || (owner.type !== "employee" && doc.uploadedById === user.id && can(user, sectionOf(owner.type), "EDIT"));
   if (!allowed) return;
-  await db.document.delete({ where: { id: doc.id } });
-  await deleteStoredFile(doc.storageKey);
-  revalidatePath(ownerPath(owner.type, owner.id));
+  // مستند رفعته بنفسك خلال 24 ساعة: حذف مباشر. غير ذلك: يحتاج موافقة شخص ثانٍ
+  const own = doc.uploadedById === user.id && Date.now() - doc.createdAt.getTime() < OWN_UPLOAD_GRACE_MS;
+  const path = ownerPath(owner.type, owner.id);
+  const r = own ? "direct" : await requestDeletion(user, { kind: "document", recordId: doc.id, label: doc.fileName, href: path, perm: `${sectionOf(owner.type)}:${levelFor(owner.type, "delete")}` });
+  if (r === "direct") await executeDeletion("document", doc.id);
+  revalidatePath(path);
 }

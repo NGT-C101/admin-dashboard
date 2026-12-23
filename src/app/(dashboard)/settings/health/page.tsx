@@ -3,13 +3,15 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import Link from "next/link";
-import { Activity, CheckCircle2, Cpu, Database, DatabaseBackup, Download, Gauge, HardDrive, KeyRound, Lock, RefreshCw, Server, TriangleAlert } from "lucide-react";
+import { Activity, CheckCircle2, FileSearch, Cpu, Database, DatabaseBackup, Download, Gauge, HardDrive, KeyRound, Lock, RefreshCw, Server, TriangleAlert } from "lucide-react";
 import PageHeader from "@/components/ui/PageHeader";
 import { requireAdmin } from "@/lib/auth";
 import { backupProblems, backupStatus, restoreCheck } from "@/lib/backup-status";
 import { db } from "@/lib/db";
 import { formatDateTime } from "@/lib/format";
 import { DAY_MS } from "@/lib/time";
+import { lastFileCheck } from "@/lib/ease-sweeps";
+import { fileKindLabel, findMissingFiles } from "@/lib/file-check";
 
 export const metadata = { title: "حالة المنصة" };
 export const dynamic = "force-dynamic";
@@ -61,8 +63,10 @@ function Card({ icon: Icon, title, t, children }: { icon: React.ComponentType<{ 
   );
 }
 
-export default async function HealthPage() {
+export default async function HealthPage({ searchParams }: { searchParams: Promise<{ files?: string }> }) {
   await requireAdmin();
+  const live = (await searchParams).files === "1";
+  const [fileLast, fileLive] = await Promise.all([lastFileCheck(), live ? findMissingFiles() : null]);
   const now = Date.now();
   const day = new Date(now - DAY_MS), week = new Date(now - 7 * DAY_MS);
   const [d, built, dbi, b, r, failed, locked, exports, prints, perf, perfAll] = await Promise.all([
@@ -166,6 +170,33 @@ export default async function HealthPage() {
           <Link href="/settings/audit?action=exports" className="text-xs font-semibold text-brand-700 hover:underline">سجل التصدير الكامل: مَن ومتى وماذا</Link>
         </Card>
       </div>
+
+      {/* فحص الملفات: سجلات في قاعدة البيانات ملفها غير موجود على السيرفر */}
+      <section id="files" className="card p-5 space-y-3 scroll-mt-24" aria-labelledby="files-h">
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 id="files-h" className="flex items-center gap-2 font-semibold"><FileSearch size={18} className="text-navy-700" aria-hidden="true" /> فحص الملفات</h2>
+          {(() => {
+            const n = fileLive ? fileLive.missing.length : fileLast?.missing;
+            return n == null ? null : <span className="hl-speed ms-auto" data-tone={n ? "bad" : "ok"}>{n ? `${n} ملف مفقود` : "كل الملفات موجودة"}</span>;
+          })()}
+        </div>
+        <p className="text-xs text-neutral-500">يتأكد يومياً أن كل مستند وصورة مسجّلة في المنصة ملفها موجود فعلاً على السيرفر، ويُنبّه المدراء لو ظهر ملف مفقود.
+          {fileLast && !fileLive && <> آخر فحص تلقائي: {formatDateTime(new Date(fileLast.at))} ({fileLast.checked.toLocaleString("en")} ملف).</>}</p>
+        {fileLive ? (
+          fileLive.missing.length === 0 ? <p className="flex items-center gap-2 text-sm font-semibold text-emerald-700"><CheckCircle2 size={16} aria-hidden="true" /> فُحص {fileLive.checked.toLocaleString("en")} ملف — كلها موجودة.</p> : (
+            <ul className="divide-y divide-neutral-100 text-sm">
+              {fileLive.missing.slice(0, 100).map((m, i) => (
+                <li key={i} className="flex flex-wrap items-center gap-2 py-1.5">
+                  <span className="rounded bg-rose-50 px-1.5 text-xs text-rose-700">{fileKindLabel(m.kind)}</span>
+                  {m.href ? <Link href={m.href} prefetch={false} className="link" dir="auto">{m.label}</Link> : <span dir="auto">{m.label}</span>}
+                </li>
+              ))}
+              {fileLive.missing.length > 100 && <li className="py-1.5 text-xs text-neutral-500">و{fileLive.missing.length - 100} أخرى…</li>}
+            </ul>
+          )
+        ) : <Link href="/settings/health?files=1#files" prefetch={false} className="btn-secondary inline-flex !py-1.5 text-sm">افحص الآن واعرض القائمة</Link>}
+        {fileLive && fileLive.missing.length > 0 && <p className="text-xs text-neutral-500">الحل: استرجع هذه الملفات من آخر نسخة احتياطية، أو اطلب من صاحب السجل رفعها من جديد.</p>}
+      </section>
 
       <section className="card p-5 space-y-3" aria-labelledby="speed">
         <div className="flex flex-wrap items-center gap-3">

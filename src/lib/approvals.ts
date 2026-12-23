@@ -5,7 +5,8 @@ export type ApprovalKind =
   | "purchase" | "supply" | "letter"
   | "extension" | "accept"
   | "petty" | "proof" | "referral"
-  | "content";
+  | "content"
+  | "deletion";
 
 export const KIND_LABELS: Record<ApprovalKind, string> = {
   leave: "إجازة أو استئذان",
@@ -25,6 +26,7 @@ export const KIND_LABELS: Record<ApprovalKind, string> = {
   proof: "إثبات تحويل من عميل",
   referral: "مكافأة إحالة",
   content: "مادة محتوى",
+  deletion: "طلب حذف (موافقة شخصين)",
 };
 
 // المجموعات بترتيب العرض
@@ -43,6 +45,7 @@ export const KIND_GROUP: Record<ApprovalKind, ApprovalGroup> = {
   extension: "requests", accept: "requests",
   petty: "accounts", proof: "accounts", referral: "accounts",
   content: "pr",
+  deletion: "admin",
 };
 
 export type ApprovalItem = {

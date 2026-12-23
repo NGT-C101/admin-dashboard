@@ -25,5 +25,5 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.png|apple-icon.png|brand/|app/|manifest.webmanifest|sw.js|offline.html|robots.txt|api/health|api/cron/|verify/|survey/|track/|request/|account/|portal/|board/|cal/|api/pay/|jobs).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.png|apple-icon.png|brand/|app/|manifest.webmanifest|sw.js|offline.html|robots.txt|api/health|api/cron/|verify/|survey/|track/|request/|account/|portal/|board/|cal/|api/pay/|payi/|jobs).*)"],
 };

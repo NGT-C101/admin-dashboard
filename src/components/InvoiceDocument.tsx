@@ -1,13 +1,15 @@
 import Image from "next/image";
 import Link from "next/link";
 import QRCode from "qrcode";
+import { invoicePayUrl } from "@/lib/invoice-paylink";
+import { onlinePayEnabled } from "@/lib/online-pay";
 import PrintButton from "@/components/PrintButton";
 import { BRAND } from "@/lib/brand";
 import { getCompanyProfile } from "@/lib/company";
 import { db } from "@/lib/db";
 import { formatDate, formatDateTime, formatSAR } from "@/lib/format";
 import { formatIban } from "@/lib/hr";
-import { invoiceNumber, num, type PartySnapshot, zatcaQr } from "@/lib/invoices";
+import { balanceOf, invoiceNumber, num, type PartySnapshot, zatcaQr } from "@/lib/invoices";
 
 // الفاتورة الضريبية / الإشعار الدائن بصيغة A4 (عربي مع العناوين بالإنجليزية) ورمز QR
 // يُستخدم في صفحة الطباعة الداخلية وفي رابط «حساب العميل» (backHref = رابط العودة)
@@ -28,6 +30,9 @@ export default async function InvoiceDocument({ id, backHref, clientId }: { id: 
   const qrText = phase2 ? (inv.zatcaStatus === "CLEARED" ? inv.zatcaQr : null)
     : zatcaQr({ seller: s.name, vat: s.vat, time: inv.issuedAt ?? inv.createdAt, total: inv.total, vatAmount: inv.vatAmount });
   const qr = qrText ? await QRCode.toDataURL(qrText, { margin: 1, width: 260 }) : null;
+  // رمز «ادفع الآن»: لفاتورة عليها مبلغ متبقٍ والدفع الإلكتروني مفعّل — يفتح صفحة سداد هذه الفاتورة وحدها
+  const payUrl = inv.kind === "INVOICE" && onlinePayEnabled() && balanceOf(inv) > 0.009 && (inv.zatcaStatus === null || inv.zatcaStatus === "CLEARED") ? await invoicePayUrl(inv.id) : null;
+  const payQr = payUrl ? await QRCode.toDataURL(payUrl, { margin: 1, width: 220 }) : null;
 
   const party = (title: string, en: string, p: PartySnapshot) => (
     <div className="rounded-xl bg-neutral-50 p-4 text-sm leading-relaxed">
@@ -127,6 +132,12 @@ export default async function InvoiceDocument({ id, backHref, clientId }: { id: 
             </div>
           )}
           {!isCN && profile.iban && <p><b>الحساب البنكي: </b>{profile.bankName ? `${profile.bankName} — ` : ""}<span dir="ltr" className="font-mono">{formatIban(profile.iban)}</span></p>}
+          {payQr && (
+            <div className="inv-payqr">
+              <img src={payQr} alt="رمز الدفع الإلكتروني" width={92} height={92} />
+              <div><b>ادفع إلكترونياً بمسح الرمز</b><p className="text-xs text-neutral-600">Scan to pay online — مدى / بطاقة ائتمانية</p></div>
+            </div>
+          )}
         </section>
 
         <footer className="mt-10 flex justify-between border-t border-neutral-200 pt-3 text-xs text-neutral-500">

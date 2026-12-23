@@ -7,7 +7,7 @@ import { trackUrl, trackWhatsapp } from "@/lib/track";
 import { ConfidentialBadge } from "@/components/ui/TxFlags";
 import { notFound } from "next/navigation";
 import type { TxEventType } from "@prisma/client";
-import { CopyPlus, LibraryBig, MessageCircle, Paperclip, Printer, QrCode, Receipt, ListTodo } from "lucide-react";
+import { CopyPlus, Heart, LibraryBig, MessageCircle, Paperclip, Printer, QrCode, Receipt, ListTodo } from "lucide-react";
 import { recentChangeSince } from "@/lib/gov-library";
 import ActionForm from "@/components/ui/ActionForm";
 import Badge from "@/components/ui/Badge";
@@ -16,6 +16,7 @@ import { Field } from "@/components/ui/Field";
 import FilePicker from "@/components/ui/FilePicker";
 import StageBadge from "@/components/ui/StageBadge";
 import TxPassport from "@/components/tx/TxPassport";
+import { FollowButton, MyReminders, PrivateNoteCard, RemindMe } from "@/components/ease/PersonalTools";
 import TxVaultCard from "@/components/tx/TxVaultCard";
 import TxLettersCard from "@/components/tx/TxLettersCard";
 import OverdueBanner from "@/components/clients/OverdueBanner";
@@ -254,6 +255,8 @@ export default async function TransactionPage({ params, searchParams }: { params
           {stuck > 0 && <StuckBadge days={inStage} />}
         </> : null}
         actions={<>
+          <FollowButton userId={user.id} txId={tx.id} />
+          <RemindMe type="tx" id={tx.id} />
           <Link href={`/requests/all/${tx.id}/print`} className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-sm hover:bg-white/10"><Printer size={15} aria-hidden="true" /> طباعة / PDF</Link>
           <Link href={`/requests/all/${tx.id}/cover`} className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-sm hover:bg-white/10"><QrCode size={15} aria-hidden="true" /> غلاف الملف</Link>
           <Link href={`/tasks?new=1&tx=${encodeURIComponent(txNumber(tx.number))}`} prefetch={false} className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-sm hover:bg-white/10"><ListTodo size={15} aria-hidden="true" /> مهمة جديدة</Link>
@@ -289,7 +292,20 @@ export default async function TransactionPage({ params, searchParams }: { params
         { key: "gov", label: "ملاحظات الجهة", count: openGovNotes, alert: openGovNotes > 0 },
       ]} />
 
+      <MyReminders userId={user.id} href={`/requests/all/${tx.id}`} />
+
       {tab === "overview" && <>
+      {/* بعد الإنجاز: رسالة شكر جاهزة للعميل مع رابط التقييم (يراجعها الموظف ويرسلها بنفسه) */}
+      {tx.stage.kind === "DONE" && canSendSurvey(user) && !tx.survey?.sentAt && tx.survey?.status !== "ANSWERED" && tx.company.client.phone && (
+        <div className="thanks-card">
+          <span className="thanks-ic" aria-hidden="true"><Heart size={18} /></span>
+          <div className="min-w-0 flex-1">
+            <b>المعاملة اكتملت 🎉 أرسل للعميل رسالة شكر</b>
+            <p className="text-xs opacity-80">رسالة واتساب جاهزة فيها شكر ورابط تقييم قصير — تراجعها قبل الإرسال.</p>
+          </div>
+          <a href={`/requests/all/${tx.id}/thanks`} target="_blank" rel="noopener" className="btn-success !py-1.5 text-sm"><MessageCircle size={15} aria-hidden="true" /> فتح الرسالة</a>
+        </div>
+      )}
       {unbilled && (
         <Link href="?tab=quality#billing" className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-300/60 bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-900 hover:bg-amber-100">
           <Receipt size={16} aria-hidden="true" /> المعاملة منجزة ولم تصدر لها فاتورة — اضغط لمعاينة الفاتورة وإصدارها
@@ -405,6 +421,7 @@ export default async function TransactionPage({ params, searchParams }: { params
         </section>
 
         <aside className="space-y-6 lg:col-span-2 xl:col-span-1 lg:grid lg:grid-cols-2 lg:gap-6 lg:space-y-0 xl:block xl:space-y-6 [&>*]:min-w-0">
+          <PrivateNoteCard userId={user.id} type="tx" id={tx.id} />
           <HandoffCard txId={tx.id} handoffs={tx.handoffs} sections={directory} today={riyadhToday()}
             canCreate={!!directory && directory.length > 0} canTransfer={canAssign(user, tx)} assigneeId={tx.assigneeId} />
           <ActionsCard

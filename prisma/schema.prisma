@@ -5325,3 +5325,63 @@ model PerfSample {
 
   @@index([createdAt])
 }
+
+// ======================= تسهيلات الموظف =======================
+
+// «تابِع المعاملة»: يصل المتابِع إشعار بكل تغيير فيها حتى لو لم تكن مسندة إليه
+model TxFollower {
+  id            String   @id @default(cuid())
+  createdAt     DateTime @default(now())
+  transactionId String
+  userId        String
+
+  @@unique([transactionId, userId])
+  @@index([userId])
+}
+
+// «فكّرني»: تذكير شخصي في موعد يختاره الموظف (معاملة أو عميل)
+model UserReminder {
+  id        String    @id @default(cuid())
+  createdAt DateTime  @default(now())
+  userId    String
+  href      String
+  title     String
+  note      String?
+  remindAt  DateTime
+  sentAt    DateTime?
+
+  @@index([sentAt, remindAt])
+  @@index([userId])
+}
+
+// ملاحظة خاصة: لا يراها إلا كاتبها (لا تظهر لزملائه ولا للعميل ولا لفوزي ولا في التصدير)
+model PrivateNote {
+  id         String   @id @default(cuid())
+  updatedAt  DateTime @updatedAt
+  userId     String
+  targetType String // tx | client
+  targetId   String
+  body       String
+
+  @@unique([userId, targetType, targetId])
+}
+
+// طلب حذف بموافقة شخص ثانٍ (مستندات، مصروفات، قيود يدوية)
+model DeletionRequest {
+  id            String    @id @default(cuid())
+  createdAt     DateTime  @default(now())
+  kind          String // document | expense | journal
+  recordId      String
+  perm          String // الصلاحية المطلوبة للاعتماد «القسم:المستوى»
+  label         String
+  href          String
+  requestedById String
+  requestedBy   String // الاسم وقت الطلب
+  status        String    @default("PENDING") // PENDING | APPROVED | REJECTED
+  decidedById   String?
+  decidedBy     String?
+  decidedAt     DateTime?
+
+  @@index([status])
+  @@index([kind, recordId])
+}
