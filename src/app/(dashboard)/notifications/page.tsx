@@ -10,6 +10,19 @@ import { KIND_LABELS } from "@/lib/notifications";
 import { markAllNotificationsRead } from "./actions";
 import OpenNotification from "./OpenNotification";
 
+// تجميع الإشعارات حسب اليوم بتوقيت السعودية: اليوم، أمس، هذا الأسبوع، أقدم
+function groupByDay<T extends { createdAt: Date }>(items: T[]): [string, T[]][] {
+  const day = (d: Date) => Math.floor((d.getTime() + 3 * 3600000) / 86400000);
+  const today = day(new Date());
+  const out = new Map<string, T[]>();
+  for (const n of items) {
+    const diff = today - day(n.createdAt);
+    const label = diff <= 0 ? "اليوم" : diff === 1 ? "أمس" : diff < 7 ? "هذا الأسبوع" : diff < 30 ? "هذا الشهر" : "أقدم";
+    out.set(label, [...(out.get(label) ?? []), n]);
+  }
+  return [...out];
+}
+
 export const metadata = { title: "الإشعارات" };
 const PAGE = 30;
 
@@ -68,8 +81,11 @@ export default async function NotificationsPage({ searchParams }: { searchParams
         {items.length === 0 ? (
           <p className="p-8 text-center text-neutral-500">{sp.unread ? "لا توجد إشعارات غير مقروءة" : "لا توجد إشعارات"}</p>
         ) : (
+          groupByDay(items).map(([label, group]) => (
+          <section key={label} aria-label={label}>
+          <h2 className="nt-day"><span>{label}</span><small>{group.length}</small></h2>
           <ul className="divide-y divide-neutral-100">
-            {items.map((n) => (
+            {group.map((n) => (
               <li key={n.id}>
                 <OpenNotification id={n.id} href={n.href} unread={!n.readAt}
                   className={`flex gap-3 px-5 py-4 hover:bg-neutral-50 ${n.readAt ? "" : "bg-amber-50/60"}`}>
@@ -86,6 +102,8 @@ export default async function NotificationsPage({ searchParams }: { searchParams
               </li>
             ))}
           </ul>
+          </section>
+          ))
         )}
       </div>
 

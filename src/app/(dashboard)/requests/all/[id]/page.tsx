@@ -17,6 +17,7 @@ import Collapsible from "@/components/ui/Collapsible";
 import { Field } from "@/components/ui/Field";
 import FilePicker from "@/components/ui/FilePicker";
 import StageBadge from "@/components/ui/StageBadge";
+import TxStickyBar from "@/components/vis/TxStickyBar";
 import TxPassport from "@/components/tx/TxPassport";
 import { FollowButton, MyReminders, PrivateNoteCard, RemindMe } from "@/components/ease/PersonalTools";
 import TxVaultCard from "@/components/tx/TxVaultCard";
@@ -266,6 +267,10 @@ export default async function TransactionPage({ params, searchParams }: { params
           {edit && <Link href={`/requests/all/new?${new URLSearchParams({ clientId: tx.company.client.id, companyId: tx.company.id, ...(tx.serviceTypeId ? { serviceId: tx.serviceTypeId } : {}), title: tx.title })}`} prefetch={false} className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-sm hover:bg-white/10"><CopyPlus size={15} aria-hidden="true" /> معاملة مشابهة</Link>}
         </>}
       />
+      <TxStickyBar number={txNumber(tx.number)} title={tx.title} progress={typeof progress === "number" ? progress : null}
+        due={tx.dueDate && open ? `الموعد ${formatDate(tx.dueDate)}` : null}>
+        <StageBadge name={tx.stage.name} kind={tx.stage.kind} color={tx.stage.color} />
+      </TxStickyBar>
       {open && guideChange && (
         <div role="status" className="card border-s-4 border-amber-500 p-3 text-sm">
           <b className="text-amber-800">تغيير حديث من الجهة على هذه الخدمة:</b> <span className="text-neutral-800">{guideChange.note}</span>

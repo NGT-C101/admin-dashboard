@@ -35,6 +35,7 @@ export default function KeyboardShortcuts({ canAddTx, jumps }: { canAddTx: boole
       }
       if (e.code === "Slash" && e.shiftKey) { e.preventDefault(); setHelp((h) => !h); return; }
       if (e.code === "Slash") { e.preventDefault(); window.dispatchEvent(new Event("ngt:search")); return; }
+      if (e.code === "KeyF" && !e.shiftKey) { e.preventDefault(); window.dispatchEvent(new Event("ngt:focus")); return; }
       if (e.code === "KeyN" && canAddTx && !e.shiftKey) { e.preventDefault(); router.push("/requests/all/new"); return; }
       if (e.code === "KeyG" && jumps.length) { setGMode(true); clearTimeout(gTimer.current); gTimer.current = window.setTimeout(() => setGMode(false), 1500); }
     };
@@ -52,6 +53,7 @@ export default function KeyboardShortcuts({ canAddTx, jumps }: { canAddTx: boole
   const rows: [string[], string][] = [
     [["/"], "البحث في المنصة"],
     ...(canAddTx ? [[["N"], "معاملة جديدة"] as [string[], string]] : []),
+    [["F"], "وضع التركيز (إخفاء القائمة الجانبية)"] as [string[], string],
     ...jumps.map((j) => [["G", j.key], `الانتقال إلى ${j.label}`] as [string[], string]),
     [["Ctrl", "K"], "البحث (من أي مكان حتى أثناء الكتابة)"],
     [["?"], "عرض هذه القائمة"],

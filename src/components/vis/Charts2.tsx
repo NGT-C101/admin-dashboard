@@ -89,6 +89,16 @@ export function TrendLines({ labels, series, height = 230, format = short, id }:
       <figcaption className="v-legend">
         {series.map((s) => <span key={s.name}><i style={{ background: s.color }} />{s.name}</span>)}
       </figcaption>
+      {/* عرض الأرقام كجدول (للقراءة الدقيقة وقارئات الشاشة والطباعة) */}
+      <details className="v-table">
+        <summary>عرض كجدول</summary>
+        <div className="overflow-x-auto">
+          <table>
+            <thead><tr><th scope="col">الفترة</th>{series.map((s) => <th key={s.name} scope="col"><i style={{ background: s.color }} />{s.name}</th>)}</tr></thead>
+            <tbody>{labels.map((l, i) => <tr key={i}><th scope="row">{l}</th>{series.map((s) => <td key={s.name}>{format(s.values[i])}</td>)}</tr>)}</tbody>
+          </table>
+        </div>
+      </details>
     </figure>
   );
 }

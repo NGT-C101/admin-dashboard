@@ -13,6 +13,9 @@ export const GLOBAL_COMMANDS: Command[] = [
   { id: "appearance", label: "المظهر: الثيم وحجم الخط والكثافة", words: "مظهر ثيم خط داكن فاتح كثافه", href: "/account#appearance" },
   { id: "dark", label: "تبديل الوضع الداكن/الفاتح", words: "داكن فاتح ليلي وضع", event: "ngt:toggle-theme" },
   { id: "design", label: "نظام التصميم (الألوان والمكوّنات)", words: "نظام تصميم الوان مكونات", href: "/design" },
+  { id: "whatsnew", label: "ما الجديد في المنصة", words: "جديد تحديث تحديثات اخبار", event: "ngt:whatsnew" },
+  { id: "tour", label: "جولة تعريفية بالمنصة", words: "جوله تعريف شرح مساعده", event: "ngt:tour" },
+  { id: "focus", label: "وضع التركيز (إخفاء القائمة)", words: "تركيز اخفاء القائمه ملء الشاشه", event: "ngt:focus" },
   { id: "shortcuts", label: "اختصارات لوحة المفاتيح", words: "اختصارات كيبورد", event: "ngt:shortcuts" },
 ];
 

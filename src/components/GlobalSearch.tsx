@@ -45,6 +45,11 @@ export default function GlobalSearch() {
   type Item = { kind: "cmd"; c: Command } | { kind: "hit"; h: Hit };
   const flat = useMemo<Item[]>(() => [...cmds.map((c) => ({ kind: "cmd" as const, c })), ...(groups ?? []).flatMap((g) => g.hits.map((h) => ({ kind: "hit" as const, h })))], [cmds, groups]);
 
+  // وضع Spotlight: نلغي ضبابية الشريط العلوي مؤقتاً حتى تتموضع النافذة والخلفية على كامل الشاشة
+  useEffect(() => {
+    if (mobile) document.documentElement.dataset.spot = "1"; else delete document.documentElement.dataset.spot;
+    return () => { delete document.documentElement.dataset.spot; };
+  }, [mobile]);
   useEffect(() => { setMac(/Mac|iPhone|iPad/.test(navigator.platform)); }, []);
 
   // Ctrl+K / ⌘K للانتقال إلى البحث من أي صفحة
@@ -144,8 +149,9 @@ export default function GlobalSearch() {
         <Search size={19} />
       </button>
 
+      {mobile && <div className="gs-backdrop" aria-hidden="true" />}
       <div ref={box} className={mobile
-        ? "fixed inset-x-0 top-0 z-50 p-3 pr-16 bg-navy-950 border-b border-white/10 sm:relative sm:z-auto sm:p-0 sm:pr-0 sm:bg-transparent sm:border-0 sm:flex-1 sm:max-w-md"
+        ? "gs-m fixed inset-x-0 top-0 z-50 p-3 pr-16 bg-navy-950 border-b border-white/10 sm:relative sm:z-auto sm:p-0 sm:pr-0 sm:bg-transparent sm:border-0 sm:flex-1 sm:max-w-md"
         : "hidden sm:block relative flex-1 max-w-md"}>
         <div className="relative">
           <Search size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400" aria-hidden="true" />

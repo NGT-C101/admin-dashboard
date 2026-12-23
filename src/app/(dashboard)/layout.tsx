@@ -18,6 +18,9 @@ import PeekCards from "@/components/vis/PeekCards";
 import ScrollAids from "@/components/vis/ScrollAids";
 import TableTools from "@/components/vis/TableTools";
 import StatusMorph from "@/components/vis/StatusMorph";
+import WhatsNew from "@/components/vis/WhatsNew";
+import Tour from "@/components/vis/Tour";
+import ShellSignals from "@/components/vis/ShellSignals";
 import SwipeRows from "@/components/SwipeRows";
 import UndoToast from "@/components/ease/UndoToast";
 import PageWatch from "@/components/ease/PageWatch";
@@ -103,7 +106,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         <span className="boot-bar" />
       </div>
       <Sidebar sections={sections} isAdmin={user.isAdmin} hasEmployee={!!user.employeeId} approvalsPending={approvalsPending} announcementsUnread={announcementsUnread} teamLead={teamLead} handoffsOpen={handoffsOpen} tasksDue={tasksDue} showHandoffs={!!user.employeeId || user.isAdmin} />
-      <div className="lg:mr-72 rail:mr-[84px] print:mr-0 transition-[margin]">
+      <div className="app-col lg:mr-72 rail:mr-[84px] print:mr-0 transition-[margin]">
         <header className="shell-dark shell-bar print:hidden sticky top-0 z-30 h-[72px] backdrop-blur-md border-b flex items-center gap-2.5 pr-16 pl-3 sm:pl-4 lg:px-8">
           <GlobalSearch />
           <div className="flex-1" />
@@ -148,6 +151,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
       <ScrollAids />
       <TableTools />
       <StatusMorph />
+      <WhatsNew />
+      <Tour />
+      <ShellSignals />
       <SwipeRows />
       <UndoToast />
       <RecentTracker />

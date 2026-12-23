@@ -74,7 +74,9 @@ export default async function WorkloadPage({ searchParams }: { searchParams: Pro
                     <span className="min-w-0">
                       <b className="block truncate text-sm">{r.name}</b>
                       <span className="wl-load"><i style={{ width: `${(r.items.length / max) * 100}%` }} /></span>
-                      <small className="text-neutral-500">{r.items.length} معاملة · {r.items.filter((t) => t.dueDate && t.dueDate < today && !t.waitingSince).length} متأخرة</small>
+                      {(() => { const lateN = r.items.filter((t) => t.dueDate && t.dueDate < today && !t.waitingSince).length; return (
+                        <span className="wl-chips"><span className="wl-chip">{r.items.length} معاملة</span>{lateN > 0 && <span className="wl-chip is-late">{lateN} متأخرة</span>}</span>
+                      ); })()}
                     </span>
                   </div>
                   <div className="wl-lane" dir="ltr">
