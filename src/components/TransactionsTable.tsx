@@ -8,6 +8,7 @@ import { stageColor } from "@/lib/stage-colors";
 import { stageHex } from "@/lib/stage-icons";
 import { txNumber } from "@/lib/format";
 import DueDate from "@/components/ui/DueDate";
+import InlineTitle from "@/components/vis/InlineEdit";
 import { PRIORITY_LABELS, PRIORITY_STYLES } from "@/lib/transactions";
 import { daysSince, stuckLevel } from "@/lib/tx-workflow";
 import { StepsProgress, StuckBadge, WaitingBadge } from "@/components/TxWorkflow";
@@ -45,7 +46,7 @@ export function isOverdue(t: Pick<TxRow, "dueDate" | "stage"> & { waitingSince?:
 }
 
 // selectForm: معرّف نموذج الإجراءات الجماعية — يُظهر عمود اختيار مرتبطاً به
-export default function TransactionsTable({ transactions, showCompany, newIds, selectForm }: { transactions: TxRow[]; showCompany?: boolean; newIds?: Set<string>; selectForm?: string }) {
+export default function TransactionsTable({ transactions, showCompany, newIds, selectForm, canEdit }: { transactions: TxRow[]; showCompany?: boolean; newIds?: Set<string>; selectForm?: string; canEdit?: boolean }) {
   return (
     <div className="card overflow-x-auto">
       <table className="table">
@@ -76,7 +77,9 @@ export default function TransactionsTable({ transactions, showCompany, newIds, s
               </td>
               <td className="rt-head">
                 {newIds?.has(t.id) && <span className="ml-1.5 rounded-full bg-brand-600 px-1.5 py-0.5 text-[10px] font-bold text-white align-middle">جديد</span>}
-                <Link href={`/requests/all/${t.id}`} className="tx-t hover:underline">{t.title}</Link>
+                {canEdit
+                  ? <InlineTitle id={t.id} value={t.title}><Link href={`/requests/all/${t.id}`} className="tx-t hover:underline">{t.title}</Link></InlineTitle>
+                  : <Link href={`/requests/all/${t.id}`} className="tx-t hover:underline">{t.title}</Link>}
                 {t.confidential && <> <ConfidentialBadge /></>}
                 {isOverdue(t) && <> <OverdueBadge due={t.dueDate!} /></>}
                 {t.priority !== "NORMAL" && <> <Badge className={PRIORITY_STYLES[t.priority]}>{PRIORITY_LABELS[t.priority]}</Badge></>}

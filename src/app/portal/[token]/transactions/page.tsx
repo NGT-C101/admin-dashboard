@@ -8,6 +8,22 @@ import { portalT } from "@/lib/portal-i18n";
 import { validDocTypesByCompany } from "@/lib/client-service";
 import { DAY_MS, riyadhToday } from "@/lib/time";
 
+// حلقة تقدّم صغيرة بجانب كل معاملة (شكل التطبيقات)
+function PtRing({ pct, label }: { pct: number | null; label: string }) {
+  if (pct === null) return null;
+  const r = 19, c = 2 * Math.PI * r;
+  return (
+    <span className="pt-ring" role="img" aria-label={`${label}: ${pct}%`}>
+      <svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true">
+        <circle cx="24" cy="24" r={r} fill="none" stroke="#eef0f5" strokeWidth="5" />
+        <circle cx="24" cy="24" r={r} fill="none" stroke={pct === 100 ? "#0e9f7e" : "#d4a548"} strokeWidth="5" strokeLinecap="round"
+          strokeDasharray={`${(pct / 100) * c} ${c}`} transform="rotate(-90 24 24)" className="pt-ring-arc" style={{ ["--len" as string]: `${c}` }} />
+      </svg>
+      <b>{pct}<small>%</small></b>
+    </span>
+  );
+}
+
 export async function generateMetadata() { return { title: (await portalT()).t.titles.transactions }; }
 
 const TABS = [["open"], ["done"], ["cancelled"]] as const;
@@ -30,12 +46,22 @@ export default async function PortalTransactions({ params, searchParams }: { par
       where, orderBy: tab === "open" ? [{ dueDate: { sort: "asc", nulls: "last" } }, { createdAt: "desc" }] : { updatedAt: "desc" }, take: 100,
       select: {
         id: true, number: true, title: true, dueDate: true, createdAt: true, updatedAt: true, waitingSince: true, companyId: true, serviceType: { select: { requiredDocs: true } },
-        company: { select: { name: true } }, stage: { select: { name: true, readyForDelivery: true } },
+        company: { select: { name: true } }, stage: { select: { id: true, name: true, readyForDelivery: true } }, steps: { select: { doneAt: true } },
         _count: { select: { approvals: { where: { status: "PENDING" } } } },
       },
     }),
     Promise.all(TABS.map(([k]) => db.transaction.count({ where: { ...base, stage: { kind: kindOf[k] }, ...(k !== "open" && { updatedAt: { gte: yearAgo } }) } }))),
   ]);
+  // نسبة الإنجاز لكل معاملة (نفس منطق صفحة المعاملة): من خطوات العمل، وإلا من موقع المرحلة بين المراحل الجارية
+  const openStages = tab === "open" ? await db.stage.findMany({ where: { kind: "OPEN" }, orderBy: { order: "asc" }, select: { id: true } }) : [];
+  const pctOf = (x: (typeof txs)[number]) => {
+    if (tab === "done") return 100;
+    if (tab === "cancelled") return null;
+    const d = x.steps.filter((s) => s.doneAt).length;
+    if (x.steps.length) return Math.min(95, Math.round((d / x.steps.length) * 100));
+    const i = openStages.findIndex((s) => s.id === x.stage.id);
+    return Math.min(95, Math.round((Math.max(0, i) / Math.max(1, openStages.length)) * 100));
+  };
   const today = riyadhToday();
   // المعاملات الجارية التي تنقصها مستندات مطلوبة للخدمة (استعلام واحد لكل المنشآت)
   const needDocs = new Set<string>();
@@ -76,7 +102,8 @@ export default async function PortalTransactions({ params, searchParams }: { par
               <li key={x.id}>
                 <Link href={portalHref(token, `/tx/${x.id}`)} className="block rounded-2xl border border-neutral-200 p-4 transition hover:border-[#d4a548] hover:shadow-sm">
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
+                    <PtRing pct={pctOf(x)} label={T.tx.progress} />
+                    <div className="min-w-0 flex-1">
                       <p className="text-xs text-neutral-500"><bdi dir="ltr">{txNumber(x.number)}</bdi> · {x.company.name}</p>
                       <p className="font-semibold">{x.title}</p>
                     </div>

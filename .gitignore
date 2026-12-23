@@ -43,3 +43,7 @@ yarn-error.log*
 next-env.d.ts
 .installed
 uploads/
+
+# الفحص البصري (صور محلية)
+/.visual-baseline
+/.visual-diff

@@ -13,6 +13,7 @@ import "@fontsource/ibm-plex-sans-arabic/latin-700.css";
 import "./globals.css";
 import "./ngtc.css";
 import "./visual.css";
+import "./pro.css";
 import { BRAND } from "@/lib/brand";
 
 export const metadata: Metadata = {
@@ -36,7 +37,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="ar" dir="rtl" data-rail="1" suppressHydrationWarning>
       <head>
         {/* القائمة الجانبية أيقونات افتراضياً (قرار المالك)، وتُوسَّع بزر ☰ ويُحفظ الاختيار. الوضع الفاتح/الداكن وحالة القائمة و«تقليل الحركة» محفوظة على الجهاز — يُطبَّقان قبل الرسم حتى لا تومض الصفحة */}
-        <script dangerouslySetInnerHTML={{ __html: `try{var D=document.documentElement,t=localStorage.getItem("ngt-theme");if(t==="auto"){D.dataset.themeMode="auto";t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"}if(t==="light"||t==="dark")D.dataset.theme=t;var P=localStorage.getItem("ngt-palette");if(P==="sand"||P==="contrast")D.dataset.palette=P;if(localStorage.getItem("ngt-rail")==="0")delete document.documentElement.dataset.rail;if(localStorage.getItem("ngt-motion")==="reduce")document.documentElement.dataset.motion="reduce";if(sessionStorage.getItem("ngt-boot"))document.documentElement.dataset.boot="seen"}catch(e){}` }} />
+        <script dangerouslySetInnerHTML={{ __html: `try{var D=document.documentElement,t=localStorage.getItem("ngt-theme");if(t==="auto"){D.dataset.themeMode="auto";t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"}if(t==="light"||t==="dark")D.dataset.theme=t;var P=localStorage.getItem("ngt-palette");if(P==="sand"||P==="contrast")D.dataset.palette=P;var F=localStorage.getItem("ngt-fs");if(F==="lg"||F==="xl")D.dataset.fs=F;if(localStorage.getItem("ngt-density")==="compact")D.dataset.density="compact";if(localStorage.getItem("ngt-rail")==="0")delete document.documentElement.dataset.rail;if(localStorage.getItem("ngt-motion")==="reduce")document.documentElement.dataset.motion="reduce";if(sessionStorage.getItem("ngt-boot"))document.documentElement.dataset.boot="seen"}catch(e){}` }} />
       </head>
       <body className="font-sans antialiased">{children}</body>
     </html>

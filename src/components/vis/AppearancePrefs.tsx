@@ -17,7 +17,13 @@ const MODES: { key: Mode; label: string }[] = [
   { key: "dark", label: "داكن" }, { key: "light", label: "فاتح" }, { key: "auto", label: "تلقائي حسب الجهاز" },
 ];
 
+type Fs = "md" | "lg" | "xl";
+type Density = "comfy" | "compact";
+const FS: { key: Fs; label: string; size: number }[] = [{ key: "md", label: "عادي", size: 14 }, { key: "lg", label: "كبير", size: 16 }, { key: "xl", label: "أكبر", size: 18 }];
+
 export default function AppearancePrefs() {
+  const [fs, setFs] = useState<Fs>("md");
+  const [density, setDensity] = useState<Density>("comfy");
   const [palette, setPalette] = useState<Palette>("classic");
   const [mode, setMode] = useState<Mode>("dark");
   const [sound, setSound] = useState(false);
@@ -26,7 +32,21 @@ export default function AppearancePrefs() {
     setPalette((d.dataset.palette as Palette) || "classic");
     setMode(d.dataset.themeMode === "auto" ? "auto" : d.dataset.theme === "light" ? "light" : "dark");
     try { setSound(localStorage.getItem(SOUND_KEY) === "on"); } catch {}
+    setFs((d.dataset.fs as Fs) || "md");
+    setDensity(d.dataset.density === "compact" ? "compact" : "comfy");
   }, []);
+  const pickFs = (v: Fs) => {
+    const d = document.documentElement;
+    if (v === "md") delete d.dataset.fs; else d.dataset.fs = v;
+    try { localStorage.setItem("ngt-fs", v); } catch {}
+    setFs(v);
+  };
+  const pickDensity = (v: Density) => {
+    const d = document.documentElement;
+    if (v === "comfy") delete d.dataset.density; else d.dataset.density = v;
+    try { localStorage.setItem("ngt-density", v); } catch {}
+    setDensity(v);
+  };
   const pickPalette = (p: Palette) => {
     const d = document.documentElement;
     if (p === "classic") delete d.dataset.palette; else d.dataset.palette = p;
@@ -67,6 +87,22 @@ export default function AppearancePrefs() {
             <button key={m.key} type="button" aria-pressed={mode === m.key} onClick={() => pickMode(m.key)}
               className={mode === m.key ? "btn-primary !py-2" : "btn-secondary !py-2"}>{m.label}</button>
           ))}
+        </div>
+      </div>
+      <div>
+        <p className="mb-2 text-sm font-semibold">حجم الخط</p>
+        <div role="group" aria-label="حجم الخط" className="flex flex-wrap gap-2">
+          {FS.map((f) => (
+            <button key={f.key} type="button" aria-pressed={fs === f.key} onClick={() => pickFs(f.key)}
+              className={fs === f.key ? "btn-primary !py-2" : "btn-secondary !py-2"}><span style={{ fontSize: f.size, lineHeight: 1 }} aria-hidden="true">أ</span> {f.label}</button>
+          ))}
+        </div>
+      </div>
+      <div>
+        <p className="mb-2 text-sm font-semibold">كثافة الجداول</p>
+        <div role="group" aria-label="كثافة الجداول" className="flex flex-wrap gap-2">
+          <button type="button" aria-pressed={density === "comfy"} onClick={() => pickDensity("comfy")} className={density === "comfy" ? "btn-primary !py-2" : "btn-secondary !py-2"}>مريح</button>
+          <button type="button" aria-pressed={density === "compact"} onClick={() => pickDensity("compact")} className={density === "compact" ? "btn-primary !py-2" : "btn-secondary !py-2"}>مضغوط — صفوف أكثر في الشاشة</button>
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">

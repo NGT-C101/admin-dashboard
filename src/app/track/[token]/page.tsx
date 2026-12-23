@@ -1,11 +1,14 @@
 // صفحة عامة: «تابع معاملتك» — تعرض للعميل المرحلة والتعليقات الخارجية والتسليمات فقط (بدون تسجيل دخول)
+import { shareCard } from "@/lib/share-card";
 import Image from "next/image";
 import { XCircle } from "lucide-react";
 import ClientTxView, { loadClientTx } from "@/components/portal/ClientTxView";
 import { BRAND } from "@/lib/brand";
 import { validTrackToken } from "@/lib/track";
 
-export const metadata = { title: "تابع معاملتك", robots: { index: false } };
+export async function generateMetadata() {
+  return { ...(await shareCard("تابع معاملتك", "تابع مراحل معاملتك لحظة بلحظة")), title: "تابع معاملتك", robots: { index: false } };
+}
 export const dynamic = "force-dynamic";
 
 export default async function TrackPage({ params }: { params: Promise<{ token: string }> }) {

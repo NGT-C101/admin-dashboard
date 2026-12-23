@@ -11,7 +11,8 @@ import { canSeeExecutive, delta, executiveData, executiveViewers, monthKeyOf, mo
 import { formatSAR } from "@/lib/format";
 import { riyadhToday } from "@/lib/time";
 import { saveViewers } from "./actions";
-import { RingStat, TrendLines, YearHeatmap } from "@/components/vis/Charts2";
+import { BulletBar, RingStat, TrendLines, YearHeatmap } from "@/components/vis/Charts2";
+import { METRICS, METRIC_LABELS, unitTargetsData } from "@/lib/unit-targets";
 import Sparkline from "@/components/nx/Sparkline";
 import PresentButton from "@/components/vis/PresentButton";
 import { yearDoneActivity } from "@/lib/activity";
@@ -28,7 +29,12 @@ export default async function ExecutivePage({ searchParams }: { searchParams: Pr
   const [viewers, staff] = user.isAdmin
     ? await Promise.all([executiveViewers(), db.user.findMany({ where: { active: true, role: { not: "ADMIN" } }, select: { id: true, name: true }, orderBy: { name: "asc" } })])
     : [[], []];
-  const activity = await yearDoneActivity();
+  const [activity, targets] = await Promise.all([yearDoneActivity(), unitTargetsData(month)]);
+  // مجموع المستهدفات والمحقق لكل مؤشر على كل الإدارات التي لها مستهدف هذا الشهر
+  const bullets = METRICS.map((m) => {
+    const list = targets.rows.flatMap((r) => r.metrics).filter((x) => x.metric === m && x.target);
+    return { metric: m, target: list.reduce((a, x) => a + (x.target ?? 0), 0), actual: list.reduce((a, x) => a + x.actual, 0) };
+  }).filter((b) => b.target > 0);
   const tr = (k: "revenue" | "collected" | "expenses" | "profit" | "txNew" | "txDone" | "clientsNew") => d.trend.map((t) => t[k]);
   const collectRate = d.cur.revenue > 0 ? (d.cur.collected / d.cur.revenue) * 100 : null;
   const onTime = d.tx.open > 0 ? ((d.tx.open - d.tx.overdue) / d.tx.open) * 100 : null;
@@ -74,6 +80,19 @@ export default async function ExecutivePage({ searchParams }: { searchParams: Pr
           </div>
         </div>
       </div>
+
+      {bullets.length > 0 && (
+        <div className="card p-5">
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-semibold">المحقَّق مقابل المستهدف</h2>
+            <Link href={`/executive/targets?month=${month}`} prefetch={false} className="link text-xs">مستهدفات كل إدارة</Link>
+          </div>
+          <div className="grid gap-5 md:grid-cols-3">
+            {bullets.map((b) => <BulletBar key={b.metric} label={METRIC_LABELS[b.metric]} actual={b.actual} target={b.target} pace={targets.elapsed} format={b.metric === "REVENUE" ? (n) => formatSAR(n) : undefined} />)}
+          </div>
+          <p className="mt-3 text-[11.5px] text-neutral-500">الخط الذهبي = المستهدف · الخط الرفيع = ما يُفترض تحقيقه حتى اليوم · مجموع الإدارات التي لها مستهدف هذا الشهر.</p>
+        </div>
+      )}
 
       <div className="card p-5">
         <h2 className="mb-3 font-semibold">نشاط الإنجاز خلال السنة</h2>

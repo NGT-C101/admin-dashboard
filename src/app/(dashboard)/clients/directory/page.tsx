@@ -8,6 +8,7 @@ import { HEALTH_COLORS, HEALTH_LABELS, clientCode, logoUrl } from "@/lib/crm";
 import { clientStats } from "@/lib/crm-data";
 import ActionForm from "@/components/ui/ActionForm";
 import Badge from "@/components/ui/Badge";
+import FormStepper from "@/components/vis/FormStepper";
 import Collapsible from "@/components/ui/Collapsible";
 import PageHeader from "@/components/ui/PageHeader";
 import SearchBox from "@/components/ui/SearchBox";
@@ -131,7 +132,13 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
       )}
 
       {can(user, "clients", "EDIT") && (
-        <Collapsible label="إضافة عميل جديد">
+        <Collapsible label="إضافة عميل جديد" id="new-client">
+          <FormStepper steps={[
+            { label: "بيانات العميل", fields: ["name", "phone", "email", "nationality"], required: true },
+            { label: "الشركة", fields: ["companyName", "companyCr", "unifiedNumber"] },
+            { label: "المسؤول والتصنيف", fields: ["accountManagerId", "status", "tier", "source", "tags"] },
+            { label: "ملاحظات", fields: ["notes"] },
+          ]} />
           <ActionForm action={createClient} submitLabel="حفظ العميل">
             <ClientFields users={users} clients={formOpts?.clients} tagOptions={formOpts?.tagOptions} />
           </ActionForm>
@@ -141,7 +148,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
       <SearchBox placeholder="الاسم، الهوية، الجوال، المدينة، الشركة، السجل، الرقم الموحد أو الضريبي" defaultValue={sp.q}>
         {sp.status && <input type="hidden" name="status" value={sp.status} />}
         {sp.tag && <input type="hidden" name="tag" value={sp.tag} />}
-        <select name="manager" defaultValue={sp.manager ?? ""} className="input w-auto">
+        <select name="manager" defaultValue={sp.manager ?? ""} className="input w-auto" aria-label="مدير الحساب">
           <option value="">كل المسؤولين</option>
           <option value="me">عملائي</option>
           <option value="none">بدون مسؤول</option>

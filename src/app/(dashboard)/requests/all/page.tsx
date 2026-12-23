@@ -44,7 +44,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
   const current = cleanFilterQuery(qs);
 
   const sel = (name: keyof TxListParams, label: string, opts: { id: string; name: string }[], extra?: React.ReactNode) => (
-    <select name={name} defaultValue={sp[name] ?? ""} className="input w-auto">
+    <select name={name} defaultValue={sp[name] ?? ""} className="input w-auto" aria-label={label}>
       <option value="">{label}</option>
       {extra}
       {opts.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
@@ -65,7 +65,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
         </select>
         {sel("stage", "كل المراحل", stages)}
         {sel("entity", "كل الجهات", entities)}
-        <select name="service" defaultValue={sp.service ?? ""} className="input w-auto max-w-64">
+        <select name="service" defaultValue={sp.service ?? ""} className="input w-auto max-w-64" aria-label="الخدمة">
           <option value="">كل الخدمات</option>
           {Object.entries(Object.groupBy(services, (s) => s.govEntity?.name ?? "خدمات عامة")).map(([group, list]) => (
             <optgroup key={group} label={group}>
@@ -134,7 +134,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
         </p>
       )}
       <TxBulkBar stages={stages.filter((s) => s.active)} users={users} canEdit={can(user, "requests", "EDIT")} canManage={can(user, "requests", "MANAGE")} back={qs} />
-      <TransactionsTable transactions={transactions} showCompany newIds={newIds} selectForm="tx-bulk" />
+      <TransactionsTable transactions={transactions} showCompany newIds={newIds} selectForm="tx-bulk" canEdit={can(user, "requests", "EDIT")} />
     </div>
   );
 }

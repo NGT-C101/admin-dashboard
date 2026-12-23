@@ -190,3 +190,55 @@ export function SaudiTileMap({ counts, unit = "عميل" }: { counts: Partial<Re
     </div>
   );
 }
+
+/* ---------- قمع المراحل: كم معاملة وصلت كل مرحلة، وأين تتوقف ---------- */
+export function StageFunnel({ steps, total }: { steps: { name: string; reached: number; color?: string }[]; total: number }) {
+  if (!total) return <p className="text-sm text-neutral-500" data-empty="1">لا معاملات جديدة في هذه الفترة.</p>;
+  return (
+    <ol className="v-funnel" aria-label="قمع المراحل">
+      {steps.map((s, i) => {
+        const pct = Math.round((s.reached / total) * 100);
+        const prev = i ? steps[i - 1].reached : total;
+        const drop = prev ? Math.round(((prev - s.reached) / prev) * 100) : 0;
+        return (
+          <li key={s.name} title={`${s.name}: وصلت ${s.reached} من ${total} (${pct}%)${i ? ` — توقّف ${drop}% عند المرحلة السابقة` : ""}`}>
+            <span className="v-funnel-name">{s.name}</span>
+            <span className="v-funnel-track">
+              <span className="v-funnel-bar" style={{ width: `${Math.max(pct, 2)}%` }} />
+            </span>
+            <span className="v-funnel-val nx-num"><b>{s.reached}</b> <small>{pct}%</small></span>
+            {i > 0 && drop > 0 && <span className={`v-funnel-drop ${drop >= 30 ? "is-high" : ""}`}>−{drop}%</span>}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/* ---------- المحقق مقابل المستهدف (Bullet): شريط المحقق + علامة المستهدف + علامة الوتيرة المتوقعة اليوم ---------- */
+export function BulletBar({ label, actual, target, pace, format = (n: number) => n.toLocaleString("ar-SA") }: {
+  label: string; actual: number; target: number; pace: number; format?: (n: number) => string;
+}) {
+  const max = Math.max(target * 1.15, actual * 1.05, 1);
+  const w = (v: number) => `${Math.min(100, (v / max) * 100)}%`;
+  const state = actual >= target ? "done" : actual >= target * pace * 0.9 ? "track" : "behind";
+  const pct = target ? Math.round((actual / target) * 100) : 0;
+  return (
+    <div className="v-bullet" title={`${label}: ${format(actual)} من ${format(target)} (${pct}%)`}>
+      <div className="v-bullet-head">
+        <span>{label}</span>
+        <span className="nx-num"><b>{format(actual)}</b> <small>/ {format(target)}</small></span>
+      </div>
+      <div className="v-bullet-track" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, pct)} aria-label={`${label} ${pct}%`}>
+        <span className="v-bullet-zone" style={{ width: w(target) }} />
+        <span className={`v-bullet-bar is-${state}`} style={{ width: w(actual) }} />
+        {pace > 0 && pace < 1 && <span className="v-bullet-pace" style={{ insetInlineStart: w(target * pace) }} />}
+        <span className="v-bullet-target" style={{ insetInlineStart: w(target) }} />
+      </div>
+      <div className="v-bullet-foot">
+        <span className={`v-bullet-state is-${state}`}>{state === "done" ? "تحقق" : state === "track" ? "على المسار" : "متأخر عن الوتيرة"}</span>
+        <span className="nx-num">{pct}%</span>
+      </div>
+    </div>
+  );
+}

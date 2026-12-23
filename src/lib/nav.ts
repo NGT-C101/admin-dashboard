@@ -83,6 +83,7 @@ export const SECTIONS: Section[] = [
       { slug: "deliverables", title: "تسليم المخرجات" },
       { slug: "calendar", title: "تقويم المواعيد" },
       { slug: "analytics", title: "تحليلات المعاملات" },
+      { slug: "workload", title: "ضغط العمل على الفريق" },
       { slug: "quality", title: "بوابة الجودة" },
       { slug: "profitability", title: "تقرير الربحية" },
       { slug: "templates", title: "قوالب المعاملات" },

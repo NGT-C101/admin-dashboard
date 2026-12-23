@@ -8,6 +8,7 @@ import TransactionFields, { loadTxOptions } from "../../fields";
 import RequiredDocsHint from "@/components/clients/RequiredDocsHint";
 import OverdueBanner from "@/components/clients/OverdueBanner";
 import TxServiceHint from "@/components/TxServiceHint";
+import FormStepper from "@/components/vis/FormStepper";
 import { txNumber } from "@/lib/format";
 import { validDocTypesByCompany } from "@/lib/client-service";
 import { DAY_MS } from "@/lib/time";
@@ -89,6 +90,13 @@ export default async function NewTransactionPage({
         </div>
       )}
       <div className="card p-5">
+        {options.companies.length > 0 && <FormStepper steps={[
+          { label: "الشركة والخدمة", fields: ["companyId", "serviceTypeId"], required: true },
+          { label: "العنوان والمسؤول", fields: ["title", "assigneeId", "priority"] },
+          { label: "الجهة والمنصة", fields: ["govEntityId", "platformRef"] },
+          { label: "الأتعاب والرسوم", fields: ["fee", "govFees"] },
+          { label: "الموعد والتفاصيل", fields: ["dueDate", "description"] },
+        ]} />}
         {options.companies.length === 0 ? (
           <p className="text-sm text-neutral-600">
             يجب تسجيل شركة أولاً. انتقل إلى <Link href="/clients/directory" className="link">العملاء</Link> وأضف العميل وشركته.

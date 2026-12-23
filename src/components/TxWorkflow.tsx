@@ -10,7 +10,7 @@ import { GOV_NOTE_KIND_LABELS, GOV_NOTE_KIND_STYLES, WAITING_REASONS, daysAr, da
 
 export function WaitingBadge({ since }: { since: Date }) {
   return (
-    <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-sky-600 px-2 py-0.5 text-[11px] font-semibold text-white align-middle">
+    <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-sky-700 px-2 py-0.5 text-[11px] font-semibold text-white align-middle">
       <Hourglass size={11} aria-hidden="true" /> بانتظار العميل {daysSince(since) > 0 && `(${daysAr(daysSince(since))})`}
     </span>
   );

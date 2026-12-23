@@ -4,6 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import PrintButton from "@/components/PrintButton";
+import ReportCover from "@/components/vis/ReportCover";
+import { stageHex } from "@/lib/stage-icons";
 import StageBadge from "@/components/ui/StageBadge";
 import { contractNumber } from "@/components/ContractsTable";
 import { requireSection } from "@/lib/auth";
@@ -97,6 +99,12 @@ export default async function ClientReport({ params, searchParams }: {
           <PrintButton />
         </form>
       </div>
+
+      <ReportCover client={client.name} month={monthName(month)}
+        stats={[{ label: "معاملات جديدة", value: created }, { label: "أُنجزت", value: completedEvents.length }, { label: "جارية", value: open }, { label: "تواصل", value: interactions.length }]}
+        donePct={txs.length ? (completedEvents.length / txs.length) * 100 : null}
+        compliancePct={(() => { const sc = cos.map((c) => c.score).filter((x): x is number => x != null); return sc.length ? sc.reduce((a, b) => a + b, 0) / sc.length : null; })()}
+        stages={[...new Map(txs.map((t) => [t.stage.id, { name: t.stage.name, n: txs.filter((x) => x.stage.id === t.stage.id).length, color: stageHex(t.stage, t.stage.color) }])).values()]} />
 
       <article className="mx-auto max-w-4xl bg-white p-8 shadow-sm print:shadow-none print:p-0 print:max-w-none text-[15px]">
         <header className="flex items-center justify-between border-b-4 border-brand-700 pb-5">

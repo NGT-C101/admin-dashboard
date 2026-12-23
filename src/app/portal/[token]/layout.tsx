@@ -14,11 +14,14 @@ import { portalT } from "@/lib/portal-i18n";
 import { getReferralPolicy } from "@/lib/referrals";
 
 // بيان تطبيق خاص بكل عميل (بدل بيان منصة الموظفين)، حتى يُثبَّت رابط بوابته كتطبيق مستقل
+import { shareCard } from "@/lib/share-card";
+
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
   const { token } = await params;
   const ok = validPortalToken(token);
   const { t } = await portalT();
   return {
+    ...(await shareCard(t.portal)),
     title: { default: t.portal, template: `%s — ${t.portal}` },
     robots: { index: false, follow: false },
     manifest: ok ? `/portal/${token}/manifest.webmanifest` : null,

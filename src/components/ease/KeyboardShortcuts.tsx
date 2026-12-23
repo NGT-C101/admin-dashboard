@@ -19,6 +19,12 @@ export default function KeyboardShortcuts({ canAddTx, jumps }: { canAddTx: boole
   const dlg = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
+    const show = () => setHelp(true);
+    window.addEventListener("ngt:shortcuts", show);
+    return () => window.removeEventListener("ngt:shortcuts", show);
+  }, []);
+
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || typing(e.target) || document.querySelector("dialog[open]:not(.kb-help)")) return;
       if (gMode) {

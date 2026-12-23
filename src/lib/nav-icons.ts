@@ -1,6 +1,6 @@
 // أيقونة لكل صفحة فرعية في القائمة الجانبية (القائمة المصغّرة بالأيقونات)
 // المفتاح: "القسم/الصفحة" كما في lib/nav — أي صفحة بلا أيقونة هنا تأخذ أيقونة افتراضية
-import {
+import { GanttChart,
   CalendarCheck2,
   Activity, Archive, ArrowLeftRight, Award, BriefcaseBusiness, BadgeCheck, Banknote, BellRing, BookOpen, Boxes, Building2,
   CalendarCheck, CalendarClock, CarFront, CalendarDays, CalendarRange, ChartColumn, ChartLine, ChartPie, Circle,
@@ -33,7 +33,7 @@ const SUB_ICONS: Record<string, LucideIcon> = {
   "requests/today": Sun, "requests/tower": RadioTower, "requests/risk": ShieldAlert,
   "requests/followups": Hourglass, "requests/intake": Globe, "requests/all": ListTodo, "requests/batches": Layers, "requests/library": LibraryBig, "requests/sla": Crown,
   "requests/tracking": Kanban, "requests/quotes": Receipt, "requests/deliverables": PackageCheck,
-  "requests/calendar": CalendarRange, "requests/analytics": ChartLine, "requests/quality": BadgeCheck,
+  "requests/calendar": CalendarRange, "requests/analytics": ChartLine, "requests/workload": GanttChart, "requests/quality": BadgeCheck,
   "requests/profitability": TrendingUp, "requests/templates": LayoutTemplate, "requests/rules": Workflow,
   "requests/auto-assign": Shuffle, "requests/backups": ArrowLeftRight, "requests/recurring": Repeat,
   "requests/gov-notes": NotebookPen, "requests/replies": MessageSquareReply, "requests/services": Route,

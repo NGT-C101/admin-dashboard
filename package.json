@@ -12,7 +12,8 @@
     "db:seed": "tsx prisma/seed.ts",
     "postinstall": "prisma generate",
     "test": "node -r ./tests/setup/server-only.cjs --import tsx --test tests/unit/*.test.ts",
-    "test:security": "node --env-file=.env --test tests/security/*.test.mjs"
+    "test:security": "node --env-file=.env --test tests/security/*.test.mjs",
+    "test:visual": "node scripts/visual-check.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",

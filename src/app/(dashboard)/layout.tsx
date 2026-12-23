@@ -16,6 +16,8 @@ import UiEnhancers from "@/components/UiEnhancers";
 import TipLayer from "@/components/TipLayer";
 import PeekCards from "@/components/vis/PeekCards";
 import ScrollAids from "@/components/vis/ScrollAids";
+import TableTools from "@/components/vis/TableTools";
+import StatusMorph from "@/components/vis/StatusMorph";
 import SwipeRows from "@/components/SwipeRows";
 import UndoToast from "@/components/ease/UndoToast";
 import PageWatch from "@/components/ease/PageWatch";
@@ -144,6 +146,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
       <TipLayer />
       <PeekCards />
       <ScrollAids />
+      <TableTools />
+      <StatusMorph />
       <SwipeRows />
       <UndoToast />
       <RecentTracker />

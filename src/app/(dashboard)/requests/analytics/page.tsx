@@ -1,6 +1,7 @@
 import { durationAr } from "@/lib/tx-tools";
 import Link from "next/link";
 import Kpi from "@/components/ui/Kpi";
+import { StageFunnel } from "@/components/vis/Charts2";
 import PageHeader from "@/components/ui/PageHeader";
 import { can, requireSection } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -46,6 +47,11 @@ export default async function TxAnalyticsPage({ searchParams }: { searchParams: 
   const openList = await db.transaction.findMany({
     where: { AND: [scope, { stage: { kind: "OPEN" } }] }, take: 5000,
     select: { id: true, number: true, title: true, createdAt: true, pausedDays: true, waitingSince: true, serviceTypeId: true, stageId: true },
+  });
+  // قمع المراحل: المعاملات التي فُتحت في الفترة — إلى أي مرحلة وصلت (الحالية أو أبعد مرحلة مرت بها)
+  const cohort = await db.transaction.findMany({
+    where: { AND: [scope, { createdAt: { gte: since } }] }, take: 5000,
+    select: { stage: { select: { kind: true, order: true } }, events: { where: { stageId: { not: null } }, select: { stage: { select: { order: true } } } } },
   });
   const [done, opened, openNow, overdue, waiting, load, events, stages, monthly, unreimbursed] = await Promise.all([
     db.transaction.findMany({
@@ -177,6 +183,12 @@ export default async function TxAnalyticsPage({ searchParams }: { searchParams: 
   const timeSvc = [...tSvc.values()].map((a) => ({ ...a, n: a.tx.size, fee: [...a.tx.values()].reduce((x, y) => x + y, 0) })).sort((a, b) => b.min - a.min);
   const timeUser = [...tUser.values()].sort((a, b) => b.min - a.min);
 
+  const funnelOpen = stages.filter((st) => st.kind === "OPEN");
+  const reachedOrder = (t: (typeof cohort)[number]) => t.stage.kind === "DONE" ? Infinity : Math.max(t.stage.kind === "OPEN" ? t.stage.order : -Infinity, ...t.events.map((e) => e.stage?.order ?? -Infinity));
+  const funnelSteps = [
+    ...funnelOpen.map((st) => ({ name: st.name, reached: cohort.filter((t) => reachedOrder(t) >= st.order).length })),
+    { name: "أُنجزت", reached: cohort.filter((t) => t.stage.kind === "DONE").length },
+  ];
   return (
     <div className="space-y-6">
       <PageHeader title="تحليلات المعاملات" crumbs={[{ label: "المعاملات", href: "/requests/all" }, { label: "التحليلات" }]} />
@@ -191,6 +203,12 @@ export default async function TxAnalyticsPage({ searchParams }: { searchParams: 
         <Kpi label="جارية الآن" value={openNow} hint={waiting ? `منها ${waiting} بانتظار العميل` : undefined} />
         <Kpi label="متأخرة الآن" value={overdue} tone={overdue ? "text-rose-300" : undefined} />
       </div>
+
+      <section className="card p-4">
+        <h2 className="mb-1 font-semibold">قمع المراحل</h2>
+        <p className="mb-3 text-xs text-neutral-500">من المعاملات التي فُتحت خلال الفترة: كم وصلت إلى كل مرحلة، وأين يتوقف أكبر عدد منها.</p>
+        <StageFunnel total={cohort.length} steps={funnelSteps} />
+      </section>
 
       <div className="grid gap-6 xl:grid-cols-2 [&>*]:min-w-0">
         <section className="card p-4">

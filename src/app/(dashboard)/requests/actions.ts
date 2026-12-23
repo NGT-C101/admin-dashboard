@@ -238,3 +238,24 @@ export async function addTransactionEvent(_prev: FormState, formData: FormData):
   revalidatePath(`/requests/all/${id}`);
   return { done: newStage?.kind === "DONE", success: stageChanged ? "تم تحديث المرحلة" : external ? "تمت إضافة التعليق الخارجي" : "تمت إضافة التعليق" };
 }
+
+// تعديل سريع من الجدول (نقرتين على الخلية): العنوان أو الأولوية فقط، بنفس الصلاحيات وسجل التعديلات
+export async function inlineUpdateTx(id: string, field: "title" | "priority", value: string): Promise<{ ok: boolean; error?: string }> {
+  const user = await requireSection("requests", "EDIT");
+  const tx = await db.transaction.findUnique({ where: { id }, include: { participants: { select: { userId: true } } } });
+  if (!tx || !canSeeTx(user, tx)) return { ok: false, error: "المعاملة غير موجودة" };
+  let next: { title: string } | { priority: "NORMAL" | "HIGH" | "URGENT" };
+  if (field === "title") {
+    const v = value.trim().slice(0, 200);
+    if (v.length < 3) return { ok: false, error: "يرجى إدخال عنوان واضح للمعاملة" };
+    next = { title: v };
+  } else {
+    if (!["NORMAL", "HIGH", "URGENT"].includes(value)) return { ok: false, error: "قيمة غير صحيحة" };
+    next = { priority: value as "NORMAL" | "HIGH" | "URGENT" };
+  }
+  await db.transaction.update({ where: { id }, data: next });
+  await logTxChanges(db, id, user.id, tx, next);
+  revalidatePath("/requests/all");
+  revalidatePath(`/requests/all/${id}`);
+  return { ok: true };
+}

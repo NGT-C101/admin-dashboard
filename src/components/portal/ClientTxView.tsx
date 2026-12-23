@@ -114,7 +114,7 @@ export default async function ClientTxView({ tx, keys, lang = "ar" }: { tx: Clie
           <div>
             <div className="mb-1 flex items-center justify-between text-xs"><span>{t.progress}</span><b className="tabular-nums">{pct}%</b></div>
             <div className="h-2 overflow-hidden rounded-full bg-white/70" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={t.progress}>
-              <div className="h-full rounded-full bg-current" style={{ width: `${pct}%` }} />
+              <div className="pt-fill h-full rounded-full bg-current" style={{ width: `${pct}%` }} />
             </div>
             {tx.steps.length > 0 && !done && <p className="mt-1 text-[11px]">{t.stepsDone(stepsDone, tx.steps.length)}</p>}
           </div>
@@ -139,11 +139,11 @@ export default async function ClientTxView({ tx, keys, lang = "ar" }: { tx: Clie
       })()}
 
       {!cancelled && (
-        <ol className="space-y-2">
+        <ol className="pt-steps space-y-2" style={{ ["--n" as string]: Math.max(0, Math.min(current, steps.length - 1)), ["--total" as string]: Math.max(1, steps.length - 1) }}>
           {steps.map((s, i) => {
             const st = i < current ? "done" : i === current ? "now" : "next";
             return (
-              <li key={s + i} className={`flex items-center gap-3 text-sm ${st === "next" ? "text-neutral-400" : ""}`}>
+              <li key={s + i} className={`pt-step is-${st} flex items-center gap-3 text-sm ${st === "next" ? "text-neutral-400" : ""}`} style={{ ["--i" as string]: i }} aria-current={st === "now" ? "step" : undefined}>
                 {st === "done" ? <CheckCircle2 size={20} className="shrink-0 text-emerald-600" /> : st === "now" ? <CircleDot size={20} className="shrink-0 text-amber-600" /> : <span className="size-5 shrink-0 rounded-full border-2 border-neutral-300" />}
                 <span className={st === "now" ? "font-bold" : ""}>{s}</span>
                 {st !== "next" && stages[i] && enteredAt.get(stages[i].id) && <span className="text-[11px] text-neutral-500">{t.enteredOn} {f.date(enteredAt.get(stages[i].id)!)}</span>}
