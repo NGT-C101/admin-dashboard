@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { playSound } from "@/lib/sound";
 import { Bell, CheckCheck } from "lucide-react";
 import { markAllNotificationsRead, markNotificationRead } from "@/app/(dashboard)/notifications/actions";
 import { KindIcon, timeAgo } from "./notification-ui";
@@ -55,7 +56,7 @@ export default function NotificationBell() {
   const unread = data?.unread ?? 0;
   useEffect(() => {
     if (!data) return;
-    if (prevUnread.current !== null && data.unread > prevUnread.current) setRing((r) => r + 1);
+    if (prevUnread.current !== null && data.unread > prevUnread.current) { setRing((r) => r + 1); playSound("notify"); }
     prevUnread.current = data.unread;
   }, [data]);
 

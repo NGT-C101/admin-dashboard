@@ -1,6 +1,7 @@
 // صفحة «غير موجودة» بهوية المنصة (داخل الإطار وخارجه)
 import Link from "next/link";
-import { Home, Search, SearchX } from "lucide-react";
+import { Home, Search } from "lucide-react";
+import Illustration from "@/components/vis/Illustration";
 import { BRAND } from "@/lib/brand";
 import BackButton from "./BackButton";
 
@@ -12,7 +13,7 @@ export default function NotFoundView({ standalone = false }: { standalone?: bool
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={BRAND.skyline} alt="" aria-hidden="true" className="err-sky pointer-events-none absolute inset-x-0 bottom-0 h-2/5 w-full object-cover object-bottom opacity-25" />
         <div className="relative space-y-4">
-          <span className="err-float mx-auto flex size-16 items-center justify-center rounded-2xl bg-gradient-to-br from-gold-300 to-gold-600 text-navy-950" aria-hidden="true"><SearchX size={30} /></span>
+          <Illustration kind="lost" className="mx-auto h-36 w-auto" />
           <p className="font-display text-6xl font-extrabold tabular-nums text-gold-300">404</p>
           <h1 className="text-2xl font-bold text-white">الصفحة غير موجودة</h1>
           <p className="text-navy-100">ربما نُقلت الصفحة أو حُذفت، أو أن الرابط غير صحيح، أو لا تملك صلاحية الوصول إليها.</p>

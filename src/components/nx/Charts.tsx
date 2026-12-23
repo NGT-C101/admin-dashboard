@@ -118,7 +118,7 @@ export function Dots({ total, used, cols = 7 }: { total: number; used: number; c
 }
 
 // منحنى بمحاور + نقطة متوقعة اختيارية (خط ذهبي متقطع)
-export function LineChart({ points, forecast, height = 150, unit = "" }: { points: { label: string; value: number }[]; forecast?: { label: string; value: number }; height?: number; unit?: string }) {
+export function LineChart({ points, forecast, height = 150, unit = "", id = "lc" }: { points: { label: string; value: number }[]; forecast?: { label: string; value: number }; height?: number; unit?: string; id?: string }) {
   const W = 300, H = height, L = 40, R = 10, T = 14, B = 24;
   const all = [...points, ...(forecast ? [forecast] : [])];
   if (all.length < 2) return <p className="py-8 text-center text-sm text-[var(--nx-faint)]">لا تتوفر بيانات كافية بعد</p>;
@@ -134,6 +134,8 @@ export function LineChart({ points, forecast, height = 150, unit = "" }: { point
     <svg width="100%" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={all.map((p) => `${p.label}: ${fmt(p.value)}${unit}`).join("، ")}>
       <g stroke="var(--nx-line)">{ticks.map((t) => <line key={t} x1={L} x2={W - R} y1={y(t)} y2={y(t)} />)}</g>
       <g fill="var(--nx-faint)" fontSize={9.5} textAnchor="end">{ticks.map((t) => <text key={t} x={L - 6} y={y(t) + 3}>{short(t)}</text>)}</g>
+      <defs><linearGradient id={`${id}-area`} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="var(--nx-coral)" stopOpacity="0.32" /><stop offset="1" stopColor="var(--nx-coral)" stopOpacity="0" /></linearGradient></defs>
+      <path d={`${smooth(pts)} L${pts.at(-1)![0]} ${y(0)} L${pts[0][0]} ${y(0)} Z`} fill={`url(#${id}-area)`} className="v-area" />
       <path d={smooth(pts)} fill="none" stroke="var(--nx-coral)" strokeWidth={2.4} strokeLinecap="round" className="nx-anim-draw" />
       {forecast && <path d={`M${pts.at(-1)![0]} ${pts.at(-1)![1]} L${x(all.length - 1)} ${y(forecast.value)}`} fill="none" stroke="var(--nx-gold)" strokeWidth={2} strokeDasharray="5 5" />}
       <g fill="var(--nx-card-2)" strokeWidth={2.2}>
@@ -141,6 +143,19 @@ export function LineChart({ points, forecast, height = 150, unit = "" }: { point
         {forecast && <circle cx={x(all.length - 1)} cy={y(forecast.value)} r={4.5} stroke="var(--nx-gold)" />}
       </g>
       <g fill="var(--nx-faint)" fontSize={9.5} textAnchor="middle">{all.map((p, i) => <text key={i} x={x(i)} y={H - 6}>{p.label}</text>)}</g>
+      {/* عند المرور: خط عمودي وقيمة النقطة */}
+      {all.map((p, i) => {
+        const cx = x(i), cy = y(p.value), colW = (W - L - R) / Math.max(1, all.length - 1);
+        const txt = `${p.label}: ${fmt(p.value)}${unit}${forecast && i === all.length - 1 ? " (متوقع)" : ""}`;
+        const bw = Math.max(64, txt.length * 5.4 + 16), bx = Math.min(W - R - bw, Math.max(L, cx - bw / 2));
+        return (
+          <g key={`h${i}`} className="v-col" tabIndex={0} aria-label={txt}>
+            <rect x={cx - colW / 2} y={T} width={colW} height={H - T - B} className="v-hit" />
+            <line x1={cx} x2={cx} y1={T} y2={H - B} className="v-cross" />
+            <g className="v-tip"><rect x={bx} y={Math.max(0, cy - 30)} width={bw} height={20} rx={7} /><text x={bx + bw / 2} y={Math.max(0, cy - 30) + 13.5} textAnchor="middle" className="v-tip-v" fontSize={10}>{txt}</text></g>
+          </g>
+        );
+      })}
     </svg>
   );
 }

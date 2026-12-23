@@ -7,7 +7,7 @@ import PrintButton from "@/components/PrintButton";
 import { BRAND } from "@/lib/brand";
 import { getCompanyProfile } from "@/lib/company";
 import { db } from "@/lib/db";
-import { formatDate, formatDateTime, formatSAR } from "@/lib/format";
+import { formatDate, formatDateTime, formatSAR, formatHijri } from "@/lib/format";
 import { formatIban } from "@/lib/hr";
 import { balanceOf, invoiceNumber, num, type PartySnapshot, zatcaQr } from "@/lib/invoices";
 
@@ -51,7 +51,7 @@ export default async function InvoiceDocument({ id, backHref, clientId }: { id: 
         <Link href={backHref} className="link text-sm">→ العودة</Link>
         <PrintButton />
       </div>
-      <article className="relative isolate mx-auto max-w-3xl overflow-hidden bg-white p-8 text-[14px] text-ink shadow-sm print:overflow-visible print:p-0 print:shadow-none">
+      <article className="inv-paper relative isolate mx-auto max-w-3xl overflow-hidden bg-white p-8 text-[14px] text-ink shadow-sm print:overflow-visible print:p-0 print:shadow-none">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 flex items-center justify-center print:fixed">
           <Image src={BRAND.logoOnLight} alt="" width={640} height={354} className="h-auto w-[70%] -rotate-12 opacity-[0.05]" />
         </div>
@@ -60,7 +60,7 @@ export default async function InvoiceDocument({ id, backHref, clientId }: { id: 
             <h1 className="text-3xl font-extrabold text-navy-900">{isCN ? "إشعار دائن" : isNote ? "إشعار مدين" : "فاتورة ضريبية"}</h1>
             <p className="text-sm text-neutral-600">{isCN ? "Credit Note" : isNote ? "Debit Note" : "Tax Invoice"}</p>
             <p className="pt-2 text-sm"><span className="text-neutral-500">الرقم No.: </span><b dir="ltr">{no}</b></p>
-            <p className="text-sm"><span className="text-neutral-500">تاريخ الإصدار Issue date: </span>{formatDate(inv.issueDate)}</p>
+            <p className="text-sm"><span className="text-neutral-500">تاريخ الإصدار Issue date: </span>{formatDate(inv.issueDate)}{inv.issueDate && <span className="text-neutral-500"> · الموافق {formatHijri(inv.issueDate)}</span>}</p>
             {inv.supplyDate && <p className="text-sm"><span className="text-neutral-500">تاريخ التوريد Supply date: </span>{formatDate(inv.supplyDate)}</p>}
             {!isNote && inv.dueDate && <p className="text-sm"><span className="text-neutral-500">تاريخ الاستحقاق Due date: </span><b>{formatDate(inv.dueDate)}</b></p>}
             {phase2 && <p className="text-[10px] text-neutral-500" dir="ltr">UUID {inv.uuid}</p>}

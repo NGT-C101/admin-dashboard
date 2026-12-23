@@ -3,7 +3,21 @@
 import { MODULE_COLORS, SEARCH_GROUP_MODULE } from "@/lib/module-colors";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { Clock3, Search, X } from "lucide-react";
+import { Bell, Briefcase, Building2, CalendarCheck, Clock3, FileSignature, FileText, HardHat, Handshake, Megaphone, Package, Plus, Search, ShoppingCart, BookOpen, UserCog, UserRound, Users, X, type LucideIcon } from "lucide-react";
+
+// أيقونة لكل مجموعة نتائج
+const GROUP_ICONS: Record<string, LucideIcon> = {
+  clients: Users, companies: Building2, workers: HardHat, reps: UserRound, deals: Handshake, transactions: Briefcase,
+  quotes: FileSignature, employees: UserCog, letters: FileText, assets: Package, purchases: ShoppingCart, pr: Megaphone,
+  announcements: Bell, kb: BookOpen,
+};
+// اختصارات سريعة تظهر عند فتح البحث فارغاً (الصفحات نفسها تتحقق من الصلاحية)
+const QUICK: { href: string; label: string; Icon: LucideIcon }[] = [
+  { href: "/requests/all/new", label: "معاملة جديدة", Icon: Plus },
+  { href: "/requests/today", label: "يومي", Icon: CalendarCheck },
+  { href: "/notifications", label: "الإشعارات", Icon: Bell },
+  { href: "/account", label: "حسابي", Icon: UserRound },
+];
 import { clearRecent, readRecent, type RecentItem } from "@/components/ease/recent";
 
 type Hit = { id: string; title: string; sub?: string | null; href: string; tag?: string | null };
@@ -98,7 +112,7 @@ export default function GlobalSearch() {
   }
 
   const showList = open && q.trim().length >= MIN;
-  const showRecent = open && q.trim().length === 0 && recent.length > 0;
+  const showRecent = open && q.trim().length === 0;
   let idx = -1;
 
   return (
@@ -146,9 +160,15 @@ export default function GlobalSearch() {
         {showRecent && (
           <div className="fx-drop-in bg-white absolute inset-x-3 sm:inset-x-0 top-full mt-2 z-50 rounded-2xl shadow-2xl shadow-navy-950/40 ring-1 ring-black/5 overflow-hidden text-neutral-800">
             <div className="flex items-center justify-between px-4 pt-3 pb-1 text-xs font-semibold text-neutral-500">
-              <span className="flex items-center gap-1.5"><Clock3 size={13} aria-hidden="true" /> آخر ما فتحته</span>
-              <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => clearRecent()} className="rounded-md px-1.5 py-0.5 hover:bg-neutral-100 hover:text-neutral-700">مسح</button>
+              <span className="flex items-center gap-1.5"><Clock3 size={13} aria-hidden="true" /> {recent.length ? "آخر ما فتحته" : "اختصارات"}</span>
+              {recent.length > 0 && <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => clearRecent()} className="rounded-md px-1.5 py-0.5 hover:bg-neutral-100 hover:text-neutral-700">مسح</button>}
             </div>
+            <div className="gs-quick" aria-label="اختصارات سريعة">
+              {QUICK.map(({ href, label, Icon }) => (
+                <button key={href} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => go(href)} className="gs-q"><span className="gs-q-ic"><Icon size={16} aria-hidden="true" /></span>{label}</button>
+              ))}
+            </div>
+            {recent.length === 0 && <p className="px-4 pb-3 text-xs text-neutral-500">اكتب حرفين على الأقل للبحث في العملاء والمعاملات والموظفين…</p>}
             <ul className="pb-1.5">
               {recent.slice(0, 6).map((r) => (
                 <li key={r.href}>
@@ -178,7 +198,8 @@ export default function GlobalSearch() {
                     return (
                       <div key={h.id} id={`${listId}-${i}`} role="option" aria-selected={active === i}
                         onMouseEnter={() => setActive(i)} onMouseDown={(e) => e.preventDefault()} onClick={() => go(h.href)}
-                        className={`mx-1.5 flex items-center gap-2 rounded-xl px-3 py-2 cursor-pointer ${active === i ? "bg-neutral-100" : ""}`}>
+                        className={`mx-1.5 flex items-center gap-2.5 rounded-xl px-3 py-2 cursor-pointer ${active === i ? "bg-neutral-100" : ""}`}>
+                        <GroupIcon k={g.key} />
                         <span className="flex-1 min-w-0">
                           <span className="block truncate text-sm font-medium text-navy-900">{h.title}</span>
                           {h.sub && <span className="block truncate text-xs text-neutral-500">{h.sub}</span>}
@@ -199,4 +220,10 @@ export default function GlobalSearch() {
       </div>
     </>
   );
+}
+
+function GroupIcon({ k }: { k: string }) {
+  const Icon = GROUP_ICONS[k] ?? Search;
+  const c = MODULE_COLORS[SEARCH_GROUP_MODULE[k] ?? "requests"].solid;
+  return <span className="gs-ic" style={{ "--c": c } as React.CSSProperties} aria-hidden="true"><Icon size={15} /></span>;
 }

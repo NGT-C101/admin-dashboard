@@ -6,7 +6,7 @@ import { requireSection } from "@/lib/auth";
 import { BRAND } from "@/lib/brand";
 import { getCompanyProfile } from "@/lib/company";
 import { db } from "@/lib/db";
-import { formatDate, formatSAR } from "@/lib/format";
+import { formatDate, formatHijri, formatSAR } from "@/lib/format";
 import { formatIban } from "@/lib/hr";
 import { quoteNumber } from "@/lib/quotes";
 
@@ -49,7 +49,7 @@ export default async function QuotePrintPage({ params }: { params: Promise<{ id:
             <h1 className="text-3xl font-extrabold text-navy-900">عرض سعر</h1>
             <p className="text-sm text-neutral-600">Quotation</p>
             <p className="pt-2 text-sm"><span className="text-neutral-500">رقم العرض: </span><b dir="ltr">{quoteNumber(q.number)}</b></p>
-            <p className="text-sm"><span className="text-neutral-500">التاريخ: </span>{formatDate(q.issueDate)}</p>
+            <p className="text-sm"><span className="text-neutral-500">التاريخ: </span>{formatDate(q.issueDate)} <span className="text-neutral-500">· الموافق {formatHijri(q.issueDate)}</span></p>
             <p className="text-sm"><span className="text-neutral-500">صالح حتى: </span><b>{formatDate(q.validUntil)}</b></p>
           </div>
           <div className="text-left">

@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { extraNotes, readChecks } from "@/lib/service-checklist";
 import Link from "next/link";
 import ClientAlertBanner from "@/components/clients/ClientAlertBanner";
@@ -8,6 +9,7 @@ import { ConfidentialBadge } from "@/components/ui/TxFlags";
 import { notFound } from "next/navigation";
 import type { TxEventType } from "@prisma/client";
 import { CopyPlus, Heart, LibraryBig, MessageCircle, Paperclip, Printer, QrCode, Receipt, ListTodo } from "lucide-react";
+import { TimelineDay, TimelineIcon, timelineDayKey } from "@/components/vis/Timeline";
 import { recentChangeSince } from "@/lib/gov-library";
 import ActionForm from "@/components/ui/ActionForm";
 import Badge from "@/components/ui/Badge";
@@ -373,8 +375,10 @@ export default async function TransactionPage({ params, searchParams }: { params
           <div className="card p-5">
             <h2 className="font-semibold mb-4">التعليقات وسجل المتابعة <span className="mr-1 rounded-full bg-neutral-100 px-2 text-xs text-neutral-600 tabular-nums">{comments.length}</span></h2>
             {comments.length === 0 && <p className="text-sm text-neutral-500">لا توجد تعليقات بعد.</p>}
-            <ol className="relative border-r-2 border-neutral-200 pr-5 space-y-4">
-              {comments.map((e) => {
+            <ol className="tl-list relative border-r-2 border-neutral-200 pr-5 space-y-4">
+              {comments.map((e, ei) => {
+                const day = timelineDayKey(e.createdAt);
+                const newDay = ei === 0 || timelineDayKey(comments[ei - 1].createdAt) !== day;
                 const st = EVENT_STYLE[e.type];
                 const t = e.external ? EXTERNAL_TONE : e.type === "NOTE" && e.stage ? STAGE_TONE : st.tone;
                 const chip = t.dark ? "bg-white/15 text-white ring-white/30" : "bg-navy-900/5 text-navy-900 ring-navy-900/15";
@@ -387,8 +391,10 @@ export default async function TransactionPage({ params, searchParams }: { params
                   url: tUrl, vars: { ...vars, "المرحلة": e.stage.name },
                 }) : null;
                 return (
-                  <li key={e.id} className="relative rounded-2xl p-4 shadow-md shadow-navy-950/15" style={{ background: t.bg, color: t.fg }}>
-                    <span className="absolute -right-[33px] top-5 w-3 h-3 rounded-full ring-4 ring-white" style={{ background: t.dot }} />
+                  <Fragment key={e.id}>
+                  {newDay && <TimelineDay date={e.createdAt} />}
+                  <li className="relative rounded-2xl p-4 shadow-md shadow-navy-950/15" style={{ background: t.bg, color: t.fg }}>
+                    <TimelineIcon type={e.type} external={e.external} stage={!!e.stage} files={e.attachments.length > 0} color={t.dot} />
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <b className="text-sm" style={{ color: t.muted }}>{e.byClient ? "العميل (رابط المتابعة)" : e.user.name}</b>
                       <span className="text-xs" style={{ color: t.muted }}>{formatDateTime(e.createdAt)}</span>
@@ -414,6 +420,7 @@ export default async function TransactionPage({ params, searchParams }: { params
                     {stageWa && <a href={stageWa} target="_blank" rel="noopener" className="mt-2 inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-emerald-700 shadow-sm hover:underline"><MessageCircle size={13} /> إبلاغ العميل بالتحديث على واتساب</a>}
                     {wa && <a href={wa} target="_blank" rel="noopener" className="mt-2 inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-emerald-700 shadow-sm hover:underline"><MessageCircle size={13} /> إرسال للعميل على واتساب</a>}
                   </li>
+                  </Fragment>
                 );
               })}
             </ol>

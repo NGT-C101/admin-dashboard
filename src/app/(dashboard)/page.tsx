@@ -27,6 +27,7 @@ import { SECTIONS, findSection } from "@/lib/nav";
 import HomeNx from "@/components/nx/HomeNx";
 import DueDate from "@/components/ui/DueDate";
 import MyDay from "@/components/ease/MyDay";
+import HomeCustomizer from "@/components/vis/HomeCustomizer";
 import { GREETING, dayPart, riyadhHour } from "@/lib/greeting";
 import { canSeeExecutive } from "@/lib/executive";
 import { sourcesFor } from "@/lib/report-builder";
@@ -118,7 +119,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     { title: "لوحة الشرف", href: "/leaderboard", icon: Users, color: null },
     ...((await canSeeExecutive(user)) ? [{ title: "الإدارة التنفيذية", href: "/executive", icon: BarChart3, color: null }] : []),
     ...(sourcesFor(user).length ? [{ title: "منشئ التقارير", href: "/reports", icon: FileBarChart2, color: null }] : []),
-    ...(user.isAdmin ? [{ title: "الإعدادات", href: "/settings/users", icon: Settings, color: null }] : []),
+    ...(user.isAdmin ? [{ title: "الإعدادات", href: "/settings", icon: Settings, color: null }] : []),
   ];
 
   // شريط الإعلانات: المثبتة السارية + غير المقروءة + ما ينتظر إقراري (حتى 4)
@@ -175,17 +176,16 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         </div>
       </section>
 
+      <HomeCustomizer />
+      <div id="home-blocks" className="flex flex-col gap-6">
       {/* «يومك»: ملخص سريع لما يخص المستخدم اليوم */}
-      <MyDay userId={user.id} canTx={can(user, "requests")} />
-
+      <div data-hb="myday" data-hb-label="يومك"><MyDay userId={user.id} canTx={can(user, "requests")} /></div>
       {/* مركز المتابعة بالتصميم الجديد — يبدأ تحت البانر مباشرة */}
-      <HomeNx user={user} sp={sp} actions={actions} />
-
-      <AnnouncementsStrip items={strip} />
-      {user.employeeId && me && me.status !== "TERMINATED" && <AttendanceWidget employeeId={user.employeeId} />}
-      <OccasionsStrip items={occasions} linkTo={canAccess(user, SECTIONS.find((s) => s.slug === "employees")!) ? "profile" : "none"} />
-
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12 [&>*]:min-w-0">
+      <div data-hb="center" data-hb-label="مركز المتابعة"><HomeNx user={user} sp={sp} actions={actions} /></div>
+      {strip.length > 0 && <div data-hb="ann" data-hb-label="الإعلانات"><AnnouncementsStrip items={strip} /></div>}
+      {user.employeeId && me && me.status !== "TERMINATED" && <div data-hb="att" data-hb-label="الحضور"><AttendanceWidget employeeId={user.employeeId} /></div>}
+      <div data-hb="occ" data-hb-label="المناسبات"><OccasionsStrip items={occasions} linkTo={canAccess(user, SECTIONS.find((s) => s.slug === "employees")!) ? "profile" : "none"} /></div>
+      <div data-hb="lists" data-hb-label="معاملاتي وأقسام المنصة" className="grid grid-cols-1 gap-4 xl:grid-cols-12 [&>*]:min-w-0">
         {seeRequests && (
           <section className="card p-5 xl:col-span-6">
             <div className="mb-3 flex items-center justify-between gap-3">
@@ -237,12 +237,13 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {sectionTiles.map(({ title, href, icon: Icon, color }) => (
               <Link key={href} href={href} className="flex flex-col items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-2 py-4 text-center font-display text-sm font-bold text-white hover:border-gold-500/50 hover:bg-white/10">
-                <span className="flex size-11 items-center justify-center rounded-xl text-white shadow-lg" style={{ background: color ? `linear-gradient(135deg, ${color.from}, ${color.to})` : "linear-gradient(135deg, #f0d08a, #b8862f)" }} aria-hidden="true"><Icon size={22} /></span>
+                <span className="glyph flex size-11 items-center justify-center rounded-xl text-white shadow-lg" style={{ background: color ? `linear-gradient(135deg, ${color.from}, ${color.to})` : "linear-gradient(135deg, #f0d08a, #b8862f)" }} aria-hidden="true"><Icon size={22} /></span>
                 {title}
               </Link>
             ))}
           </div>
         </section>
+      </div>
       </div>
     </div>
   );

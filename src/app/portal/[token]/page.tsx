@@ -12,6 +12,7 @@ import { portalT } from "@/lib/portal-i18n";
 import { allocate, planStatus } from "@/lib/installments";
 import { balanceOf, num } from "@/lib/invoices";
 import { riyadhToday } from "@/lib/time";
+import { dayPart, riyadhHour } from "@/lib/greeting";
 
 type Todo = { key: string; Icon: typeof Layers; tone: string; title: string; sub?: string; href: string };
 
@@ -73,14 +74,14 @@ export default async function PortalHome({ params }: { params: Promise<{ token: 
 
   return (
     <div className="space-y-6 p-5 sm:p-6">
-      <div className="pt-welcome flex items-center gap-4">
+      <div className={`pt-welcome pt-hero pt-${dayPart(riyadhHour())} flex items-center gap-4`}>
         {/* شعار العميل (أو أول حرف من اسمه) */}
         {hasLogo
           // eslint-disable-next-line @next/next/no-img-element
           ? <img src={portalHref(token, "/logo")} alt="" className="pt-logo" width={64} height={64} />
           : <span className="pt-logo pt-logo-letter" aria-hidden="true">{client.name.trim().charAt(0)}</span>}
         <div className="min-w-0">
-          <p className="text-xs text-neutral-500"><span className="pt-wave" aria-hidden="true">👋</span> {t.welcome}</p>
+          <p className="text-xs text-neutral-500"><span className="pt-wave" aria-hidden="true">👋</span> {t.greet[dayPart(riyadhHour())]}، {t.welcome}</p>
           <h1 className="text-xl font-bold">{client.name}</h1>
           {client.accountManager && <p className="mt-1 text-sm text-neutral-600">{t.manager} <b>{client.accountManager.name}</b></p>}
         </div>

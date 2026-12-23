@@ -76,7 +76,7 @@ export default async function TrackingPage({ searchParams }: { searchParams: Pro
       where: { AND: [where, { OR: [{ stage: { kind: "OPEN" } }, { stage: { kind: "DONE" }, stageChangedAt: { gte: new Date(Date.now() - DONE_DAYS * DAY_MS) } }] }] },
       orderBy: [{ dueDate: { sort: "asc", nulls: "last" } }], take: 1500,
       select: {
-        id: true, number: true, title: true, priority: true, dueDate: true, confidential: true, waitingSince: true, stageChangedAt: true, acceptedAt: true, stageId: true,
+        id: true, number: true, title: true, priority: true, dueDate: true, confidential: true, waitingSince: true, stageChangedAt: true, acceptedAt: true, stageId: true, createdAt: true,
         stage: { select: { kind: true, order: true, maxDays: true, name: true } },
         company: { select: { name: true } }, govEntity: { select: { name: true } }, steps: { select: { doneAt: true } },
         assignee: { select: { name: true, employee: { select: { id: true, photoKey: true, photoUpdatedAt: true } } } },
@@ -160,6 +160,13 @@ export default async function TrackingPage({ searchParams }: { searchParams: Pro
             <span className="nx-num">{t.stage.kind === "DONE" ? formatDate(t.stageChangedAt) : t.dueDate ? formatDate(t.dueDate) : "—"}</span>
           </span>
         </div>
+        {t.stage.kind === "OPEN" && t.dueDate && (() => {
+          // شريط الموعد: كم استُهلك من المدة بين فتح المعاملة وموعدها (أخضر ← ذهبي ← برتقالي)
+          const span = Math.max(1, t.dueDate.getTime() - t.createdAt.getTime());
+          const used = Math.max(0, Math.min(100, ((Date.now() - t.createdAt.getTime()) / span) * 100));
+          const tone = late ? "late" : used >= 75 ? "near" : "ok";
+          return <span className={`kb-due kb-due-${tone}`} title={late ? "تجاوزت موعدها" : `استُهلك ${Math.round(used)}% من المدة حتى الموعد`}><i style={{ width: `${late ? 100 : used}%` }} /></span>;
+        })()}
         <div className="mt-2.5 flex items-center gap-2">
           <span className="nx-num w-9 text-xs font-bold">{pct}%</span>
           <span className="h-1.5 flex-1 rounded-full bg-[var(--nx-line)]"><span className="block h-full rounded-full" style={{ width: `${pct}%`, background: color }} /></span>

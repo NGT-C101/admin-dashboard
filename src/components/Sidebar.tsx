@@ -214,7 +214,7 @@ export default function Sidebar({ sections, isAdmin, hasEmployee, approvalsPendi
 
           {isAdmin && (
             <div className="pt-3 mt-3 border-t border-white/10 space-y-1 rail:mx-3 rail:px-0 rail:space-y-2">
-              <p className="px-3 pb-1 text-xs font-semibold text-navy-300 rail:hidden">الإعدادات</p>
+              <Link href="/settings" className="block px-3 pb-1 text-xs font-semibold text-navy-300 hover:text-gold-300 rail:hidden">الإعدادات</Link>
               <Item cls={linkCls} tip={tipProps} href="/settings/users" label="المستخدمون والصلاحيات" Icon={Settings} active={pathname === "/settings/users"} />
               <Item cls={linkCls} tip={tipProps} href="/settings/company" label="بيانات المنشأة" Icon={Building2} active={pathname === "/settings/company"} />
               <Item cls={linkCls} tip={tipProps} href="/settings/lists" label="القوائم والمراحل" Icon={ListChecks} active={pathname === "/settings/lists"} />

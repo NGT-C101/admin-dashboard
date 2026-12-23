@@ -75,7 +75,7 @@ const ar = {
     enabled: "فُعّلت الإشعارات. سيصلكم تنبيه عند تحديث معاملاتكم أو صدور فاتورة أو رد فريقنا.", failed: "تعذّر تفعيل الإشعارات على هذا الجهاز. يرجى المحاولة مرة أخرى.", disabled: "أُوقفت الإشعارات على هذا الجهاز.",
   },
   home: {
-    welcome: "مرحباً بكم", manager: "مسؤول حسابكم:", kOpen: "معاملات جارية", kDue: "المستحق عليكم", kLic: "تراخيص تحتاج تجديداً", none: "لا يوجد",
+    welcome: "مرحباً بكم", greet: { morning: "صباح الخير", day: "طاب يومكم", evening: "مساء الخير" }, manager: "مسؤول حسابكم:", kOpen: "معاملات جارية", kDue: "المستحق عليكم", kLic: "تراخيص تحتاج تجديداً", none: "لا يوجد",
     todo: "يحتاج منكم", allGood: "لا يوجد ما يحتاج تصرفاً منكم الآن — شكراً لكم.", news: "آخر المستجدات", noNews: "لا توجد مستجدات بعد.",
     approval: (t: string) => `موافقتكم مطلوبة: ${t}`, sign: (t: string) => `بانتظار اعتمادكم: ${t}`, waiting: (t: string) => `معاملة متوقفة بانتظاركم: ${t}`, docs: (t: string) => `مستندات مطلوبة لمعاملة ${t}`,
     overdue: (v: string) => `مستحقات متأخرة ${v}`, overdueSub: "يمكنكم إرسال صورة التحويل من صفحة الفواتير",
@@ -215,7 +215,7 @@ const en: Dict = {
     enabled: "Notifications enabled. You will be notified when a transaction is updated, an invoice is issued, or our team replies.", failed: "Could not enable notifications on this device. Please try again.", disabled: "Notifications turned off on this device.",
   },
   home: {
-    welcome: "Welcome", manager: "Your account manager:", kOpen: "Open transactions", kDue: "Amount due", kLic: "Licenses needing renewal", none: "None",
+    welcome: "Welcome", greet: { morning: "Good morning", day: "Good afternoon", evening: "Good evening" }, manager: "Your account manager:", kOpen: "Open transactions", kDue: "Amount due", kLic: "Licenses needing renewal", none: "None",
     todo: "Action needed from you", allGood: "Nothing needs your action right now — thank you.", news: "Latest updates", noNews: "No updates yet.",
     approval: (t: string) => `Your approval is required: ${t}`, sign: (t: string) => `Awaiting your sign-off: ${t}`, waiting: (t: string) => `Transaction on hold awaiting you: ${t}`, docs: (t: string) => `Documents required for: ${t}`,
     overdue: (v: string) => `Overdue amount ${v}`, overdueSub: "You can send your transfer receipt from the Invoices page",

@@ -5,6 +5,7 @@ import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
 import { MonthField } from "@/components/ui/DateField";
 import PageHeader from "@/components/ui/PageHeader";
 import PrintButton from "@/components/PrintButton";
+import PresentButton from "@/components/vis/PresentButton";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { canSeeExecutive, delta, monthKeyOf, monthLabel, monthNumbers, shiftMonth } from "@/lib/executive";
@@ -61,7 +62,7 @@ export default async function MonthlyReportPage({ searchParams }: { searchParams
     <div className="space-y-6 monthly-report">
       <PageHeader title={`التقرير الشهري — ${monthLabel(month)}`} subtitle={`مقارنة بشهر ${monthLabel(cmp)}${month === thisMonth ? " — الشهر الحالي حتى اليوم" : ""}`}
         crumbs={[{ label: "الرئيسية", href: "/" }, { label: "الإدارة التنفيذية", href: "/executive" }, { label: "التقرير الشهري" }]}
-        actions={<PrintButton label="حفظ PDF / طباعة" />} />
+        actions={<><PresentButton /><PrintButton label="حفظ PDF / طباعة" /></>} />
 
       <form className="card flex flex-wrap items-end gap-3 p-4 text-sm print:hidden">
         <label className="space-y-1"><span className="block text-xs text-neutral-500">الشهر</span><MonthField name="m" defaultValue={month} /></label>

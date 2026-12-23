@@ -1,3 +1,5 @@
+import { YearHeatmap } from "@/components/vis/Charts2";
+import { yearDoneActivity } from "@/lib/activity";
 // ملف الموظف بالتصميم الجديد (بترولي/ذهبي/مرجاني) — كل الأرقام من المنصة، وكل بطاقة حسب الصلاحية
 import Link from "next/link";
 import { ArrowLeft, Bell, CalendarDays, Clock, CreditCard, IdCard, Lock, MessageCircle, Printer, Target, TrendingUp, Unlock } from "lucide-react";
@@ -65,6 +67,7 @@ export default async function EmployeeNx({ e, canEdit, canManage, alerts, base }
     canEdit ? db.employeeTask.findMany({ where: { employeeId: e.id, done: false }, orderBy: [{ kind: "asc" }, { order: "asc" }], take: 3, select: { title: true, kind: true } }) : [],
   ]);
   const openCount = openLeaves + openHr + openAdv;
+  const activityYear = canEdit && e.userId ? await yearDoneActivity({ assigneeId: e.userId }) : null;
 
   // إنجاز الأهداف: آخر 4 أشهر فيها خطة مرسلة
   const goalSeries: { month: string; pct: number }[] = [];
@@ -160,6 +163,13 @@ export default async function EmployeeNx({ e, canEdit, canManage, alerts, base }
           {canEdit && <Link href={`${base}/card`} className="nx-hero-btn" aria-label="بطاقة الموظف" title="بطاقة الموظف"><IdCard size={18} /></Link>}
         </div>
       </header>
+
+      {activityYear && (
+        <div className="nx-card !p-4">
+          <b className="mb-2 block text-sm" style={{ fontFamily: "var(--font-display)" }}>نشاط الإنجاز خلال السنة</b>
+          <YearHeatmap counts={activityYear} end={today} unit="معاملة أنجزها" />
+        </div>
+      )}
 
       <div className="nx-grid">
         {/* البطاقة المعدنية + الراتب */}

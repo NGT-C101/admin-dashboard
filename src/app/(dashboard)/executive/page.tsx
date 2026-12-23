@@ -11,6 +11,10 @@ import { canSeeExecutive, delta, executiveData, executiveViewers, monthKeyOf, mo
 import { formatSAR } from "@/lib/format";
 import { riyadhToday } from "@/lib/time";
 import { saveViewers } from "./actions";
+import { RingStat, TrendLines, YearHeatmap } from "@/components/vis/Charts2";
+import Sparkline from "@/components/nx/Sparkline";
+import PresentButton from "@/components/vis/PresentButton";
+import { yearDoneActivity } from "@/lib/activity";
 
 export const dynamic = "force-dynamic";
 
@@ -24,12 +28,16 @@ export default async function ExecutivePage({ searchParams }: { searchParams: Pr
   const [viewers, staff] = user.isAdmin
     ? await Promise.all([executiveViewers(), db.user.findMany({ where: { active: true, role: { not: "ADMIN" } }, select: { id: true, name: true }, orderBy: { name: "asc" } })])
     : [[], []];
-  const scale = Math.max(1, ...d.trend.map((t) => Math.max(t.revenue, t.collected, t.expenses)));
+  const activity = await yearDoneActivity();
+  const tr = (k: "revenue" | "collected" | "expenses" | "profit" | "txNew" | "txDone" | "clientsNew") => d.trend.map((t) => t[k]);
+  const collectRate = d.cur.revenue > 0 ? (d.cur.collected / d.cur.revenue) * 100 : null;
+  const onTime = d.tx.open > 0 ? ((d.tx.open - d.tx.overdue) / d.tx.open) * 100 : null;
+  const csatPct = d.cur.csat === null ? null : (d.cur.csat / 5) * 100;
 
   return (
     <div className="space-y-6">
       <PageHeader title="لوحة الإدارة التنفيذية" crumbs={[{ label: "الرئيسية", href: "/" }, { label: "الإدارة التنفيذية" }]}
-        actions={<><Link href={`/executive/monthly?m=${month}`} prefetch={false} className="btn-secondary">التقرير الشهري</Link><Link href="/executive/forecast" prefetch={false} className="btn-secondary">توقع الإيرادات</Link><Link href="/executive/risks" prefetch={false} className="btn-secondary">سجل المخاطر</Link><Link href={`/executive/targets?month=${month}`} prefetch={false} className="btn-secondary">مستهدفات الإدارات</Link><Link href="/reports" prefetch={false} className="btn-secondary">منشئ التقارير</Link></>} />
+        actions={<><PresentButton /><Link href={`/executive/monthly?m=${month}`} prefetch={false} className="btn-secondary">التقرير الشهري</Link><Link href="/executive/forecast" prefetch={false} className="btn-secondary">توقع الإيرادات</Link><Link href="/executive/risks" prefetch={false} className="btn-secondary">سجل المخاطر</Link><Link href={`/executive/targets?month=${month}`} prefetch={false} className="btn-secondary">مستهدفات الإدارات</Link><Link href="/reports" prefetch={false} className="btn-secondary">منشئ التقارير</Link></>} />
       <form className="card flex flex-wrap items-end gap-3 p-4 text-sm print:hidden">
         <label className="space-y-1"><span className="block text-xs text-neutral-500">الشهر</span><MonthField name="month" defaultValue={month} /></label>
         <button className="btn-primary">عرض</button>
@@ -37,38 +45,44 @@ export default async function ExecutivePage({ searchParams }: { searchParams: Pr
       </form>
 
       <Section title="المالية" href="/accounts/reports">
-        <Kpi label="الإيرادات (قبل الضريبة)" value={formatSAR(d.cur.revenue)} d={delta(d.cur.revenue, d.prev.revenue)} />
-        <Kpi label="المحصّل" value={formatSAR(d.cur.collected)} d={delta(d.cur.collected, d.prev.collected)} />
-        <Kpi label="المصروفات (شاملة الرواتب)" value={formatSAR(d.cur.expenses)} d={delta(d.cur.expenses, d.prev.expenses)} invert />
-        <Kpi label={d.cur.profit >= 0 ? "صافي الربح" : "صافي الخسارة"} value={formatSAR(d.cur.profit)} d={delta(d.cur.profit, d.prev.profit)} tone={d.cur.profit < 0 ? "bad" : "good"} />
+        <Kpi label="الإيرادات (قبل الضريبة)" value={formatSAR(d.cur.revenue)} d={delta(d.cur.revenue, d.prev.revenue)} trend={tr("revenue")} />
+        <Kpi label="المحصّل" value={formatSAR(d.cur.collected)} d={delta(d.cur.collected, d.prev.collected)} trend={tr("collected")} />
+        <Kpi label="المصروفات (شاملة الرواتب)" value={formatSAR(d.cur.expenses)} d={delta(d.cur.expenses, d.prev.expenses)} invert trend={tr("expenses")} />
+        <Kpi label={d.cur.profit >= 0 ? "صافي الربح" : "صافي الخسارة"} value={formatSAR(d.cur.profit)} d={delta(d.cur.profit, d.prev.profit)} tone={d.cur.profit < 0 ? "bad" : "good"} trend={tr("profit")} />
         <Kpi label="الذمم المستحقة" value={formatSAR(d.finance.receivables)} sub={`متأخر ${formatSAR(d.finance.overdue)}`} href="/accounts/collections" />
         <Kpi label="متأخر أكثر من 90 يوماً" value={formatSAR(d.finance.over90)} tone={d.finance.over90 ? "bad" : undefined} href="/accounts/payments" />
         <Kpi label="رسوم حكومية بانتظار الاسترداد" value={formatSAR(d.finance.govFees)} sub={`${d.finance.govFeesN} رسوم`} href="/accounts/gov-fees" />
         <Kpi label="بانتظار المراجعة" value={`${d.finance.bankOpenN} إيداع · ${d.finance.proofs} إثبات`} sub={formatSAR(d.finance.bankOpen)} href="/accounts/bank" />
       </Section>
 
-      <div className="card p-5">
-        <h2 className="mb-3 font-semibold">اتجاه 6 أشهر</h2>
-        <div className="grid grid-cols-6 items-end gap-3">
-          {d.trend.map((t) => (
-            <div key={t.m} className="space-y-1 text-center text-xs">
-              <div className="flex h-36 items-end justify-center gap-1">
-                <Bar v={t.revenue} s={scale} c="bg-sky-500" title={`الإيرادات ${formatSAR(t.revenue)}`} />
-                <Bar v={t.collected} s={scale} c="bg-emerald-500" title={`المحصّل ${formatSAR(t.collected)}`} />
-                <Bar v={t.expenses} s={scale} c="bg-rose-400" title={`المصروفات ${formatSAR(t.expenses)}`} />
-              </div>
-              <div className={t.m === month ? "font-bold" : "text-neutral-500"}>{monthLabel(t.m)}</div>
-              <div className={t.profit < 0 ? "text-rose-700" : "text-emerald-700"}>{formatSAR(t.profit)}</div>
-              <div className="text-neutral-500">{t.txDone} منجزة · {t.clientsNew} عميل</div>
-            </div>
-          ))}
+      <div className="grid gap-4 xl:grid-cols-3">
+        <div className="card p-5 xl:col-span-2">
+          <h2 className="mb-1 font-semibold">اتجاه 6 أشهر</h2>
+          <p className="mb-3 text-xs text-neutral-500">مرّر على أي شهر لعرض أرقامه.</p>
+          <TrendLines id="ex-trend" labels={d.trend.map((t) => monthLabel(t.m))} series={[
+            { name: "الإيرادات", color: "#2a5bd7", values: tr("revenue") },
+            { name: "المحصّل", color: "#0e9f7e", values: tr("collected") },
+            { name: "المصروفات", color: "#e0673f", values: tr("expenses") },
+          ]} />
         </div>
-        <div className="mt-3 flex flex-wrap gap-4 text-xs text-neutral-600"><Legend c="bg-sky-500" l="الإيرادات" /><Legend c="bg-emerald-500" l="المحصّل" /><Legend c="bg-rose-400" l="المصروفات" /><span>والسطر الأخير: صافي الربح، والمعاملات المنجزة، والعملاء الجدد</span></div>
+        <div className="card p-5">
+          <h2 className="mb-4 font-semibold">مؤشرات الصحة</h2>
+          <div className="v-rings">
+            <RingStat pct={collectRate} label="نسبة التحصيل" sub="المحصّل من إيراد الشهر" color="#0e9f7e" />
+            <RingStat pct={onTime} label="في الموعد" sub="من المعاملات المفتوحة" color="#2a5bd7" />
+            <RingStat pct={csatPct} label="رضا العملاء" sub={d.cur.csatN ? `${d.cur.csatN} استبيان` : "لا استبيانات"} color="#c39646" />
+          </div>
+        </div>
+      </div>
+
+      <div className="card p-5">
+        <h2 className="mb-3 font-semibold">نشاط الإنجاز خلال السنة</h2>
+        <YearHeatmap counts={activity} end={riyadhToday()} />
       </div>
 
       <Section title="المعاملات" href="/requests/all">
-        <Kpi label="جديدة هذا الشهر" value={String(d.cur.txNew)} d={delta(d.cur.txNew, d.prev.txNew)} />
-        <Kpi label="منجزة هذا الشهر" value={String(d.cur.txDone)} d={delta(d.cur.txDone, d.prev.txDone)} />
+        <Kpi label="جديدة هذا الشهر" value={String(d.cur.txNew)} d={delta(d.cur.txNew, d.prev.txNew)} trend={tr("txNew")} />
+        <Kpi label="منجزة هذا الشهر" value={String(d.cur.txDone)} d={delta(d.cur.txDone, d.prev.txDone)} trend={tr("txDone")} />
         <Kpi label="مفتوحة الآن" value={String(d.tx.open)} sub={`${d.tx.waiting} بانتظار العميل`} />
         <Kpi label="متأخرة عن موعدها" value={String(d.tx.overdue)} tone={d.tx.overdue ? "bad" : "good"} />
       </Section>
@@ -117,7 +131,7 @@ function Section({ title, href, children }: { title: string; href: string; child
   );
 }
 
-function Kpi({ label, value, sub, d, invert, tone, href }: { label: string; value: string; sub?: string; d?: number | null; invert?: boolean; tone?: "good" | "bad"; href?: string }) {
+function Kpi({ label, value, sub, d, invert, tone, href, trend }: { label: string; value: string; sub?: string; d?: number | null; invert?: boolean; tone?: "good" | "bad"; href?: string; trend?: number[] }) {
   const good = d === undefined || d === null || d === 0 ? null : invert ? d < 0 : d > 0;
   const body = (
     <>
@@ -129,14 +143,8 @@ function Kpi({ label, value, sub, d, invert, tone, href }: { label: string; valu
         ))}
         {sub && <span className="text-neutral-500">{sub}</span>}
       </div>
+      {trend && <Sparkline values={trend} label={`اتجاه ${label} آخر 6 أشهر`} />}
     </>
   );
   return href ? <Link href={href} className="card block p-4 hover:ring-2 hover:ring-brand-200">{body}</Link> : <div className="card p-4">{body}</div>;
-}
-
-function Bar({ v, s, c, title }: { v: number; s: number; c: string; title: string }) {
-  return <div title={title} className={`w-3 rounded-t ${c}`} style={{ height: `${Math.max(2, (Math.max(0, v) / s) * 100)}%` }} />;
-}
-function Legend({ c, l }: { c: string; l: string }) {
-  return <span className="inline-flex items-center gap-1"><span className={`inline-block h-2.5 w-2.5 rounded ${c}`} />{l}</span>;
 }

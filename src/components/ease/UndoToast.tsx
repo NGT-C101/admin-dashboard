@@ -32,12 +32,28 @@ export default function UndoToast() {
   }, []);
 
   const undo = () => { clearTimeout(timer.current); cur.current = null; setJob(null); };
+  // عدّاد ثوانٍ واضح بجانب «تراجع»
+  const [left, setLeft] = useState(0);
+  useEffect(() => {
+    if (!job) return;
+    const end = Date.now() + UNDO_MS;
+    setLeft(Math.ceil(UNDO_MS / 1000));
+    const iv = window.setInterval(() => setLeft(Math.max(0, Math.ceil((end - Date.now()) / 1000))), 250);
+    return () => clearInterval(iv);
+  }, [job]);
+  // اختصار: Ctrl/⌘+Z يتراجع أثناء المهلة
+  useEffect(() => {
+    if (!job) return;
+    const k = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !(e.target as HTMLElement)?.closest?.("input, textarea, [contenteditable]")) { e.preventDefault(); undo(); } };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [job]);
   if (!job) return null;
   return (
     <div key={job.id} role="status" className="undo-toast">
       <Trash2 size={17} className="shrink-0 text-rose-300" aria-hidden="true" />
       <span className="min-w-0 flex-1 truncate">{job.label}</span>
-      <button type="button" onClick={undo} className="undo-btn"><RotateCcw size={15} aria-hidden="true" /> تراجع</button>
+      <button type="button" onClick={undo} className="undo-btn"><RotateCcw size={15} aria-hidden="true" /> تراجع <span className="undo-sec nx-num" aria-label={`${left} ثوانٍ متبقية`}>{left}</span></button>
       <span className="undo-bar" style={{ animationDuration: `${UNDO_MS}ms` }} aria-hidden="true" />
     </div>
   );

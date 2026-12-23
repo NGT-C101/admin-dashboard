@@ -1,6 +1,8 @@
 import Link from "next/link";
 import QRCode from "qrcode";
-import { CalendarDays, MonitorSmartphone, ShieldAlert, ShieldCheck } from "lucide-react";
+import { CalendarDays, MonitorSmartphone, Palette, ShieldAlert, ShieldCheck } from "lucide-react";
+import Illustration from "@/components/vis/Illustration";
+import AppearancePrefs from "@/components/vis/AppearancePrefs";
 import { headers } from "next/headers";
 import CopyLink from "@/components/pr/CopyLink";
 import ActionForm from "@/components/ui/ActionForm";
@@ -42,11 +44,11 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
     <div className="space-y-6 max-w-2xl">
       <PageHeader title="حسابي" />
       {user.mustChangePassword && (
-        <div className="flex gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-900">
-          <ShieldAlert className="shrink-0" />
+        <div className="shell-dark flex flex-col items-center gap-3 overflow-hidden rounded-2xl border border-[#c9a45c]/35 bg-[#0d1b2a] p-5 text-center text-[#eef2f1] sm:flex-row sm:text-start">
+          <Illustration kind="welcome" className="h-28 w-auto shrink-0" />
           <div>
-            <p className="font-semibold">مرحباً بك في المنصة</p>
-            <p className="text-sm">لحماية حسابك، يرجى تعيين كلمة مرور جديدة خاصة بك قبل المتابعة.</p>
+            <p className="flex items-center justify-center gap-1.5 text-lg font-bold sm:justify-start"><ShieldAlert size={18} className="text-[#e9c46a]" aria-hidden="true" /> مرحباً بك في المنصة</p>
+            <p className="text-sm text-[#cfd6e4]">لحماية حسابك، يرجى تعيين كلمة مرور جديدة خاصة بك قبل المتابعة.</p>
           </div>
         </div>
       )}
@@ -185,6 +187,13 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           {!(sessions.length === 1 && sessions[0].id === user.sid) && (
             <ActionForm action={logoutOtherDevices} submitLabel="تسجيل الخروج من كل الأجهزة الأخرى" confirm="سيتم تسجيل الخروج من كل الأجهزة الأخرى. متابعة؟">{null}</ActionForm>
           )}
+        </section>
+      )}
+      {!user.mustChangePassword && (
+        <section id="appearance" className="card p-5 space-y-4" aria-labelledby="ap-h">
+          <h2 id="ap-h" className="flex items-center gap-2 font-semibold"><Palette size={18} aria-hidden="true" /> المظهر</h2>
+          <p className="text-sm text-neutral-600">اختر شكل المنصة على هذا الجهاز. لا يؤثر على زملائك.</p>
+          <AppearancePrefs />
         </section>
       )}
       {!user.mustChangePassword && (

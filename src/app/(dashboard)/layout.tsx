@@ -6,6 +6,7 @@ import GlobalSearch from "@/components/GlobalSearch";
 import NotificationBell from "@/components/NotificationBell";
 import ChatButton from "@/components/chat/ChatButton";
 import ThemeToggle from "@/components/nx/ThemeToggle";
+import HeaderDate from "@/components/vis/HeaderDate";
 import Sidebar from "@/components/Sidebar";
 import FawziChat from "@/components/FawziChat";
 import MobileTabBar, { type TabItem } from "@/components/MobileTabBar";
@@ -13,6 +14,8 @@ import NavProgress from "@/components/NavProgress";
 import CountUpAll from "@/components/CountUpAll";
 import UiEnhancers from "@/components/UiEnhancers";
 import TipLayer from "@/components/TipLayer";
+import PeekCards from "@/components/vis/PeekCards";
+import ScrollAids from "@/components/vis/ScrollAids";
 import SwipeRows from "@/components/SwipeRows";
 import UndoToast from "@/components/ease/UndoToast";
 import PageWatch from "@/components/ease/PageWatch";
@@ -36,6 +39,7 @@ import { initials } from "@/lib/hr";
 import { logout } from "../login/actions";
 import { headers } from "next/headers";
 import { BRAND } from "@/lib/brand";
+import { currentOccasion } from "@/lib/occasion";
 import { redirect } from "next/navigation";
 import { getTwoFactorPolicy, twoFactorRequired } from "@/lib/security";
 
@@ -50,13 +54,14 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const sections = SECTIONS.filter((s) => canAccess(user, s));
   const dept = await userDepartment(user);
   const hScope = await orgScope(user.employeeId);
-  const [employee, approvalsPending, reports, announcementsUnread, handoffsOpen, tasksDue] = await Promise.all([
+  const [employee, approvalsPending, reports, announcementsUnread, handoffsOpen, tasksDue, notifUnread] = await Promise.all([
     user.employeeId ? db.employee.findUnique({ where: { id: user.employeeId }, select: { jobTitle: true } }) : null,
     approvalCount(user),
     user.employeeId ? db.employee.count({ where: { managerId: user.employeeId, status: { not: "TERMINATED" } } }) : 0,
     db.announcement.count({ where: unreadWhere(user, dept) }),
     db.txHandoff.count({ where: { AND: [inboxWhere(user, hScope), { status: "OPEN" }] } }),
     dueTaskCount(user.id, riyadhToday()),
+    db.notification.count({ where: { userId: user.id, readAt: null } }),
   ]);
   const fawzi = (await fawziOn()) && !user.mustChangePassword;
   const tabs: TabItem[] = [
@@ -65,7 +70,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
       { href: "/requests/today", label: "يومي", icon: "today" as const },
       { href: "/requests/all", label: "المعاملات", icon: "tx" as const },
     ] : []),
-    ...(canAccess(user, SECTIONS.find((s) => s.slug === "clients")!) ? [{ href: "/clients/directory", label: "العملاء", icon: "clients" as const }] : []),
+    // العملاء يظهر فقط لمن لا يرى المعاملات (حتى يبقى الشريط خمسة أزرار)
+    ...(!canAccess(user, SECTIONS.find((s) => s.slug === "requests")!) && canAccess(user, SECTIONS.find((s) => s.slug === "clients")!) ? [{ href: "/clients/directory", label: "العملاء", icon: "clients" as const }] : []),
+    { href: "/notifications", label: "الإشعارات", icon: "bell", badge: notifUnread },
   ];
   // اختصارات «G ثم حرف» حسب صلاحيات المستخدم
   const canAddTx = can(user, "requests", "EDIT");
@@ -81,12 +88,16 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const teamLead = reports > 0 && !canAccess(user, SECTIONS.find((s) => s.slug === "employees")!);
 
   return (
-    <div className="app-shell min-h-screen print:bg-white" data-uid={user.id}>
+    <div className="app-shell min-h-screen print:bg-white" data-uid={user.id} data-occasion={currentOccasion()?.key}>
       {/* شاشة البداية بشعار NGT: مرة واحدة في كل جلسة متصفح (تُخفى بعدها من سكربت الرأس) */}
       <BootFlag />
       <div className="boot-splash" aria-hidden="true">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={BRAND.logoOnDark} alt="" className="boot-logo" />
+        <span className="boot-mark">
+          <svg className="boot-ring" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="92" /></svg>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={BRAND.logoOnDark} alt="" className="boot-logo" />
+        </span>
+        <span className="boot-tag">{BRAND.slogan}</span>
         <span className="boot-bar" />
       </div>
       <Sidebar sections={sections} isAdmin={user.isAdmin} hasEmployee={!!user.employeeId} approvalsPending={approvalsPending} announcementsUnread={announcementsUnread} teamLead={teamLead} handoffsOpen={handoffsOpen} tasksDue={tasksDue} showHandoffs={!!user.employeeId || user.isAdmin} />
@@ -94,6 +105,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         <header className="shell-dark shell-bar print:hidden sticky top-0 z-30 h-[72px] backdrop-blur-md border-b flex items-center gap-2.5 pr-16 pl-3 sm:pl-4 lg:px-8">
           <GlobalSearch />
           <div className="flex-1" />
+          <HeaderDate />
           <ThemeToggle />
           <ChatButton />
           <NotificationBell />
@@ -130,6 +142,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
       <CountUpAll />
       <Suspense fallback={null}><UiEnhancers /></Suspense>
       <TipLayer />
+      <PeekCards />
+      <ScrollAids />
       <SwipeRows />
       <UndoToast />
       <RecentTracker />

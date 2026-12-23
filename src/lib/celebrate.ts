@@ -10,7 +10,10 @@ export function celebrationOn() {
 
 const COLORS = ["#e9c46a", "#f6d98b", "#c9a24f", "#10b981", "#ffffff", "#d4a548"];
 
+import { playSound } from "./sound";
+
 export function celebrate() {
+  playSound("done");
   if (!celebrationOn()) return;
   const box = document.createElement("div");
   box.className = "fx-confetti";

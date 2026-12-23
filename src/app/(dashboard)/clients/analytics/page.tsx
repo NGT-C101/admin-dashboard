@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { Activity, FileSignature, Moon, UserPlus, Users, Wallet } from "lucide-react";
 import Kpi from "@/components/ui/Kpi";
+import { SaudiTileMap, type RegionKey } from "@/components/vis/Charts2";
+import { regionOfCity } from "@/lib/regions";
 import NitaqatBadge from "@/components/ui/NitaqatBadge";
 import PageHeader from "@/components/ui/PageHeader";
 import { can, requireSection } from "@/lib/auth";
@@ -80,6 +82,12 @@ export default async function ClientAnalyticsPage() {
   const name = new Map(clients.map((c) => [c.id, c.name]));
   const top = [...per.entries()].sort((a, b) => (money ? b[1].fee - a[1].fee : b[1].n - a[1].n)).slice(0, 10);
 
+  const regionCounts: Partial<Record<RegionKey, number>> = {};
+  let noRegion = 0;
+  for (const c of clients) {
+    const r = regionOfCity(c.city);
+    if (r) regionCounts[r] = (regionCounts[r] ?? 0) + 1; else noRegion++;
+  }
   return (
     <div className="space-y-6">
       <PageHeader title="تحليلات العملاء" crumbs={[{ label: "العملاء", href: "/clients/directory" }, { label: "التحليلات" }]}
@@ -104,6 +112,14 @@ export default async function ClientAnalyticsPage() {
             </div>
           ))}
         </div>
+      </section>
+
+      <section className="card p-4">
+        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-semibold">توزيع العملاء على مناطق المملكة</h2>
+          <span className="text-xs text-neutral-500">حسب مدينة العميل{noRegion ? ` — ${noRegion} بلا مدينة معروفة` : ""}</span>
+        </div>
+        <SaudiTileMap counts={regionCounts} />
       </section>
 
       <div className="grid gap-4 lg:grid-cols-2">
