@@ -16,12 +16,14 @@ function recent(ip: string, now = Date.now()) {
 export function ipBlocked(ip: string | null) {
   return !!ip && recent(ip).length >= IP_LIMIT;
 }
+/** يُرجع true مرة واحدة لحظة بلوغ الجهاز حد الحظر (لتنبيه مدير النظام) */
 export function ipFailed(ip: string | null) {
-  if (!ip) return;
+  if (!ip) return false;
   const list = recent(ip);
   list.push(Date.now());
   hits.set(ip, list);
   if (hits.size > 5000) hits.delete(hits.keys().next().value!);
+  return list.length === IP_LIMIT;
 }
 
 // «بعد 12 دقيقة» / «بعد دقيقة»

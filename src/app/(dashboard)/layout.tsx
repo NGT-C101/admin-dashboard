@@ -15,6 +15,8 @@ import UiEnhancers from "@/components/UiEnhancers";
 import TipLayer from "@/components/TipLayer";
 import SwipeRows from "@/components/SwipeRows";
 import UndoToast from "@/components/ease/UndoToast";
+import PageWatch from "@/components/ease/PageWatch";
+import ModuleTint, { BootFlag } from "@/components/ease/ModuleTint";
 import RecentTracker from "@/components/ease/RecentTracker";
 import LogoutForm from "@/components/ease/LogoutForm";
 import KeyboardShortcuts, { type Jump } from "@/components/ease/KeyboardShortcuts";
@@ -80,6 +82,13 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   return (
     <div className="app-shell min-h-screen print:bg-white" data-uid={user.id}>
+      {/* شاشة البداية بشعار NGT: مرة واحدة في كل جلسة متصفح (تُخفى بعدها من سكربت الرأس) */}
+      <BootFlag />
+      <div className="boot-splash" aria-hidden="true">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={BRAND.logoOnDark} alt="" className="boot-logo" />
+        <span className="boot-bar" />
+      </div>
       <Sidebar sections={sections} isAdmin={user.isAdmin} hasEmployee={!!user.employeeId} approvalsPending={approvalsPending} announcementsUnread={announcementsUnread} teamLead={teamLead} handoffsOpen={handoffsOpen} tasksDue={tasksDue} showHandoffs={!!user.employeeId || user.isAdmin} />
       <div className="lg:mr-72 rail:mr-[84px] print:mr-0 transition-[margin]">
         <header className="shell-dark shell-bar print:hidden sticky top-0 z-30 h-[72px] backdrop-blur-md border-b flex items-center gap-2.5 pr-16 pl-3 sm:pl-4 lg:px-8">
@@ -124,6 +133,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
       <SwipeRows />
       <UndoToast />
       <RecentTracker />
+      <PageWatch />
+      <ModuleTint />
       <KeyboardShortcuts canAddTx={canAddTx} jumps={jumps} />
       <MobileTabBar items={tabs} />
       <InstallApp />

@@ -9,6 +9,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { LOCK_AFTER, LOCK_MINUTES, ipBlocked, ipFailed, lockText } from "@/lib/login-guard";
 import { notify } from "@/lib/notifications";
+import { alertAdmins } from "@/lib/security-alerts";
 import { consumeRecovery, openSecret, verifyTotp } from "@/lib/security";
 import { SESSION_COOKIE } from "@/lib/session";
 import { startSession } from "@/lib/user-sessions";
@@ -43,7 +44,7 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
 
   const passOk = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
   if (!user || !passOk || !user.active) {
-    ipFailed(ip);
+    if (ipFailed(ip)) await alertAdmins("device");
     if (!user) {
       await audit({ action: "LOGIN_FAILED", userId: null, userName: null, note: `بريد غير مسجّل: ${email}` });
       return { error: WRONG };
@@ -57,6 +58,7 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
       const until = new Date(now.getTime() + LOCK_MINUTES * 60_000);
       await db.user.update({ where: { id: user.id }, data: { lockedUntil: until, failedLogins: 0 } });
       await audit({ action: "LOCKED", userId: user.id, userName: user.name, model: "User", recordId: user.id, note: `${LOCK_AFTER} محاولات خاطئة متتالية — قفل ${LOCK_MINUTES} دقيقة` });
+      await alertAdmins("account", user.id);
       return { error: `تم قفل الحساب مؤقتاً لمدة ${LOCK_MINUTES} دقيقة بسبب ${LOCK_AFTER} محاولات دخول خاطئة متتالية. يمكن لمدير النظام فك القفل.` };
     }
     await audit({ action: "LOGIN_FAILED", userId: user.id, userName: user.name, note: `كلمة مرور خاطئة (${u.failedLogins} من ${LOCK_AFTER})` });
@@ -71,11 +73,12 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
     const step = secret ? verifyTotp(secret, code, user.totpLastStep) : null;
     const rest = step == null ? consumeRecovery(user.recoveryCodes, code) : null;
     if (step == null && !rest) {
-      ipFailed(ip);
+      if (ipFailed(ip)) await alertAdmins("device");
       const u = await db.user.update({ where: { id: user.id }, data: { failedLogins: { increment: 1 } }, select: { failedLogins: true } });
       if (u.failedLogins >= LOCK_AFTER) {
         await db.user.update({ where: { id: user.id }, data: { lockedUntil: new Date(now.getTime() + LOCK_MINUTES * 60_000), failedLogins: 0 } });
         await audit({ action: "LOCKED", userId: user.id, userName: user.name, model: "User", recordId: user.id, note: `${LOCK_AFTER} محاولات خاطئة متتالية (رمز التحقق) — قفل ${LOCK_MINUTES} دقيقة` });
+        await alertAdmins("account", user.id);
         return { error: `تم قفل الحساب مؤقتاً لمدة ${LOCK_MINUTES} دقيقة بسبب ${LOCK_AFTER} محاولات خاطئة متتالية. يمكن لمدير النظام فك القفل.` };
       }
       await audit({ action: "LOGIN_FAILED", userId: user.id, userName: user.name, note: `رمز تحقق خاطئ (${u.failedLogins} من ${LOCK_AFTER})` });

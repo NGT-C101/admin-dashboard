@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { ArrowLeft, CalendarClock, CheckCircle2, Inbox, FileChartColumn, FileSignature, FileText, FileUp, Hourglass, Layers, MessageSquare, ShieldAlert, Wallet } from "lucide-react";
 import { missingDocs } from "@/components/portal/ClientTxView";
-import { portalClient, portalHref, portalPendingSign, portalTxWhere, portalWallets } from "@/lib/client-portal";
+import { portalClient, portalHref, portalLogoKey, portalPendingSign, portalTxWhere, portalWallets } from "@/lib/client-portal";
 import { quoteNumber } from "@/lib/quotes";
 import { contractNumber } from "@/components/ContractsTable";
 import { db } from "@/lib/db";
@@ -53,6 +53,7 @@ export default async function PortalHome({ params }: { params: Promise<{ token: 
   const missing = (await Promise.all(open.map(async (t) => ({ t, docs: await missingDocs(t) })))).filter((x) => x.docs.length);
 
   const sign = await portalPendingSign(client.id, today);
+  const hasLogo = !!(await portalLogoKey(client.id));
   const todos: Todo[] = [
     ...sign.quotes.map((q) => ({ key: `q${q.id}`, Icon: FileSignature, tone: "bg-amber-50 text-amber-900 ring-amber-200", title: t.sign(q.title), sub: `${quoteNumber(q.number)} · ${T.agr.validUntil} ${f.date(q.validUntil)}`, href: portalHref(token, `/agreements/q/${q.id}`) })),
     ...sign.contracts.map((c) => ({ key: `c${c.id}`, Icon: FileSignature, tone: "bg-amber-50 text-amber-900 ring-amber-200", title: t.sign(c.title), sub: contractNumber(c.number), href: portalHref(token, `/agreements/c/${c.id}`) })),
@@ -72,10 +73,17 @@ export default async function PortalHome({ params }: { params: Promise<{ token: 
 
   return (
     <div className="space-y-6 p-5 sm:p-6">
-      <div className="pt-welcome">
-        <p className="text-xs text-neutral-500"><span className="pt-wave" aria-hidden="true">👋</span> {t.welcome}</p>
-        <h1 className="text-xl font-bold">{client.name}</h1>
-        {client.accountManager && <p className="mt-1 text-sm text-neutral-600">{t.manager} <b>{client.accountManager.name}</b></p>}
+      <div className="pt-welcome flex items-center gap-4">
+        {/* شعار العميل (أو أول حرف من اسمه) */}
+        {hasLogo
+          // eslint-disable-next-line @next/next/no-img-element
+          ? <img src={portalHref(token, "/logo")} alt="" className="pt-logo" width={64} height={64} />
+          : <span className="pt-logo pt-logo-letter" aria-hidden="true">{client.name.trim().charAt(0)}</span>}
+        <div className="min-w-0">
+          <p className="text-xs text-neutral-500"><span className="pt-wave" aria-hidden="true">👋</span> {t.welcome}</p>
+          <h1 className="text-xl font-bold">{client.name}</h1>
+          {client.accountManager && <p className="mt-1 text-sm text-neutral-600">{t.manager} <b>{client.accountManager.name}</b></p>}
+        </div>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-3">

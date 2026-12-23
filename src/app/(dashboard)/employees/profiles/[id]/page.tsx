@@ -9,6 +9,7 @@ import { Mail, Phone } from "lucide-react";
 import AccessSummary from "@/components/AccessSummary";
 import DocumentsSection from "@/components/DocumentsSection";
 import EmployeeAvatar from "@/components/EmployeeAvatar";
+import EmployeeBadges from "@/components/nx/EmployeeBadges";
 import { HrRequestForm, HrRequestRow, LifecycleCard } from "@/components/hr/HrParts";
 import { canTick } from "@/lib/onboarding-server";
 import HrAlertsList from "@/components/HrAlertsList";
@@ -108,6 +109,7 @@ export default async function EmployeePage({ params, searchParams }: {
 
       {/* رأس الملف بالتصميم الجديد (بترولي/ذهبي/مرجاني) */}
       <EmployeeNx e={e} canEdit={canEdit} canManage={canManage} alerts={alerts} base={base} />
+      <EmployeeBadges userId={e.userId} firstName={e.fullName.split(" ")[0]} />
 
       {alerts.length > 0 && (
         <div className="card border-amber-200"><HrAlertsList alerts={alerts} hideName /></div>

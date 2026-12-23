@@ -1,5 +1,6 @@
 // «مركز المتابعة» في الرئيسية بالتصميم الجديد — تحت البانر، وكل بطاقة حسب صلاحية المستخدم
 import Link from "next/link";
+import Sparkline, { bucket } from "./Sparkline";
 import type { Prisma } from "@prisma/client";
 import { Activity, CircleDollarSign, ClipboardList, Gauge as GaugeIcon, Sparkles, TrendingUp, Zap } from "lucide-react";
 import HomeFilters from "@/components/nx/HomeFilters";
@@ -61,7 +62,7 @@ export default async function HomeNx({ user, sp, actions }: { user: CurrentUser;
     });
     const weekStart = new Date(today.getTime() - 6 * DAY_MS);
     const monthsBack = Array.from({ length: 6 }, (_, i) => new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 5 + i, 1)));
-    const [newNow, newPrev, newFromNewClients, byEntNow, byEntPrev, overdue, awaiting, doneNow, donePrev, doneWeek, openNow, acceptedNow, acceptedPrev, expiringQuotes, monthly, latest, feesRows, ratings] = await Promise.all([
+    const [newNow, newPrev, newFromNewClients, byEntNow, byEntPrev, overdue, awaiting, doneNow, donePrev, doneWeek, openNow, acceptedNow, acceptedPrev, expiringQuotes, monthly, latest, feesRows, ratings, newRows] = await Promise.all([
       db.transaction.count({ where: { AND: [scope, { createdAt: inRange(start, end) }] } }),
       db.transaction.count({ where: { AND: [scope, { createdAt: inRange(prevStart, start) }] } }),
       db.transaction.count({ where: { AND: [scope, { createdAt: inRange(start, end), company: { client: { createdAt: inRange(start, end) } } }] } }),
@@ -71,13 +72,14 @@ export default async function HomeNx({ user, sp, actions }: { user: CurrentUser;
       db.transaction.count({ where: { AND: [scope, { stage: { kind: "OPEN" }, assigneeId: { not: null }, acceptedAt: null }] } }),
       doneIn(start, end), doneIn(prevStart, start), doneIn(weekStart, new Date(today.getTime() + DAY_MS)),
       db.transaction.count({ where: { AND: [scope, { stage: { kind: "OPEN" } }] } }),
-      db.quote.findMany({ where: { status: "ACCEPTED", OR: [{ decidedAt: inRange(start, end) }, { decidedAt: null, issueDate: inRange(start, end) }] }, select: { total: true } }),
+      db.quote.findMany({ where: { status: "ACCEPTED", OR: [{ decidedAt: inRange(start, end) }, { decidedAt: null, issueDate: inRange(start, end) }] }, select: { total: true, decidedAt: true, issueDate: true } }),
       db.quote.findMany({ where: { status: "ACCEPTED", OR: [{ decidedAt: inRange(prevStart, start) }, { decidedAt: null, issueDate: inRange(prevStart, start) }] }, select: { total: true } }),
       db.quote.count({ where: { status: "SENT", validUntil: { gte: today, lt: new Date(today.getTime() + 8 * DAY_MS) } } }),
       db.contract.aggregate({ where: { type: "MONTHLY", cancelledAt: null, startDate: { lte: new Date() }, OR: [{ endDate: null }, { endDate: { gte: today } }] }, _sum: { value: true } }),
       db.transaction.findMany({ where: scope, orderBy: { updatedAt: "desc" }, take: 6, select: { id: true, number: true, title: true, fee: true, stage: { select: { name: true, kind: true, color: true } }, company: { select: { name: true, client: { select: { name: true } } } } } }),
       db.transaction.findMany({ where: { AND: [scope, { createdAt: { gte: monthsBack[0] }, stage: { kind: { not: "CANCELLED" } } }] }, select: { fee: true, createdAt: true } }),
       db.txRating.aggregate({ where: { updatedAt: inRange(start, end) }, _avg: { score: true } }),
+      db.transaction.findMany({ where: { AND: [scope, { createdAt: inRange(start, end) }] }, select: { createdAt: true } }),
     ]);
     // أول إنجاز لكل معاملة
     const uniq = (rows: typeof doneNow) => { const m = new Map<string, (typeof rows)[number]>(); for (const r of rows) if (!m.has(r.transaction.id)) m.set(r.transaction.id, r); return [...m.values()]; };
@@ -112,6 +114,10 @@ export default async function HomeNx({ user, sp, actions }: { user: CurrentUser;
       acceptedNow: sum(acceptedNow), acceptedPrev: sum(acceptedPrev), expiringQuotes, monthlyContracts: Number(monthly._sum.value ?? 0),
       fees: monthsBack.map((m, i) => ({ label: GREGORIAN_MONTHS[m.getUTCMonth()], value: fees[i] })), forecast: { label: GREGORIAN_MONTHS[next.getUTCMonth()], value: forecast },
       latest, rating: ratings._avg.score,
+      // خطوط الاتجاه تحت الأرقام
+      sparkNew: bucket(newRows.map((t) => ({ at: t.createdAt })), start, end),
+      sparkAccepted: bucket(acceptedNow.map((q) => ({ at: q.decidedAt ?? q.issueDate, v: Number(q.total) })), start, end),
+      sparkDone: bucket(uniq(doneNow).map((r) => ({ at: r.createdAt })), start, end),
     };
   }
 
@@ -170,12 +176,14 @@ export default async function HomeNx({ user, sp, actions }: { user: CurrentUser;
               <div className="flex items-center justify-between"><h3 className="nx-title">معاملات جديدة</h3><span className="nx-ico"><ClipboardList size={15} /></span></div>
               <div className="mt-1 flex flex-wrap items-center gap-2.5"><span className="nx-big">{tx.newNow}</span><Delta now={tx.newNow} prev={tx.newPrev} suffix=" عن الفترة السابقة" /></div>
               <span className="nx-label">{tx.newFromNewClients ? `منها ${tx.newFromNewClients} من عملاء جدد` : "لا معاملات من عملاء جدد"}</span>
+              <Sparkline values={tx.sparkNew} label={`حركة المعاملات الجديدة خلال ${label}`} />
               <Insight>{tx.topIncrease && tx.topIncrease.diff > 0 ? `أغلب الزيادة في ${tx.topIncrease.name} (+${tx.topIncrease.diff})` : tx.topIncrease ? `أكثر الجهات طلباً: ${tx.topIncrease.name} (${tx.topIncrease.now})` : "لا توجد معاملات جديدة في الفترة"}</Insight>
             </div>
             <div className="nx-card s-3">
               <div className="flex items-center justify-between"><h3 className="nx-title">قيمة العروض المقبولة</h3><span className="nx-ico"><CircleDollarSign size={15} /></span></div>
               <div className="mt-1 flex flex-wrap items-center gap-2.5"><span className="nx-big">{k(tx.acceptedNow)}</span><Delta now={tx.acceptedNow} prev={tx.acceptedPrev} /></div>
               <span className="nx-label">ريال{tx.monthlyContracts ? ` · العقود الشهرية الجارية ${k(tx.monthlyContracts)} شهرياً` : ""}</span>
+              <Sparkline values={tx.sparkAccepted} label={`حركة العروض المقبولة خلال ${label}`} />
               <Insight>{tx.expiringQuotes ? `${tx.expiringQuotes === 1 ? "عرض واحد تنتهي" : tx.expiringQuotes === 2 ? "عرضان تنتهي" : `${tx.expiringQuotes} عروض تنتهي`} صلاحيته خلال أسبوع دون رد من العميل` : "لا توجد عروض تنتهي صلاحيتها هذا الأسبوع"}</Insight>
             </div>
             <div className="nx-card s-3">
@@ -188,6 +196,7 @@ export default async function HomeNx({ user, sp, actions }: { user: CurrentUser;
               <div className="flex items-center justify-between"><h3 className="nx-title">الإنجاز في الموعد</h3><span className="nx-ico"><TrendingUp size={15} /></span></div>
               <div className="mt-1 flex flex-wrap items-center gap-2.5"><span className="nx-big">{tx.onTime.pct === null ? "—" : `${tx.onTime.pct}%`}</span>{tx.onTime.pct !== null && tx.onTimePrev.pct !== null && <Delta now={tx.onTime.pct} prev={tx.onTimePrev.pct} pctMode={false} suffix=" نقطة" />}</div>
               <span className="nx-label">من {tx.onTime.total} {tx.onTime.total === 1 ? "معاملة مكتملة" : "معاملات مكتملة"}</span>
+              <Sparkline values={tx.sparkDone} label={`حركة المعاملات المكتملة خلال ${label}`} />
               <Insight>{tx.onTime.avgDays !== null ? `متوسط مدة الإنجاز ${tx.onTime.avgDays.toLocaleString("en-US")} يوم من التسجيل حتى الاكتمال` : "لا توجد معاملات مكتملة في الفترة"}</Insight>
             </div>
 

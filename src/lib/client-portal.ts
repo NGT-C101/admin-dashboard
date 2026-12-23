@@ -55,3 +55,9 @@ export async function portalWallets(companyIds: string[], today: Date) {
     return { co: { id: co.id, name: co.name }, w: { ...w, cards }, pendingOther: pending.filter((d) => !used.has(d.id)) };
   });
 }
+
+// شعار العميل نفسه أو شعار أول منشأة له (لترحيب البوابة)
+export async function portalLogoKey(clientId: string) {
+  const c = await db.client.findUnique({ where: { id: clientId }, select: { logoKey: true, companies: { where: { logoKey: { not: null } }, orderBy: { name: "asc" }, take: 1, select: { logoKey: true } } } });
+  return c?.logoKey ?? c?.companies[0]?.logoKey ?? null;
+}

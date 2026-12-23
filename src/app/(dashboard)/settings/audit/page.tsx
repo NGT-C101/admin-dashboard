@@ -21,6 +21,8 @@ const RIYADH_OFFSET = 3 * 60 * 60 * 1000;
 
 const SECURITY = ["LOGIN", "LOGIN_FAILED", "LOCKED", "LOGOUT", "UNLOCK", "REVOKE", "NEW_DEVICE", "2FA_ON", "2FA_OFF", "2FA_CODES", "2FA_RESET"];
 
+const EXPORTS = ["EXPORT", "PRINT"];
+
 export default async function AuditPage({ searchParams }: { searchParams: Promise<SP> }) {
   await requireAdmin();
   const sp = await searchParams;
@@ -32,7 +34,8 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
   else if (sp.user) and.push({ userId: sp.user });
   if (sp.model) and.push({ model: sp.model });
   if (sp.action === "security") and.push({ action: { in: SECURITY } });
-  else if (sp.action === "data") and.push({ action: { notIn: SECURITY } });
+  else if (sp.action === "data") and.push({ action: { notIn: [...SECURITY, ...EXPORTS] } });
+  else if (sp.action === "exports") and.push({ action: { in: EXPORTS } });
   else if (sp.action) and.push({ action: sp.action });
   if (from) and.push({ createdAt: { gte: new Date(from.getTime() - RIYADH_OFFSET) } });
   if (to) and.push({ createdAt: { lt: new Date(to.getTime() + DAY_MS - RIYADH_OFFSET) } });
@@ -86,6 +89,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
             <option value="">الكل</option>
             <option value="data">تعديلات البيانات</option>
             <option value="security">الدخول والأمان</option>
+            <option value="exports">التصدير والطباعة</option>
             {Object.entries(ACTION_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </select>
         </label>

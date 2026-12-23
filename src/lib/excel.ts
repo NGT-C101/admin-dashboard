@@ -22,6 +22,12 @@ export function addSheet(wb: ExcelJS.Workbook, name: string, cols: Col[], rows: 
 
 export async function xlsxResponse(wb: ExcelJS.Workbook, fileName: string) {
   const buf = await wb.xlsx.writeBuffer();
+  // سجل التصدير: من صدّر أي ملف ومتى (نماذج الاستيراد الفارغة لا تُسجَّل)
+  if (!fileName.startsWith("نموذج-")) {
+    const rows = wb.worksheets.reduce((n, ws) => n + Math.max(0, ws.actualRowCount - 1), 0);
+    const { audit } = await import("./audit");
+    await audit({ action: "EXPORT", note: `${fileName} — ${rows} صفاً` });
+  }
   return new Response(new Uint8Array(buf as ArrayBuffer), {
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

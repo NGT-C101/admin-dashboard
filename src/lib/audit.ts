@@ -25,6 +25,8 @@ export const ACTION_LABELS: Record<string, string> = {
   "2FA_OFF": "إيقاف التحقق بخطوتين",
   "2FA_CODES": "رموز احتياطية جديدة",
   "2FA_RESET": "إعادة ضبط التحقق بخطوتين",
+  EXPORT: "تصدير Excel",
+  PRINT: "طباعة / PDF",
 };
 export const ACTION_STYLES: Record<string, string> = {
   CREATE: "bg-emerald-50 text-emerald-700 ring-emerald-200",
@@ -38,6 +40,8 @@ export const ACTION_STYLES: Record<string, string> = {
   UNLOCK: "bg-violet-50 text-violet-700 ring-violet-200",
   REVOKE: "bg-violet-50 text-violet-700 ring-violet-200",
   NEW_DEVICE: "bg-amber-50 text-amber-800 ring-amber-200",
+  EXPORT: "bg-teal-50 text-teal-800 ring-teal-200",
+  PRINT: "bg-teal-50 text-teal-800 ring-teal-200",
   "2FA_ON": "bg-emerald-50 text-emerald-700 ring-emerald-200",
   "2FA_OFF": "bg-red-50 text-red-700 ring-red-200",
   "2FA_CODES": "bg-violet-50 text-violet-700 ring-violet-200",

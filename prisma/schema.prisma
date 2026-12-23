@@ -5314,3 +5314,14 @@ model KbFeedback {
 
   @@unique([articleId, userId])
 }
+
+// قياس سرعة الصفحات من متصفحات الموظفين (المسار بدون أرقام السجلات، والزمن بالملي ثانية) — يُحذف ما مضى عليه 30 يوماً
+model PerfSample {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  path      String // مثل /requests/all/[id]
+  ms        Int
+  kind      String // load: فتح أول | nav: تنقل داخل المنصة
+
+  @@index([createdAt])
+}
