@@ -29,6 +29,22 @@ services:
       VAULT_KEY: ${VAULT_KEY:-} # مفتاح تشفير «بطاقات العميل» — على الخادم فقط، واحتفظ بنسخة منه خارج الخادم
       MOYASAR_SECRET_KEY: ${MOYASAR_SECRET_KEY:-} # اختياري: الدفع الإلكتروني من بوابة العميل (ميسّر) — بدونه يختفي زر «ادفع الآن»
       MOYASAR_WEBHOOK_SECRET: ${MOYASAR_WEBHOOK_SECRET:-} # اختياري: الرمز السري لإشعارات ميسّر (Webhook)
+      APP_URL: ${APP_URL:-} # اختياري: رابط المنصة الكامل للروابط داخل الرسائل (مثل https://platform.example.com)
+      # اختياري: الإيميل الرسمي (فواتير، كشوف حساب، التقرير الشهري) — من مزوّد إيميل الشركة
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-} # مثل: "NGT <info@example.com>"
+      SMTP_REPLY_TO: ${SMTP_REPLY_TO:-}
+      # اختياري: واتساب الرسمي (WhatsApp Cloud API من Meta)
+      WHATSAPP_TOKEN: ${WHATSAPP_TOKEN:-}
+      WHATSAPP_PHONE_ID: ${WHATSAPP_PHONE_ID:-}
+      WHATSAPP_LANG: ${WHATSAPP_LANG:-ar}
+      # اختياري: الرسائل النصية (SMS_PROVIDER = taqnyat أو unifonic)
+      SMS_PROVIDER: ${SMS_PROVIDER:-}
+      SMS_TOKEN: ${SMS_TOKEN:-}
+      SMS_SENDER: ${SMS_SENDER:-}
     volumes:
       - ./uploads:/app/uploads # المستندات المرفوعة (بتتحفظ على السيرفر)
 

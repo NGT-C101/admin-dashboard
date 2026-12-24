@@ -5385,3 +5385,43 @@ model DeletionRequest {
   @@index([status])
   @@index([kind, recordId])
 }
+
+// ======================= سجل الأخطاء =======================
+// أخطاء السيرفر والمتصفح مجمّعة حسب البصمة (نفس الرسالة + نفس المسار = مجموعة واحدة)
+// الرسالة تُنظّف من الأرقام الطويلة والإيميلات قبل الحفظ، والمسار بدون أرقام السجلات
+model ErrorGroup {
+  id         String    @id @default(cuid())
+  hash       String    @unique
+  source     String // server | client
+  message    String
+  path       String
+  stack      String?
+  digest     String?
+  count      Int       @default(1)
+  firstAt    DateTime  @default(now())
+  lastAt     DateTime  @default(now())
+  lastUserId String?
+  resolvedAt DateTime?
+
+  @@index([lastAt])
+}
+
+// ======================= الرسائل الصادرة (إيميل / واتساب / SMS) =======================
+// سجل كل رسالة ترسلها المنصة — dedupeKey يمنع تكرار نفس الرسالة الأوتوماتيكية
+model OutboundMessage {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  channel   String // EMAIL | WHATSAPP | SMS
+  kind      String // TEST | INVOICE | STATEMENT | MONTHLY | TX_DONE | INVOICE_DUE | RENEWAL
+  to        String
+  subject   String?
+  status    String // SENT | FAILED
+  error     String?
+  clientId  String?
+  refId     String?
+  actorId   String?
+  dedupeKey String?  @unique
+
+  @@index([createdAt])
+  @@index([clientId])
+}

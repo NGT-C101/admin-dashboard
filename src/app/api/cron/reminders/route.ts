@@ -4,6 +4,8 @@ import { publishDue } from "@/lib/announcements";
 import { runAbsenceAlerts, runDailyReminders } from "@/lib/reminders";
 import { runClientPushSweep, runClientReportPush } from "@/lib/client-push";
 import { runOnlinePaySweep } from "@/lib/online-pay";
+import { runErrorAlerts, runHealthWatch } from "@/lib/error-log";
+import { runClientMessaging, runMonthlyEmail } from "@/lib/messaging-run";
 import { runFileCheck, runMonthlyReportNotice, runUserReminders } from "@/lib/ease-sweeps";
 
 export const dynamic = "force-dynamic";
@@ -23,5 +25,11 @@ export async function POST(req: Request) {
   const myReminders = await runUserReminders().catch((e) => { console.error("user reminders failed", e); return 0; });
   const monthly = await runMonthlyReportNotice().catch((e) => { console.error("monthly notice failed", e); return 0; });
   const files = await runFileCheck().catch((e) => { console.error("file check failed", e); return null; });
-  return Response.json({ ...(await runDailyReminders({ force })), published, absent, clientPush, clientReport, onlinePay, myReminders, monthly, files });
+  // راحة البال: صحة السيرفر (مرة يومياً لكل مشكلة) والأخطاء الجديدة (مرة كل ساعة على الأكثر)
+  const health = await runHealthWatch().catch((e) => { console.error("health watch failed", e); return null; });
+  const errors = await runErrorAlerts().catch((e) => { console.error("error alerts failed", e); return null; });
+  // التواصل الأوتوماتيكي مع العملاء (واتساب/SMS) والتقرير الشهري بالإيميل — كلها مقفولة حتى التفعيل
+  const messaging = await runClientMessaging().catch((e) => { console.error("client messaging failed", e); return null; });
+  const monthlyEmail = await runMonthlyEmail().catch((e) => { console.error("monthly email failed", e); return 0; });
+  return Response.json({ health, errors, messaging, monthlyEmail, ...(await runDailyReminders({ force })), published, absent, clientPush, clientReport, onlinePay, myReminders, monthly, files });
 }

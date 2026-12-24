@@ -35,6 +35,18 @@ export default function DateField({ name, defaultValue, required, withTime, defa
   const yearRef = useRef<HTMLInputElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
 
+  // تعبئة من خارج الخانة (مثل «اقرأ من صورة»): حدث ngt:fill بنفس الاسم داخل نفس الفورم
+  useEffect(() => {
+    const on = (e: Event) => {
+      const det = (e as CustomEvent<{ form?: HTMLFormElement | null; name: string; value: string }>).detail;
+      if (det?.name !== name || (det.form && wrapRef.current?.closest("form") !== det.form)) return;
+      const v = split(det.value);
+      if (v.y) { setD(v.d); setM(v.m); setY(v.y); }
+    };
+    window.addEventListener("ngt:fill", on);
+    return () => window.removeEventListener("ngt:fill", on);
+  }, [name]);
+
   const anyFilled = !!(d || m || y);
   const yearOk = /^\d{4}$/.test(y) && Number(y) >= 1900 && Number(y) <= 2100;
   const complete = !!(d && m && yearOk);

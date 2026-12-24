@@ -3,6 +3,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MessageCircle } from "lucide-react";
 import PrintButton from "@/components/PrintButton";
+import EmailSend from "@/components/EmailSend";
+import { emailReady, validEmail } from "@/lib/messaging";
+import { emailStatement } from "../../email-actions";
 import DateField from "@/components/ui/DateField";
 import ReminderButton from "@/components/ReminderButton";
 import ActionForm from "@/components/ui/ActionForm";
@@ -40,7 +43,7 @@ export default async function StatementPage({ params, searchParams }: { params: 
   const to = isKey(sp.to) ? parseDateKey(sp.to!) : today;
 
   const [client, profile, invoices, payments, govOwed, notes, board] = await Promise.all([
-    db.client.findUnique({ where: { id: clientId }, select: { id: true, name: true, phone: true, number: true, portalToken: true, portalSince: true } }),
+    db.client.findUnique({ where: { id: clientId }, select: { id: true, name: true, phone: true, email: true, number: true, portalToken: true, portalSince: true } }),
     getCompanyProfile(),
     db.invoice.findMany({
       where: { clientId, status: "ISSUED", issueDate: { lte: to } },
@@ -109,6 +112,7 @@ export default async function StatementPage({ params, searchParams }: { params: 
         </form>
         <div className="flex gap-2">
           {wa && <a href={`${wa}?text=${encodeURIComponent(waText)}`} target="_blank" rel="noopener noreferrer" className="btn-secondary"><MessageCircle size={16} /> إرسال الملخص للعميل</a>}
+          {can(user, "accounts", "EDIT") && <EmailSend action={emailStatement} name="clientId" value={client.id} label="إرسال الملخص بالإيميل" disabledReason={!emailReady() ? "الإيميل غير مفعّل — من الإعدادات ← التواصل مع العملاء" : !validEmail(client.email) ? "لا يوجد إيميل للعميل" : null} />}
           <PrintButton />
         </div>
       </div>

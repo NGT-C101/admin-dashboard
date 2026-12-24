@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import {
   Bot, BookUser, Building2, DatabaseBackup, ChevronDown, ClipboardList, Clock, Fingerprint, FolderOpen, Handshake, Award, Inbox, LayoutDashboard, ListChecks, ListTodo, History, UserCircle,
   Layers, Megaphone, Menu, Network, Gavel, Target, Settings, Trophy, Tv, Users, Wallet, X, Stamp, BookOpen,
-  HeartPulse, type LucideIcon,
+  HeartPulse, Bug, Send, type LucideIcon,
 } from "lucide-react";
 import { BRAND } from "@/lib/brand";
 import ShineLogo from "@/components/ui/ShineLogo";
@@ -222,6 +222,8 @@ export default function Sidebar({ sections, isAdmin, hasEmployee, approvalsPendi
               <Item cls={linkCls} tip={tipProps} href="/settings/audit" label="سجل التدقيق" Icon={History} active={pathname === "/settings/audit"} />
               <Item cls={linkCls} tip={tipProps} href="/settings/backups" label="النسخ الاحتياطي" Icon={DatabaseBackup} active={pathname === "/settings/backups"} />
               <Item cls={linkCls} tip={tipProps} href="/settings/health" label="حالة المنصة" Icon={HeartPulse} active={pathname === "/settings/health"} />
+              <Item cls={linkCls} tip={tipProps} href="/settings/messaging" label="التواصل مع العملاء" Icon={Send} active={pathname === "/settings/messaging"} />
+              <Item cls={linkCls} tip={tipProps} href="/settings/errors" label="سجل الأخطاء" Icon={Bug} active={pathname === "/settings/errors"} />
             </div>
           )}
         </nav>

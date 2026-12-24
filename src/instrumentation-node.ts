@@ -14,3 +14,14 @@ export function startScheduler() {
   setTimeout(tick, 90_000);
   setInterval(tick, 10 * 60_000);
 }
+
+// أي خطأ في السيرفر (صفحة أو إجراء أو API) يُسجَّل في «سجل الأخطاء» — المسار كنمط بدون أرقام سجلات
+export async function reportRequestError(err: unknown, path: string, routePath?: string) {
+  try {
+    const e = err as Error & { digest?: string };
+    // إعادة التوجيه و«غير موجود» ليست أخطاء
+    if (typeof e?.digest === "string" && /^NEXT_(REDIRECT|NOT_FOUND|HTTP_ERROR_FALLBACK)/.test(e.digest)) return;
+    const { recordError } = await import("./lib/error-log");
+    await recordError({ source: "server", message: `${e?.name ?? "Error"}: ${e?.message ?? String(err)}`, path: routePath || path, stack: e?.stack, digest: e?.digest });
+  } catch { /* تسجيل الخطأ لا يُسقط شيئاً */ }
+}

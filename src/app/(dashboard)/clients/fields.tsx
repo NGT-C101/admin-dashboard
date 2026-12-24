@@ -1,6 +1,7 @@
 // حقول فورم العميل والشركة (مستخدمة في الإضافة والتعديل)
 import { LOST_REASONS } from "@/lib/client-service-labels";
 import DateField from "@/components/ui/DateField";
+import OcrFill from "@/components/ease/OcrFill";
 import type { Client, Company } from "@prisma/client";
 import { Field, FieldGrid } from "@/components/ui/Field";
 import { CLIENT_SOURCES, CLIENT_STATUS_LABELS, COMPANY_STATUS_LABELS, LEGAL_FORMS, NITAQAT_OPTIONS } from "@/lib/clients";
@@ -153,6 +154,7 @@ export function CompanyFields({ company, clients, clientId }: {
       </Field>
 
       <SectionTitle>الأرقام الرسمية</SectionTitle>
+      <OcrFill kind="cr" numberField="crNumber" dateField="crExpiry" />
       <Field label="رقم السجل التجاري">
         <input name="crNumber" inputMode="numeric" maxLength={10} dir="ltr" defaultValue={company?.crNumber ?? ""} className="input" />
       </Field>

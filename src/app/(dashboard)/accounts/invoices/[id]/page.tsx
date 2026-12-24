@@ -20,6 +20,9 @@ import { KIND_LABELS, METHOD_LABELS, VIEW_LABELS, VIEW_STYLES, balanceOf, invoic
 import { dateKey, riyadhToday } from "@/lib/time";
 import { loadQuoteOptions } from "../../../requests/quotes/options";
 import { addPayment, createCreditNote, createDebitNote, deleteInvoice, deletePayment, issueInvoice, retryZatca, updateInvoice } from "../../invoice-actions";
+import EmailSend from "@/components/EmailSend";
+import { emailReady, validEmail } from "@/lib/messaging";
+import { emailInvoice } from "../../email-actions";
 import { ZATCA_STATUS_LABELS, ZATCA_STATUS_STYLES } from "@/lib/zatca";
 import InvoiceFields from "../InvoiceFields";
 import { createPlan, deletePlan, moveInstallment } from "../../installment-actions";
@@ -38,7 +41,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   const inv = await db.invoice.findUnique({
     where: { id },
     include: {
-      client: { select: { id: true, name: true, phone: true } },
+      client: { select: { id: true, name: true, phone: true, email: true } },
       company: { select: { id: true, name: true, vatNumber: true } },
       transaction: { select: { id: true, number: true, title: true } },
       quote: { select: { id: true, number: true } },
@@ -89,6 +92,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
           {!draft && <Link href={`/accounts/invoices/${inv.id}/print`} className="btn-secondary"><Printer size={16} /> طباعة / PDF</Link>}
           {inv.zatcaStatus && <Badge className={ZATCA_STATUS_STYLES[inv.zatcaStatus]}>{ZATCA_STATUS_LABELS[inv.zatcaStatus]}</Badge>}
           {wa && waText && inv.zatcaStatus !== "PENDING" && <a href={`${wa}?text=${encodeURIComponent(waText)}`} target="_blank" rel="noopener noreferrer" className="btn-secondary"><MessageCircle size={16} /> إرسال للعميل</a>}
+          {!draft && edit && <EmailSend action={emailInvoice} name="id" value={inv.id} disabledReason={!emailReady() ? "الإيميل غير مفعّل — من الإعدادات ← التواصل مع العملاء" : !validEmail(inv.client.email) ? "لا يوجد إيميل للعميل" : null} />}
         </div>}
       />
 

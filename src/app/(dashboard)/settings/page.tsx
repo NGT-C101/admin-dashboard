@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { Bot, Building2, ChevronLeft, DatabaseBackup, HeartPulse, History, ListChecks, Settings, type LucideIcon } from "lucide-react";
+import { Bot, Bug, ScanText, Send, Building2, ChevronLeft, DatabaseBackup, HeartPulse, History, ListChecks, Settings, type LucideIcon } from "lucide-react";
 import PageHeader from "@/components/ui/PageHeader";
 import { requireAdmin } from "@/lib/auth";
 import { backupProblems, backupStatus, restoreCheck } from "@/lib/backup-status";
-import { db } from "@/lib/db";
+import { baseDb, db } from "@/lib/db";
 
 export const metadata = { title: "الإعدادات" };
 
@@ -17,6 +17,7 @@ export default async function SettingsHub() {
     db.stage.count(),
     backupStatus().catch(() => null),
   ]);
+  const openErrors = await baseDb.errorGroup.count({ where: { resolvedAt: null } }).catch(() => 0);
   const backupIssues = backupProblems(backup, await restoreCheck().catch(() => null)).length;
   const groups: { title: string; tiles: Tile[] }[] = [
     { title: "المنشأة والفريق", tiles: [
@@ -31,6 +32,9 @@ export default async function SettingsHub() {
       { href: "/settings/audit", title: "سجل التدقيق", desc: "من عمل ماذا ومتى في المنصة", icon: History, tone: "#475569" },
       { href: "/settings/backups", title: "النسخ الاحتياطي", desc: "النسخ المشفرة واختبار الاسترجاع", icon: DatabaseBackup, tone: "#0284c7", stat: backupIssues ? `${backupIssues} تنبيه` : backup ? "تعمل بشكل سليم" : "لم تُسجَّل نسخة بعد" },
       { href: "/settings/health", title: "حالة المنصة", desc: "السيرفر، قاعدة البيانات، والملفات", icon: HeartPulse, tone: "#e0673f" },
+      { href: "/settings/messaging", title: "التواصل مع العملاء", desc: "إيميل وواتساب رسمي ورسائل نصية أوتوماتيكية", icon: Send, tone: "#0e9f7e" },
+      { href: "/settings/ocr", title: "قراءة المستندات", desc: "اقرأ رقم الإقامة والسجل من صورة — على السيرفر فقط", icon: ScanText, tone: "#2a5bd7" },
+      { href: "/settings/errors", title: "سجل الأخطاء", desc: "أخطاء السيرفر والمتصفح مجمّعة مع التنبيه", icon: Bug, tone: "#b4372a", stat: openErrors ? `${openErrors} خطأ مفتوح` : "لا توجد أخطاء" },
     ] },
   ];
   return (

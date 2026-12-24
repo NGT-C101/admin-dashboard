@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import Link from "next/link";
+import { headers } from "next/headers";
 import { Activity, CheckCircle2, FileSearch, Cpu, Database, DatabaseBackup, Download, Gauge, HardDrive, KeyRound, Lock, RefreshCw, Server, TriangleAlert } from "lucide-react";
 import PageHeader from "@/components/ui/PageHeader";
 import { requireAdmin } from "@/lib/auth";
@@ -47,7 +48,7 @@ async function dbInfo() {
 
 function Meter({ pct, t }: { pct: number; t: Tone }) {
   return (
-    <div className="hl-meter" role="meter" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} data-tone={t}>
+    <div className="hl-meter" role="meter" aria-label={`نسبة الاستخدام ${pct}%`} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} data-tone={t}>
       <span style={{ width: `${Math.min(100, Math.max(2, pct))}%` }} />
     </div>
   );
@@ -56,7 +57,7 @@ function Card({ icon: Icon, title, t, children }: { icon: React.ComponentType<{ 
   return (
     <section className="hl-card card p-5 space-y-2" data-tone={t}>
       <h2 className="flex items-center gap-2 font-semibold"><Icon size={18} className="hl-ic" aria-hidden="true" /> {title}
-        <span className="hl-dot ms-auto" aria-label={t === "ok" ? "سليم" : t === "warn" ? "انتبه" : "يحتاج تدخل"} title={t === "ok" ? "سليم" : t === "warn" ? "انتبه" : "يحتاج تدخل"} />
+        <span className="hl-dot ms-auto" role="img" aria-label={t === "ok" ? "سليم" : t === "warn" ? "انتبه" : "يحتاج تدخل"} title={t === "ok" ? "سليم" : t === "warn" ? "انتبه" : "يحتاج تدخل"} />
       </h2>
       <div className="space-y-1.5 text-sm">{children}</div>
     </section>
@@ -65,6 +66,7 @@ function Card({ icon: Icon, title, t, children }: { icon: React.ComponentType<{ 
 
 export default async function HealthPage({ searchParams }: { searchParams: Promise<{ files?: string }> }) {
   await requireAdmin();
+  const host = (await headers()).get("host") ?? "platform.example.com";
   const live = (await searchParams).files === "1";
   const [fileLast, fileLive] = await Promise.all([lastFileCheck(), live ? findMissingFiles() : null]);
   const now = Date.now();
@@ -172,6 +174,19 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
       </div>
 
       {/* فحص الملفات: سجلات في قاعدة البيانات ملفها غير موجود على السيرفر */}
+      {/* مراقبة من خارج السيرفر: لو السيرفر نفسه وقف لا يقدر ينبّه — خدمة مجانية تطمّن عليه كل 5 دقائق */}
+      <section id="uptime" className="card p-5 space-y-3 scroll-mt-24" aria-labelledby="uptime-h">
+        <h2 id="uptime-h" className="flex items-center gap-2 font-semibold"><Activity size={18} className="text-navy-700" aria-hidden="true" /> تنبيه على جوالك لو المنصة وقفت</h2>
+        <p className="text-sm text-neutral-700">المنصة تنبّهك بنفسها لو المساحة أو الذاكرة قرّبت تخلص أو ظهرت أخطاء. لكن لو السيرفر كله وقف، لن يستطيع تنبيهك — لذلك اربطه بخدمة مراقبة مجانية (مثل UptimeRobot) تفحصه كل 5 دقائق وترسل لجوالك فوراً:</p>
+        <ol className="list-decimal space-y-1 ps-5 text-sm text-neutral-700">
+          <li>أنشئ حساباً مجانياً في UptimeRobot ونزّل تطبيقه على جوالك.</li>
+          <li>اضغط «New Monitor» واختر النوع <b>HTTP(s)</b>.</li>
+          <li>ضع الرابط: <bdi dir="ltr" className="rounded bg-neutral-100 px-1.5 py-0.5 font-mono text-[12.5px]">{`https://${host}/api/health`}</bdi></li>
+          <li>اختر الفحص كل 5 دقائق، وفعّل التنبيه على التطبيق.</li>
+        </ol>
+        <p className="text-xs text-neutral-500">هذا الرابط يرد فقط بـ «تعمل/لا تعمل» — بدون أي بيانات.</p>
+      </section>
+
       <section id="files" className="card p-5 space-y-3 scroll-mt-24" aria-labelledby="files-h">
         <div className="flex flex-wrap items-center gap-3">
           <h2 id="files-h" className="flex items-center gap-2 font-semibold"><FileSearch size={18} className="text-navy-700" aria-hidden="true" /> فحص الملفات</h2>

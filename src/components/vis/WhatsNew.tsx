@@ -9,6 +9,10 @@ import { CHANGELOG, LATEST } from "@/lib/changelog";
 const KEY = "ngt-seen-version";
 export default function WhatsNew() {
   const [card, setCard] = useState(false);
+  // على ماك يظهر الاختصار ⌘K بدلاً من Ctrl K
+  const [mac, setMac] = useState(false);
+  useEffect(() => { setMac(/Mac|iPhone|iPad/.test(navigator.platform)); }, []);
+  const keys = (t: string) => (mac ? t.replace(/Ctrl K/g, "⌘K") : t);
   const dlg = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -49,7 +53,7 @@ export default function WhatsNew() {
                 {r.items.map((i) => (
                   <li key={i.title}>
                     <b>{i.title}</b>
-                    <span>{i.desc}</span>
+                    <span>{keys(i.desc)}</span>
                     {i.href && <Link href={i.href} onClick={() => dlg.current?.close()} className="wn-link">افتح ←</Link>}
                   </li>
                 ))}

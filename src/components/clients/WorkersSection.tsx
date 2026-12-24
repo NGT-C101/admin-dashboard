@@ -8,6 +8,7 @@ import Badge from "@/components/ui/Badge";
 import Collapsible from "@/components/ui/Collapsible";
 import ConfirmForm from "@/components/ui/ConfirmForm";
 import DateField from "@/components/ui/DateField";
+import OcrFill from "@/components/ease/OcrFill";
 import { Field, FieldGrid } from "@/components/ui/Field";
 import { deleteWorker, saveWorker } from "@/app/(dashboard)/clients/worker-actions";
 import { daysText } from "@/lib/clients";
@@ -26,6 +27,7 @@ export function WorkerForm({ companyId, w }: { companyId: string; w?: CompanyWor
       <input type="hidden" name="companyId" value={companyId} />
       {w && <input type="hidden" name="id" value={w.id} />}
       <FieldGrid>
+        <OcrFill kind="iqama" numberField="iqamaNumber" dateField="iqamaExpiry" />
         <Field label="الاسم"><input name="name" required defaultValue={w?.name} className="input" /></Field>
         <Field label="رقم الإقامة"><input name="iqamaNumber" inputMode="numeric" dir="ltr" defaultValue={w?.iqamaNumber ?? ""} className="input" placeholder="2xxxxxxxxx" /></Field>
         <Field label="الجنسية"><input name="nationality" defaultValue={w?.nationality ?? ""} className="input" /></Field>

@@ -6,9 +6,10 @@ import { useEffect } from "react";
 import { Home, RotateCcw } from "lucide-react";
 import Illustration from "@/components/vis/Illustration";
 import { BRAND } from "@/lib/brand";
+import { reportClientError } from "@/components/ease/ErrorWatch";
 
 export default function DashboardError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
-  useEffect(() => { console.error(error); }, [error]);
+  useEffect(() => { console.error(error); if (!error.digest) reportClientError(error.message || "Render error", error.stack); }, [error]);
   return (
     <div className="flex min-h-[60vh] items-center justify-center">
       <section role="alert" className="shell-dark relative w-full max-w-lg overflow-hidden rounded-3xl border border-white/10 p-8 text-center shadow-2xl shadow-black/40">

@@ -21,6 +21,7 @@ import StatusMorph from "@/components/vis/StatusMorph";
 import WhatsNew from "@/components/vis/WhatsNew";
 import Tour from "@/components/vis/Tour";
 import ShellSignals from "@/components/vis/ShellSignals";
+import ErrorWatch from "@/components/ease/ErrorWatch";
 import SwipeRows from "@/components/SwipeRows";
 import UndoToast from "@/components/ease/UndoToast";
 import PageWatch from "@/components/ease/PageWatch";
@@ -154,6 +155,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       <WhatsNew />
       <Tour />
       <ShellSignals />
+      <ErrorWatch />
       <SwipeRows />
       <UndoToast />
       <RecentTracker />
