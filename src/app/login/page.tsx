@@ -126,7 +126,7 @@ export default function LoginPage() {
               </li>
             ))}
           </ul>
-          <p className="mt-6 text-sm text-navy-100">{BRAND.company} {BRAND.tagline}</p>
+          <p className="mt-6 text-sm text-navy-100">{BRAND.company}</p>
         </section>
       </div>
     </main>

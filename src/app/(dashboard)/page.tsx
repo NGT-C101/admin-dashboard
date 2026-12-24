@@ -150,7 +150,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           <div className="space-y-2">
             <p className="text-sm font-semibold text-gold-300">{formatDateLong(new Date())}</p>
             <h1 className="text-3xl font-extrabold leading-snug sm:text-5xl"><span className="slogan-live">{BRAND.slogan}</span></h1>
-            <p className="text-navy-100">{BRAND.company} {BRAND.tagline}</p>
+            <p className="text-navy-100">{BRAND.company}</p>
             {quick.length > 0 && (
               <div className="flex flex-wrap gap-2 pt-3">
                 {quick.map((q) => (

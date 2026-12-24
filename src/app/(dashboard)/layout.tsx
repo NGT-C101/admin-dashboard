@@ -138,7 +138,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         <div className="print-head" aria-hidden="true">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={BRAND.logoOnLight} alt="" />
-          <div><b>{BRAND.company}</b><span>{BRAND.tagline}</span></div>
+          <div><b>{BRAND.company}</b><span>{BRAND.slogan}</span></div>
           <span className="print-date" data-print-stamp />
         </div>
         <main className={`p-4 pb-28 lg:p-8 print:p-0 ${fawzi ? "lg:pb-24" : ""}`}>{children}</main>
