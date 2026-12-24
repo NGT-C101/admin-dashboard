@@ -6,7 +6,7 @@ export const POSITION_LEVEL_LABELS: Record<PositionLevel, string> = {
   DEPARTMENT: "مديرو الأقسام",
 };
 export const POSITION_LEVEL_STYLES: Record<PositionLevel, string> = {
-  EXECUTIVE: "from-brand-800 to-brand-950 text-white",
-  SENIOR: "from-brand-600 to-brand-800 text-white",
-  DEPARTMENT: "from-white to-neutral-50 text-neutral-900",
+  EXECUTIVE: "pos-card pos-exec from-[var(--id-navy-800)] to-[var(--id-navy-950)] text-white",
+  SENIOR: "pos-card pos-senior from-[var(--id-navy-700)] to-[var(--id-navy-900)] text-white",
+  DEPARTMENT: "pos-card pos-dept from-[var(--id-ivory-hi)] to-[var(--id-ivory)] text-[var(--id-ink)]",
 };

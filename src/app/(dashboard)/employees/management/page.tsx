@@ -27,13 +27,13 @@ export default async function ManagementPage() {
   for (const p of positions) byParent.set(p.parentId, [...(byParent.get(p.parentId) ?? []), p]);
   const vacant = positions.filter((p) => !p.holderId).length;
 
-  function Card({ p }: { p: Pos }) {
+  function Card({ p, branch }: { p: Pos; branch?: boolean }) {
     const dark = p.level !== "DEPARTMENT";
     return (
-      <div className={`rounded-xl bg-gradient-to-br ${POSITION_LEVEL_STYLES[p.level]} ${dark ? "" : "border border-neutral-200"} shadow-sm p-4 min-w-64 max-w-sm`}>
+      <div className={`rounded-xl bg-gradient-to-br ${POSITION_LEVEL_STYLES[p.level]} shadow-sm p-4 ${branch ? "pos-wide" : ""}`}>
         <div className="flex items-start justify-between gap-2">
           <div>
-            <div className="flex items-center gap-1.5 font-bold">{p.level === "EXECUTIVE" && <Crown size={15} className="text-amber-300" />}{p.title}</div>
+            <div className="flex items-center gap-1.5 font-bold">{p.level === "EXECUTIVE" && <Crown size={15} className="text-[var(--id-gold)]" />}{p.title}</div>
             {p.scope && <div className={`text-[11px] mt-0.5 ${dark ? "text-white/70" : "text-neutral-500"}`}>{p.scope}</div>}
           </div>
           {canManage && p._count.children === 0 && !p.holderId && (
@@ -67,13 +67,17 @@ export default async function ManagementPage() {
     const kids = byParent.get(parentId) ?? [];
     if (!kids.length) return null;
     return (
-      <ul className={depth ? "mr-8 mt-4 space-y-4 border-r-2 border-brand-200 pr-6" : "space-y-4"}>
-        {kids.map((p) => (
-          <li key={p.id} className={depth ? "relative before:absolute before:-right-6 before:top-8 before:h-0.5 before:w-6 before:bg-brand-200" : ""}>
-            <Card p={p} />
-            <Tree parentId={p.id} depth={depth + 1} />
-          </li>
-        ))}
+      // المستوى الأول عمودي، وما تحته شبكة متوازنة: المنصب الذي له فروع يأخذ صفاً كاملاً
+      <ul className={depth ? "pos-branch mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3" : "space-y-6"}>
+        {kids.map((p) => {
+          const branch = (byParent.get(p.id) ?? []).length > 0;
+          return (
+            <li key={p.id} className={branch ? "col-span-full" : ""}>
+              <Card p={p} branch={branch} />
+              <Tree parentId={p.id} depth={depth + 1} />
+            </li>
+          );
+        })}
       </ul>
     );
   }
@@ -90,7 +94,7 @@ export default async function ManagementPage() {
       <p className="text-sm text-neutral-600">
         عند تعيين موظف في منصب، يُضبط مديره المباشر تلقائياً على شاغل المنصب الأعلى، ويظهر المنصب عند اختيار «المدير المباشر» في ملفات الموظفين.
       </p>
-      <div className="card p-6 overflow-x-auto"><div className="min-w-max"><Tree parentId={null} /></div></div>
+      <div className="card p-4 sm:p-6"><Tree parentId={null} /></div>
 
       {canManage && (
         <Collapsible label="إضافة منصب أو تعديله">

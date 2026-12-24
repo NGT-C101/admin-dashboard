@@ -19,6 +19,7 @@ import ScrollAids from "@/components/vis/ScrollAids";
 import TableTools from "@/components/vis/TableTools";
 import StatusMorph from "@/components/vis/StatusMorph";
 import WhatsNew from "@/components/vis/WhatsNew";
+import SectionMark from "@/components/vis/SectionMark";
 import Tour from "@/components/vis/Tour";
 import ShellSignals from "@/components/vis/ShellSignals";
 import ErrorWatch from "@/components/ease/ErrorWatch";
@@ -141,6 +142,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
           <div><b>{BRAND.company}</b><span>{BRAND.slogan}</span></div>
           <span className="print-date" data-print-stamp />
         </div>
+        {/* «جديد في المنصة» شريط داخل الصفحة أعلى المحتوى، لا يغطي البيانات */}
+        <WhatsNew />
         <main className={`p-4 pb-28 lg:p-8 print:p-0 ${fawzi ? "lg:pb-24" : ""}`}>{children}</main>
         <div className="print-foot" aria-hidden="true">مستخرج من {BRAND.name} · <span data-print-stamp /></div>
       </div>
@@ -152,8 +155,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
       <ScrollAids />
       <TableTools />
       <StatusMorph />
-      <WhatsNew />
       <Tour />
+      <SectionMark />
       <ShellSignals />
       <ErrorWatch />
       <SwipeRows />

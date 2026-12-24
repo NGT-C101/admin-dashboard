@@ -65,8 +65,8 @@ export default function TransactionsTable({ transactions, showCompany, newIds, s
         </thead>
         <tbody>
           {transactions.map((t) => (
-            // خط جانبي بلون المرحلة، وإطار أحمر للمتأخرة
-            <tr key={t.id} className={isOverdue(t) ? "outline-2 outline-red-500 -outline-offset-2" : ""}>
+            // خط جانبي بلون المرحلة، ومؤشر عمودي رفيع أحمر للمتأخرة (بدل الإطار الكامل)
+            <tr key={t.id} className={isOverdue(t) ? "tx-late" : ""}>
               {selectForm && (
                 <td className="rt-sel print:hidden">
                   <input type="checkbox" name="ids" value={t.id} form={selectForm} className="size-4 accent-brand-600" aria-label={`تحديد ${txNumber(t.number)}`} />

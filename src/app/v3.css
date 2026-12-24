@@ -1,0 +1,184 @@
+/* =====================================================================
+   NGT — الصقل البصري V3 (بصري فقط: لا يغيّر أي وظيفة أو حقل أو بيانات)
+   يُحمَّل بعد identity.css. يعتمد على متغيرات tokens.css فقط.
+   ===================================================================== */
+@media screen {
+  :root {
+    --v3-ctl-h: 2.625rem;        /* ارتفاع موحّد للأزرار والحقول */
+    --v3-ctl-h-sm: 2.25rem;      /* داخل شريط التصفية */
+    --v3-ease: cubic-bezier(.2, .7, .2, 1);
+  }
+
+  /* ---------- 1) توحيد الأزرار والحقول والأيقونات ---------- */
+  .app-shell :is(.btn-primary, .btn-secondary, .btn-success, .btn-danger, .btn-gold):not([class*="!py-"]):not([class*="py-1"]) { min-height: var(--v3-ctl-h); }
+  .app-shell :is(input.input, select.input):not([type="checkbox"], [type="radio"], [type="file"], [class*="!py-"]) { min-height: var(--v3-ctl-h); }
+  .app-shell :is(.btn-primary, .btn-secondary, .btn-success, .btn-danger, .btn-gold) > svg.lucide { width: 1rem; height: 1rem; flex: none; }
+  .app-shell main :is(.btn-primary, .btn-secondary, .btn-success, .btn-danger, .btn-gold) { border-radius: var(--id-radius-sm); letter-spacing: 0; }
+  /* أيقونات عناوين الأعمدة والبطاقات بحجم واحد */
+  .app-shell main :is(table.table th, .nx-title, .nx-h) > svg.lucide { width: 15px; height: 15px; }
+
+  /* حركة ناعمة غير مشتتة: انتقالات قصيرة، وإيقاف الحركات الزخرفية المتكررة */
+  .app-shell main :is(.card, .nx-card, .btn-primary, .btn-secondary, .btn-gold, a) { transition-duration: .18s; transition-timing-function: var(--v3-ease); }
+  .app-shell main :is(.ill-float, .ill-drop, .ng-empty .ng-empty-ic) { animation: none !important; }
+  .app-shell main .due-tag::before { animation: none !important; }
+  .app-shell main .pt-step.is-now > svg { animation-iteration-count: 2; }
+
+  /* تباين النصوص الثانوية داخل البطاقات العاجية */
+  html:not([data-theme="light"]) .app-shell main :is(.card, .nx-card) :is(.text-neutral-400) { color: #6b7387; }
+  .app-shell main :is(.card, .nx-card) :is(.text-neutral-500, .nx-label) { color: #5b6477; }
+
+  /* ---------- 2) «جديد في المنصة»: شريط داخل الصفحة أعلى المحتوى بدل بطاقة عائمة فوق البيانات ---------- */
+  .app-col > .wn-card {
+    position: relative; inset: auto; bottom: auto; z-index: 1;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px;
+    width: auto; margin: 16px 16px -4px; padding-block: 10px; padding-inline: 16px 46px;
+    border-radius: 14px; font-size: 13px;
+    background: linear-gradient(90deg, var(--id-navy-800), var(--id-navy-900));
+    border: 1px solid var(--id-gold-line); box-shadow: 0 8px 22px rgba(0, 0, 0, .22);
+    animation: v3-drop .35s var(--v3-ease);
+  }
+  @media (min-width: 1024px) { .app-col > .wn-card { margin: 24px 32px -8px; } }
+  .app-col > .wn-card .wn-kick { margin: 0; }
+  .app-col > .wn-card ul { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; }
+  .app-col > .wn-card .wn-more { margin: 0 auto 0 0; }
+  .app-col > .wn-card .wn-x { top: 50%; transform: translateY(-50%); }
+  [data-theme="light"] .app-col > .wn-card { background: linear-gradient(90deg, var(--id-ivory-hi), var(--id-ivory)); color: var(--id-ink); border-color: rgba(var(--id-gold-deep-rgb), .45); box-shadow: var(--id-shadow-soft); }
+  [data-theme="light"] .app-col > .wn-card :is(.wn-kick, .wn-more, li::before) { color: var(--id-gold-ink); }
+  @keyframes v3-drop { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+
+  /* ---------- 3) الرئيسية: مؤشرات أبرز وأرقام أوضح ---------- */
+  .nx-kpi { overflow: hidden; }
+  .nx-kpi::before { content: ""; position: absolute; inset-inline: 16px; top: 0; height: 3px; border-radius: 0 0 3px 3px; background: var(--id-gold-grad); opacity: .9; }
+  .nx-kpi.is-alert::before { background: linear-gradient(90deg, #e2574c, #b42318); }
+  .nx-kpi .nx-big { font-size: 32px; font-weight: 700; letter-spacing: -.01em; color: var(--nx-fg); }
+  .nx-kpi.is-alert .nx-big { color: #b42318; }
+  .nx-kpi .nx-title { font-size: 14px; }
+  .nx-kpi .nx-ico { width: 38px; height: 38px; color: var(--id-gold-ink); border-color: rgba(var(--id-gold-deep-rgb), .4); background: rgba(var(--id-gold-rgb), .12); }
+  .nx-kpi.is-alert .nx-ico { color: #b42318; border-color: rgba(180, 35, 24, .3); background: rgba(226, 87, 76, .1); }
+  .nx-card .nx-h { font-size: 15.5px; }
+  .nx-card .nx-label { line-height: 1.6; }
+  .nx-table td { padding-block: 9px; }
+
+  /* ---------- 4) المعاملات: شريط تصفية مدمج + مؤشر عمودي للمتأخرة ---------- */
+  @media (min-width: 640px) {
+    /* لما تكون الفلاتر كثيرة (5 أو أكثر) تُرتّب في لوح واحد مدمج بشبكة متساوية */
+    .sb:has(.sb-filters > :nth-child(5)) {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; align-items: center;
+      padding: 10px; border-radius: 16px;
+      background: rgba(6, 14, 26, .42); border: 1px solid rgba(var(--id-gold-rgb), .22);
+    }
+    .sb:has(.sb-filters > :nth-child(5)) > .relative { grid-column: span 2; min-width: 0; }
+    .sb:has(.sb-filters > :nth-child(5)) .sb-filters > * { width: 100% !important; max-width: none !important; min-width: 0; }
+    .sb:has(.sb-filters > :nth-child(5)) .sb-filters > div.flex { grid-column: 1 / -2; flex-wrap: nowrap; gap: 8px; white-space: nowrap; overflow-x: auto; }
+    .sb:has(.sb-filters > :nth-child(5)) :is(.input, .btn-secondary) { min-height: var(--v3-ctl-h-sm); padding-block: .4rem; font-size: 13px; }
+    .sb:has(.sb-filters > :nth-child(5)) > button:last-child { background-image: var(--id-gold-grad); color: var(--id-gold-on); border-color: transparent; font-weight: 700; }
+    [data-theme="light"] .sb:has(.sb-filters > :nth-child(5)) { background: rgba(255, 253, 249, .85); border-color: rgba(var(--id-gold-deep-rgb), .3); }
+  }
+  @media (min-width: 1101px) {
+    .sb:has(.sb-filters > :nth-child(5)) .sb-filters > div.flex div.flex { flex-wrap: nowrap; }
+  }
+  @media (min-width: 640px) and (max-width: 1100px) {
+    .sb:has(.sb-filters > :nth-child(5)) .sb-filters > div.flex { grid-column: 1 / -1; flex-wrap: wrap; }
+  }
+
+  /* المتأخرة: مؤشر عمودي رفيع أحمر بجانب خط المرحلة + لمسة لون خفيفة، بدل الإطار الأحمر الكامل */
+  .app-shell main table.table tr.tx-late > td { background-color: rgba(220, 38, 38, .035); }
+  .app-shell main table.table tr.tx-late > td:first-child { box-shadow: inset -3px 0 0 #dc2626; }
+  /* إبراز اسم الشركة */
+  .app-shell main .tx-co { font-weight: 700; }
+
+  /* جواز المعاملة */
+  .tx-tabs { gap: 2px; }
+  .tx-tabs > a:not([aria-current]) + a:not([aria-current])::before { content: ""; position: absolute; inset-inline-start: -2px; top: 25%; height: 50%; width: 1px; background: rgba(var(--id-gold-rgb), .2); }
+  .tx-tabs > a { position: relative; }
+  .tx-tabs > a[aria-current] .nx-num:not([class*="e76624"]) { background: rgba(10, 21, 38, .14); }
+  .tx-side { isolation: isolate; }
+  .tx-side::after {
+    content: ""; position: absolute; inset: auto 0 0; height: 46%; z-index: -1; pointer-events: none;
+    background: url("/brand/saudi-landmarks.webp") bottom center / 125% auto no-repeat; opacity: .3; filter: sepia(.9) saturate(1.6);
+  }
+
+  /* ---------- 5) الموظفون: بطاقات المناصب كحلي/ذهبي/عاجي وهيكل متوازن ---------- */
+  .pos-card { position: relative; border: 1px solid transparent; border-radius: 16px; }
+  .pos-exec { border-color: rgba(var(--id-gold-rgb), .65); box-shadow: 0 14px 30px rgba(3, 8, 16, .35), inset 0 1px 0 rgba(var(--id-gold-rgb), .25) !important; }
+  .pos-exec::before { content: ""; position: absolute; inset-inline: 18px; top: -1px; height: 3px; border-radius: 0 0 3px 3px; background: var(--id-gold-grad); }
+  .pos-senior { border-color: rgba(var(--id-gold-rgb), .4); box-shadow: 0 10px 24px rgba(3, 8, 16, .28) !important; }
+  .pos-dept { border-color: rgba(var(--id-gold-deep-rgb), .35); box-shadow: var(--id-shadow-soft) !important; }
+  .pos-card .bg-white\/10 { background: rgba(255, 255, 255, .07); border: 1px solid rgba(var(--id-gold-rgb), .18); }
+  .pos-dept .bg-white { background: #fffdf9; border-color: rgba(var(--id-gold-deep-rgb), .2); }
+  .pos-branch { position: relative; padding-inline-start: 18px; margin-inline-start: 6px; }
+  /* المنصب الذي له فروع: بطاقة عريضة أفقية (العنوان | الشاغل | التعيين) تملأ المساحة بدل الفراغ */
+  @media (min-width: 768px) {
+    .pos-wide { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 14px; }
+    .pos-wide > * { margin-top: 0 !important; }
+  }
+  .pos-branch::before { content: ""; position: absolute; inset-inline-start: 0; top: 0; bottom: 14px; width: 2px; border-radius: 2px; background: linear-gradient(180deg, rgba(var(--id-gold-rgb), .7), rgba(var(--id-gold-rgb), .12)); }
+  .pos-branch > li { position: relative; }
+  .pos-branch > li::before { content: ""; position: absolute; inset-inline-start: -18px; top: 30px; width: 14px; height: 2px; background: rgba(var(--id-gold-rgb), .45); }
+  .pos-branch > li:not(:nth-child(1)):not(.col-span-full)::before { display: none; }
+  @media (max-width: 639px) { .pos-branch > li:not(.col-span-full)::before { display: block; } }
+
+  /* ---------- 6) طابع بصري مميز لكل قسم داخل الهوية الموحدة ---------- */
+  /* الأقسام ذات الطابع الخاص: أفق الرياض يُستبدل بزخرفة القسم */
+  html:is([data-sec="accounts"], [data-sec="attendance"], [data-sec="admin-affairs"], [data-sec="pr"], [data-sec="employees"]) .ng-head-sky { display: none; }
+  html:is([data-sec="accounts"], [data-sec="admin-affairs"], [data-sec="employees"]) .ng-head::after { -webkit-mask-image: linear-gradient(90deg, #000 0%, rgba(0,0,0,.35) 60%, transparent 100%); mask-image: linear-gradient(90deg, #000 0%, rgba(0,0,0,.35) 60%, transparent 100%); }
+  /* زخرفة القسم تملأ الرأس (الخيط الذهبي السفلي يبقى من الحد السفلي للرأس) */
+  html:is([data-sec="clients"], [data-sec="accounts"], [data-sec="attendance"], [data-sec="admin-affairs"], [data-sec="pr"], [data-sec="employees"]) .ng-head::after { inset: 0; height: auto; z-index: -1; border-radius: inherit; }
+  /* أيقونة الرأس: مربعة للحسابات، دائرية للحضور، ورقية للشؤون الإدارية */
+  html[data-sec="accounts"] .ng-head-ic { border-radius: 10px; }
+  html[data-sec="attendance"] .ng-head-ic { border-radius: 999px; }
+  html[data-sec="pr"] .ng-head-ic { border-radius: 18px 18px 18px 4px; }
+
+  /* العملاء — «علاقات»: نقش مبانٍ وأقواس، وبطاقات بشريط ذهبي علوي */
+  html[data-sec="clients"] .ng-head::after {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='60' viewBox='0 0 80 60'%3E%3Cg fill='none' stroke='%23d2ad6d' stroke-width='0.9'%3E%3Cpath d='M4 60V30a16 16 0 0 1 32 0v30M44 60V18h14v42M62 60V8h14v52'/%3E%3Cpath d='M48 26h6M48 34h6M48 42h6M66 16h6M66 24h6M66 32h6'/%3E%3C/g%3E%3C/svg%3E");
+    background-size: 80px 60px; background-position: left bottom; opacity: .2;
+  }
+  html[data-sec="clients"] .app-shell main .grid > .card { box-shadow: inset 0 3px 0 rgba(var(--id-gold-rgb), .75), var(--id-shadow-card) !important; }
+
+  /* الحسابات — «دفتر»: سطور دفترية رفيعة، أرقام جدولية، صفوف بلون متناوب */
+  html[data-sec="accounts"] .ng-head::after {
+    background-image: repeating-linear-gradient(180deg, transparent 0 17px, rgba(var(--id-gold-rgb), .55) 17px 18px), linear-gradient(90deg, transparent 0 calc(100% - 120px), rgba(var(--id-gold-rgb), .6) calc(100% - 120px) calc(100% - 119px), transparent calc(100% - 119px));
+    background-size: auto; opacity: .42;
+  }
+  html[data-sec="accounts"] .app-shell main table.table tbody tr:nth-child(even) > td { background-color: rgba(var(--id-gold-rgb), .05); }
+  html[data-sec="accounts"] .app-shell main table.table td { font-variant-numeric: tabular-nums; }
+  html[data-sec="accounts"] .app-shell main .grid > .card { box-shadow: inset -3px 0 0 rgba(var(--id-gold-deep-rgb), .8), var(--id-shadow-card) !important; }
+
+  /* الحضور والانصراف — «وقت»: تدريج ميناء ساعة، وبطاقات بنقطة ذهبية */
+  html[data-sec="attendance"] .ng-head::after {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220'%3E%3Cg fill='none' stroke='%23d2ad6d'%3E%3Ccircle cx='110' cy='110' r='96' stroke-width='0.8'/%3E%3Ccircle cx='110' cy='110' r='70' stroke-width='0.6'/%3E%3Cg stroke-width='2'%3E%3Cpath d='M110 14v14M110 192v14M14 110h14M192 110h14'/%3E%3C/g%3E%3Cg stroke-width='1'%3E%3Cpath d='M158 27l-5 9M193 62l-9 5M193 158l-9-5M158 193l-5-9M62 193l5-9M27 158l9-5M27 62l9 5M62 27l5 9'/%3E%3C/g%3E%3Cpath d='M110 110V56M110 110l34 20' stroke-width='2.2' stroke-linecap='round'/%3E%3C/g%3E%3C/svg%3E");
+    background-size: 140px 140px; background-repeat: no-repeat; background-position: 5% 50%; opacity: .5;
+    -webkit-mask-image: none; mask-image: none;
+  }
+  html[data-sec="attendance"] .app-shell main .grid > .card { border-radius: 22px !important; }
+  html[data-sec="attendance"] .app-shell main .grid > .card::after { content: ""; position: absolute; top: 12px; inset-inline-end: 12px; width: 7px; height: 7px; border-radius: 50%; background: var(--id-gold); box-shadow: 0 0 0 4px rgba(var(--id-gold-rgb), .18); }
+
+  /* الشؤون الإدارية — «مراسلات»: خط مزدوج كترويسة الخطاب، وبطاقات كالورق */
+  html[data-sec="admin-affairs"] .ng-head::after {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='52' viewBox='0 0 72 52'%3E%3Cg fill='none' stroke='%23d2ad6d' stroke-width='0.9'%3E%3Crect x='8' y='10' width='56' height='34' rx='3'/%3E%3Cpath d='M8 12l28 18 28-18'/%3E%3C/g%3E%3C/svg%3E");
+    background-size: 60px 44px; opacity: .14;
+  }
+  html[data-sec="admin-affairs"] .ng-head { box-shadow: 0 18px 40px rgba(0, 0, 0, .34), inset 0 -4px 0 rgba(var(--id-gold-rgb), .18), inset 0 -6px 0 rgba(10, 21, 38, 1), inset 0 -7px 0 rgba(var(--id-gold-rgb), .4) !important; }
+  html[data-sec="admin-affairs"] .app-shell main .grid > .card { border-radius: 10px !important; box-shadow: 0 1px 0 rgba(var(--id-gold-deep-rgb), .5), 0 6px 0 -3px rgba(244, 237, 225, .55), var(--id-shadow-card) !important; }
+
+  /* العلاقات العامة — «إعلام»: إضاءة مسرح ذهبية، وبطاقات بوهج ركني */
+  html[data-sec="pr"] .ng-head::after {
+    background-image: radial-gradient(260px 140px at 14% 120%, rgba(var(--id-gold-rgb), .55), transparent 70%), radial-gradient(180px 100px at 34% -30%, rgba(var(--id-gold-rgb), .35), transparent 70%);
+    background-size: auto; opacity: .9; -webkit-mask-image: none; mask-image: none;
+  }
+  html[data-sec="pr"] .app-shell main .grid > .card { background-image: radial-gradient(160px 90px at 0% 0%, rgba(var(--id-gold-rgb), .22), transparent 70%), linear-gradient(160deg, var(--id-ivory-hi), var(--id-ivory) 55%, var(--id-ivory-2)) !important; border-radius: 22px !important; }
+  [data-theme="light"][data-sec="pr"] .app-shell main .grid > .card { background-image: radial-gradient(160px 90px at 0% 0%, rgba(var(--id-gold-rgb), .22), transparent 70%), linear-gradient(170deg, #fffdf9, var(--id-ivory-hi)) !important; }
+
+  /* الموظفون — «فريق»: شبكة نقاط متصلة */
+  html[data-sec="employees"] .ng-head::after {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='60' viewBox='0 0 90 60'%3E%3Cg stroke='%23d2ad6d' stroke-width='0.7' fill='none'%3E%3Cpath d='M12 14L45 30L78 14M45 30v22M12 14v32M78 14v32'/%3E%3C/g%3E%3Cg fill='%23d2ad6d'%3E%3Ccircle cx='12' cy='14' r='3'/%3E%3Ccircle cx='45' cy='30' r='3.6'/%3E%3Ccircle cx='78' cy='14' r='3'/%3E%3Ccircle cx='45' cy='52' r='2.4'/%3E%3Ccircle cx='12' cy='46' r='2.4'/%3E%3Ccircle cx='78' cy='46' r='2.4'/%3E%3C/g%3E%3C/svg%3E");
+    background-size: 90px 60px; opacity: .2;
+  }
+}
+
+/* ---------- 7) الموبايل: شريط المعاملة الملتصق لا يوسّع الصفحة ---------- */
+@media screen and (max-width: 640px) {
+  .txb { overflow: hidden; gap: 8px; }
+  .txb :is(.txb-prog, .txb-due) { display: none; }
+}

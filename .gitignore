@@ -47,3 +47,4 @@ uploads/
 # الفحص البصري (صور محلية)
 /.visual-baseline
 /.visual-diff
+v3-review/

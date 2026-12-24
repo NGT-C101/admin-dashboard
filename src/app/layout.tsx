@@ -16,6 +16,7 @@ import "./ngtc.css";
 import "./visual.css";
 import "./pro.css";
 import "./identity.css";
+import "./v3.css";
 import { BRAND } from "@/lib/brand";
 
 export const metadata: Metadata = {

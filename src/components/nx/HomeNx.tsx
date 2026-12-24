@@ -172,27 +172,27 @@ export default async function HomeNx({ user, sp, actions }: { user: CurrentUser;
       <div className="nx-grid">
         {tx && (
           <>
-            <div className="nx-card s-3">
+            <div className="nx-card nx-kpi s-3">
               <div className="flex items-center justify-between"><h3 className="nx-title">معاملات جديدة</h3><span className="nx-ico"><ClipboardList size={15} /></span></div>
               <div className="mt-1 flex flex-wrap items-center gap-2.5"><span className="nx-big">{tx.newNow}</span><Delta now={tx.newNow} prev={tx.newPrev} suffix=" عن الفترة السابقة" /></div>
               <span className="nx-label">{tx.newFromNewClients ? `منها ${tx.newFromNewClients} من عملاء جدد` : "لا معاملات من عملاء جدد"}</span>
               <Sparkline values={tx.sparkNew} label={`حركة المعاملات الجديدة خلال ${label}`} />
               <Insight>{tx.topIncrease && tx.topIncrease.diff > 0 ? `أغلب الزيادة في ${tx.topIncrease.name} (+${tx.topIncrease.diff})` : tx.topIncrease ? `أكثر الجهات طلباً: ${tx.topIncrease.name} (${tx.topIncrease.now})` : "لا توجد معاملات جديدة في الفترة"}</Insight>
             </div>
-            <div className="nx-card s-3">
+            <div className="nx-card nx-kpi s-3">
               <div className="flex items-center justify-between"><h3 className="nx-title">قيمة العروض المقبولة</h3><span className="nx-ico"><CircleDollarSign size={15} /></span></div>
               <div className="mt-1 flex flex-wrap items-center gap-2.5"><span className="nx-big">{k(tx.acceptedNow)}</span><Delta now={tx.acceptedNow} prev={tx.acceptedPrev} /></div>
               <span className="nx-label">ريال{tx.monthlyContracts ? ` · العقود الشهرية الجارية ${k(tx.monthlyContracts)} شهرياً` : ""}</span>
               <Sparkline values={tx.sparkAccepted} label={`حركة العروض المقبولة خلال ${label}`} />
               <Insight>{tx.expiringQuotes ? `${tx.expiringQuotes === 1 ? "عرض واحد تنتهي" : tx.expiringQuotes === 2 ? "عرضان تنتهي" : `${tx.expiringQuotes} عروض تنتهي`} صلاحيته خلال أسبوع دون رد من العميل` : "لا توجد عروض تنتهي صلاحيتها هذا الأسبوع"}</Insight>
             </div>
-            <div className="nx-card s-3">
+            <div className="nx-card nx-kpi is-alert s-3">
               <div className="flex items-center justify-between"><h3 className="nx-title">تحتاج إجراء عاجلاً</h3><span className="nx-ico text-[var(--nx-coral)]"><Zap size={15} /></span></div>
               <div className="mt-1 flex flex-wrap items-center gap-2.5"><span className="nx-big">{tx.overdue + tx.awaiting}</span>{tx.overdue > 0 && <Link href="/requests/all?status=overdue" className="nx-chip down">{tx.overdue} متأخرة</Link>}</div>
               <span className="nx-label">متأخرة عن موعدها أو بانتظار الاستلام بتعهد</span>
               <Insight>{tx.topOverdue ? `أغلب المتأخرات لدى ${tx.topOverdue[0]} (${tx.topOverdue[1]})` : "لا توجد معاملات متأخرة"}</Insight>
             </div>
-            <div className="nx-card s-3">
+            <div className="nx-card nx-kpi s-3">
               <div className="flex items-center justify-between"><h3 className="nx-title">الإنجاز في الموعد</h3><span className="nx-ico"><TrendingUp size={15} /></span></div>
               <div className="mt-1 flex flex-wrap items-center gap-2.5"><span className="nx-big">{tx.onTime.pct === null ? "—" : `${tx.onTime.pct}%`}</span>{tx.onTime.pct !== null && tx.onTimePrev.pct !== null && <Delta now={tx.onTime.pct} prev={tx.onTimePrev.pct} pctMode={false} suffix=" نقطة" />}</div>
               <span className="nx-label">من {tx.onTime.total} {tx.onTime.total === 1 ? "معاملة مكتملة" : "معاملات مكتملة"}</span>
@@ -262,8 +262,8 @@ export default async function HomeNx({ user, sp, actions }: { user: CurrentUser;
                 <tbody>
                   {tx.latest.map((t) => (
                     <tr key={t.id}>
-                      <td className="max-w-52 truncate"><Link href={`/requests/all/${t.id}`} className="hover:underline"><span dir="ltr" className="nx-num text-[11px] text-[var(--nx-faint)]">{txNumber(t.number)}</span> {t.title}</Link></td>
-                      <td className="max-w-36 truncate">{t.company.client.name}</td>
+                      <td className="max-w-40 truncate"><Link href={`/requests/all/${t.id}`} className="hover:underline"><span dir="ltr" className="nx-num text-[11px] text-[var(--nx-faint)]">{txNumber(t.number)}</span> {t.title}</Link></td>
+                      <td className="max-w-28 truncate">{t.company.client.name}</td>
                       <td><StageBadge name={t.stage.name} kind={t.stage.kind} color={t.stage.color} /></td>
                       <td className="nx-num">{t.fee ? Number(t.fee).toLocaleString("en-US") : "—"}</td>
                     </tr>
