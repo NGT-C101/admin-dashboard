@@ -10,7 +10,7 @@ type Step = { id: string; order: number; title: string; description: string | nu
 
 const DOT = {
   done: "bg-[#00a888] text-white border-[#00a888]",
-  current: "bg-[#c9a45c] text-[#1a1206] border-[#c9a45c] shadow-[0_0_0_5px_rgba(201,164,92,0.22)]",
+  current: "bg-[var(--id-gold)] text-[#1a1206] border-[var(--id-gold)] shadow-[0_0_0_5px_rgba(201,164,92,0.22)]",
   locked: "bg-transparent text-neutral-400 border-neutral-300",
   todo: "bg-transparent text-neutral-500 border-neutral-400",
 } as const;
@@ -28,8 +28,8 @@ export default function PathStepper({ txId, steps, sequential, createdAt, open, 
   return (
     <div className="card p-5">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="flex items-center gap-2 font-semibold"><Route size={18} className="text-[#c9a45c]" aria-hidden="true" /> مسار التنفيذ</h2>
-        {sequential && <span className="inline-flex items-center gap-1 rounded-full border border-[#c9a45c]/60 px-2 py-0.5 text-[11px] font-semibold"><Lock size={11} aria-hidden="true" /> متسلسل</span>}
+        <h2 className="flex items-center gap-2 font-semibold"><Route size={18} className="text-[var(--id-gold)]" aria-hidden="true" /> مسار التنفيذ</h2>
+        {sequential && <span className="inline-flex items-center gap-1 rounded-full border border-[var(--id-gold)]/60 px-2 py-0.5 text-[11px] font-semibold"><Lock size={11} aria-hidden="true" /> متسلسل</span>}
         {steps.length > 0 && <span className="nx-num ms-auto text-sm font-semibold">{done}/{steps.length} — {pct}%</span>}
       </div>
       {steps.length > 0 && (
@@ -60,7 +60,7 @@ export default function PathStepper({ txId, steps, sequential, createdAt, open, 
               <span className={`relative z-[1] grid size-9 shrink-0 place-items-center rounded-full border-2 text-sm font-bold ${DOT[s.status]}`} aria-hidden="true">
                 {s.status === "done" ? <Check size={17} /> : s.status === "locked" ? <Lock size={14} /> : <span className="nx-num">{i + 1}</span>}
               </span>
-              <div className={`min-w-0 flex-1 rounded-xl border p-3 ${s.status === "current" ? (s.late ? "border-[#e76624]/70" : "border-[#c9a45c]/70") : "border-neutral-200"} ${s.status === "locked" ? "opacity-70" : ""}`}>
+              <div className={`min-w-0 flex-1 rounded-xl border p-3 ${s.status === "current" ? (s.late ? "border-[#e76624]/70" : "border-[var(--id-gold)]/70") : "border-neutral-200"} ${s.status === "locked" ? "opacity-70" : ""}`}>
                 <div className="flex flex-wrap items-start gap-2">
                   <p className={`min-w-0 flex-1 font-semibold ${s.status === "done" ? "text-neutral-500" : ""}`}>{s.title}</p>
                   <span className="text-[11px] text-neutral-500">{STATUS[s.status]}</span>

@@ -10,7 +10,7 @@ export function logoUrl(kind: "client" | "company", e: { id: string; logoKey?: s
 
 // تدرجات عميقة متناسقة مع هوية NGT (كحلي وذهبي أساساً، مع درجات داكنة هادئة من الأخضر والعنابي والنحاسي)
 export const TILES = [
-  "from-[#0B1733] to-[#2A4A8F]", // كحلي ملكي
+  "from-[var(--id-navy-900)] to-[#2A4A8F]", // كحلي ملكي
   "from-[#1B3268] to-[#B88A2E]", // كحلي إلى ذهبي
   "from-[#8F6A26] to-[#D9B867]", // ذهبي
   "from-[#3A1015] to-[#7E2A2C]", // عنابي داكن

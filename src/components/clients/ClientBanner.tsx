@@ -20,21 +20,21 @@ export default function ClientBanner({ client, user, manager }: { client: Client
   const wa = whatsappLink(client.phone);
   const canEdit = can(user, "clients", "EDIT");
   return (
-    <header className="nx relative overflow-hidden rounded-[22px] border border-[#c9a45c]/30 bg-[#0b1530] text-[#eef2f1] shadow-[0_14px_40px_rgba(0,0,0,0.35)]">
+    <header className="nx relative overflow-hidden rounded-[22px] border border-[var(--id-gold)]/30 bg-[var(--id-navy-900)] text-[#eef2f1] shadow-[0_14px_40px_rgba(0,0,0,0.35)]">
       {/* أفق الرياض على اليسار يذوب في الخلفية */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={BRAND.skyline} alt="" aria-hidden="true"
         className="pointer-events-none absolute inset-y-0 left-0 h-full w-full object-cover object-left-bottom opacity-90 sm:w-[58%] [mask-image:linear-gradient(to_left,transparent,black_45%)]" />
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-l from-[#0b1530] via-[#0b1530]/85 to-[#0b1530]/10" />
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-l from-transparent via-[#e7cf95] to-transparent" />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-l from-[var(--id-navy-900)] via-[var(--id-navy-900)]/85 to-[var(--id-navy-900)]/10" />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-l from-transparent via-[var(--id-gold-hi)] to-transparent" />
 
       <div className="relative flex flex-wrap items-center gap-4 p-4 sm:p-5">
         <div className="flex flex-col items-center gap-1.5">
-          <div className="grid size-20 place-items-center overflow-hidden rounded-2xl border border-[#e7cf95]/70 bg-gradient-to-b from-[#1a2747] to-[#0c1630] shadow-[0_0_0_4px_rgba(201,164,92,0.08)] sm:size-24">
+          <div className="grid size-20 place-items-center overflow-hidden rounded-2xl border border-[var(--id-gold-hi)]/70 bg-gradient-to-b from-[#1a2747] to-[#0c1630] shadow-[0_0_0_4px_rgba(201,164,92,0.08)] sm:size-24">
             {logo
               // eslint-disable-next-line @next/next/no-img-element
               ? <img src={logo} alt={client.name} className="size-full bg-white object-contain p-2" />
-              : <Building2 size={44} strokeWidth={1.5} className="text-[#e7cf95]" aria-label={client.name} />}
+              : <Building2 size={44} strokeWidth={1.5} className="text-[var(--id-gold-hi)]" aria-label={client.name} />}
           </div>
           {canEdit && (
             <div className="flex gap-1">
@@ -51,9 +51,9 @@ export default function ClientBanner({ client, user, manager }: { client: Client
             <span>رقم العميل: <b dir="ltr" className="nx-num text-white">{clientCode(client.number)}</b></span>
             <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${STATUS_TONE[client.status]}`}>{CLIENT_STATUS_LABELS[client.status]}</span>
             {client.archivedAt && <span className="rounded-full border border-rose-300/60 bg-rose-500/15 px-2.5 py-0.5 text-xs font-semibold text-rose-200" title="العميل مخفي من قائمة العملاء">مؤرشف</span>}
-            {client.vip && <span className="rounded-full border border-[#e7cf95]/60 px-2.5 py-0.5 text-xs text-[#e7cf95]">عميل مميز</span>}
-            {client.tier !== "STANDARD" && <span className="rounded-full border border-[#e7cf95]/60 bg-[#e7cf95]/10 px-2.5 py-0.5 text-xs font-semibold text-[#e7cf95]" title="مستوى الخدمة">مستوى {TIER_LABELS[client.tier]}</span>}
-            {manager && <span>مدير الحساب: <span className="text-[#e7cf95]">{manager}</span></span>}
+            {client.vip && <span className="rounded-full border border-[var(--id-gold-hi)]/60 px-2.5 py-0.5 text-xs text-[var(--id-gold-hi)]">عميل مميز</span>}
+            {client.tier !== "STANDARD" && <span className="rounded-full border border-[var(--id-gold-hi)]/60 bg-[var(--id-gold-hi)]/10 px-2.5 py-0.5 text-xs font-semibold text-[var(--id-gold-hi)]" title="مستوى الخدمة">مستوى {TIER_LABELS[client.tier]}</span>}
+            {manager && <span>مدير الحساب: <span className="text-[var(--id-gold-hi)]">{manager}</span></span>}
           </p>
           <div className="flex flex-wrap items-center gap-2 pt-2">
             {can(user, "requests", "EDIT") && <Link href={`/requests/all/new?clientId=${client.id}`} className="nx-pill-gold !py-2 !text-[13px]">معاملة جديدة <ArrowLeft size={15} /></Link>}

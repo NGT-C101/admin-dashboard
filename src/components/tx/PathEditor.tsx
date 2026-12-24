@@ -17,7 +17,7 @@ export default function PathEditor({ initial, disabled, service }: { initial: Pa
       <ol className="space-y-2">
         {rows.map((x, i) => (
           <li key={i} className="flex gap-2 rounded-xl border border-neutral-200 p-2">
-            <span className="nx-num mt-2 grid size-6 shrink-0 place-items-center rounded-full bg-[#c9a45c]/20 text-xs font-bold">{i + 1}</span>
+            <span className="nx-num mt-2 grid size-6 shrink-0 place-items-center rounded-full bg-[var(--id-gold)]/20 text-xs font-bold">{i + 1}</span>
             <div className="grid min-w-0 flex-1 gap-1.5 sm:grid-cols-[minmax(0,1fr)_5.5rem]">
               <input value={x.t} onChange={(e) => set(i, { t: e.target.value })} maxLength={200} disabled={disabled} placeholder="عنوان الخطوة" className="input !py-1.5 text-sm" aria-label={`عنوان الخطوة ${i + 1} لخدمة ${service}`} />
               <input value={x.days ?? ""} onChange={(e) => set(i, { days: e.target.value ? Math.max(1, Math.min(365, Number(e.target.value) || 1)) : undefined })} type="number" min={1} max={365} disabled={disabled} placeholder="أيام" className="input !py-1.5 text-sm" aria-label={`مدة الخطوة ${i + 1} بالأيام`} />

@@ -81,9 +81,9 @@ export default async function IdentityTab({ companyId, clientId, user }: { compa
   return (
     <div className="nx space-y-4">
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_17rem] [&>*]:min-w-0">
-        <section className="nx-card space-y-4 border-[#c9a45c]/25 bg-[#132232]">
+        <section className="nx-card space-y-4 border-[var(--id-gold)]/25 bg-[#132232]">
           <div className="flex flex-wrap items-center gap-2">
-            <Award size={20} className="text-[#e7cf95]" aria-hidden="true" />
+            <Award size={20} className="text-[var(--id-gold-hi)]" aria-hidden="true" />
             <h2 className="nx-h">الهوية الرقمية للمنشأة</h2>
             <span className="ms-auto flex items-center gap-2">
               <CopyText text={copy} />
@@ -91,7 +91,7 @@ export default async function IdentityTab({ companyId, clientId, user }: { compa
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-[#0f1c2b] p-3">
-            <span className="grid size-14 place-items-center rounded-xl border border-[#c9a45c]/60 bg-[#1d2b3c] text-[#e7cf95]"><Building2 size={26} aria-hidden="true" /></span>
+            <span className="grid size-14 place-items-center rounded-xl border border-[var(--id-gold)]/60 bg-[#1d2b3c] text-[var(--id-gold-hi)]"><Building2 size={26} aria-hidden="true" /></span>
             <div className="min-w-0">
               <Link href={`/clients/companies/${co.id}`} className="text-lg font-bold text-white hover:underline">{co.name}</Link>
               <div className="text-xs text-[#c9b48a]">{co.legalForm ?? "الكيان القانوني غير مسجّل"} · <span dir="ltr">{companyCode(co.number)}</span></div>
@@ -101,7 +101,7 @@ export default async function IdentityTab({ companyId, clientId, user }: { compa
           <dl className="grid gap-2.5 sm:grid-cols-2">
             {facts.map(([l, v, Icon]) => (
               <div key={l} className="flex items-center gap-3 rounded-xl border border-white/5 bg-[#0f1c2b] px-3 py-2.5">
-                <Icon size={18} className="shrink-0 text-[#c9a45c]" aria-hidden="true" />
+                <Icon size={18} className="shrink-0 text-[var(--id-gold)]" aria-hidden="true" />
                 <div className="min-w-0"><dt className="text-[11px] text-[#9fb0bd]">{l}</dt><dd className="truncate text-sm font-semibold text-white">{v || <span className="font-normal text-[#7d8f9c]">غير مسجّل</span>}</dd></div>
               </div>
             ))}
@@ -109,23 +109,23 @@ export default async function IdentityTab({ companyId, clientId, user }: { compa
         </section>
 
         <aside className="space-y-4">
-          <section className="nx-card border-[#c9a45c]/25 bg-[#132232]">
+          <section className="nx-card border-[var(--id-gold)]/25 bg-[#132232]">
             <h2 className="nx-title mb-3">معلومات سريعة</h2>
             <ul className="space-y-2.5 text-sm">
-              <li className="flex items-center gap-2"><Award size={17} className="text-[#e7cf95]" /> عدد التراخيص<b className="nx-num ms-auto text-white">{items.length}</b></li>
+              <li className="flex items-center gap-2"><Award size={17} className="text-[var(--id-gold-hi)]" /> عدد التراخيص<b className="nx-num ms-auto text-white">{items.length}</b></li>
               <li className="flex items-center gap-2"><CheckCircle2 size={17} className="text-emerald-400" /> سارية<b className="nx-num ms-auto text-emerald-300">{items.filter((i) => i.state === "ok").length}</b></li>
               <li className="flex items-center gap-2"><ShieldAlert size={17} className="text-rose-400" /> تحتاج متابعة<b className="nx-num ms-auto text-rose-300">{items.filter((i) => i.state === "soon" || i.state === "expired").length}</b></li>
             </ul>
             <Link href={`/clients/directory/${clientId}?tab=licenses&co=${co.id}`} className="nx-link mt-3">محفظة التراخيص ←</Link>
           </section>
-          <section className="nx-card border-[#c9a45c]/25 bg-[#132232]">
-            <h2 className="nx-title mb-3 flex items-center gap-2"><Users size={17} className="text-[#e7cf95]" /> المديرون</h2>
+          <section className="nx-card border-[var(--id-gold)]/25 bg-[#132232]">
+            <h2 className="nx-title mb-3 flex items-center gap-2"><Users size={17} className="text-[var(--id-gold-hi)]" /> المديرون</h2>
             {managers.length ? (
               <ul className="space-y-2 text-sm">
                 {managers.map((m) => (
                   <li key={m.id} className="flex items-center gap-2">
                     <span className="min-w-0 flex-1 truncate font-medium text-white">{m.name}</span>
-                    <span className="shrink-0 rounded-full bg-[#c9a45c]/15 px-2 py-0.5 text-[11px] text-[#e7cf95]">{m.role ?? (m.canSign ? "مخوّل بالتوقيع" : "مفوّض")}</span>
+                    <span className="shrink-0 rounded-full bg-[var(--id-gold)]/15 px-2 py-0.5 text-[11px] text-[var(--id-gold-hi)]">{m.role ?? (m.canSign ? "مخوّل بالتوقيع" : "مفوّض")}</span>
                   </li>
                 ))}
               </ul>
@@ -135,7 +135,7 @@ export default async function IdentityTab({ companyId, clientId, user }: { compa
         </aside>
       </div>
 
-      <section className="nx-card space-y-4 border-[#c9a45c]/25 bg-[#0f1c2b]">
+      <section className="nx-card space-y-4 border-[var(--id-gold)]/25 bg-[#0f1c2b]">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="nx-h">الشركاء وهيكل الملكية</h2>
           <span className="text-xs text-[#9fb0bd]">قيمة الحصة = رأس المال × نسبة الملكية</span>
@@ -150,7 +150,7 @@ export default async function IdentityTab({ companyId, clientId, user }: { compa
               <tbody>
                 {owners.map((o) => (
                   <tr key={o.id}>
-                    <td className="font-medium">{o.name}{o.isParent && <span className="ms-2 rounded-full bg-[#c9a45c]/15 px-2 py-0.5 text-[11px] text-[#e7cf95]">الشركة الأم</span>}</td>
+                    <td className="font-medium">{o.name}{o.isParent && <span className="ms-2 rounded-full bg-[var(--id-gold)]/15 px-2 py-0.5 text-[11px] text-[var(--id-gold-hi)]">الشركة الأم</span>}</td>
                     <td>{OWNER_KIND_LABELS[o.kind]}</td>
                     <td>{o.country ?? "—"}</td>
                     <td className="nx-num">{o.share}%</td>
@@ -159,7 +159,7 @@ export default async function IdentityTab({ companyId, clientId, user }: { compa
                       <td className="whitespace-normal">
                         <div className="flex gap-2">
                           <details className="relative">
-                            <summary className="cursor-pointer list-none text-xs text-[#e7cf95] hover:underline">تعديل</summary>
+                            <summary className="cursor-pointer list-none text-xs text-[var(--id-gold-hi)] hover:underline">تعديل</summary>
                             <div className="fixed inset-x-3 top-20 z-40 max-h-[80vh] overflow-y-auto rounded-xl bg-white p-4 sm:absolute sm:inset-x-auto sm:end-0 sm:top-auto sm:mt-2 sm:w-[40rem] sm:max-w-[90vw] text-neutral-900 shadow-2xl">
                               <ActionForm action={saveOwner} submitLabel="حفظ" resetOnSuccess={false}><OwnerFields companyId={co.id} o={o} /></ActionForm>
                             </div>

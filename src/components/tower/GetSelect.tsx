@@ -8,7 +8,7 @@ export default function GetSelect({ name, value, options, keep, label, className
     <form method="get" className={className}>
       {Object.entries(keep).filter(([, v]) => v).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
       <select name={name} defaultValue={value} aria-label={label} onChange={(e) => e.currentTarget.form?.requestSubmit()}
-        className="w-full rounded-xl border border-[#c9a45c]/40 bg-[#0d1b2a]/80 px-3 py-2 text-sm text-[#eef2f1] outline-none focus:border-[#e7cf95]">
+        className="w-full rounded-xl border border-[var(--id-gold)]/40 bg-[#0d1b2a]/80 px-3 py-2 text-sm text-[#eef2f1] outline-none focus:border-[var(--id-gold-hi)]">
         {options.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
       </select>
       <noscript><button className="mt-1 text-xs underline">عرض</button></noscript>

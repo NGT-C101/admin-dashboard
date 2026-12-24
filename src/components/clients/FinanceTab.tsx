@@ -69,9 +69,9 @@ export default async function FinanceTab({ clientId }: { clientId: string }) {
 
   return (
     <div className="nx space-y-4">
-      <section className="nx-card space-y-4 border-[#c9a45c]/25 bg-[#0f1c2b]">
+      <section className="nx-card space-y-4 border-[var(--id-gold)]/25 bg-[#0f1c2b]">
         <div className="flex flex-wrap items-center gap-3">
-          <Wallet size={22} className="text-[#e7cf95]" aria-hidden="true" />
+          <Wallet size={22} className="text-[var(--id-gold-hi)]" aria-hidden="true" />
           <div>
             <h2 className="nx-h">المحفظة المالية</h2>
             <p className="text-xs text-[#9fb0bd]">المبالغ بالريال السعودي شاملة الضريبة · تظهر لقسم الحسابات فقط</p>
@@ -79,13 +79,13 @@ export default async function FinanceTab({ clientId }: { clientId: string }) {
           <Link href={`/accounts/statements/${clientId}`} className="nx-pill-gold ms-auto !py-1.5 !text-xs"><Receipt size={14} /> كشف الحساب</Link>
         </div>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
-          <div className="col-span-2 flex items-center gap-3 rounded-2xl border border-[#c9a45c]/30 bg-gradient-to-b from-[#16273a] to-[#101e2d] p-3 md:col-span-1 xl:col-span-1">
+          <div className="col-span-2 flex items-center gap-3 rounded-2xl border border-[var(--id-gold)]/30 bg-gradient-to-b from-[#16273a] to-[#101e2d] p-3 md:col-span-1 xl:col-span-1">
             <ScoreRing score={f.collectionPct} size="sm" dark />
             <div><div className="text-sm font-semibold text-white">نسبة التحصيل</div><div className="text-[11px] text-[#9fb0bd]">من المفوتر</div></div>
           </div>
           {tiles.map((t) => (
             <div key={t.label} className="rounded-2xl border border-white/10 bg-gradient-to-b from-[#16273a] to-[#101e2d] p-3">
-              <div className="flex items-center justify-between"><span className="text-sm text-[#dbe4ea]">{t.label}</span><t.icon size={17} className="text-[#e7cf95]" aria-hidden="true" /></div>
+              <div className="flex items-center justify-between"><span className="text-sm text-[#dbe4ea]">{t.label}</span><t.icon size={17} className="text-[var(--id-gold-hi)]" aria-hidden="true" /></div>
               <div className={`nx-num mt-1 text-xl font-bold ${t.tone}`}>{SAR(t.value)}</div>
               <div className="text-[11px] leading-snug text-[#9fb0bd]">{t.hint}</div>
             </div>
@@ -94,10 +94,10 @@ export default async function FinanceTab({ clientId }: { clientId: string }) {
       </section>
 
       {pr && (
-        <section className="nx-card space-y-3 border-[#c9a45c]/25 bg-[#0f1c2b]" aria-labelledby="cl-profit-h">
+        <section className="nx-card space-y-3 border-[var(--id-gold)]/25 bg-[#0f1c2b]" aria-labelledby="cl-profit-h">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 id="cl-profit-h" className="nx-h flex items-center gap-2 text-base"><PiggyBank size={18} className="text-[#e7cf95]" aria-hidden="true" /> ربحية العميل — آخر 12 شهراً</h3>
-            <Link href="/accounts/client-profitability" className="ms-auto text-xs text-[#e7cf95] hover:underline">مقارنة بكل العملاء</Link>
+            <h3 id="cl-profit-h" className="nx-h flex items-center gap-2 text-base"><PiggyBank size={18} className="text-[var(--id-gold-hi)]" aria-hidden="true" /> ربحية العميل — آخر 12 شهراً</h3>
+            <Link href="/accounts/client-profitability" className="ms-auto text-xs text-[var(--id-gold-hi)] hover:underline">مقارنة بكل العملاء</Link>
           </div>
           <dl className="grid grid-cols-2 gap-3 text-sm md:grid-cols-3 xl:grid-cols-6">
             {([
@@ -112,7 +112,7 @@ export default async function FinanceTab({ clientId }: { clientId: string }) {
                 <dd className={`nx-num mt-1 text-lg font-bold ${tone}`}>{SAR(v)}</dd>
               </div>
             ))}
-            <div className="rounded-2xl border border-[#c9a45c]/30 bg-gradient-to-b from-[#16273a] to-[#101e2d] p-3">
+            <div className="rounded-2xl border border-[var(--id-gold)]/30 bg-gradient-to-b from-[#16273a] to-[#101e2d] p-3">
               <dt className="text-[11px] text-[#9fb0bd]">الهامش</dt>
               <dd className={`nx-num mt-1 text-lg font-bold ${pr.margin !== null && pr.margin < 0 ? "text-rose-300" : "text-[#f6e2b0]"}`}>{pr.margin === null ? "—" : `${pr.margin}%`}</dd>
             </div>
@@ -122,8 +122,8 @@ export default async function FinanceTab({ clientId }: { clientId: string }) {
       )}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-        <section className="nx-card border-[#c9a45c]/25 bg-[#0f1c2b]">
-          <h3 className="nx-h flex items-center gap-2 text-base"><TrendingUp size={18} className="text-[#e7cf95]" aria-hidden="true" /> التحصيل التراكمي — آخر 12 شهراً</h3>
+        <section className="nx-card border-[var(--id-gold)]/25 bg-[#0f1c2b]">
+          <h3 className="nx-h flex items-center gap-2 text-base"><TrendingUp size={18} className="text-[var(--id-gold-hi)]" aria-hidden="true" /> التحصيل التراكمي — آخر 12 شهراً</h3>
           <p className="mb-2 text-[11px] text-[#9fb0bd]">مرّر على أي شهر لرؤية المحصّل فيه</p>
           <CumulativeChart data={f.cumulative} />
           <details className="mt-2 text-xs text-[#c8d3dc]">
@@ -134,13 +134,13 @@ export default async function FinanceTab({ clientId }: { clientId: string }) {
           </details>
         </section>
 
-        <section className="nx-card border-[#c9a45c]/25 bg-[#0f1c2b]">
-          <h3 className="nx-h mb-2 flex items-center gap-2 text-base"><CalendarClock size={18} className="text-[#e7cf95]" aria-hidden="true" /> الدفعات القادمة</h3>
+        <section className="nx-card border-[var(--id-gold)]/25 bg-[#0f1c2b]">
+          <h3 className="nx-h mb-2 flex items-center gap-2 text-base"><CalendarClock size={18} className="text-[var(--id-gold-hi)]" aria-hidden="true" /> الدفعات القادمة</h3>
           {f.due.length ? (
             <ol className="relative space-y-3 border-s border-white/10 ps-4">
               {f.due.slice(0, 8).map((d, i) => (
                 <li key={`${d.invoiceId}-${i}`} className="relative">
-                  <span className={`absolute -start-[1.3rem] top-1.5 size-2.5 rounded-full ${d.overdue ? "bg-rose-400" : i === 0 || (i > 0 && f.due[i - 1].overdue) ? "bg-[#c9a45c]" : "bg-white/30"}`} aria-hidden="true" />
+                  <span className={`absolute -start-[1.3rem] top-1.5 size-2.5 rounded-full ${d.overdue ? "bg-rose-400" : i === 0 || (i > 0 && f.due[i - 1].overdue) ? "bg-[var(--id-gold)]" : "bg-white/30"}`} aria-hidden="true" />
                   <div className="flex flex-wrap items-baseline gap-x-2">
                     <b className={`nx-num text-sm ${d.overdue ? "text-rose-300" : "text-white"}`}>{SAR(d.amount)}</b>
                     <span className="text-xs text-[#c8d3dc]">{formatDate(d.date)}</span>
@@ -155,7 +155,7 @@ export default async function FinanceTab({ clientId }: { clientId: string }) {
         </section>
       </div>
 
-      <section className="nx-card border-[#c9a45c]/25 bg-[#0f1c2b]">
+      <section className="nx-card border-[var(--id-gold)]/25 bg-[#0f1c2b]">
         <h3 className="nx-h mb-2 text-base">الفواتير</h3>
         {f.rows.length ? (
           <div className="overflow-x-auto">

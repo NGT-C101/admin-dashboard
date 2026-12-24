@@ -28,7 +28,7 @@ export default function LoginPage() {
   return (
     <main className="relative min-h-screen overflow-hidden bg-navy-950 text-white">
       {/* الخلفية: ليل كحلي بإضاءة ذهبية خلف معالم المملكة */}
-      <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(900px_600px_at_30%_45%,rgba(212,165,72,0.16),transparent_65%),radial-gradient(1100px_640px_at_80%_-10%,rgba(40,64,132,0.6),transparent_62%),linear-gradient(180deg,#0d1836,#081127)]" />
+      <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(900px_600px_at_30%_45%,rgba(212,165,72,0.16),transparent_65%),radial-gradient(1100px_640px_at_80%_-10%,rgba(38,62,104,0.55),transparent_62%),linear-gradient(180deg,var(--id-navy-850),var(--id-navy-950))]" />
       {/* أفق الرياض أسفل الصفحة */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={BRAND.skyline} alt="" aria-hidden="true" className="ng-skyline lg-drift pointer-events-none absolute inset-x-0 bottom-0 h-[38vh] w-full object-cover object-bottom opacity-45" />

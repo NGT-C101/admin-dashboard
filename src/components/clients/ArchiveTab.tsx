@@ -61,9 +61,9 @@ export default async function ArchiveTab({ clientId, base, q, cat, user }: { cli
 
   return (
     <div className="nx space-y-4">
-      <section className="nx-card space-y-4 border-[#c9a45c]/25 bg-[#0f1c2b]">
+      <section className="nx-card space-y-4 border-[var(--id-gold)]/25 bg-[#0f1c2b]">
         <div className="flex flex-wrap items-center gap-3">
-          <Archive size={22} className="text-[#e7cf95]" aria-hidden="true" />
+          <Archive size={22} className="text-[var(--id-gold-hi)]" aria-hidden="true" />
           <div>
             <h2 className="nx-h">الأرشيف</h2>
             <p className="text-xs text-[#9fb0bd]">مستندات العميل وشركاته وعقوده{seeTx ? " ومخرجات معاملاته" : ""} في مكان واحد</p>
@@ -77,7 +77,7 @@ export default async function ArchiveTab({ clientId, base, q, cat, user }: { cli
             {counts.map((c) => (
               <li key={c.key}>
                 <Link href={link(validCat === c.key ? null : c.key)} scroll={false} aria-current={validCat === c.key ? "true" : undefined}
-                  className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-sm ${validCat === c.key ? "border-[#c9a45c] bg-[#c9a45c]/10" : "border-white/10 hover:bg-white/5"}`}>
+                  className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-sm ${validCat === c.key ? "border-[var(--id-gold)] bg-[var(--id-gold)]/10" : "border-white/10 hover:bg-white/5"}`}>
                   <span className="size-3 rounded-full" style={{ background: c.color }} aria-hidden="true" />
                   <span className="text-[#dbe4ea]">{c.label}</span>
                   <b className="nx-num ms-auto text-white">{c.n}</b>
@@ -110,16 +110,16 @@ export default async function ArchiveTab({ clientId, base, q, cat, user }: { cli
         </section>
       )}
 
-      <section className="nx-card space-y-3 border-[#c9a45c]/25 bg-[#0f1c2b]">
+      <section className="nx-card space-y-3 border-[var(--id-gold)]/25 bg-[#0f1c2b]">
         <form className="flex flex-wrap items-center gap-2" role="search">
           <input type="hidden" name="tab" value="archive" />
           {validCat && <input type="hidden" name="ac" value={validCat} />}
           <label className="relative min-w-0 flex-1">
             <span className="sr-only">بحث في الأرشيف</span>
             <Search size={16} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-[#9fb0bd]" aria-hidden="true" />
-            <input name="aq" defaultValue={q} placeholder="ابحث باسم الملف أو الوصف أو النوع أو الشركة أو رقم المعاملة" className="w-full rounded-xl border border-white/15 bg-white/5 py-2 ps-9 pe-3 text-sm text-white placeholder:text-[#7d8f9c] focus:border-[#c9a45c] focus:outline-none" />
+            <input name="aq" defaultValue={q} placeholder="ابحث باسم الملف أو الوصف أو النوع أو الشركة أو رقم المعاملة" className="w-full rounded-xl border border-white/15 bg-white/5 py-2 ps-9 pe-3 text-sm text-white placeholder:text-[#7d8f9c] focus:border-[var(--id-gold)] focus:outline-none" />
           </label>
-          <button className="rounded-xl border border-[#c9a45c]/60 px-4 py-2 text-sm text-[#f3dfa6] hover:bg-[#c9a45c]/10">بحث</button>
+          <button className="rounded-xl border border-[var(--id-gold)]/60 px-4 py-2 text-sm text-[var(--id-gold-hi)] hover:bg-[var(--id-gold)]/10">بحث</button>
           {(q || validCat) && <Link href={`${base}?tab=archive`} className="text-xs text-[#9fb0bd] hover:underline">مسح</Link>}
         </form>
         <h3 className="nx-h text-base">{q || validCat ? `النتائج (${filtered.length})` : "أحدث المستندات"}</h3>

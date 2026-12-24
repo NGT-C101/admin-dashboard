@@ -85,14 +85,14 @@ export default async function ProjectsV2({ clientId, base, q = "" }: { clientId:
                       <li key={s.id} className={`flex items-center gap-2 ${s.eff.status === "SKIPPED" ? "opacity-50 line-through" : ""}`}>
                         {s.eff.status === "DONE"
                           ? <span className="cl-done grid size-5 shrink-0 place-items-center rounded-full"><Check size={13} strokeWidth={3} aria-label="مكتملة" /></span>
-                          : <Circle size={20} className={`shrink-0 ${s.eff.status === "IN_PROGRESS" ? "text-[#b8862f]" : "text-[#9aa3b5]"}`} aria-label={s.eff.status === "IN_PROGRESS" ? "جارية" : "لم تبدأ"} />}
+                          : <Circle size={20} className={`shrink-0 ${s.eff.status === "IN_PROGRESS" ? "text-[var(--id-gold-deep)]" : "text-[#9aa3b5]"}`} aria-label={s.eff.status === "IN_PROGRESS" ? "جارية" : "لم تبدأ"} />}
                         <span className="min-w-0 flex-1 truncate font-semibold">{s.title}</span>
                         {s.eff.doneAt && <span className="cl-muted shrink-0 text-xs">{formatDate(s.eff.doneAt)}</span>}
                       </li>
                     ))}
                     {p.stages.length > 6 && <li className="cl-muted text-xs">+ {p.stages.length - 6} مراحل أخرى</li>}
                   </ul>
-                  <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-[#0e1a33]/10 pt-3">
+                  <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-[var(--id-ink)]/10 pt-3">
                     <Link href={`${base}?tab=journey&co=${p.id}`} className="cl-pill">الخطوة التالية <ChevronLeft size={15} aria-hidden="true" /></Link>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[13px] font-bold">{p.next ? p.next.title : "اكتملت جميع المراحل"}</p>
@@ -118,8 +118,8 @@ export default async function ProjectsV2({ clientId, base, q = "" }: { clientId:
               <ol className="grid flex-1 grid-cols-4 gap-1">
                 {path.map((s, i) => (
                   <li key={s.t} className="relative flex flex-col items-center gap-1.5 text-center">
-                    {i < path.length - 1 && <span className={`absolute top-4 h-0.5 w-full ${s.done ? "bg-[#c9a45c]" : "bg-[#d6dbe6]"}`} style={{ insetInlineStart: "50%" }} aria-hidden="true" />}
-                    <span className={`relative grid size-8 place-items-center rounded-full ${s.done ? "cl-done" : s.current ? "border-2 border-[#c9a45c] bg-[#f6dd9a] text-[#8a5a07] shadow-[0_0_0_5px_rgba(201,164,92,0.25)]" : "border-2 border-[#d6dbe6] bg-white text-[#9aa3b5]"}`}>
+                    {i < path.length - 1 && <span className={`absolute top-4 h-0.5 w-full ${s.done ? "bg-[var(--id-gold)]" : "bg-[#d6dbe6]"}`} style={{ insetInlineStart: "50%" }} aria-hidden="true" />}
+                    <span className={`relative grid size-8 place-items-center rounded-full ${s.done ? "cl-done" : s.current ? "border-2 border-[var(--id-gold)] bg-[var(--id-gold-hi)] text-[var(--id-gold-ink)] shadow-[0_0_0_5px_rgba(201,164,92,0.25)]" : "border-2 border-[#d6dbe6] bg-white text-[#9aa3b5]"}`}>
                       {s.done ? <Check size={16} strokeWidth={3} aria-hidden="true" /> : i === path.length - 1 ? <Flag size={14} aria-hidden="true" /> : <span className="size-2.5 rounded-full bg-current opacity-60" />}
                     </span>
                     <p className="text-sm font-extrabold">{s.t}</p>

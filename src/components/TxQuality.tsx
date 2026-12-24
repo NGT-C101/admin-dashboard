@@ -28,7 +28,7 @@ export function ReviewCard({ txId, reviews, canRequest, canDecide, required, sig
   return (
     <div className={`card p-5 ${pending ? "ring-2 ring-amber-400" : ""}`}>
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="flex items-center gap-2 font-semibold"><ShieldCheck size={18} className="text-[#c9a45c]" aria-hidden="true" /> بوابة الجودة قبل التسليم</h2>
+        <h2 className="flex items-center gap-2 font-semibold"><ShieldCheck size={18} className="text-[var(--id-gold)]" aria-hidden="true" /> بوابة الجودة قبل التسليم</h2>
         {last && (last.approved === null ? <Badge className="bg-amber-50 text-amber-700 ring-amber-200">بانتظار المراجعة</Badge>
           : last.approved ? <Badge className="bg-emerald-50 text-emerald-700 ring-emerald-200">التسليم معتمد</Badge>
           : <Badge className="bg-rose-50 text-rose-700 ring-rose-200">أُرجعت للتصحيح</Badge>)}

@@ -35,7 +35,7 @@ export default async function RequestPage({ params }: { params: Promise<{ token:
   return (
     <main className="min-h-screen bg-[#e8ecf4] px-3 py-6 text-ink sm:py-10">
       <div className="mx-auto w-full max-w-xl overflow-hidden rounded-3xl bg-white shadow-xl">
-        <div className="flex items-center justify-between gap-3 bg-[#0d1a3d] px-5 py-4 text-[#e7cf95]">
+        <div className="flex items-center justify-between gap-3 bg-[var(--id-navy-800)] px-5 py-4 text-[var(--id-gold-hi)]">
           <div><b className="font-display text-lg">اطلب خدمة</b><p className="text-xs text-white/80">{BRAND.company}</p></div>
           <Image src={BRAND.logoOnDark} alt={BRAND.short} width={80} height={44} className="h-9 w-auto" />
         </div>
@@ -73,7 +73,7 @@ export default async function RequestPage({ params }: { params: Promise<{ token:
                 <label className="block space-y-1 text-sm"><span>رقم الجوال للتواصل</span><input name="contactPhone" inputMode="tel" dir="ltr" maxLength={20} placeholder="05xxxxxxxx" className={input} /></label>
               </div>
               <label className="block space-y-1 text-sm"><span>المستندات (حتى {INTAKE_MAX_FILES} ملفات)</span>
-                <input type="file" name="files" multiple accept="application/pdf,image/jpeg,image/png,image/webp" className="block w-full text-sm file:me-3 file:rounded-lg file:border-0 file:bg-[#0d1a3d] file:px-3 file:py-2 file:text-white" />
+                <input type="file" name="files" multiple accept="application/pdf,image/jpeg,image/png,image/webp" className="block w-full text-sm file:me-3 file:rounded-lg file:border-0 file:bg-[var(--id-navy-800)] file:px-3 file:py-2 file:text-white" />
               </label>
               <p className="flex items-center gap-1 text-[11px] text-neutral-500"><Send size={12} /> PDF أو صور، بإجمالي 10 ميجابايت.</p>
             </ActionForm>
@@ -92,7 +92,7 @@ export default async function RequestPage({ params }: { params: Promise<{ token:
                         </div>
                         <p className="text-[11px] text-neutral-500"><bdi dir="ltr">{intakeNumber(i.number)}</bdi> · {formatDateTime(i.createdAt)}</p>
                         {i.status === "REJECTED" && i.note && <p className="mt-1 text-xs text-rose-700">{i.note}</p>}
-                        {t && <Link href={`/track/${t}`} className="mt-1 inline-block text-xs font-semibold text-[#0d1a3d] underline">تابع المعاملة ←</Link>}
+                        {t && <Link href={`/track/${t}`} className="mt-1 inline-block text-xs font-semibold text-[var(--id-navy-800)] underline">تابع المعاملة ←</Link>}
                       </li>
                     );
                   })}

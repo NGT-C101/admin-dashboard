@@ -35,11 +35,11 @@ export default function ClientTabs({ base, current, main, more, home = "overview
             <summary className={`cl-tab cursor-pointer list-none ${inMore ? "is-on" : ""}`}>
               <MoreHorizontal size={19} aria-hidden="true" />{inMore ? inMore.label : "المزيد"}<ChevronDown size={14} className="transition group-open:rotate-180" aria-hidden="true" />
             </summary>
-            <div className="absolute end-0 z-30 mt-1 w-60 rounded-xl border border-[#c9a45c]/25 bg-[#101d38] p-1 shadow-2xl">
+            <div className="absolute end-0 z-30 mt-1 w-60 rounded-xl border border-[var(--id-gold)]/25 bg-[#101d38] p-1 shadow-2xl">
               {more.map((t) => {
                 const Icon = t.icon ? ICONS[t.icon] : null;
                 return (
-                  <Link key={t.key} href={href(t.key)} scroll={false} className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm ${t.key === current ? "bg-white/10 text-[#f3dfa6]" : "text-[#dbe4ea] hover:bg-white/5"}`}>
+                  <Link key={t.key} href={href(t.key)} scroll={false} className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm ${t.key === current ? "bg-white/10 text-[var(--id-gold-hi)]" : "text-[#dbe4ea] hover:bg-white/5"}`}>
                     {Icon && <Icon size={16} aria-hidden="true" />}<span className="flex-1">{t.label}</span>
                     {t.count !== undefined && <span className="rounded-full bg-white/10 px-1.5 text-[11px] tabular-nums">{t.count}</span>}
                   </Link>

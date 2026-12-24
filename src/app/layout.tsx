@@ -10,10 +10,12 @@ import "@fontsource/ibm-plex-sans-arabic/latin-400.css";
 import "@fontsource/ibm-plex-sans-arabic/latin-500.css";
 import "@fontsource/ibm-plex-sans-arabic/latin-600.css";
 import "@fontsource/ibm-plex-sans-arabic/latin-700.css";
+import "./tokens.css";
 import "./globals.css";
 import "./ngtc.css";
 import "./visual.css";
 import "./pro.css";
+import "./identity.css";
 import { BRAND } from "@/lib/brand";
 
 export const metadata: Metadata = {

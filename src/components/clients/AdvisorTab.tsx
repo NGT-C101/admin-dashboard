@@ -19,9 +19,9 @@ export default async function AdvisorTab({ clientId, user }: { clientId: string;
 
   return (
     <div className="nx space-y-4">
-      <section className="nx-card space-y-4 border-[#c9a45c]/25 bg-[#0f1c2b]">
+      <section className="nx-card space-y-4 border-[var(--id-gold)]/25 bg-[#0f1c2b]">
         <div className="flex flex-wrap items-center gap-3">
-          <Lightbulb size={22} className="text-[#e7cf95]" aria-hidden="true" />
+          <Lightbulb size={22} className="text-[var(--id-gold-hi)]" aria-hidden="true" />
           <div>
             <h2 className="nx-h">المستشار الذكي</h2>
             <p className="text-xs text-[#9fb0bd]">ما يحتاجه هذا العميل الآن، من الامتثال والمالية ورحلة المستثمر والتواصل</p>
@@ -43,7 +43,7 @@ export default async function AdvisorTab({ clientId, user }: { clientId: string;
                     <div className="text-sm font-semibold text-white"><span className={`me-1.5 text-[11px] ${L.chip}`}>{L.label}</span>{r.title}</div>
                     <p className="text-xs text-[#c8d3dc]">{r.detail}</p>
                   </div>
-                  {r.href && <Link href={r.href} className="inline-flex items-center gap-1 rounded-lg border border-[#c9a45c]/50 px-2.5 py-1 text-xs text-[#f3dfa6] hover:bg-[#c9a45c]/10">{r.action}<ArrowLeft size={13} aria-hidden="true" /></Link>}
+                  {r.href && <Link href={r.href} className="inline-flex items-center gap-1 rounded-lg border border-[var(--id-gold)]/50 px-2.5 py-1 text-xs text-[var(--id-gold-hi)] hover:bg-[var(--id-gold)]/10">{r.action}<ArrowLeft size={13} aria-hidden="true" /></Link>}
                 </li>
               );
             })}

@@ -48,9 +48,9 @@ export default async function LicensesTab({ companyId, base, filter, user }: { c
 
   return (
     <div className="nx space-y-4">
-      <section className="nx-card space-y-4 border-[#c9a45c]/25 bg-[#0f1c2b]">
+      <section className="nx-card space-y-4 border-[var(--id-gold)]/25 bg-[#0f1c2b]">
         <div className="flex flex-wrap items-center gap-3">
-          <Layers size={22} className="text-[#e7cf95]" aria-hidden="true" />
+          <Layers size={22} className="text-[var(--id-gold-hi)]" aria-hidden="true" />
           <div>
             <h2 className="nx-h">محفظة التراخيص <span className="text-sm font-normal text-[#9fb0bd]">({w.cards.length} {w.cards.length === 1 ? "ترخيص" : "تراخيص"})</span></h2>
             <p className="text-xs text-[#9fb0bd]">تراخيص {co.name} ومواعيد تجديدها</p>
@@ -59,13 +59,13 @@ export default async function LicensesTab({ companyId, base, filter, user }: { c
             <span className="flex items-center gap-1.5 rounded-xl border border-emerald-400/40 bg-emerald-500/10 px-3 py-1.5 text-emerald-300"><CheckCircle2 size={16} /> <b className="nx-num">{w.valid}</b> سارية</span>
             <span className="flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/10 px-3 py-1.5 text-amber-200"><Clock size={16} /> <b className="nx-num">{w.soon}</b> تنتهي قريباً</span>
             {w.expired > 0 && <span className="flex items-center gap-1.5 rounded-xl border border-rose-400/40 bg-rose-500/10 px-3 py-1.5 text-rose-300"><Clock size={16} /> <b className="nx-num">{w.expired}</b> منتهية</span>}
-            {w.avgDays != null && <span className="flex items-center gap-1.5 rounded-xl border border-white/15 px-3 py-1.5 text-[#dbe4ea]"><CalendarClock size={16} className="text-[#e7cf95]" /> متوسط المتبقي <b className="nx-num text-[#e7cf95]">{w.avgDays}</b> يوماً</span>}
+            {w.avgDays != null && <span className="flex items-center gap-1.5 rounded-xl border border-white/15 px-3 py-1.5 text-[#dbe4ea]"><CalendarClock size={16} className="text-[var(--id-gold-hi)]" /> متوسط المتبقي <b className="nx-num text-[var(--id-gold-hi)]">{w.avgDays}</b> يوماً</span>}
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {FILTERS.map(([k, l]) => (
             <Link key={k} href={`${base}?tab=licenses&co=${co.id}${k === "all" ? "" : `&lf=${k}`}`} scroll={false}
-              className={`rounded-full border px-3 py-1 text-xs ${filter === k ? "border-[#c9a45c] bg-[#c9a45c]/15 font-semibold text-[#f3dfa6]" : "border-white/15 text-[#c8d3dc] hover:bg-white/5"}`}>{l} ({count[k]})</Link>
+              className={`rounded-full border px-3 py-1 text-xs ${filter === k ? "border-[var(--id-gold)] bg-[var(--id-gold)]/15 font-semibold text-[var(--id-gold-hi)]" : "border-white/15 text-[#c8d3dc] hover:bg-white/5"}`}>{l} ({count[k]})</Link>
           ))}
           {edit && <Link href={`${editHref("NEW")}`} className="nx-pill-gold ms-auto !py-1.5 !text-xs"><Plus size={14} /> إضافة ترخيص</Link>}
         </div>
@@ -76,7 +76,7 @@ export default async function LicensesTab({ companyId, base, filter, user }: { c
               const t = TONE[c.state];
               const img = c.doc && c.doc.mimeType.startsWith("image/");
               return (
-                <li key={c.key} className="flex flex-col rounded-2xl border border-[#c9a45c]/35 bg-gradient-to-b from-[#16273a] to-[#101e2d] p-4 shadow-[0_8px_24px_rgba(0,0,0,0.25)]">
+                <li key={c.key} className="flex flex-col rounded-2xl border border-[var(--id-gold)]/35 bg-gradient-to-b from-[#16273a] to-[#101e2d] p-4 shadow-[0_8px_24px_rgba(0,0,0,0.25)]">
                   <div className="flex items-start gap-3">
                     <GovLogo gov={c.gov} size={48} />
                     <div className="min-w-0">
@@ -94,9 +94,9 @@ export default async function LicensesTab({ companyId, base, filter, user }: { c
                         : <span className="flex flex-col items-center gap-1 text-[10px] text-neutral-500"><FileText size={22} className={c.doc ? "text-rose-600" : "text-white/30"} />{c.doc ? "PDF" : <span className="text-white/40">لا توجد وثيقة</span>}</span>}
                     </a>
                     <dl className="space-y-1.5 text-xs">
-                      <div className="flex items-center gap-1.5"><Hash size={13} className="text-[#c9a45c]" /><dt className="text-[#9fb0bd]">الرقم:</dt><dd dir="ltr" className="nx-num truncate text-white">{c.number ?? "—"}</dd></div>
-                      <div className="flex items-center gap-1.5"><CalendarDays size={13} className="text-[#c9a45c]" /><dt className="text-[#9fb0bd]">الإصدار:</dt><dd className="whitespace-nowrap text-white">{c.issueDate ? formatDate(c.issueDate) : "—"}</dd></div>
-                      <div className="flex items-center gap-1.5"><CalendarDays size={13} className="text-[#c9a45c]" /><dt className="text-[#9fb0bd]">الانتهاء:</dt><dd className="whitespace-nowrap text-white">{c.expiryDate ? formatDate(c.expiryDate) : "—"}</dd></div>
+                      <div className="flex items-center gap-1.5"><Hash size={13} className="text-[var(--id-gold)]" /><dt className="text-[#9fb0bd]">الرقم:</dt><dd dir="ltr" className="nx-num truncate text-white">{c.number ?? "—"}</dd></div>
+                      <div className="flex items-center gap-1.5"><CalendarDays size={13} className="text-[var(--id-gold)]" /><dt className="text-[#9fb0bd]">الإصدار:</dt><dd className="whitespace-nowrap text-white">{c.issueDate ? formatDate(c.issueDate) : "—"}</dd></div>
+                      <div className="flex items-center gap-1.5"><CalendarDays size={13} className="text-[var(--id-gold)]" /><dt className="text-[#9fb0bd]">الانتهاء:</dt><dd className="whitespace-nowrap text-white">{c.expiryDate ? formatDate(c.expiryDate) : "—"}</dd></div>
                       <dd><span className={`mt-1 inline-block rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${t.badge}`}>{ITEM_STATE_LABELS[c.state]}</span></dd>
                     </dl>
                   </div>
@@ -108,7 +108,7 @@ export default async function LicensesTab({ companyId, base, filter, user }: { c
                   <div className="mt-3 flex flex-wrap gap-2">
                     {c.doc ? (
                       <>
-                        <a href={`/api/files/${c.doc.id}`} target="_blank" rel="noreferrer" className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#c9a45c]/60 px-3 py-1.5 text-xs font-semibold text-[#f3dfa6] hover:bg-[#c9a45c]/10"><Eye size={14} /> عرض الوثيقة</a>
+                        <a href={`/api/files/${c.doc.id}`} target="_blank" rel="noreferrer" className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--id-gold)]/60 px-3 py-1.5 text-xs font-semibold text-[var(--id-gold-hi)] hover:bg-[var(--id-gold)]/10"><Eye size={14} /> عرض الوثيقة</a>
                         <a href={`/api/files/${c.doc.id}?download`} className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/15 px-3 py-1.5 text-xs text-[#dbe4ea] hover:bg-white/5"><Download size={14} /> تحميل</a>
                       </>
                     ) : edit && <Link href={`/clients/companies/${co.id}?tab=documents`} className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-dashed border-white/20 px-3 py-1.5 text-xs text-[#c8d3dc] hover:bg-white/5"><Plus size={14} /> رفع الوثيقة</Link>}
@@ -117,7 +117,7 @@ export default async function LicensesTab({ companyId, base, filter, user }: { c
                   {(c.state === "soon" || c.state === "expired") && (() => {
                     const t = txOf(c);
                     if (t) return <Link href={`/requests/all/${t.id}`} className="mt-2 flex items-center justify-center gap-1.5 rounded-xl border border-emerald-400/40 bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-300 hover:bg-emerald-500/15"><Workflow size={14} /> معاملة التجديد جارية: <span className="nx-num">{txNumber(t.number)}</span></Link>;
-                    return canTx ? <Link href={renewHref(c)} className="mt-2 flex items-center justify-center gap-1.5 rounded-xl border border-[#c9a45c]/60 bg-[#c9a45c]/10 px-3 py-1.5 text-xs font-semibold text-[#f3dfa6] hover:bg-[#c9a45c]/20"><Workflow size={14} /> فتح معاملة تجديد</Link> : null;
+                    return canTx ? <Link href={renewHref(c)} className="mt-2 flex items-center justify-center gap-1.5 rounded-xl border border-[var(--id-gold)]/60 bg-[var(--id-gold)]/10 px-3 py-1.5 text-xs font-semibold text-[var(--id-gold-hi)] hover:bg-[var(--id-gold)]/20"><Workflow size={14} /> فتح معاملة تجديد</Link> : null;
                   })()}
                 </li>
               );
@@ -128,7 +128,7 @@ export default async function LicensesTab({ companyId, base, filter, user }: { c
         {w.missing.length > 0 && filter === "all" && (
           <div className="rounded-xl border border-white/10 bg-white/5 p-3 text-xs text-[#c8d3dc]">
             <b className="text-white">بنود غير مسجّلة:</b>{" "}
-            {w.missing.map((m, i) => <span key={m.key}>{i > 0 && "، "}{edit ? <Link href={editHref(m.key)} className="text-[#e7cf95] hover:underline">{m.title}</Link> : m.title}</span>)}
+            {w.missing.map((m, i) => <span key={m.key}>{i > 0 && "، "}{edit ? <Link href={editHref(m.key)} className="text-[var(--id-gold-hi)] hover:underline">{m.title}</Link> : m.title}</span>)}
           </div>
         )}
       </section>

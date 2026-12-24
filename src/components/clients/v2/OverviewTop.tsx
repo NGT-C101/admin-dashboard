@@ -91,10 +91,10 @@ export default async function OverviewTop({ clientId, user, manager }: { clientI
           <CardHead icon={CalendarClock} title="آخر النشاطات" sub="أبرز الأنشطة على حساب العميل" />
           {timeline.items.length ? (
             <ol className="relative mt-4 space-y-3 ps-7">
-              <span className="absolute inset-y-3 start-[9px] w-0.5 rounded bg-[#d9b25f]" aria-hidden="true" />
+              <span className="absolute inset-y-3 start-[9px] w-0.5 rounded bg-[var(--id-gold)]" aria-hidden="true" />
               {timeline.items.slice(0, 4).map((i) => (
                 <li key={i.id} className="relative">
-                  <span className="absolute -start-7 top-1/2 size-[18px] -translate-y-1/2 rounded-full border-[3px] border-[#d9b25f] bg-white" aria-hidden="true" />
+                  <span className="absolute -start-7 top-1/2 size-[18px] -translate-y-1/2 rounded-full border-[3px] border-[var(--id-gold)] bg-white" aria-hidden="true" />
                   <div className="cl-tile flex items-center gap-3 px-3 py-2.5">
                     {i.href ? <Link href={i.href} className="min-w-0 flex-1 truncate text-[14.5px] font-bold hover:underline">{i.title}</Link> : <span className="min-w-0 flex-1 truncate text-[14.5px] font-bold">{i.title}</span>}
                     <span className="cl-muted shrink-0 text-xs">{i.dateText}</span>
@@ -103,7 +103,7 @@ export default async function OverviewTop({ clientId, user, manager }: { clientI
               ))}
             </ol>
           ) : <p className="cl-tile mt-4 p-5 text-center text-sm cl-muted">لا يوجد نشاط مسجّل بعد.</p>}
-          <Link href="?tab=timeline" scroll={false} className="mt-3 inline-block text-xs font-bold text-[#8a5d12] hover:underline">السجل الزمني الكامل ←</Link>
+          <Link href="?tab=timeline" scroll={false} className="mt-3 inline-block text-xs font-bold text-[var(--id-gold-ink)] hover:underline">السجل الزمني الكامل ←</Link>
         </Glass>
 
         <Glass className="p-5">
@@ -111,7 +111,7 @@ export default async function OverviewTop({ clientId, user, manager }: { clientI
           <ul className="mt-4 space-y-2.5">
             {team.map(([role, name]) => (
               <li key={role} className="cl-tile flex items-center gap-3 px-3 py-2.5">
-                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#f6ead0] text-[#b8862f]" aria-hidden="true"><UserRound size={20} /></span>
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#f6ead0] text-[var(--id-gold-deep)]" aria-hidden="true"><UserRound size={20} /></span>
                 <div className="min-w-0 flex-1">
                   <p className="text-[15px] font-extrabold">{role}</p>
                   <p className="cl-muted truncate text-xs">{name ?? "غير محدد"}</p>

@@ -140,7 +140,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   return (
     <div className="space-y-6">
       {/* البانر الرئيسي */}
-      <section className="shell-dark relative overflow-hidden rounded-3xl border border-white/10 shadow-2xl shadow-black/40">
+      <section className="id-hero shell-dark relative overflow-hidden rounded-3xl border border-white/10 shadow-2xl shadow-black/40">
         {/* خلفية كحلية متدرجة بإضاءة ذهبية، ومعالم المملكة بين النص وبطاقة الترحيب */}
         <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(520px_300px_at_42%_75%,rgba(212,165,72,0.22),transparent_70%),linear-gradient(to_left,var(--color-navy-800),var(--color-navy-900)_55%,var(--color-navy-950))]" />
         <div aria-hidden="true" className="pointer-events-none relative mx-auto -mb-6 hidden h-44 w-full max-w-sm sm:block sm:h-52 xl:absolute xl:inset-y-3 xl:left-[16%] xl:mb-0 xl:h-auto xl:w-[38%] xl:max-w-none">

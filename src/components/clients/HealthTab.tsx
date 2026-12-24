@@ -52,7 +52,7 @@ export default async function HealthTab({ companyId, user }: { companyId: string
   const maxMonth = Math.max(1, ...h.months.map((m) => m.count));
 
   const kpis = [
-    { label: "التزامات قادمة", hint: `خلال ${YELLOW_DAYS} يوماً`, value: h.upcoming, icon: CalendarClock, tone: "text-[#e7cf95]" },
+    { label: "التزامات قادمة", hint: `خلال ${YELLOW_DAYS} يوماً`, value: h.upcoming, icon: CalendarClock, tone: "text-[var(--id-gold-hi)]" },
     { label: "تنبيهات", hint: "كل ما ليس سليماً", value: h.alerts, icon: BellRing, tone: "text-amber-200" },
     { label: "تنبيه عالي", hint: `منتهٍ أو أقل من ${RED_DAYS} يوماً`, value: h.high, icon: AlertTriangle, tone: "text-rose-300" },
     { label: "مخالفات", hint: "بنود ووثائق منتهية", value: h.violations, icon: AlertOctagon, tone: "text-rose-400" },
@@ -60,9 +60,9 @@ export default async function HealthTab({ companyId, user }: { companyId: string
 
   return (
     <div className="nx space-y-4">
-      <section className="nx-card space-y-4 border-[#c9a45c]/25 bg-[#0f1c2b]">
+      <section className="nx-card space-y-4 border-[var(--id-gold)]/25 bg-[#0f1c2b]">
         <div className="flex flex-wrap items-center gap-3">
-          <HeartPulse size={22} className="text-[#e7cf95]" aria-hidden="true" />
+          <HeartPulse size={22} className="text-[var(--id-gold-hi)]" aria-hidden="true" />
           <div>
             <h2 className="nx-h">صحة المنشأة</h2>
             <p className="text-xs text-[#9fb0bd]">وضع {co.name} أمام الجهات الحكومية، محسوب من الالتزامات النظامية ووثائق العمالة</p>
@@ -71,7 +71,7 @@ export default async function HealthTab({ companyId, user }: { companyId: string
         </div>
 
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-          <div className="flex items-center gap-3 rounded-2xl border border-[#c9a45c]/30 bg-gradient-to-b from-[#16273a] to-[#101e2d] p-3 col-span-2 lg:col-span-1">
+          <div className="flex items-center gap-3 rounded-2xl border border-[var(--id-gold)]/30 bg-gradient-to-b from-[#16273a] to-[#101e2d] p-3 col-span-2 lg:col-span-1">
             <ScoreRing score={h.score} size="sm" dark />
             <div><div className="text-sm font-semibold text-white">مؤشر الامتثال</div><div className="text-[11px] text-[#9fb0bd]">{h.items.filter((i) => i.state !== "na").length} بنداً مع وثائق العمالة</div></div>
           </div>
@@ -86,7 +86,7 @@ export default async function HealthTab({ companyId, user }: { companyId: string
       </section>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-        <section className="nx-card border-[#c9a45c]/25 bg-[#0f1c2b]">
+        <section className="nx-card border-[var(--id-gold)]/25 bg-[#0f1c2b]">
           <h3 className="nx-h text-base">الرادار الحكومي</h3>
           <GovRadar axes={h.axes} />
           <ul className="mt-1 flex flex-wrap justify-center gap-x-4 gap-y-1 text-[11px] text-[#b8c4ce]">
@@ -97,7 +97,7 @@ export default async function HealthTab({ companyId, user }: { companyId: string
           </ul>
         </section>
 
-        <section className="nx-card space-y-2 border-[#c9a45c]/25 bg-[#0f1c2b]">
+        <section className="nx-card space-y-2 border-[var(--id-gold)]/25 bg-[#0f1c2b]">
           <h3 className="nx-h text-base">المحاور</h3>
           {h.axes.map((a) => (
             <details key={a.key} className="group rounded-xl border border-white/10 bg-white/[0.03]">
@@ -130,7 +130,7 @@ export default async function HealthTab({ companyId, user }: { companyId: string
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-        <section className="nx-card border-[#c9a45c]/25 bg-[#0f1c2b]">
+        <section className="nx-card border-[var(--id-gold)]/25 bg-[#0f1c2b]">
           <h3 className="nx-h mb-2 text-base">ما يحتاج إجراء <span className="text-sm font-normal text-[#9fb0bd]">({h.actions.length})</span></h3>
           {h.actions.length ? (
             <ul className="space-y-2">
@@ -142,7 +142,7 @@ export default async function HealthTab({ companyId, user }: { companyId: string
                   </div>
                   <div className="flex gap-2">
                     {edit && <Link href={editHref(i)} className="inline-flex items-center gap-1 rounded-lg border border-white/15 px-2.5 py-1 text-xs text-[#dbe4ea] hover:bg-white/5"><RefreshCw size={13} /> {i.workers ? "العمالة" : "تحديث"}</Link>}
-                    {tx && !i.workers && i.state !== "missing" && i.key !== "WAGE_PROTECTION" && <Link href={txHref(i)} className="inline-flex items-center gap-1 rounded-lg border border-[#c9a45c]/50 px-2.5 py-1 text-xs text-[#f3dfa6] hover:bg-[#c9a45c]/10"><FilePlus2 size={13} /> معاملة تجديد</Link>}
+                    {tx && !i.workers && i.state !== "missing" && i.key !== "WAGE_PROTECTION" && <Link href={txHref(i)} className="inline-flex items-center gap-1 rounded-lg border border-[var(--id-gold)]/50 px-2.5 py-1 text-xs text-[var(--id-gold-hi)] hover:bg-[var(--id-gold)]/10"><FilePlus2 size={13} /> معاملة تجديد</Link>}
                   </div>
                 </li>
               ))}
@@ -150,7 +150,7 @@ export default async function HealthTab({ companyId, user }: { companyId: string
           ) : <p className="rounded-xl bg-emerald-500/10 p-4 text-center text-sm text-emerald-300">كل الالتزامات سليمة. لا يوجد ما يحتاج إجراء الآن.</p>}
         </section>
 
-        <section className="nx-card border-[#c9a45c]/25 bg-[#0f1c2b]">
+        <section className="nx-card border-[var(--id-gold)]/25 bg-[#0f1c2b]">
           <h3 className="nx-h text-base">تقويم الاستحقاقات</h3>
           <p className="mb-3 text-[11px] text-[#9fb0bd]">عدد ما ينتهي في كل شهر من الاثني عشر شهراً القادمة</p>
           <ol className="grid grid-cols-6 gap-2">

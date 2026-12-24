@@ -128,10 +128,10 @@ export default async function CompaniesV2({ clientId, base, q = "", canAdd }: { 
 
                 <nav aria-label={`أقسام ${c.name}`} className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
                   {links.map(([label, href, Icon, n]) => (
-                    <Link key={label} href={href} className="flex min-w-0 items-center gap-1.5 rounded-xl border border-[var(--cl-line)] bg-white/70 px-2 py-2 text-[12.5px] font-semibold text-[var(--cl-ink)] transition hover:border-[#c9a45c] hover:text-[#8a5a07]">
+                    <Link key={label} href={href} className="flex min-w-0 items-center gap-1.5 rounded-xl border border-[var(--cl-line)] bg-white/70 px-2 py-2 text-[12.5px] font-semibold text-[var(--cl-ink)] transition hover:border-[var(--id-gold)] hover:text-[var(--id-gold-ink)]">
                       <Icon size={15} className="shrink-0 text-[var(--cl-gold)]" aria-hidden="true" />
                       <span className="truncate">{label}</span>
-                      {n ? <span className="ms-auto rounded-full bg-[#f3e3b8] px-1.5 text-[10.5px] text-[#6b4d12]">{n}</span> : null}
+                      {n ? <span className="ms-auto rounded-full bg-[#f3e3b8] px-1.5 text-[10.5px] text-[var(--id-gold-ink)]">{n}</span> : null}
                     </Link>
                   ))}
                 </nav>

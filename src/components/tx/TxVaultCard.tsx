@@ -28,8 +28,8 @@ export default async function TxVaultCard({ clientId, companyId, gov }: { client
   const cards = all.filter((c) => { const g = lookOf(c.platform, c.label).gov; return !!g && want.has(g); }).sort((a, b) => rank(a) - rank(b)).slice(0, 4);
 
   return (
-    <section className="nx-card space-y-3 border-[#c9a45c]/25 bg-[#0b1530] text-[#c8d3dc]" aria-labelledby="tx-vault-h">
-      <h2 id="tx-vault-h" className="flex items-center gap-2 font-display text-base font-bold text-[#f6e2b0]"><KeyRound size={18} className="text-[#e7cf95]" aria-hidden="true" /> بيانات الدخول</h2>
+    <section className="nx-card space-y-3 border-[var(--id-gold)]/25 bg-[var(--id-navy-900)] text-[#c8d3dc]" aria-labelledby="tx-vault-h">
+      <h2 id="tx-vault-h" className="flex items-center gap-2 font-display text-base font-bold text-[#f6e2b0]"><KeyRound size={18} className="text-[var(--id-gold-hi)]" aria-hidden="true" /> بيانات الدخول</h2>
       {cards.length ? (
         <ul className="space-y-3">
           {cards.map((c) => {
@@ -43,7 +43,7 @@ export default async function TxVaultCard({ clientId, companyId, gov }: { client
                     <p className="truncate text-sm font-bold text-white">{name}</p>
                     <p className="truncate text-[11px] text-[#9fb0bd]">{c.companyId ? "الشركة" : "العميل نفسه"}{c.hint ? ` · ${c.hint}` : ""}</p>
                   </div>
-                  {pf.url && <a href={pf.url} target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#c9a45c]/40 px-2 py-1 text-[11px] text-[#f3dfa6] hover:bg-[#c9a45c]/10" aria-label={`فتح منصة ${name} في تبويب جديد`}><ExternalLink size={12} aria-hidden="true" /> فتح</a>}
+                  {pf.url && <a href={pf.url} target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[var(--id-gold)]/40 px-2 py-1 text-[11px] text-[var(--id-gold-hi)] hover:bg-[var(--id-gold)]/10" aria-label={`فتح منصة ${name} في تبويب جديد`}><ExternalLink size={12} aria-hidden="true" /> فتح</a>}
                 </div>
                 {c.usernameEnc && <RevealSecret id={c.id} field="username" label="اسم المستخدم" />}
                 {c.secretEnc && <RevealSecret id={c.id} field="secret" label="كلمة المرور" />}
@@ -56,8 +56,8 @@ export default async function TxVaultCard({ clientId, companyId, gov }: { client
         <p className="text-xs text-[#9fb0bd]">لا توجد بطاقة محفوظة لمنصة هذه الجهة.</p>
       )}
       <p className="flex flex-wrap gap-x-3 text-xs">
-        <Link href={`/clients/companies/${companyId}?tab=vault`} className="text-[#f3dfa6] underline-offset-2 hover:underline">بطاقات الشركة</Link>
-        <Link href={`/clients/directory/${clientId}?tab=vault`} className="text-[#f3dfa6] underline-offset-2 hover:underline">كل بطاقات العميل</Link>
+        <Link href={`/clients/companies/${companyId}?tab=vault`} className="text-[var(--id-gold-hi)] underline-offset-2 hover:underline">بطاقات الشركة</Link>
+        <Link href={`/clients/directory/${clientId}?tab=vault`} className="text-[var(--id-gold-hi)] underline-offset-2 hover:underline">كل بطاقات العميل</Link>
       </p>
       <p className="text-[10px] text-[#7d8f9c]">تختفي القيمة بعد 30 ثانية، ويُسجَّل كل إظهار.</p>
     </section>

@@ -128,7 +128,7 @@ export default async function EmployeeNx({ e, canEdit, canManage, alerts, base }
             {photo
               // eslint-disable-next-line @next/next/no-img-element
               ? <img src={photo} alt={e.fullName} className="size-full object-cover" />
-              : <span className="grid size-full place-items-center text-5xl font-bold text-[#e7cf95]" style={{ fontFamily: "var(--font-display)" }} aria-hidden="true">{initials(e.fullName)}</span>}
+              : <span className="grid size-full place-items-center text-5xl font-bold text-[var(--id-gold-hi)]" style={{ fontFamily: "var(--font-display)" }} aria-hidden="true">{initials(e.fullName)}</span>}
             <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-2 pb-2 pt-6 text-center text-xs leading-snug">
               <b className="block text-[13px]">{e.fullName.split(" ").slice(0, 2).join(" ")}</b><span dir="ltr" className="nx-num">{empNo(e.number)}</span>
             </span>
@@ -141,12 +141,12 @@ export default async function EmployeeNx({ e, canEdit, canManage, alerts, base }
           )}
         </div>
         <div className="relative z-10 min-w-0 space-y-1.5 text-center sm:text-right">
-          <span className="text-[13px] font-medium text-[#e7cf95]">ملف الموظف · {EMPLOYEE_STATUS_LABELS[e.status]}{e.position ? ` · ${e.position.title}` : ""}</span>
+          <span className="text-[13px] font-medium text-[var(--id-gold-hi)]">ملف الموظف · {EMPLOYEE_STATUS_LABELS[e.status]}{e.position ? ` · ${e.position.title}` : ""}</span>
           <h1 className="!text-white text-[clamp(22px,3vw,32px)] font-semibold leading-tight" style={{ fontFamily: "var(--font-display)" }}>{e.fullName}</h1>
           {e.fullNameEn && <p className="text-sm text-[#b9cbc8]" dir="ltr">{e.fullNameEn}</p>}
           <p className="text-[13px] text-[#b9cbc8]">
             {e.jobTitle}{e.orgDepartment ? ` — ${e.orgDepartment}` : ""}
-            {e.manager && <> · المدير المباشر: <Link href={`/employees/profiles/${e.manager.id}`} className="text-[#e7cf95] hover:underline">{e.manager.fullName}</Link></>}
+            {e.manager && <> · المدير المباشر: <Link href={`/employees/profiles/${e.manager.id}`} className="text-[var(--id-gold-hi)] hover:underline">{e.manager.fullName}</Link></>}
           </p>
           <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1.5 sm:justify-start">
             <span className="grid size-16 place-items-center rounded-full border-[1.5px] border-white/35 text-[22px]" style={{ fontFamily: "var(--font-display)" }}>{today.getUTCDate()}</span>

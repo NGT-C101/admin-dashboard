@@ -89,7 +89,7 @@ export default function ChatThread({ roomId, initial, group }: { roomId: string;
             <Fragment key={m.id}>
               {newDay && <li className="py-2 text-center text-[11px] text-neutral-500"><span className="rounded-full bg-white px-3 py-1 ring-1 ring-neutral-200">{DAY.format(new Date(m.at))}</span></li>}
               <li className={`group flex ${m.mine ? "justify-start" : "justify-end"}`}>
-                <div className={`max-w-[80%] rounded-2xl px-3.5 py-2 text-sm shadow-sm ${m.mine ? "bg-[#0d1a3d] !text-white" : "bg-white text-neutral-900 ring-1 ring-neutral-200"}`}>
+                <div className={`max-w-[80%] rounded-2xl px-3.5 py-2 text-sm shadow-sm ${m.mine ? "bg-[var(--id-navy-800)] !text-white" : "bg-white text-neutral-900 ring-1 ring-neutral-200"}`}>
                   {group && !m.mine && !sameAuthor && <div className="mb-0.5 text-[11px] font-semibold text-[#9a6f1f]">{m.name}</div>}
                   {m.body === null ? <p className={`italic ${m.mine ? "!text-white/70" : "text-neutral-500"}`}>حُذفت هذه الرسالة</p>
                     : <p className={`whitespace-pre-wrap break-words ${m.mine ? "!text-white" : ""}`}><Body text={m.body} /></p>}

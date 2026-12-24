@@ -104,7 +104,7 @@ export default async function VaultTab({ clientId, base, q = "", co = "", compan
                   {pf.url && <a href={pf.url} target="_blank" rel="noopener noreferrer" className="cl-pill shrink-0" aria-label={`فتح منصة ${nameOf(c)} في تبويب جديد`} title={pf.url}><ExternalLink size={14} aria-hidden="true" /> فتح المنصة</a>}
                   <details className="group flex-1">
                     <summary className="cl-pill w-full cursor-pointer list-none justify-center"><KeyRound size={14} aria-hidden="true" /> عرض بيانات الدخول</summary>
-                    <div className="absolute inset-x-2 bottom-14 z-20 space-y-1.5 rounded-xl border border-[#c9a45c]/40 bg-[#0b1530] p-3 shadow-2xl">
+                    <div className="absolute inset-x-2 bottom-14 z-20 space-y-1.5 rounded-xl border border-[var(--id-gold)]/40 bg-[var(--id-navy-900)] p-3 shadow-2xl">
                       {c.usernameEnc && <RevealSecret id={c.id} field="username" label={FIELD_LABELS.username} />}
                       {c.secretEnc && <RevealSecret id={c.id} field="secret" label={FIELD_LABELS.secret} />}
                       {c.phoneEnc && <RevealSecret id={c.id} field="phone" label={FIELD_LABELS.phone} />}
@@ -121,7 +121,7 @@ export default async function VaultTab({ clientId, base, q = "", co = "", compan
                   )}
                   <details className="relative">
                     <summary className="cl-icon-btn cursor-pointer list-none" aria-label="المزيد" title="المزيد"><MoreHorizontal size={18} /></summary>
-                    <div className="absolute bottom-11 end-0 z-20 w-56 space-y-2 rounded-xl border border-[#c9a45c]/40 bg-[#0b1530] p-3 text-[11px] text-[#c8d3dc] shadow-2xl">
+                    <div className="absolute bottom-11 end-0 z-20 w-56 space-y-2 rounded-xl border border-[var(--id-gold)]/40 bg-[var(--id-navy-900)] p-3 text-[11px] text-[#c8d3dc] shadow-2xl">
                       <p>آخر تحديث {formatDate(c.updatedAt)}</p><p>أضافها {c.createdBy.name}</p><p>أُظهرت {c._count.reveals} مرة</p>
                       {ready && <ConfirmForm action={deleteCredential} confirm={`حذف بطاقة «${nameOf(c)}»؟ لا يمكن استرجاعها.`} fields={{ id: c.id }} label="حذف البطاقة" className="text-xs font-bold text-rose-300 hover:underline" />}
                     </div>
@@ -147,11 +147,11 @@ export default async function VaultTab({ clientId, base, q = "", co = "", compan
         ))}
       </div>
 
-      <section className="nx-card space-y-2 border-[#c9a45c]/25 bg-[#0b1530] text-[#c8d3dc]">
+      <section className="nx-card space-y-2 border-[var(--id-gold)]/25 bg-[var(--id-navy-900)] text-[#c8d3dc]">
         <ul className="grid gap-2 text-xs sm:grid-cols-2">
-          <li className="flex gap-2"><LockKeyhole size={14} className="mt-0.5 shrink-0 text-[#e7cf95]" aria-hidden="true" /> القيم لا تظهر إلا بزر «إظهار» وتختفي بعد 30 ثانية.</li>
-          <li className="flex gap-2"><History size={14} className="mt-0.5 shrink-0 text-[#e7cf95]" aria-hidden="true" /> كل إظهار يُسجَّل باسم الموظف ووقته.</li>
-          <li className="flex gap-2"><ShieldAlert size={14} className="mt-0.5 shrink-0 text-[#e7cf95]" aria-hidden="true" /> لا تُرسل لفوزي، ولا تدخل في التصدير أو الطباعة أو شاشة المكتب.</li>
+          <li className="flex gap-2"><LockKeyhole size={14} className="mt-0.5 shrink-0 text-[var(--id-gold-hi)]" aria-hidden="true" /> القيم لا تظهر إلا بزر «إظهار» وتختفي بعد 30 ثانية.</li>
+          <li className="flex gap-2"><History size={14} className="mt-0.5 shrink-0 text-[var(--id-gold-hi)]" aria-hidden="true" /> كل إظهار يُسجَّل باسم الموظف ووقته.</li>
+          <li className="flex gap-2"><ShieldAlert size={14} className="mt-0.5 shrink-0 text-[var(--id-gold-hi)]" aria-hidden="true" /> لا تُرسل لفوزي، ولا تدخل في التصدير أو الطباعة أو شاشة المكتب.</li>
         </ul>
       </section>
 
@@ -164,8 +164,8 @@ export default async function VaultTab({ clientId, base, q = "", co = "", compan
       )}
 
       {reveals.length > 0 && (
-        <section className="nx-card border-[#c9a45c]/25 bg-[#0b1530] text-[#c8d3dc]">
-          <h3 className="mb-2 flex items-center gap-2 font-display text-base font-bold text-[#f6e2b0]"><History size={18} className="text-[#e7cf95]" aria-hidden="true" /> سجل الإظهار</h3>
+        <section className="nx-card border-[var(--id-gold)]/25 bg-[var(--id-navy-900)] text-[#c8d3dc]">
+          <h3 className="mb-2 flex items-center gap-2 font-display text-base font-bold text-[#f6e2b0]"><History size={18} className="text-[var(--id-gold-hi)]" aria-hidden="true" /> سجل الإظهار</h3>
           <ul className="divide-y divide-white/5 text-xs">
             {reveals.map((r) => (
               <li key={r.id} className="flex flex-wrap gap-x-3 py-1.5">
